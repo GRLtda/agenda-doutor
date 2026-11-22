@@ -3,6 +3,8 @@ import { flushPromises, shallowMount } from '@vue/test-utils'
 import Contas from '@/views/pages/financeiro/FinanceiroContasView.vue'
 
 const mocks = vi.hoisted(() => ({ store: null, success: vi.fn(), error: vi.fn() }))
+// Tela fora do escopo do RBAC: todas as permissões liberadas (docs/permissoes.md).
+vi.mock('@/stores/permissions', async () => (await import('./helpers/permissions-mock.js')).default)
 vi.mock('@/stores/financeiro', () => ({ useFinanceiroStore: () => mocks.store }))
 vi.mock('@/stores/patients', () => ({
   usePatientsStore: () => ({ allPatients: [], fetchAllPatients: vi.fn() }),

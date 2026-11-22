@@ -4,6 +4,8 @@ import { reactive } from 'vue'
 import TopBar from '@/components/layout/TopBar.vue'
 
 const mocks = vi.hoisted(() => ({ lia: null, push: vi.fn(), auth: null }))
+// Tela fora do escopo do RBAC: todas as permissões liberadas (docs/permissoes.md).
+vi.mock('@/stores/permissions', async () => (await import('./helpers/permissions-mock.js')).default)
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: mocks.push, replace: vi.fn() }), useRoute: () => ({ query: {}, name: 'dashboard', params: {} }) }))
 vi.mock('@/stores/lia', () => ({ useLiaStore: () => mocks.lia }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => mocks.auth }))

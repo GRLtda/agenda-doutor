@@ -3,9 +3,11 @@ import { beforeEach, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => ({ guard: null, auth: null }))
 vi.mock('vue-router', () => ({
   createWebHistory: () => ({}),
-  createRouter: () => ({ beforeEach: callback => { mocks.guard = callback }, onError: vi.fn() }),
+  createRouter: () => ({ beforeEach: callback => { mocks.guard = callback }, onError: vi.fn(), getRoutes: () => [] }),
 }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => mocks.auth }))
+// O guard de permissão roda depois destas guardas; aqui ele libera tudo (docs/permissoes.md).
+vi.mock('@/stores/permissions', () => ({ usePermissionsStore: () => ({ ensureLoaded: async () => true, can: () => true, canAny: () => true }) }))
 vi.mock('@/composables/usePlanAccess', () => ({ checkPlanAccess: () => true, getRouteFeature: () => null }))
 vi.mock('@/router/dashboard', () => ({ default: [] }))
 vi.mock('@/views/pages/autenticacao/LoginView.vue', () => ({ default: {} }))
@@ -15,7 +17,7 @@ vi.mock('@/views/public/AnswerAnamnesisView.vue', () => ({ default: {} }))
 vi.mock('@/views/NotFoundView.vue', () => ({ default: {} }))
 await import('@/router/index.js')
 
-const target = { name: 'calendario', path: '/calendario', fullPath: '/calendario?view=week', meta: { requiresAuth: true } }
+const target = { name: 'calendario', path: '/calendario', fullPath: '/calendario?view=week', meta: { requiresAuth: true, permission: 'agenda.view' }, params: {} }
 beforeEach(() => {
   mocks.auth = {
     isAuthenticated: true, hasClinic: true, user: { clinic: { subscriptionStatus: 'active', plan: 'basic' } },

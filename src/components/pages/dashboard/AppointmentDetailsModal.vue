@@ -1,4 +1,5 @@
 <script setup>
+import { usePermissions } from '@/composables/usePermissions'
 import { computed, ref, onUnmounted, nextTick, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { listUnits, getUnit, formatUnitAddress } from '@/api/units'
@@ -41,6 +42,9 @@ import { useWorkflowPolling } from '@/composables/useWorkflowPolling'
 import AppSkeleton from '@/components/global/AppSkeleton.vue'
 import PatientPhoneDisplay from '@/components/global/PatientPhoneDisplay.vue'
 import CancelAppointmentSheet from '@/components/pages/dashboard/CancelAppointmentSheet.vue'
+
+// Ações aparecem só com a permissão do cargo (docs/permissoes.md).
+const { can } = usePermissions()
 
 const props = defineProps({
   event: { type: Object, default: null },
@@ -644,7 +648,7 @@ function handleApprove() {
       <!-- Ações Rápidas -->
       <section class="section">
          <div class="actions-grid">
-            <button @click="$emit('return')" class="action-card-btn">
+            <button v-if="can('atendimentos.create')" @click="$emit('return')" class="action-card-btn">
                <div class="icon-box">
                   <RotateCw :size="20" />
                </div>
@@ -653,7 +657,7 @@ function handleApprove() {
                   <span class="action-desc">Agendar nova consulta</span>
                </div>
             </button>
-            <button @click="$emit('reschedule')" class="action-card-btn">
+            <button v-if="can('atendimentos.remarcar')" @click="$emit('reschedule')" class="action-card-btn">
                <div class="icon-box">
                   <CalendarClock :size="20" />
                </div>
@@ -704,7 +708,7 @@ function handleApprove() {
       <footer v-if="!loading && !error && event" class="drawer-footer">
 
          <AppButton
-            v-if="appointment.status === 'Iniciado'"
+            v-if="appointment.status === 'Iniciado' && can('atendimentos.iniciar')"
             @click="handleContinueService"
             variant="primary"
          >
@@ -712,7 +716,7 @@ function handleApprove() {
             Continuar
          </AppButton>
          <AppButton
-            v-if="appointment.status !== 'Cancelado' && appointment.status !== 'Realizado'"
+            v-if="appointment.status !== 'Cancelado' && appointment.status !== 'Realizado' && can('atendimentos.cancelar')"
             @click="handleCancelClick"
             :variant="isConfirmingCancel ? 'dangerous' : 'default'"
          >
@@ -722,7 +726,7 @@ function handleApprove() {
 
          <!-- Se não confirmado, mostra Confirmar -->
          <AppButton
-            v-if="appointment.status !== 'Confirmado' && appointment.status !== 'Cancelado' && appointment.status !== 'Realizado' && appointment.status !== 'Em Atendimento' && appointment.status !== 'Iniciado'"
+            v-if="appointment.status !== 'Confirmado' && appointment.status !== 'Cancelado' && appointment.status !== 'Realizado' && appointment.status !== 'Em Atendimento' && appointment.status !== 'Iniciado' && can('atendimentos.edit')"
             @click="handleApprove"
             variant="secondary"
          >
@@ -732,7 +736,7 @@ function handleApprove() {
 
          <!-- Se Confirmado, mostra Iniciar Atendimento -->
          <AppButton
-            v-if="appointment.status === 'Confirmado'"
+            v-if="appointment.status === 'Confirmado' && can('atendimentos.iniciar')"
             @click="handleStartService"
             variant="primary"
          >
@@ -743,6 +747,7 @@ function handleApprove() {
 
          <!-- ✨ Delete Button -->
          <button
+           v-if="can('atendimentos.delete')"
            @click="handleDeleteClick"
            class="btn-delete-modal"
            :class="{ 'confirming': isDeleteConfirming }"

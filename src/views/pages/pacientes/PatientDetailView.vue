@@ -1,10 +1,13 @@
 <script setup>
+import { usePermissions } from '@/composables/usePermissions'
 import { ref, onMounted, computed, watch } from 'vue'
 import { useRoute, useRouter, onBeforeRouteUpdate } from 'vue-router'
 import { usePatientsStore } from '@/stores/patients'
 import { useAnamnesisStore } from '@/stores/anamnesis'
 import { useAppointmentsStore } from '@/stores/appointments'
 import { useAuthStore } from '@/stores/auth'
+import { usePermissionsStore } from '@/stores/permissions'
+import { allowedPatientTabs } from '@/permissions/routeAccess'
 import { useToast } from 'vue-toastification'
 import { formatPhone } from '@/directives/phone-mask.js'
 import { formatCPF } from '@/directives/cpf-mask.js'
@@ -64,6 +67,9 @@ import PatientBudgetsTab from '@/components/pages/pacientes/PatientBudgetsTab.vu
 import PatientConsentTermsTab from '@/components/pages/pacientes/PatientConsentTermsTab.vue'
 import FacialPlanningHofTab from '@/components/pages/pacientes/FacialPlanningHofTab.vue'
 import PatientMediaGallery from '@/views/pages/pacientes/components/PatientMediaGallery.vue'
+
+// Ações aparecem só com a permissão do cargo (docs/permissoes.md).
+const { can } = usePermissions()
 
 const route = useRoute()
 const router = useRouter()
@@ -159,7 +165,8 @@ const genderOptions = [
   { value: 'Outro', label: 'Outro' },
 ]
 
-const patientTabs = [
+// Abas sem permissão nem aparecem (docs/permissoes.md). A URL também é validada no router.
+const allPatientTabs = [
   { value: 'details', label: 'Detalhes', icon: ClipboardList },
   { value: 'anamneses', label: 'Anamneses', icon: FileText },
   { value: 'history', label: 'Histórico', icon: History },
@@ -170,6 +177,8 @@ const patientTabs = [
   { value: 'termos', label: 'Termos', icon: FileSignature },
   { value: 'media', label: 'Galeria', icon: Folder },
 ]
+const permissionsStore = usePermissionsStore()
+const patientTabs = computed(() => allowedPatientTabs(allPatientTabs, permissionsStore))
 
 const referralSourceOptions = [
   { value: 'Facebook', label: 'Facebook' },
@@ -631,11 +640,11 @@ async function deleteAppointment(appointment) {
           </div>
         </div>
         <div class="header-actions">
-          <AppButton @click="isAssignModalOpen = true" variant="secondary">
+          <AppButton v-if="can('anamneses.edit')" @click="isAssignModalOpen = true" variant="secondary">
             <Clipboard :size="16" />
             Aplicar Anamnese
           </AppButton>
-          <AppButton @click="isEditing ? cancelEditing() : startEditing()" :variant="isEditing ? 'outline' : 'primary'">
+          <AppButton v-if="can('pacientes.edit')" @click="isEditing ? cancelEditing() : startEditing()" :variant="isEditing ? 'outline' : 'primary'">
             <X v-if="isEditing" :size="16" />
             <Edit v-else :size="16" />
             {{ isEditing ? 'Cancelar' : 'Editar' }}
@@ -661,7 +670,7 @@ async function deleteAppointment(appointment) {
         <div class="tab-content unified-card">
           <Transition name="fade" mode="out-in">
             <div :key="activeTab" class="unified-card-content">
-            <div v-if="activeTab === 'media'">
+            <div v-if="activeTab === 'media' && can('galeria.view')">
                 <PatientMediaGallery :patient-id="patient._id" />
             </div>
             <div v-if="activeTab === 'details'">
@@ -874,7 +883,7 @@ async function deleteAppointment(appointment) {
               </div>
             </div>
 
-            <div v-if="activeTab === 'anamneses'" class="card-section">
+            <div v-if="activeTab === 'anamneses' && can('anamneses.view')" class="card-section">
               <div class="anamnesis-section">
                 <div class="section-title-row">
                   <h3 class="section-title"><CheckSquare class="title-icon" :size="18" /> Respondidas</h3>
@@ -968,7 +977,7 @@ async function deleteAppointment(appointment) {
                     Você pode aplicar um modelo de anamnese para gerar um link de resposta para o
                     paciente.
                   </p>
-                  <AppButton @click="isAssignModalOpen = true" variant="secondary">
+                  <AppButton v-if="can('anamneses.edit')" @click="isAssignModalOpen = true" variant="secondary">
                     <Clipboard :size="16" />
                     Aplicar Anamnese
                   </AppButton>
@@ -993,7 +1002,7 @@ async function deleteAppointment(appointment) {
               </div>
             </div>
 
-            <div v-if="activeTab === 'history'" class="card-section">
+            <div v-if="activeTab === 'history' && can('prontuarios.view')" class="card-section">
               <div class="history-section">
                 <h3 class="title-historico"><History class="title-icon" :size="20" /> Histórico de Atendimentos</h3>
                 <div v-if="appointmentsStore.isLoading" class="loading-state">
@@ -1055,7 +1064,7 @@ async function deleteAppointment(appointment) {
                       <div class="card-footer-actions">
                         <!-- Botão Continuar para Iniciado -->
                         <router-link
-                          v-if="item.status === 'Iniciado'"
+                          v-if="item.status === 'Iniciado' && can('atendimentos.iniciar')"
                           :to="reopeningAppointmentId === item._id ? '' : `/atendimentos/${item._id}/patient/${patient._id}`"
                           :class="['btn-footer-action', 'primary', { 'disabled': reopeningAppointmentId === item._id }]"
                           @click.stop
@@ -1065,7 +1074,7 @@ async function deleteAppointment(appointment) {
                         </router-link>
                         <!-- Botão Reabrir para Realizado -->
                         <button
-                          v-if="item.status === 'Realizado'"
+                          v-if="item.status === 'Realizado' && can('atendimentos.edit')"
                           @click.stop="reopenAppointment(item)"
                           class="btn-footer-action"
                           title="Reabrir Atendimento"
@@ -1076,7 +1085,7 @@ async function deleteAppointment(appointment) {
                         </button>
                         <!-- Botão Ver Relatório para Realizado -->
                         <router-link
-                          v-if="item.status === 'Realizado'"
+                          v-if="item.status === 'Realizado' && can('atendimentos.iniciar')"
                           :to="`/atendimentos/${item._id}/patient/${patient._id}`"
                           class="btn-footer-action primary"
                           @click.stop
@@ -1086,6 +1095,7 @@ async function deleteAppointment(appointment) {
                         </router-link>
                       </div>
                       <button
+                        v-if="can('atendimentos.delete')"
                         @click.stop="deleteAppointment(item)"
                         class="btn-icon-action delete"
                         title="Excluir Atendimento"
@@ -1164,13 +1174,13 @@ async function deleteAppointment(appointment) {
             <div v-if="activeTab === 'notes'" class="card-section">
               <PatientNotesTab :patient-id="patient._id" />
             </div>
-            <div v-if="activeTab === 'budgets'" class="card-section">
+            <div v-if="activeTab === 'budgets' && can('orcamentos.view')" class="card-section">
               <PatientBudgetsTab :patient-id="patient._id" />
             </div>
-            <div v-if="activeTab === 'facial-planning'" class="card-section full-width-section">
+            <div v-if="activeTab === 'facial-planning' && can('planejamento_facial.view')" class="card-section full-width-section">
               <FacialPlanningHofTab :patient-id="patient._id" :patient-gender="patient.gender" />
             </div>
-            <div v-if="activeTab === 'termos'" class="card-section">
+            <div v-if="activeTab === 'termos' && can('termos.view')" class="card-section">
               <PatientConsentTermsTab :patient-id="patient._id" />
             </div>
             </div>

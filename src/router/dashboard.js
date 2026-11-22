@@ -21,6 +21,10 @@ import TemplatesTab from '../views/pages/marketing/pages/TemplatesTab.vue'
 import ConnectionTab from '../views/pages/marketing/pages/ConnectionTab.vue'
 import LogsTab from '../views/pages/marketing/pages/LogsTab.vue'
 
+// Toda rota declara a permissão que exige (`permission`, `permissionsAny`) ou
+// `anyMember: true`. O guard do router barra e redireciona; o teste
+// tests/permissions-router.spec.ts falha se alguma rota ficar sem declaração.
+// Ver docs/permissoes.md.
 const dashboardRoutes = [
   {
     path: '/',
@@ -31,13 +35,13 @@ const dashboardRoutes = [
         path: 'calendario',
         name: 'calendario',
         component: Calendario,
-        meta: { title: 'Calendário', layout: { noPadding: true } },
+        meta: { permission: 'agenda.view', title: 'Calendário', layout: { noPadding: true } },
       },
       {
         path: '',
         name: 'resumo-dashboard',
         component: ResumoView,
-        meta: { title: 'Visão Geral' },
+        meta: { permission: 'resumo.view', title: 'Visão Geral' },
       },
       {
         path: 'configuracoes',
@@ -63,7 +67,7 @@ const dashboardRoutes = [
             tab: undefined,
           },
         }),
-        meta: { title: 'Assinatura', feature: 'subscription' }
+        meta: { permission: 'assinatura.manage', title: 'Assinatura', feature: 'subscription' }
       },
       {
         path: 'perfil',
@@ -83,13 +87,13 @@ const dashboardRoutes = [
         path: 'pacientes',
         name: 'pacientes',
         component: PatientsListView,
-        meta: { title: 'Pacientes' },
+        meta: { permission: 'pacientes.view', title: 'Pacientes' },
       },
       {
         path: 'pacientes/novo',
         name: 'novo-paciente',
         component: CreatePatientView,
-        meta: { title: 'Novo Paciente' },
+        meta: { permission: 'pacientes.create', title: 'Novo Paciente' },
       },
       {
         path: 'pacientes/anamnese/:id',
@@ -99,20 +103,20 @@ const dashboardRoutes = [
         path: 'pacientes/:id/:tab?',
         name: 'detalhes-paciente',
         component: PatientDetailView,
-        meta: { title: 'Detalhes do Paciente' },
+        meta: { permission: 'pacientes.view', title: 'Detalhes do Paciente' },
         props: true
       },
       {
         path: 'procedimentos',
         name: 'procedimentos',
         component: () => import('../views/pages/procedimentos/ProceduresListView.vue'),
-        meta: { title: 'Procedimentos' },
+        meta: { permission: 'procedimentos.view', title: 'Procedimentos' },
       },
       {
         path: 'financeiro',
         name: 'financeiro-resumo',
         component: () => import('../views/pages/financeiro/FinanceiroResumoView.vue'),
-        meta: { title: 'Financeiro' },
+        meta: { permission: 'financeiro.view', title: 'Financeiro' },
       },
       {
         path: 'financeiro/a-receber',
@@ -127,103 +131,112 @@ const dashboardRoutes = [
         name: 'financeiro-a-receber',
         component: () => import('../views/pages/financeiro/FinanceiroContasView.vue'),
         props: { tipo: 'RECEIVABLE' },
-        meta: { title: 'Contas a Receber' },
+        meta: { permission: 'financeiro.view', title: 'Contas a Receber' },
       },
       {
         path: 'financeiro/pagar',
         name: 'financeiro-a-pagar',
         component: () => import('../views/pages/financeiro/FinanceiroContasView.vue'),
         props: { tipo: 'PAYABLE' },
-        meta: { title: 'Contas a Pagar' },
+        meta: { permission: 'financeiro.view', title: 'Contas a Pagar' },
       },
       {
         path: 'financeiro/caixa',
         name: 'financeiro-caixa',
         component: () => import('../views/pages/financeiro/FinanceiroCaixaView.vue'),
-        meta: { title: 'Caixa' },
+        meta: { permission: 'financeiro.view', title: 'Caixa' },
       },
       {
         path: 'ajuda',
         name: 'ajuda',
         component: AjudaView,
+        meta: { anyMember: true },
       },
       {
         path: 'atendimentos',
         name: 'atendimentos',
         component: AppointmentsView,
-        meta: { title: 'Atendimentos' },
+        meta: { permission: 'atendimentos.view', title: 'Atendimentos' },
       },
       {
         path: 'atendimentos/:appointmentId/patient/:patientId',
         name: 'atendimento-em-andamento',
         component: InProgressAppointmentView,
-        meta: { title: 'Em Atendimento', layout: { noPadding: true, fullscreen: true } },
+        meta: { permission: 'atendimentos.iniciar', title: 'Em Atendimento', layout: { noPadding: true, fullscreen: true } },
       },
       {
         path: 'marketing/mensagens',
         name: 'marketing-mensagens',
         component: MessagesTab,
-        meta: { title: 'Mensagens Automáticas' },
+        meta: { permission: 'marketing.view', title: 'Mensagens Automáticas' },
       },
       {
         path: 'marketing/modelos',
         name: 'marketing-modelos',
         component: TemplatesTab,
-        meta: { title: 'Modelos de Mensagem' },
+        meta: { permission: 'marketing.view', title: 'Modelos de Mensagem' },
       },
       {
         path: 'marketing/conexao',
         name: 'marketing-conexao',
         component: ConnectionTab,
-        meta: { title: 'Conexão WhatsApp' },
+        meta: { permission: 'marketing.conexao', title: 'Conexão WhatsApp' },
       },
       {
         path: 'marketing/logs',
         name: 'marketing-logs',
         component: LogsTab,
-        meta: { title: 'Histórico de Envios' },
+        meta: { permission: 'marketing.view', title: 'Histórico de Envios' },
       },
       {
         path: 'workflows',
         name: 'workflows-list',
         component: () => import('../views/pages/workflows/WorkflowsListView.vue'),
-        meta: { title: 'Workflows' },
+        meta: { permission: 'workflows.view', title: 'Workflows' },
       },
       {
         path: 'workflows/execucoes',
         name: 'workflow-runs',
         component: () => import('../views/pages/workflows/WorkflowRunsView.vue'),
-        meta: { title: 'Execuções de workflows' },
+        meta: { permission: 'workflows.view', title: 'Execuções de workflows' },
       },
       {
         path: 'workflows/:id',
         name: 'workflow-editor',
         component: () => import('../views/pages/workflows/WorkflowEditor.vue'),
-        meta: { title: 'Editor de Workflow', layout: { noPadding: true, fullscreen: true } },
+        meta: { permission: 'workflows.view', title: 'Editor de Workflow', layout: { noPadding: true, fullscreen: true } },
       },
       {
         path: 'anamneses',
         name: 'anamneses-list',
         component: AnamnesesListView,
-        meta: { title: 'Anamneses' },
+        meta: { permission: 'anamneses.view', title: 'Anamneses' },
       },
       {
         path: 'termos',
         name: 'termos-list',
         component: () => import('../views/pages/termos/ConsentTermsListView.vue'),
-        meta: { title: 'Termos' },
+        meta: { permission: 'termos.view', title: 'Termos' },
       },
       {
         path: 'galeria',
         name: 'galeria-clinica',
         component: () => import('../views/pages/galeria/ClinicGalleryView.vue'),
-        meta: { title: 'Galeria' },
+        meta: { permission: 'galeria.view', title: 'Galeria' },
       },
       {
         path: 'aniversariantes',
         name: 'aniversariantes',
         component: BirthdayPatientsView,
-        meta: { title: 'Aniversariantes do Mês', layout: { noPadding: true } },
+        meta: { permission: 'pacientes.view', title: 'Aniversariantes do Mês', layout: { noPadding: true } },
+      },
+
+      // ─── Permissões (docs/permissoes.md) ────────────────────────────────────
+      {
+        path: 'sem-acesso',
+        name: 'sem-acesso',
+        component: () => import('../views/pages/permissoes/SemAcessoView.vue'),
+        meta: { anyMember: true, skipPermissionGuard: true, title: 'Sem acesso' },
       },
 
       // ─── Estoque v2 ───────────────────────────────────────────────────────
@@ -231,38 +244,38 @@ const dashboardRoutes = [
         path: 'estoque',
         name: 'estoque-dashboard',
         component: () => import('../views/pages/estoque/EstoqueDashboardView.vue'),
-        meta: { title: 'Estoque' },
+        meta: { permission: 'estoque.view', title: 'Estoque' },
       },
       {
         path: 'estoque/produtos',
         name: 'estoque-produtos',
         component: () => import('../views/pages/estoque/ProdutosListView.vue'),
-        meta: { title: 'Produtos — Estoque' },
+        meta: { permission: 'estoque.view', title: 'Produtos — Estoque' },
       },
       {
         path: 'estoque/produtos/:id',
         name: 'estoque-produto-detalhe',
         component: () => import('../views/pages/estoque/ProdutoDetailView.vue'),
-        meta: { title: 'Detalhe do Produto' },
+        meta: { permission: 'estoque.view', title: 'Detalhe do Produto' },
         props: true,
       },
       {
         path: 'estoque/lotes',
         name: 'estoque-lotes',
         component: () => import('../views/pages/estoque/LotesListView.vue'),
-        meta: { title: 'Lotes — Estoque' },
+        meta: { permission: 'estoque.view', title: 'Lotes — Estoque' },
       },
       {
         path: 'estoque/movimentacoes',
         name: 'estoque-movimentacoes',
         component: () => import('../views/pages/estoque/MovimentacoesView.vue'),
-        meta: { title: 'Movimentações — Estoque' },
+        meta: { permission: 'estoque.view', title: 'Movimentações — Estoque' },
       },
       {
         path: 'estoque/kits',
         name: 'estoque-kits',
         component: () => import('../views/pages/estoque/KitsListView.vue'),
-        meta: { title: 'Kits de Procedimento' },
+        meta: { permission: 'estoque.view', title: 'Kits de Procedimento' },
       },
     ],
   },

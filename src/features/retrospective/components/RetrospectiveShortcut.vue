@@ -4,6 +4,7 @@
 import { computed } from 'vue'
 import { CalendarHeart } from 'lucide-vue-next'
 import { useAuthStore } from '@/stores/auth'
+import { usePermissionsStore } from '@/stores/permissions'
 import { useRetrospectiveStore } from '../stores/retrospective.store'
 import { useRetrospectiveOpener } from '../composables/useRetrospectiveOpener'
 
@@ -11,7 +12,8 @@ const auth = useAuthStore()
 const store = useRetrospectiveStore()
 const { open } = useRetrospectiveOpener()
 
-const isOwner = computed(() => auth.user?.role === 'owner')
+const permissionsStore = usePermissionsStore()
+const isOwner = computed(() => permissionsStore.can('retrospectiva.view'))
 const visible = computed(() => isOwner.value && store.available && store.bannerHidden)
 const label = computed(() => `Retrospectiva ${store.summary?.year ?? ''}`.trim())
 

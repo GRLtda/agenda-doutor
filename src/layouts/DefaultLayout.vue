@@ -14,6 +14,7 @@ import RetrospectiveOverlay from '@/features/retrospective/components/Retrospect
 import { useRetrospectiveOpener } from '@/features/retrospective/composables/useRetrospectiveOpener'
 import { useLayoutStore } from '@/stores/layout'
 import { useAuthStore } from '@/stores/auth'
+import { usePermissionsStore } from '@/stores/permissions'
 import { useClinicStore } from '@/stores/clinic'
 import { useLiaStore } from '@/stores/lia'
 import { useToast } from 'vue-toastification'
@@ -40,7 +41,9 @@ const paymentBannerStorageKey = computed(() => {
 })
 
 const hasActivePaymentError = computed(() => Boolean(clinicStore.subscriptionStatus?.paymentError))
-const isOwner = computed(() => authStore.user?.role === 'owner')
+// Aviso de pagamento e status da assinatura: só para quem gerencia a assinatura.
+const permissionsStore = usePermissionsStore()
+const isOwner = computed(() => permissionsStore.can('assinatura.manage'))
 const isDismissed = computed(() => dismissedUntil.value > Date.now())
 const shouldShowPaymentErrorBanner = computed(
   () => isOwner.value && hasActivePaymentError.value && !isDismissed.value

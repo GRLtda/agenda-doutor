@@ -1,4 +1,5 @@
 <script setup>
+import { usePermissions } from '@/composables/usePermissions'
 import StockTableList from '@/components/estoque/StockTableList.vue'
 import AppDropdownActions from '@/components/global/AppDropdownActions.vue'
 // ProdutosListView.vue — Listagem de produtos do catálogo de estoque
@@ -11,6 +12,9 @@ import AppButton from '@/components/global/AppButton.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
 import SideDrawer from '@/components/global/SideDrawer.vue'
 import EstoqueFormProduto from '@/components/estoque/EstoqueFormProduto.vue'
+
+// Ações aparecem só com a permissão do cargo (docs/permissoes.md).
+const { can } = usePermissions()
 
 const store = useEstoqueStore()
 const router = useRouter()
@@ -135,7 +139,7 @@ function irParaPagina(p) {
         <h1 class="title">Produtos</h1>
         <p class="subtitle">Catálogo de insumos cadastrados na clínica.</p>
       </div>
-      <AppButton variant="primary" class="new-product" aria-label="Novo produto" @click="abrirNovo">
+      <AppButton v-if="can('estoque.edit')" variant="primary" class="new-product" aria-label="Novo produto" @click="abrirNovo">
         <Plus :size="16" /><span>Novo Produto</span>
       </AppButton>
     </header>

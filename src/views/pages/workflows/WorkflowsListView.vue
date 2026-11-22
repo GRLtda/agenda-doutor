@@ -1,4 +1,5 @@
 <script setup>
+import { usePermissions } from '@/composables/usePermissions'
 import WorkflowCatalog from '@/components/pages/workflows/WorkflowCatalog.vue'
 import { BookOpen } from 'lucide-vue-next'
 import WorkflowListActions from '@/components/pages/workflows/WorkflowListActions.vue'
@@ -19,6 +20,9 @@ import { Plus, Workflow, Activity, X, Check, Pause, Play, Trash2, Clock } from '
 import AppButton from '@/components/global/AppButton.vue'
 import SideDrawer from '@/components/global/SideDrawer.vue'
 import FormInput from '@/components/global/FormInput.vue'
+
+// Ações aparecem só com a permissão do cargo (docs/permissoes.md).
+const { can } = usePermissions()
 
 const workflowsStore = useWorkflowsStore()
 const router = useRouter()
@@ -181,7 +185,7 @@ async function reloadWorkflows() { workflowsStore.error = null; await workflowsS
 
 <template>
   <div class="workflows-list-page"><WorkflowActionDialog v-if="actionDialog" v-bind="actionDialog" @close="actionDialog = null" @complete="finishWorkflowAction" />
-    <header class="page-header"><div><h1 class="title">Workflows</h1><p class="subtitle">Automatize processos e gerencie fluxos de trabalho.</p></div><div class="workflow-header-actions"><AppButton variant="outline" @click="router.push({ name: 'workflow-runs' })"><Activity :size="18" /><span>Ver todas as execuções</span></AppButton><AppButton variant="outline" aria-label="Catálogo de workflows" @click="showCatalog = true"><BookOpen :size="18" /><span>Catálogo de workflows</span></AppButton><AppButton variant="primary" class="add-btn" aria-label="Novo workflow" @click="nameError = ''; openCreateModal()"><Plus :size="18" /><span>Novo workflow</span></AppButton></div></header>
+    <header class="page-header"><div><h1 class="title">Workflows</h1><p class="subtitle">Automatize processos e gerencie fluxos de trabalho.</p></div><div class="workflow-header-actions"><AppButton variant="outline" @click="router.push({ name: 'workflow-runs' })"><Activity :size="18" /><span>Ver todas as execuções</span></AppButton><AppButton v-if="can('workflows.edit')" variant="outline" aria-label="Catálogo de workflows" @click="showCatalog = true"><BookOpen :size="18" /><span>Catálogo de workflows</span></AppButton><AppButton v-if="can('workflows.edit')" variant="primary" class="add-btn" aria-label="Novo workflow" @click="nameError = ''; openCreateModal()"><Plus :size="18" /><span>Novo workflow</span></AppButton></div></header>
     <AppTableList v-model:selected-keys="selectedKeys" :items="visibleWorkflows" selectable :pagination="pagination" @page-change="page = $event">
       <template #filters>
         <div class="workflow-filters" :class="{ expanded: filtersOpen }">
@@ -193,7 +197,7 @@ async function reloadWorkflows() { workflowsStore.error = null; await workflowsS
           </div></div>
         </div>
       </template>
-      <template #header-info><div class="workflow-bulk-bar"><span>{{selectedKeys.length ? `${selectedKeys.length} selecionado(s)` : `${filteredWorkflows.length} workflows`}}</span><div v-if="selectedKeys.length" class="bulk-buttons"><AppButton variant="outline" :disabled="actionBusy" @click="runAction('activate',selectedKeys)"><Play :size="15" />Ativar</AppButton><AppButton variant="outline" :disabled="actionBusy" @click="runAction('deactivate',selectedKeys)"><Pause :size="15" />Inativar</AppButton><AppButton variant="outline" class="bulk-delete" :disabled="actionBusy" @click="runAction('archive',selectedKeys)"><Trash2 :size="15" />Excluir</AppButton></div></div></template>
+      <template #header-info><div class="workflow-bulk-bar"><span>{{selectedKeys.length ? `${selectedKeys.length} selecionado(s)` : `${filteredWorkflows.length} workflows`}}</span><div v-if="selectedKeys.length && can('workflows.edit')" class="bulk-buttons"><AppButton variant="outline" :disabled="actionBusy" @click="runAction('activate',selectedKeys)"><Play :size="15" />Ativar</AppButton><AppButton variant="outline" :disabled="actionBusy" @click="runAction('deactivate',selectedKeys)"><Pause :size="15" />Inativar</AppButton><AppButton variant="outline" class="bulk-delete" :disabled="actionBusy" @click="runAction('archive',selectedKeys)"><Trash2 :size="15" />Excluir</AppButton></div></div></template>
       <template #default="{ isSelected, selectRow, selectAll, allSelected, someSelected }">
         <div v-if="workflowsStore.loading" class="results-scroll" aria-label="Carregando workflows" aria-busy="true"><div v-for="n in 6" :key="n" class="skeleton-item"><AppSkeleton width="40px" height="40px" border-radius="8px" /><div><AppSkeleton width="60%" /><AppSkeleton width="80%" height="12px" /></div><AppSkeleton width="70px" /></div></div>
         <div v-else-if="workflowsStore.error" class="list-state" role="alert"><p>Não foi possível carregar os workflows.</p><AppButton variant="outline" @click="reloadWorkflows">Tentar novamente</AppButton></div>

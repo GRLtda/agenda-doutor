@@ -1,0 +1,129 @@
+# Permissões na interface
+
+Como o CRM esconde o que o membro não pode. Regras, catálogo, API e auditoria: [api-clinic/docs/PERMISSOES.md](../../api-clinic/docs/PERMISSOES.md).
+
+**Regra:** o que a pessoa não pode acessar **não existe no DOM**: item de menu, aba, card, botão, atalho, opção de menu, resultado de busca e rota. `disabled`, `v-show` e CSS não servem para isso. A tela só esconde; quem barra é a API.
+
+## Peças
+
+| Peça | Arquivo |
+|---|---|
+| Catálogo (espelho da API) | `src/permissions/catalog.ts` |
+| Store | `src/stores/permissions.ts` (`can`, `canAny`, `canAll`, `scopeOf`, `load`, `syncVersion`) |
+| Composable | `src/composables/usePermissions.ts` |
+| Diretiva | `src/directives/can.ts` (`v-can`, registrada em `main.ts`) |
+| Regras de rota e abas | `src/permissions/routeAccess.ts` |
+| Guard | `src/permissions/guard.ts` (chamado no `beforeEach` de `src/router/index.js`) |
+| Menu lateral | `src/components/layout/sidebarSections.ts` |
+| Front atrasado | `src/permissions/staleAccess.ts` (usado pelo interceptor em `src/api/index.js`) |
+| Resumo em linguagem natural | `src/permissions/summary.ts` |
+| Grupos de áreas, categorias e textos de alcance da tela de cargos | `src/permissions/groups.ts` |
+| Erros da API | `src/permissions/apiError.ts` |
+| Categoria profissional (não é permissão) | `src/permissions/memberCategory.ts` |
+| Tela de gestão | `src/components/pages/configuracoes/permissions/` |
+
+## Carga e atualização
+
+- As permissões chegam frescas no `/v2/auth/me` (a store de auth aplica a cada consulta) e em `GET /v2/permissions/me`.
+- O perfil salvo no navegador **não** libera nada. Enquanto a store não está `ready`, `can()` responde `false` e nada protegido aparece (sem "piscada" no F5).
+- O guard espera a carga. Se ela falhar, a URL é mantida e o `App.vue` mostra "Não conseguimos conferir seus acessos" (`PermissoesIndisponiveisView.vue`) no lugar da tela. "Tentar novamente" refaz a carga e reavalia a rota.
+- Toda resposta protegida traz `X-Permissions-Version`. Quando muda (o dono alterou o acesso com a tela aberta), a store recarrega e menu e botões se ajustam sem relogar.
+
+## Usando nas telas
+
+```vue
+<script setup>
+import { usePermissions } from '@/composables/usePermissions'
+const { can, canAny } = usePermissions()
+</script>
+
+<template>
+  <AppButton v-if="can('atendimentos.iniciar')">Iniciar</AppButton>
+  <button v-can="'financeiro.baixar'">Registrar pagamento</button>
+  <section v-can.all="['financeiro.view', 'financeiro.valores']">…</section>
+</template>
+```
+
+- Use `v-if="can(...)"` para componentes (nada é montado). `v-can` troca o elemento por um comentário e o devolve se a permissão for concedida.
+- `user.role` é só a categoria (`owner`, `gerente`, `medico`, `recepcionista`) para rótulos e padrões de tela. Nunca decida acesso por ela: o teste `tests/permissions-static.spec.ts` falha se aparecer `user?.role === ...`.
+
+## Rotas
+
+Toda rota autenticada em `src/router/dashboard.js` declara `meta.permission`, `meta.permissionsAny` ou `meta.anyMember: true`. Rota sem declaração é negada e falha o teste de cobertura.
+
+- Sem permissão: vai para a primeira tela permitida (`FALLBACK_ROUTE_ORDER`, sem revelar a pedida). Sem nenhuma, vai para "Sem acesso" (`/sem-acesso`).
+- `/pacientes/:id/:tab?`: a aba é validada (`PATIENT_TAB_PERMISSIONS`); aba proibida cai na primeira permitida. A aba **Histórico** é o prontuário e exige `prontuarios.view`.
+- `/atendimentos/:appointmentId/patient/:patientId` exige `atendimentos.iniciar`.
+- Plano e permissão se somam: o guard de plano (`usePlanAccess`) roda antes.
+
+## Menu lateral
+
+`buildSidebarSections` filtra item e subitem por plano (`feature`) e permissão. Subitem sem permissão some; grupo sem subitens some; seção vazia some inteira (ex.: sem `estoque.view`, "Operações" não existe). O atalho de Configurações (barra superior e menu da clínica) só aparece com alguma aba liberada (`canOpenSettings`).
+
+## O que é escondido
+
+- **Configurações:** cada aba exige sua permissão (identidade/configurações → `configuracoes.geral`, unidades → `configuracoes.unidades`, horários → `configuracoes.horarios`, modelos → `configuracoes.modelos`, equipe e cargos → `equipe.view`, histórico → `auditoria.view`).
+- **Atendimentos e detalhes do atendimento:** confirmar (`edit`), iniciar/continuar (`iniciar`), cancelar (`cancelar`), remarcar (`remarcar`), retorno (`create`), excluir (`delete`).
+- **Calendário:** clicar na célula e "Criar agendamento" (`atendimentos.create`); "Adicionar bloqueio" e `?newBlock=1` (`agenda.bloqueios_manage`).
+- **Atendimento em andamento:** abas por permissão (prontuário, anexos, termos, planejamento, procedimentos) e "Refinar com IA" (`prontuarios.refinar_ia`).
+- **Paciente:** abas, Editar (`pacientes.edit`), Aplicar anamnese (`anamneses.edit`), Continuar/Ver relatório (`atendimentos.iniciar`), Reabrir (`atendimentos.edit`), Excluir atendimento (`atendimentos.delete`).
+- **Resumo:** cards de anamneses, atendimentos, pacientes e aniversariantes por permissão; retrospectiva por `retrospectiva.view`.
+- **Busca da barra superior:** atalhos e pacientes recentes por permissão; a Lia só aparece com `lia.use` (`/lia/access`). Sugestões financeiras da Lia exigem `lia.relatorios` e `financeiro.view`.
+- **Assinatura:** menu do usuário, aba do perfil, aviso de pagamento e consulta de status por `assinatura.manage`.
+- **Módulos:** botões de criar em procedimentos, financeiro, estoque, marketing e workflows.
+
+Se uma tela inteira fica sem nada, ela mostra um estado vazio explicando o motivo (ex.: Configurações sem abas).
+
+## Front atrasado
+
+Se a API responder 403 `PERMISSION_DENIED` ou `PERMISSION_SCOPE_DENIED` (acesso revogado com a tela aberta, cache velho, aba esquecida, deep link), o interceptor:
+
+1. mostra um aviso, no máximo um a cada 4 s: "Seu acesso a *Financeiro* foi alterado. Atualizamos sua tela.";
+2. refaz a carga das permissões;
+3. deixa menu e botões se ajustarem sozinhos;
+4. se a tela atual ficou proibida, leva para a primeira permitida.
+
+Use `skipPermissionRefresh: true` na requisição para não disparar esse fluxo.
+
+## Tela de gestão
+
+- **Aba Cargos e Permissões** (Configurações → "Cargos e Permissões", `tabs/RolesSettings.vue`, exige `equipe.view`). Antes ficava dentro de Membros da Equipe; hoje é uma aba própria do modal de Configurações. Membros da Equipe mostra só equipe, convites e "Ajustar acessos".
+- **Lista e detalhe** (`RolesManager.vue`): à esquerda, os cargos da clínica com o botão **Novo cargo** no topo; cada cartão mostra nome, etiqueta (Proprietário, Modelo, Personalizado), resumo em frase, uma barra de acesso por área e a quantidade de membros. O cartão selecionado traz os botões **Editar**, **Duplicar** e **Apagar**. Ao apagar um cargo em uso, a tela pede para onde vão os membros. À direita, o detalhe do cargo selecionado: contadores e as áreas agrupadas (`src/permissions/groups.ts`), cada uma com o nível (Acesso total, Parcial, Sem acesso), a frase do que faz e todas as ações com ícone de permitido ou não, mais o alcance quando é menor que "toda a clínica". "Como ler as cores" fica escondido até a pessoa clicar. Sem `equipe.manage_permissions`: sem Novo cargo, Duplicar e Apagar; o cargo abre em "Ver como este cargo", somente leitura. Não há comparativo entre cargos nem quadro "Em resumo".
+- **Editor de cargo** (`RoleEditorDrawer.vue`): sidebar em três etapas, com a contagem "N de M permissões ligadas" sempre visível. 1) **Dados do cargo**: nome, descrição, categoria (Recepção, Profissional de saúde, Gestão) e "Começar de um modelo" (botões; copia as permissões do cargo escolhido e substitui as atuais). 2) **Visão geral**: todas as áreas numa tela, cada cartão leva ao ajuste da área. 3) **Ajustar por área**: menu lateral com contador e cor por área, interruptor por ação, "Marcar área inteira" e, nas ações com alcance, um seletor "De quais registros?" que explica cada opção. A busca mostra as permissões de qualquer área. O que o próprio membro não tem fica desligado com cadeado e o motivo (anti-escalação), e o alcance respeita o teto dele. Erro de campo aparece no campo (volta para a etapa 1). Conflito de edição mostra o aviso e "Carregar a versão atual". O owner é somente leitura.
+- **Acessos do membro** (`MemberAccessDrawer.vue`, menu "Ajustar acessos"): cargo, unidades, exceção por permissão ("Como no cargo", "Liberar", "Bloquear") e o que a pessoa vê e faz. Membro que o ator não pode alterar (ele mesmo, o owner ou alguém com acesso igual ou maior) fica somente leitura com o motivo.
+- **Convite:** o cargo vem da lista de cargos da clínica, inclusive os personalizados.
+- **Histórico de atividades:** filtro "Permissões e cargos" e filtro por membro (o que a pessoa fez e o que foi feito com ela).
+
+Apenas componentes do Design System (`SideDrawer`, `FormInput`, `StyledSelect`, `StyledMultiSelect`, `Switch`, `AppButton`, `AppDropdownActions`, `AppEmptyState`), mobile-first.
+
+## Testes
+
+```bash
+npm run test:permissions
+npx vue-tsc --noEmit
+```
+
+- `permissions-store.spec.ts`: `can`/`canAny`/`canAll`, nada liberado antes da carga, falha de carga, troca de versão e `v-can` (elemento ausente do DOM e reativo).
+- `permissions-router.spec.ts`: cobertura de `meta`, deny-by-default, redirecionamento, "Sem acesso", F5 aguardando carga, caso de referência (sem prontuários) e aba do paciente.
+- `permissions-sidebar.spec.ts`: matriz cargo → itens, seção vazia some e plano por cima.
+- `permissions-stale.spec.ts`: aviso com motivo, recarga, menu atualizado e redirecionamento.
+- `permissions-management.spec.ts`: editor em etapas (áreas, alcance, busca, "começar de um modelo"), anti-escalação visível, erro no campo, conflito, owner somente leitura e exceções do membro.
+- `permissions-roles-view.spec.ts`: todas as áreas do catálogo agrupadas, lista e detalhe de cargos com os botões junto da lista, modo leitura e legenda escondida.
+- `permissions-static.spec.ts`: paridade com o catálogo da API, varredura de `user.role`, guardas das telas-chave e acessibilidade básica.
+
+Testes de outras telas que não tratam de RBAC usam `tests/helpers/permissions-mock.js` (tudo liberado; `permissionsMock.deny([...])` para negar).
+
+## Verificação manual por cargo
+
+Roteiro (executar com a API e o CRM no ar):
+
+1. Entrar como owner, gerente, médico, recepcionista, um cargo customizado ("Médico restrito": agenda/atendimentos/pacientes/prontuários só os próprios, sem financeiro) e um membro com exceção.
+2. Conferir o menu, as abas de Configurações, as abas do paciente e os botões listados acima.
+3. Digitar na URL `/financeiro`, `/estoque`, `/pacientes/<id>/historico` e `/atendimentos/<id>/patient/<id>` sem a permissão: a tela redireciona sem mostrar o conteúdo.
+4. Com a tela do membro aberta, o owner retira uma permissão: na próxima ação o menu se ajusta e aparece o aviso.
+
+A execução desse roteiro fica registrada em [Verificação manual](#registro-da-verificação-manual).
+
+### Registro da verificação manual
+
+Ainda não executada nesta entrega: exige a API e o CRM no ar com contas de cada cargo. Os mesmos cenários estão cobertos por `test:permissions` da API (matriz HTTP cargo × endpoint) e do CRM (guard, menu e telas).

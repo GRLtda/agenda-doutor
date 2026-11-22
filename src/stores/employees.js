@@ -38,7 +38,7 @@ export const useEmployeesStore = defineStore('employees', () => {
       await fetchEmployees() // Re-fetch para atualizar a lista de pendentes
       return { success: true, data: response.data }
     } catch (err) {
-      error.value = err.response?.data?.message || 'Erro ao enviar convite.'
+      error.value = err.response?.data?.message || 'Não conseguimos criar o convite agora. Verifique sua internet e tente de novo.'
       return { success: false, error: error.value }
     } finally {
       isLoading.value = false
@@ -51,7 +51,7 @@ export const useEmployeesStore = defineStore('employees', () => {
       await fetchEmployees()
       return { success: true }
     } catch (err) {
-      return { success: false, error: 'Erro ao desativar funcionário.' }
+      return { success: false, error: err.response?.data?.message || 'Não conseguimos remover o membro agora. Verifique sua internet e tente de novo.' }
     }
   }
 
@@ -61,7 +61,7 @@ export const useEmployeesStore = defineStore('employees', () => {
       await fetchEmployees()
       return { success: true }
     } catch (err) {
-      return { success: false, error: 'Erro ao atualizar cargo.' }
+      return { success: false, error: err.response?.data?.message || 'Não conseguimos trocar o cargo agora. Verifique sua internet e tente de novo.' }
     }
   }
 
@@ -71,7 +71,7 @@ export const useEmployeesStore = defineStore('employees', () => {
       await fetchEmployees()
       return { success: true }
     } catch (err) {
-      return { success: false, error: 'Erro ao cancelar convite.' }
+      return { success: false, error: err.response?.data?.message || 'Não conseguimos cancelar o convite agora. Verifique sua internet e tente de novo.' }
     }
   }
 

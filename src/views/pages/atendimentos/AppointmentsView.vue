@@ -1,4 +1,5 @@
 <script setup>
+import { usePermissions } from '@/composables/usePermissions'
 import AppDateRangePicker from '@/components/global/AppDateRangePicker.vue'
 import AppDropdownActions from '@/components/global/AppDropdownActions.vue'
 import { onMounted, onUnmounted, computed, ref, watch } from 'vue'
@@ -18,6 +19,9 @@ import AppSkeleton from '@/components/global/AppSkeleton.vue'
 import AppTableList from '@/components/global/AppTableList.vue'
 import CancelAppointmentSheet from '@/components/pages/dashboard/CancelAppointmentSheet.vue'
 import PatientPhoneDisplay from '@/components/global/PatientPhoneDisplay.vue'
+
+// Ações aparecem só com a permissão do cargo (docs/permissoes.md).
+const { can } = usePermissions()
 
 const appointmentsStore = useAppointmentsStore()
 const authStore = useAuthStore()
@@ -762,6 +766,7 @@ onUnmounted(() => {
                     <div class="card-footer" v-if="appt.status !== 'Cancelado'">
                       <template v-if="appt.status === 'Agendado'">
                         <AppButton
+                          v-if="can('atendimentos.edit')"
                           @click.stop="handleStatusChange(appt, 'Confirmado')"
                           variant="secondary"
                           size="sm"
@@ -773,6 +778,7 @@ onUnmounted(() => {
                           <Check :size="16" /> Confirmar
                         </AppButton>
                         <AppButton
+                          v-if="can('atendimentos.cancelar')"
                           @click.stop="initiateCancel(appt)"
                           variant="dangerous"
                           size="sm"
@@ -785,22 +791,22 @@ onUnmounted(() => {
                         </AppButton>
                       </template>
                       <template v-else-if="appt.status === 'Confirmado'">
-                        <AppButton @click.stop="goToAppointmentPage(appt)" variant="primary" size="sm" class="flex-grow" :disabled="isStatusPending(appt._id)">
+                        <AppButton v-if="can('atendimentos.iniciar')" @click.stop="goToAppointmentPage(appt)" variant="primary" size="sm" class="flex-grow" :disabled="isStatusPending(appt._id)">
                           <Play :size="16" /> Iniciar
                         </AppButton>
                       </template>
                       <template v-else-if="appt.status === 'Iniciado'">
-                        <AppButton @click.stop="goToAppointmentPage(appt)" variant="primary" size="sm" class="flex-grow" :disabled="isStatusPending(appt._id)">
+                        <AppButton v-if="can('atendimentos.iniciar')" @click.stop="goToAppointmentPage(appt)" variant="primary" size="sm" class="flex-grow" :disabled="isStatusPending(appt._id)">
                           <Play :size="16" /> Continuar
                         </AppButton>
                       </template>
                       <template v-else-if="appt.status === 'Não Compareceu'">
-                        <AppButton @click.stop="rebookAppointment(appt)" variant="warning" size="sm" class="flex-grow" :disabled="isStatusPending(appt._id)">
+                        <AppButton v-if="can('atendimentos.create')" @click.stop="rebookAppointment(appt)" variant="warning" size="sm" class="flex-grow" :disabled="isStatusPending(appt._id)">
                           <CalendarPlus :size="16" /> Reagendar
                         </AppButton>
                       </template>
                       <template v-else>
-                        <AppButton @click.stop="goToAppointmentPage(appt)" variant="default" size="sm" class="flex-grow" :disabled="isStatusPending(appt._id)">
+                        <AppButton @click.stop="can('atendimentos.iniciar') ? goToAppointmentPage(appt) : openDetailsModal(appt)" variant="default" size="sm" class="flex-grow" :disabled="isStatusPending(appt._id)">
                           Ver Detalhes
                         </AppButton>
                       </template>
@@ -933,7 +939,7 @@ onUnmounted(() => {
                     </div>
                     <AppDropdownActions :disabled="isStatusPending(appt._id)">
                       <template #default="{ close }">
-                        <template v-if="appt.status === 'Agendado'">
+                        <template v-if="appt.status === 'Agendado' && can('atendimentos.edit')">
                           <button
                             @click.stop="close(), handleStatusChange(appt, 'Confirmado')"
                             class="dropdown-item success"
@@ -943,7 +949,7 @@ onUnmounted(() => {
                             Confirmar
                           </button>
                         </template>
-                        <template v-if="appt.status === 'Confirmado' || appt.status === 'Iniciado'">
+                        <template v-if="(appt.status === 'Confirmado' || appt.status === 'Iniciado') && can('atendimentos.iniciar')">
                           <button
                             @click.stop="close(), goToAppointmentPage(appt)"
                             class="dropdown-item primary"

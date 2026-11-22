@@ -1,4 +1,5 @@
 <script setup>
+import { usePermissions } from '@/composables/usePermissions'
 import { useRoute, useRouter } from 'vue-router'
 import { computed, onMounted, ref, watch } from 'vue'
 import {
@@ -12,6 +13,9 @@ import {
 import AppButton from '@/components/global/AppButton.vue'
 import TemplateEditor from '@/components/pages/marketing/TemplateEditor.vue'
 import { useCrmTemplatesStore } from '@/stores/crmTemplates'
+
+// Ações aparecem só com a permissão do cargo (docs/permissoes.md).
+const { can } = usePermissions()
 
 const templatesStore = useCrmTemplatesStore()
 const route = useRoute(), router = useRouter()
@@ -148,7 +152,7 @@ async function handleDelete(templateId) {
           />
         </label>
 
-        <AppButton variant="primary" class="create-template-button" @click="openCreateEditor">
+        <AppButton v-if="can('marketing.edit')" variant="primary" class="create-template-button" @click="openCreateEditor">
           <FilePlus2 :size="16" />
           Criar Novo Modelo
         </AppButton>
@@ -278,7 +282,7 @@ async function handleDelete(templateId) {
       <div class="empty-icon"><MessageSquareText :size="24" /></div>
       <h2>Nenhum modelo de mensagem</h2>
       <p>Crie seu primeiro modelo para agilizar a comunicação com seus pacientes.</p>
-      <AppButton variant="primary" @click="openCreateEditor">
+      <AppButton v-if="can('marketing.edit')" variant="primary" @click="openCreateEditor">
         <FilePlus2 :size="16" />
         Criar Modelo
       </AppButton>

@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { CreditCard, Monitor, Shield, User, HardDrive, Link2 } from 'lucide-vue-next'
 import { version } from '../../../../package.json'
 import { useAuthStore } from '@/stores/auth'
+import { usePermissionsStore } from '@/stores/permissions'
 import OptionsModalShell from '@/components/global/OptionsModalShell.vue'
 import ProfileView from '@/views/pages/ProfileView.vue'
 
@@ -11,6 +12,7 @@ const emit = defineEmits(['close'])
 const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
+const permissionsStore = usePermissionsStore()
 
 const activeTab = ref('personal')
 const MOBILE_BREAKPOINT = 1024
@@ -49,7 +51,7 @@ const profileTabs = computed(() => {
     },
   ]
 
-  if (authStore.user?.role === 'owner') {
+  if (permissionsStore.can('assinatura.manage')) {
     tabs.push({
       value: 'subscription',
       label: 'Assinatura',

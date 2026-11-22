@@ -1,6 +1,10 @@
 <script setup>
 import { useRoute, useRouter } from 'vue-router'
 import { Settings, Info } from 'lucide-vue-next'
+import { usePermissionsStore } from '@/stores/permissions'
+import { canOpenSettings } from '@/permissions/routeAccess'
+
+const permissionsStore = usePermissionsStore()
 
 const router = useRouter()
 const route = useRoute()
@@ -23,7 +27,7 @@ function openSettingsModal() {
 <template>
   <div class="dropdown-menu">
     <ul>
-      <li>
+      <li v-if="canOpenSettings(permissionsStore)">
         <button @click="openSettingsModal" class="dropdown-item">
           <Settings :size="16" />
           <span>Configurações</span>

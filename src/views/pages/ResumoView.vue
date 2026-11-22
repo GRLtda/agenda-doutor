@@ -1,4 +1,5 @@
 <script setup>
+import { usePermissions } from '@/composables/usePermissions'
 import { onMounted, computed } from 'vue'
 import { useDashboardStore } from '@/stores/dashboard'
 import { useAuthStore } from '@/stores/auth'
@@ -23,6 +24,9 @@ import {
   RefreshCw, // ✨ Novo ícone importado
   ArrowRight // ✨ Ícone para indicar navegação
 } from 'lucide-vue-next'
+
+// Ações aparecem só com a permissão do cargo (docs/permissoes.md).
+const { can } = usePermissions()
 
 const dashboardStore = useDashboardStore()
 const authStore = useAuthStore()
@@ -157,7 +161,7 @@ function handleRefresh() {
     <!-- Stats Row (Top Grid) -->
     <div class="top-grid">
       <!-- Anamneses -->
-      <div class="kpi-card" @click="$router.push({ name: 'anamneses-list', query: { status: 'Pendente' } })" style="cursor: pointer">
+      <div v-if="can('anamneses.view')" class="kpi-card" @click="$router.push({ name: 'anamneses-list', query: { status: 'Pendente' } })" style="cursor: pointer">
         <div class="kpi-header">
           <span class="kpi-label">Anamneses Pendentes</span>
           <div class="icon-bg bg-orange-50">
@@ -171,7 +175,7 @@ function handleRefresh() {
       </div>
 
       <!-- Atendimentos -->
-      <div class="kpi-card" @click="$router.push({ name: 'atendimentos' })" style="cursor: pointer">
+      <div v-if="can('atendimentos.view')" class="kpi-card" @click="$router.push({ name: 'atendimentos' })" style="cursor: pointer">
         <div class="kpi-header">
           <span class="kpi-label">Atendimentos Hoje</span>
           <div class="icon-bg bg-blue-50">
@@ -185,7 +189,7 @@ function handleRefresh() {
       </div>
 
       <!-- Pacientes -->
-      <div class="kpi-card" @click="$router.push({ name: 'pacientes' })" style="cursor: pointer">
+      <div v-if="can('pacientes.view')" class="kpi-card" @click="$router.push({ name: 'pacientes' })" style="cursor: pointer">
         <div class="kpi-header">
           <span class="kpi-label">Total Pacientes</span>
           <div class="icon-bg bg-emerald-50">
@@ -199,7 +203,7 @@ function handleRefresh() {
       </div>
 
       <!-- Aniversariantes -->
-      <div class="kpi-card" @click="$router.push({ name: 'aniversariantes' })" style="cursor: pointer">
+      <div v-if="can('pacientes.view')" class="kpi-card" @click="$router.push({ name: 'aniversariantes' })" style="cursor: pointer">
         <div class="kpi-header">
           <span class="kpi-label">Aniversariantes Mês</span>
           <div class="icon-bg bg-pink-50">

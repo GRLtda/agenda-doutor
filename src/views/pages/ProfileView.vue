@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount, reactive, watch } from 'vue'
 import { useAuthStore } from '@/stores/auth'
+import { usePermissionsStore } from '@/stores/permissions'
 import {
   User,
   Pencil,
@@ -75,7 +76,8 @@ const setActiveTab = (value) => {
 
 const user = computed(() => authStore.user)
 const clinic = computed(() => authStore.user?.clinic)
-const isOwner = computed(() => user.value?.role === 'owner')
+const permissionsStore = usePermissionsStore()
+const isOwner = computed(() => permissionsStore.can('assinatura.manage'))
 const profileTabItems = computed(() => {
   const items = [
     { value: 'personal', label: 'Informações Pessoais', icon: User },
@@ -496,7 +498,7 @@ const updateFinancialAlerts = async (enabled) => {
               </div>
             </section>
 
-            <section v-if="user?.role === 'owner'" class="content-card simple-section">
+            <section v-if="permissionsStore.isOwner" class="content-card simple-section">
               <div class="card-header simple-header">
                 <div class="header-text">
                   <h2>Alertas financeiros por WhatsApp</h2>

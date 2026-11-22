@@ -1,5 +1,25 @@
 # Instrucoes para agentes
 
+## Permissões (cargos e acessos)
+
+Antes de criar ou alterar rota, tela, botão, aba, item de menu ou ferramenta da Lia, leia
+[api-clinic/docs/PERMISSOES.md](../api-clinic/docs/PERMISSOES.md) (catálogo, alcance, middleware, erros,
+auditoria e migração) e [docs/permissoes.md](docs/permissoes.md) (store, `v-can`, guard, menu e tela de gestão).
+
+Regras obrigatórias:
+
+- **Toda rota nova da API declara permissão** (`requirePermission`, `requireAnyPermission`) ou entra,
+  com motivo, na allowlist de rotas públicas/"qualquer membro". O teste
+  `tests/permissions.routes-coverage.test.ts` falha se não declarar.
+- **Toda rota nova do CRM declara `meta.permission`** (ou `permissionsAny`/`anyMember`). O teste
+  `tests/permissions-router.spec.ts` falha se não declarar.
+- **Todo botão, aba, card ou item de menu novo** que leva a uma ação protegida usa `can(...)`/`v-can`
+  para **não existir no DOM** sem permissão. `disabled`/`v-show`/CSS não valem.
+- Nunca decida acesso por `user.role` (é só a categoria profissional). Use o catálogo.
+- Esconder na tela nunca substitui barrar na API. Dados com alcance (`own`/`unit`) são filtrados na consulta.
+- Permissão nova: catálogo da API + espelho em `crm-clinica/src/permissions/catalog.ts` + cargos modelo + docs.
+- Rode `npm run test:permissions` na API e no CRM.
+
 ## Unidades de atendimento
 
 Consulte [api-clinic/docs/UNIDADES_ATENDIMENTO.md](../api-clinic/docs/UNIDADES_ATENDIMENTO.md)
@@ -28,7 +48,7 @@ Regras obrigatorias:
 
 ## Manutencao da Lia
 
-Antes de alterar qualquer parte da Lia, leia [api-clinic/docs/lia/README.md](../api-clinic/docs/lia/README.md). Ele e o ponto de entrada para a arquitetura, fluxos, ferramentas, seguranca, frontend, testes e limitacoes conhecidas.
+Antes de alterar qualquer parte da Lia, leia [api-clinic/docs/LIA.md](../api-clinic/docs/LIA.md). Ele e o ponto de entrada para a arquitetura, fluxos, ferramentas, seguranca, frontend, testes e limitacoes conhecidas.
 
 Regras obrigatorias ao trabalhar na Lia:
 
@@ -38,7 +58,7 @@ Regras obrigatorias ao trabalhar na Lia:
 - Toda escrita com efeito de negocio deve gerar uma `LiaAction` e exigir confirmacao visual antes de executar.
 - Criacao, remarcacao e cancelamento de atendimento devem continuar idempotentes, auditaveis e revalidar permissoes e disponibilidade na confirmacao.
 - Nunca exponha IDs internos no texto apresentado ao usuario.
-- Atualize `api-clinic/docs/lia/` na mesma mudanca sempre que alterar comportamento, ferramenta, permissao, estado, prompt, rota, modelo de dados ou componente da Lia.
+- Atualize `api-clinic/docs/LIA.md` (e [Permissões](../api-clinic/docs/PERMISSOES.md#lia) quando mexer em permissão) na mesma mudanca sempre que alterar comportamento, ferramenta, permissao, estado, prompt, rota, modelo de dados ou componente da Lia.
 - Execute `npm run test:lia` em `api-clinic` depois de qualquer mudanca na Lia.
 
 ## Regra de tratamento de erros em formularios

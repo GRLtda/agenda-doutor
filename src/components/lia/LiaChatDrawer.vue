@@ -16,6 +16,7 @@ import LiaConversationSkeleton from './LiaConversationSkeleton.vue'
 import LiaVoiceInput from './LiaVoiceInput.vue'
 import LiaResponseFeedback from './LiaResponseFeedback.vue'
 import { useAuthStore } from '@/stores/auth'
+import { usePermissionsStore } from '@/stores/permissions'
 import { useLiaStore } from '@/stores/lia'
 import { useLiaPageContext } from '@/composables/useLiaPageContext'
 import { safeProductNavigation, navigationFilters } from './liaNavigation'
@@ -63,10 +64,9 @@ const greeting = computed(() => {
   const hour = Number(new Intl.DateTimeFormat('pt-BR', { hour: 'numeric', hourCycle: 'h23', timeZone: 'America/Sao_Paulo' }).format(new Date(openedAt.value)))
   return `${hour < 12 ? 'Bom dia' : hour < 18 ? 'Boa tarde' : 'Boa noite'}${firstName.value ? `, ${firstName.value}` : ''}`
 })
-const financialAccess = computed(() => {
-  const user = authStore.user
-  return Array.isArray(user?.permissions) ? user.permissions.includes('*') || user.permissions.includes('financial.read') : ['owner', 'gerente'].includes(user?.role)
-})
+// Sugestões financeiras só para quem pode pedir relatórios financeiros à Lia.
+const permissionsStore = usePermissionsStore()
+const financialAccess = computed(() => permissionsStore.canAll(['lia.relatorios', 'financeiro.view']))
 const suggestions = computed(() => [
   { title: 'Agenda do dia', description: 'Atendimentos e horários de hoje', prompt: 'Como está minha agenda hoje?', icon: CalendarDays },
   { title: 'Acompanhar pacientes', description: 'Consulte o histórico de procedimentos', prompt: 'Quero um relatório de pacientes pelo último procedimento realizado. Me ajude a definir o procedimento e o período.', icon: Users },

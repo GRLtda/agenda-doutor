@@ -1,4 +1,5 @@
 <script setup>
+import { usePermissions } from '@/composables/usePermissions'
 import AppDateRangePicker from '@/components/global/AppDateRangePicker.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -18,6 +19,9 @@ import FinanceSummaryCard from '@/components/financeiro/FinanceSummaryCard.vue'
 import { useFinanceiroStore } from '@/stores/financeiro'
 import { usePatientsStore } from '@/stores/patients'
 import { formatFinancialDate, localDateForApi } from '@/utils/financialDate'
+
+// Ações aparecem só com a permissão do cargo (docs/permissoes.md).
+const { can } = usePermissions()
 
 const props = defineProps({
   tipo: {
@@ -601,7 +605,7 @@ watch(() => route.query, () => {
         <p class="subtitle">{{ pageSubtitle }}</p>
       </div>
       <div class="header-actions">
-        <AppButton variant="primary" size="sm" @click="openCreate">
+        <AppButton v-if="can('financeiro.create')" variant="primary" size="sm" @click="openCreate">
           <Plus :size="16" />
           {{ addLabel }}
         </AppButton>

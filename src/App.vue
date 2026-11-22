@@ -9,12 +9,17 @@ import { useSeoStore } from '@/stores/seo'
 import AppSkeleton from '@/components/global/AppSkeleton.vue'
 import AppButton from '@/components/global/AppButton.vue'
 import { isApiUnavailable } from '@/services/apiAvailability'
+import { usePermissionsStore } from '@/stores/permissions'
+import PermissoesIndisponiveisView from '@/views/pages/permissoes/PermissoesIndisponiveisView.vue'
 
 const authStore = useAuthStore()
 const seoStore = useSeoStore()
 const route = useRoute()
 const isRetryingConnection = ref(false)
 const isRecoveringIdentity = ref(false)
+const permissionsStore = usePermissionsStore()
+// Sem conseguir conferir os acessos, nenhuma tela protegida é montada (docs/permissoes.md).
+const needsPermissionsRecovery = computed(() => authStore.isAuthenticated && Boolean(authStore.user) && !route.meta.public && !route.meta.skipPermissionGuard && permissionsStore.status === 'error')
 const needsIdentityRecovery = computed(() => authStore.isAuthenticated && !route.meta.public && (isRecoveringIdentity.value || (!authStore.user && authStore.sessionValidationUnavailable)))
 
 async function retryConnection() {
@@ -54,6 +59,7 @@ watch(
     <div class="session-skeleton"><AppSkeleton width="55%" height="24px" /><AppSkeleton height="90px" /><AppSkeleton width="75%" height="18px" /></div>
     <AppButton variant="outline" :loading="isRetryingConnection" @click="retryConnection">Tentar novamente</AppButton>
   </main>
+  <PermissoesIndisponiveisView v-else-if="needsPermissionsRecovery" />
   <RouterView v-else />
   <AppToaster />
 </template>

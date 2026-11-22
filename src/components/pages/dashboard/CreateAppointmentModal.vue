@@ -6,6 +6,8 @@ import { usePatientsStore } from '@/stores/patients'
 import { useAppointmentsStore } from '@/stores/appointments'
 import { useClinicStore } from '@/stores/clinic'
 import { useAuthStore } from '@/stores/auth'
+import { usePermissionsStore } from '@/stores/permissions'
+import { isHealthProfessional } from '@/permissions/memberCategory'
 import { useToast } from 'vue-toastification'
 // ✨ 1. Importar o LoaderCircle e a nova função da API
 import {
@@ -55,6 +57,7 @@ const patientsStore = usePatientsStore()
 const appointmentsStore = useAppointmentsStore()
 const clinicStore = useClinicStore()
 const authStore = useAuthStore()
+const permissionsStore = usePermissionsStore()
 const toast = useToast()
 const router = useRouter()
 
@@ -224,7 +227,8 @@ onMounted(async () => {
     }
   }
 
-  if (!appointmentData.value.doctor && authStore.user?.role === 'medico') {
+  // Quem só vê a própria agenda (ou é profissional de saúde) agenda para si por padrão.
+  if (!appointmentData.value.doctor && (permissionsStore.scopeOf('agenda.view') === 'own' || isHealthProfessional(authStore.user))) {
     appointmentData.value.doctor = authStore.user._id
   }
   await loadUnits()

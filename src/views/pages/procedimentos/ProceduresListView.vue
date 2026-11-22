@@ -1,4 +1,5 @@
 <script setup>
+import { usePermissions } from '@/composables/usePermissions'
 import AppDropdownActions from '@/components/global/AppDropdownActions.vue'
 import { ref, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
@@ -12,6 +13,9 @@ import SideDrawer from '@/components/global/SideDrawer.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
 import CurrencyInput from '@/components/global/CurrencyInput.vue'
 import Stepper from '@/components/pages/onboarding/Stepper.vue'
+
+// Ações aparecem só com a permissão do cargo (docs/permissoes.md).
+const { can } = usePermissions()
 
 const proceduresStore = useProceduresStore()
 const estoqueStore = useEstoqueStore()
@@ -253,7 +257,7 @@ const getPricingTypeInfo = (type) => {
         <p class="subtitle">Gerencie os procedimentos e seus valores.</p>
       </div>
       <div class="header-actions">
-        <AppButton variant="primary" @click="handleNew" class="add-procedure-btn">
+        <AppButton v-if="can('procedimentos.edit')" variant="primary" @click="handleNew" class="add-procedure-btn">
           <Plus :size="16" />
           Adicionar Procedimento
         </AppButton>

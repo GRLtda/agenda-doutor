@@ -4,6 +4,7 @@
 // "Agora não" ou ver os stories esconde o banner e passa o acesso para o atalho da barra superior.
 import { computed } from 'vue'
 import { useAuthStore } from '@/stores/auth'
+import { usePermissionsStore } from '@/stores/permissions'
 import { useRetrospectiveStore } from '../stores/retrospective.store'
 import { useRetrospectiveOpener } from '../composables/useRetrospectiveOpener'
 import { getDesign } from '../designs'
@@ -12,7 +13,8 @@ const auth = useAuthStore()
 const store = useRetrospectiveStore()
 const { open } = useRetrospectiveOpener()
 
-const isOwner = computed(() => auth.user?.role === 'owner')
+const permissionsStore = usePermissionsStore()
+const isOwner = computed(() => permissionsStore.can('retrospectiva.view'))
 const design = computed(() => getDesign(store.summary?.designKey))
 const visible = computed(() => isOwner.value && store.available && design.value && !store.bannerHidden)
 

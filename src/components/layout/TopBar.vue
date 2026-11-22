@@ -14,6 +14,8 @@ import UserDropdown from '@/components/global/UserDropdown.vue'
 import SecurityAlertDot from '@/components/auth/SecurityAlertDot.vue'
 import RetrospectiveShortcut from '@/features/retrospective/components/RetrospectiveShortcut.vue'
 import { useAuthStore } from '@/stores/auth'
+import { usePermissionsStore } from '@/stores/permissions'
+import { canOpenSettings } from '@/permissions/routeAccess'
 import { useLiaStore } from '@/stores/lia'
 
 import { useAppointmentsStore } from '@/stores/appointments'
@@ -108,12 +110,14 @@ const isGlobalLoading = computed(() => {
          dashboardStore.isLoading;
 })
 
-const allShortcuts = ref([
-  { name: 'Novo paciente', icon: UserPlus, path: '/pacientes/novo' },
-  { name: 'Novo agendamento', icon: CalendarPlus, action: () => emit('open-schedule-modal') },
-  { name: 'Novo bloqueio na agenda', icon: CalendarOff, path: '/calendario?newBlock=1' },
-  { name: 'Configurações', icon: Settings, action: openSettingsModal },
-])
+// Atalhos só aparecem para quem pode usá-los (docs/permissoes.md).
+const permissionsStore = usePermissionsStore()
+const allShortcuts = computed(() => [
+  { name: 'Novo paciente', icon: UserPlus, path: '/pacientes/novo', allowed: permissionsStore.can('pacientes.create') },
+  { name: 'Novo agendamento', icon: CalendarPlus, action: () => emit('open-schedule-modal'), allowed: permissionsStore.can('atendimentos.create') },
+  { name: 'Novo bloqueio na agenda', icon: CalendarOff, path: '/calendario?newBlock=1', allowed: permissionsStore.can('agenda.bloqueios_manage') },
+  { name: 'Configurações', icon: Settings, action: openSettingsModal, allowed: canOpenSettings(permissionsStore) },
+].filter((shortcut) => shortcut.allowed))
 
 // Estado de seleção com teclado
 const selectedIndex = ref(0)
@@ -132,6 +136,7 @@ const filteredShortcuts = computed(() => {
 
 // Computed para pacientes recentes (mostra últimos 5 mesmo sem busca)
 const recentPatients = computed(() => {
+  if (!permissionsStore.can('pacientes.view')) return []
   const patients = patientsStore.patients || []
   if (!searchQuery.value) {
     return patients.slice(0, 5)

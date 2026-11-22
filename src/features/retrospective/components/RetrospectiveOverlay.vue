@@ -6,12 +6,14 @@
 //   quatro etapas rapidamente e então troca para o player com fade cruzado. A3 (erro) com "Tentar de novo".
 import { computed, ref, watch } from 'vue'
 import { useAuthStore } from '@/stores/auth'
+import { usePermissionsStore } from '@/stores/permissions'
 import { useRetrospectiveStore } from '../stores/retrospective.store'
 import { getDesign, getLatestDesign } from '../designs'
 
 const props = defineProps({ open: { type: Boolean, default: false } })
 const emit = defineEmits(['close'])
 const auth = useAuthStore()
+const permissionsStore = usePermissionsStore()
 const store = useRetrospectiveStore()
 const state = ref('loading') // loading | error | ready
 const dataReady = ref(false)
@@ -46,7 +48,7 @@ function onLoadingFinished() {
 watch(() => props.open, (open) => {
   if (!open) return
   viewTracked = false
-  if (auth.user && auth.user.role !== 'owner') return close()
+  if (auth.user && !permissionsStore.can('retrospectiva.view')) return close()
   if (!store.available) return close() // o /auth/me não indicou retrospectiva publicada: nem pede os dados
   load()
 }, { immediate: true })

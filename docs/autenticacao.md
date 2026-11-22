@@ -47,6 +47,15 @@ imediatamente e redireciona ao login. A revogação no backend é tentada em
 segundo plano, sem impedir a saída quando o servidor estiver fora do ar.
 Respostas antigas de perfil/renovação não repõem a sessão depois de sair.
 
+## Permissões do membro
+
+`/v2/auth/me` devolve também `permissions`, `permissionScopes`, `permissionsVersion`, `isOwner`
+e `clinicRole`. A store de permissões é preenchida só com essa resposta (ou `/v2/permissions/me`),
+nunca com o perfil salvo no navegador, e é limpa ao sair. O guard de permissão roda depois das
+guardas de clínica, plano e assinatura. Se as permissões não carregarem, a URL é mantida e o
+`App.vue` mostra a recuperação sem montar conteúdo protegido. Um 403 `PERMISSION_DENIED` não
+invalida a sessão: avisa, recarrega as permissões e ajusta a tela. Ver [Permissões](./permissoes.md).
+
 ## Rota e recuperação da identidade
 
 Na abertura/reload, o perfil em cache mantém a interface da conta e as

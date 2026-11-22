@@ -1,4 +1,5 @@
 <script setup>
+import { usePermissions } from '@/composables/usePermissions'
 import AppPagination from '@/components/global/AppPagination.vue'
 // KitsListView.vue — Listagem e gestão de kits de procedimento
 import { ref, computed, onMounted } from 'vue'
@@ -12,6 +13,9 @@ import {
 import AppButton from '@/components/global/AppButton.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
 import SideDrawer from '@/components/global/SideDrawer.vue'
+
+// Ações aparecem só com a permissão do cargo (docs/permissoes.md).
+const { can } = usePermissions()
 
 const store = useEstoqueStore()
 const procStore = useProceduresStore()
@@ -128,7 +132,7 @@ function irParaPagina(p) { page.value = p; store.fetchKits({ page: p, limit: 20 
         </div>
         <p class="subtitle">Receitas de insumos por procedimento — usadas para sugestão FEFO.</p>
       </div>
-      <AppButton variant="primary" @click="abrirNovo"><Plus :size="16" /> Novo Kit</AppButton>
+      <AppButton v-if="can('estoque.edit')" variant="primary" @click="abrirNovo"><Plus :size="16" /> Novo Kit</AppButton>
     </header>
 
     <!-- Lista de kits -->

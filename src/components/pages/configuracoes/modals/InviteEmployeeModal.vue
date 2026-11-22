@@ -8,6 +8,7 @@ import StyledSelect from '@/components/global/StyledSelect.vue'
 import AppButton from '@/components/global/AppButton.vue'
 import { Copy, Check, Share2, CheckCircle, Mail, User, Calendar, Clock, X } from 'lucide-vue-next'
 import SideDrawer from '@/components/global/SideDrawer.vue'
+import { fetchRoles } from '@/api/permissions'
 
 const emit = defineEmits(['close'])
 const employeesStore = useEmployeesStore()
@@ -16,12 +17,20 @@ const toast = useToast()
 
 const email = ref('')
 const role = ref('recepcionista')
+// Cargos da clínica (inclui personalizados). Sem acesso à lista, usa os modelos.
+const clinicRoles = ref([])
+const roleError = ref('')
 const validationError = ref(null)
 const generatedLink = ref(null)
 const linkCopied = ref(false)
 const canShare = ref(false)
 
 const roleOptions = computed(() => {
+  if (clinicRoles.value.length) {
+    return clinicRoles.value
+      .filter((r) => !r.isProtected && !(currentPlan.value === 'basic' && r.baseRole === 'medico'))
+      .map((r) => ({ value: r._id, label: r.name }))
+  }
   const options = [
     { value: 'recepcionista', label: 'Recepcionista' },
     { value: 'medico', label: 'Médico' },
@@ -35,9 +44,16 @@ const roleOptions = computed(() => {
   return options
 })
 
-onMounted(() => {
+onMounted(async () => {
   if (typeof navigator !== 'undefined' && navigator.share) {
     canShare.value = true
+  }
+  try {
+    clinicRoles.value = await fetchRoles()
+    const recep = clinicRoles.value.find((r) => r.systemKey === 'recepcionista') || clinicRoles.value.find((r) => !r.isProtected)
+    if (recep) role.value = recep._id
+  } catch {
+    clinicRoles.value = []
   }
 })
 
@@ -65,10 +81,9 @@ async function handleInvite() {
     return
   }
 
-  const { success, data, error } = await employeesStore.inviteEmployee({
-    email: email.value,
-    role: role.value,
-  })
+  roleError.value = ''
+  const usingClinicRoles = clinicRoles.value.length > 0
+  const { success, data, error } = await employeesStore.inviteEmployee(usingClinicRoles ? { email: email.value, roleId: role.value } : { email: email.value, role: role.value })
 
   // Tenta extrair o token de diferentes locais para garantir compatibilidade
   const token = data?.invitation?.token || data?.invitationToken || data?.token
@@ -78,7 +93,9 @@ async function handleInvite() {
     generatedLink.value = `${origin}/e/${token}`
   } else {
     console.error('Erro ao criar convite: ', { success, data, error })
-    validationError.value = error || 'Não foi possível gerar o convite.'
+    // Erro de cargo (ex.: cargo com acesso maior que o seu) vai no campo de cargo.
+    if (/cargo|acesso/i.test(error || '') && !/e-mail/i.test(error || '')) roleError.value = error
+    else validationError.value = error || 'Não conseguimos gerar o convite agora. Verifique sua internet e tente de novo.'
   }
 }
 
@@ -168,7 +185,8 @@ async function shareLink() {
           @update:model-value="validationError = null"
         />
         <div style="margin-top: 1.5rem">
-          <StyledSelect v-model="role" :options="roleOptions" label="Cargo do Funcionário" />
+          <StyledSelect v-model="role" :options="roleOptions" label="Cargo do Funcionário" :error="roleError || false" @update:model-value="roleError = ''" />
+          <p v-if="roleError" class="role-error" role="alert">{{ roleError }}</p>
         </div>
       </div>
 
@@ -465,5 +483,10 @@ async function shareLink() {
     flex-direction: column;
     gap: 1rem;
   }
+}
+.role-error {
+  margin: 0.35rem 0 0;
+  color: var(--ds-danger, #b91c1c);
+  font-size: 0.85rem;
 }
 </style>

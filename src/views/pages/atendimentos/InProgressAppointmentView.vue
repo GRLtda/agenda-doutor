@@ -1,4 +1,5 @@
 <script setup>
+import { usePermissions } from '@/composables/usePermissions'
 import { ref, onMounted, onBeforeUnmount, computed, watch, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getAttendance, updateAppointment } from '@/api/appointments'
@@ -67,6 +68,9 @@ import AttendanceProceduresTab from '@/components/pages/atendimentos/AttendanceP
 import PatientNotesTab from '@/components/pages/pacientes/PatientNotesTab.vue' // ✨ Import Patient Notes Tab
 import PatientPhoneDisplay from '@/components/global/PatientPhoneDisplay.vue'
 import FacialPlanningHofTab from '@/components/pages/pacientes/FacialPlanningHofTab.vue'
+
+// Ações aparecem só com a permissão do cargo (docs/permissoes.md).
+const { can } = usePermissions()
 
 const route = useRoute()
 const router = useRouter()
@@ -633,14 +637,18 @@ async function handleCheckoutConfirm(checkoutData) {
 }
 
 
-const menuItems = [
-  { id: 'patient-info', label: 'Informações', icon: User },
-  { id: 'record', label: 'Prontuario', icon: FileText },
-  { id: 'facial-planning', label: 'Planejamento Facial', icon: Syringe },
-  { id: 'procedures', label: 'Procedimentos', icon: Syringe },
-  { id: 'consent-terms', label: 'Termos', icon: FileSignature },
-  { id: 'images', label: 'Imagens e Anexos', icon: Image },
-]
+// Abas do atendimento por permissão; sem a permissão a aba nem aparece.
+const menuItems = computed(() => [
+  { id: 'patient-info', label: 'Informações', icon: User, permission: 'pacientes.view' },
+  { id: 'record', label: 'Prontuario', icon: FileText, permission: 'prontuarios.view' },
+  { id: 'facial-planning', label: 'Planejamento Facial', icon: Syringe, permission: 'planejamento_facial.view' },
+  { id: 'procedures', label: 'Procedimentos', icon: Syringe, permission: 'atendimentos.finalizar' },
+  { id: 'consent-terms', label: 'Termos', icon: FileSignature, permission: 'termos.view' },
+  { id: 'images', label: 'Imagens e Anexos', icon: Image, permission: 'prontuarios.anexos' },
+].filter((item) => can(item.permission)))
+watch(menuItems, (items) => {
+  if (!items.some((item) => item.id === activeTab.value) && items[0]) activeTab.value = items[0].id
+}, { immediate: true })
 
 const formatCurrency = (value) => {
   return new Intl.NumberFormat('pt-BR', {
@@ -940,7 +948,7 @@ function openPatientProfile() {
           <AppButton @click="loadAttendance">Tentar novamente</AppButton>
           <AppButton variant="outline" @click="router.push('/atendimentos')">Voltar aos atendimentos</AppButton>
         </div>
-        <div v-else-if="activeTab === 'record'" class="tab-content">
+        <div v-else-if="activeTab === 'record' && can('prontuarios.view')" class="tab-content">
           <div class="editor-wrapper">
             <div v-if="editor && !isViewMode" class="editor-top-bar">
               <div class="modelos-dropdown">
@@ -954,7 +962,7 @@ function openPatientProfile() {
             </div>
 
             <EditorToolbar v-if="!isViewMode" :editor="editor">
-              <template v-if="liaStore.isAvailable" #actions>
+              <template v-if="liaStore.isAvailable && can('prontuarios.refinar_ia')" #actions>
                 <RecordRefineButton :loading="refineLoading" :disabled="!canRefine" @click="refineWithLia" />
               </template>
             </EditorToolbar>
@@ -1209,7 +1217,7 @@ function openPatientProfile() {
           />
         </div>
 
-        <div v-else-if="activeTab === 'images'" class="tab-content tab-content-padded">
+        <div v-else-if="activeTab === 'images' && can('prontuarios.anexos')" class="tab-content tab-content-padded">
           <RecordAttachments
             :record="currentRecord"
             :patient-id="patientId"

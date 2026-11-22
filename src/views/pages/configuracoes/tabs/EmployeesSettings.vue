@@ -9,6 +9,10 @@ import { UserPlus, Trash2, UserCog, UserCheck, Clock, Mail, Users, XCircle, Copy
 import InviteEmployeeModal from '@/components/pages/configuracoes/modals/InviteEmployeeModal.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
 import AppButton from '@/components/global/AppButton.vue'
+import MemberAccessDrawer from '@/components/pages/configuracoes/permissions/MemberAccessDrawer.vue'
+import { usePermissionsStore } from '@/stores/permissions'
+import { changeMemberRole, fetchMembers, fetchRoles } from '@/api/permissions'
+import { MEMBER_CATEGORY_LABELS } from '@/permissions/memberCategory'
 
 const employeesStore = useEmployeesStore()
 const authStore = useAuthStore()
@@ -19,14 +23,54 @@ const isModalOpen = ref(false)
 const editingRoleFor = ref(null)
 const selectedRole = ref('')
 
-const currentUser = computed(() => authStore.user)
-const canManageTeam = computed(() => ['owner', 'gerente'].includes(currentUser.value?.role))
+// Cada ação aparece só para quem tem a permissão correspondente (docs/permissoes.md).
+const permissionsStore = usePermissionsStore()
+const canInvite = computed(() => permissionsStore.can('equipe.invite'))
+const canRemove = computed(() => permissionsStore.can('equipe.remove'))
+const canChangeRole = computed(() => permissionsStore.canAny(['equipe.change_role', 'equipe.manage_permissions']))
+const canManagePermissions = computed(() => permissionsStore.can('equipe.manage_permissions'))
+const canSeeRoles = computed(() => permissionsStore.canAny(['equipe.view', 'equipe.manage_permissions']))
+
+const members = ref([])
+const clinicRoles = ref([])
+const accessFor = ref(null)
+const memberById = computed(() => new Map(members.value.map((m) => [m._id, m])))
+
+async function loadAccessData() {
+  if (!canSeeRoles.value) return
+  try {
+    const [m, r] = await Promise.all([fetchMembers(), fetchRoles()])
+    members.value = m
+    clinicRoles.value = r
+  } catch (err) {
+    // A lista da equipe continua; só os nomes de cargo personalizados não aparecem.
+    console.error('[equipe] falha ao carregar cargos', err)
+  }
+}
 
 onMounted(() => {
   employeesStore.fetchEmployees()
+  loadAccessData()
 })
 
+function memberCan(employee) {
+  return memberById.value.get(employee._id)?.canManage ?? !isOwner(employee)
+}
+
+function onAccessSaved() {
+  toast.success('Acessos atualizados. A pessoa já vê as mudanças na próxima ação.')
+  accessFor.value = null
+  employeesStore.fetchEmployees()
+  loadAccessData()
+}
+
+// Cargos da clínica (inclui os personalizados). Sem acesso à lista, usa os modelos.
 const roleOptions = computed(() => {
+  if (clinicRoles.value.length) {
+    return clinicRoles.value
+      .filter((r) => !r.isProtected && !(currentPlan.value === 'basic' && r.baseRole === 'medico'))
+      .map((r) => ({ value: r._id, label: r.name }))
+  }
   const options = [
     { value: 'recepcionista', label: 'Recepcionista' },
     { value: 'medico', label: 'Médico(a)' },
@@ -40,45 +84,57 @@ const roleOptions = computed(() => {
   return options
 })
 
-function getRoleLabel(roleValue) {
-  if (roleValue === 'owner') return 'Proprietário'
-  const role = roleOptions.value.find((r) => r.value === roleValue)
-  return role ? role.label : 'N/D'
+// Rótulo: nome do cargo da clínica quando conhecido; senão a categoria.
+function getRoleLabel(roleValue, employeeId) {
+  const member = employeeId ? memberById.value.get(employeeId) : null
+  if (member?.role?.name) return member.role.name
+  return MEMBER_CATEGORY_LABELS[roleValue] || 'Membro'
 }
 
 function openEditRole(employee) {
-  selectedRole.value = employee.role
+  const member = memberById.value.get(employee._id)
+  selectedRole.value = clinicRoles.value.length ? (member?.role?.id || clinicRoles.value.find((r) => r.systemKey === employee.role)?._id || '') : employee.role
   editingRoleFor.value = employee._id
 }
 
 async function handleUpdateRole(employeeId) {
-  const { success } = await employeesStore.updateEmployeeRole(employeeId, selectedRole.value)
-  if (success) {
-    toast.success('Cargo atualizado com sucesso!')
+  let result
+  if (clinicRoles.value.length) {
+    try {
+      await changeMemberRole(employeeId, selectedRole.value)
+      await employeesStore.fetchEmployees()
+      await loadAccessData()
+      result = { success: true }
+    } catch (err) {
+      result = { success: false, error: err.response?.data?.message || 'Não conseguimos trocar o cargo agora. Verifique sua internet e tente de novo.' }
+    }
   } else {
-    toast.error('Erro ao atualizar cargo.')
+    result = await employeesStore.updateEmployeeRole(employeeId, selectedRole.value)
   }
+  if (result.success) toast.success('Cargo atualizado. A pessoa já vê as mudanças na próxima ação.')
+  else toast.error(result.error)
   editingRoleFor.value = null
 }
 
 async function handleDelete(employeeId) {
   if (confirm('Tem certeza que deseja demitir este funcionário? Esta ação não pode ser desfeita.')) {
-    const { success } = await employeesStore.deactivateEmployee(employeeId)
+    const { success, error } = await employeesStore.deactivateEmployee(employeeId)
     if (success) {
-      toast.success('Funcionário desativado com sucesso!')
+      toast.success('Membro removido da equipe.')
+      loadAccessData()
     } else {
-      toast.error('Não foi possível desativar o funcionário.')
+      toast.error(error)
     }
   }
 }
 
 async function handleCancelInvite(inviteId) {
   if (confirm('Tem certeza que deseja cancelar este convite?')) {
-    const { success } = await employeesStore.cancelPendingInvitation(inviteId)
+    const { success, error } = await employeesStore.cancelPendingInvitation(inviteId)
     if (success) {
-      toast.success('Convite cancelado com sucesso!')
+      toast.success('Convite cancelado.')
     } else {
-      toast.error('Não foi possível cancelar o convite.')
+      toast.error(error)
     }
   }
 }
@@ -128,10 +184,11 @@ function copyInviteLink(token) {
 <template>
   <div>
     <InviteEmployeeModal v-if="isModalOpen" @close="isModalOpen = false" />
+    <MemberAccessDrawer v-if="accessFor" :member="accessFor" :roles="clinicRoles" @close="accessFor = null" @saved="onAccessSaved" />
 
     <Teleport to="#tab-actions">
       <AppButton
-        v-if="canManageTeam"
+        v-if="canInvite"
         @click="isModalOpen = true"
         variant="primary"
       >
@@ -180,13 +237,14 @@ function copyInviteLink(token) {
               />
             </div>
             <span v-else class="role-badge" :class="`role--${employee.role}`">{{
-              getRoleLabel(employee.role)
+              getRoleLabel(employee.role, employee._id)
             }}</span>
           </div>
           <div class="item-actions" @click.stop>
-            <AppDropdownActions v-if="!isOwner(employee) && canManageTeam">
+            <AppDropdownActions v-if="!isOwner(employee) && memberCan(employee) && (canChangeRole || canRemove || canManagePermissions)">
               <template #default="{ close }">
                 <button
+                  v-if="canChangeRole"
                   @click="close(), openEditRole(employee)"
                   class="dropdown-item"
                 >
@@ -194,6 +252,15 @@ function copyInviteLink(token) {
                   Alterar Cargo
                 </button>
                 <button
+                  v-if="canManagePermissions && memberById.get(employee._id)"
+                  @click="close(), (accessFor = memberById.get(employee._id))"
+                  class="dropdown-item"
+                >
+                  <UserCheck :size="14" />
+                  Ajustar acessos
+                </button>
+                <button
+                  v-if="canRemove"
                   @click="close(), handleDelete(employee._id)"
                   class="dropdown-item delete"
                 >
@@ -212,7 +279,7 @@ function copyInviteLink(token) {
         <p class="empty-description">
           Você ainda não possui funcionários cadastrados. Comece convidando o primeiro membro.
         </p>
-        <AppButton v-if="canManageTeam" @click="isModalOpen = true" variant="primary">
+        <AppButton v-if="canInvite" @click="isModalOpen = true" variant="primary">
           <UserPlus :size="16" />
           Convidar Funcionário
         </AppButton>
@@ -260,7 +327,7 @@ function copyInviteLink(token) {
           <div class="item-actions pending-actions">
             <span class="pending-text">Aguardando aceite</span>
             <AppButton
-              v-if="canManageTeam"
+              v-if="canInvite"
               @click="copyInviteLink(invite.token)"
               variant="default"
               size="sm"
@@ -269,7 +336,7 @@ function copyInviteLink(token) {
               <Copy :size="18" />
             </AppButton>
             <AppButton
-              v-if="canManageTeam"
+              v-if="canRemove"
               @click="handleCancelInvite(invite._id)"
               variant="dangerous"
               size="sm"

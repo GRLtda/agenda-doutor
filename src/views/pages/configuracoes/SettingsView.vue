@@ -9,70 +9,83 @@ import {
   FileText,
   History,
   Settings,
+  ShieldCheck,
   Users,
 } from 'lucide-vue-next'
 import OptionsModalShell from '@/components/global/OptionsModalShell.vue'
+import AppEmptyState from '@/components/global/AppEmptyState.vue'
+import { usePermissionsStore } from '@/stores/permissions'
 import UnitsSettings from '@/views/pages/configuracoes/tabs/UnitsSettings.vue'
 import GeneralSettings from '@/views/pages/configuracoes/tabs/GeneralSettings.vue'
 import WorkingHoursSettings from '@/views/pages/configuracoes/tabs/WorkingHoursSettings.vue'
 import AnamnesisTemplates from '@/views/pages/configuracoes/tabs/AnamnesisTemplates.vue'
 import ConsentTermsTemplates from '@/views/pages/configuracoes/tabs/ConsentTermsTemplates.vue'
 import EmployeesSettings from '@/views/pages/configuracoes/tabs/EmployeesSettings.vue'
+import RolesSettings from '@/views/pages/configuracoes/tabs/RolesSettings.vue'
 import AuditLog from '@/views/pages/configuracoes/tabs/AuditLog.vue'
 import ClinicConfigSettings from '@/views/pages/configuracoes/tabs/ClinicConfigSettings.vue'
 
 const emit = defineEmits(['close'])
 const route = useRoute()
 const router = useRouter()
+const permissionsStore = usePermissionsStore()
 const activeTab = ref('identidade')
 const MOBILE_BREAKPOINT = 1024
 
-const tabs = [
+// Cada aba exige uma permissão; sem ela a aba nem aparece (docs/permissoes.md).
+const allTabs = [
   {
-    value: 'identidade',
+    value: 'identidade', permission: 'configuracoes.geral',
     label: 'Identidade da Clínica',
     description: 'Dados básicos da clínica e marca visual.',
     icon: Building,
     component: GeneralSettings,
   },
-  { value: 'unidades', label: 'Endereços', description: 'Endereços e local padrão dos agendamentos.', icon: MapPin, component: UnitsSettings },
+  { value: 'unidades', permission: 'configuracoes.unidades', label: 'Endereços', description: 'Endereços e local padrão dos agendamentos.', icon: MapPin, component: UnitsSettings },
   {
-    value: 'configuracoes',
+    value: 'configuracoes', permission: 'configuracoes.geral',
     label: 'Configurações',
     description: 'Preferências gerais e regras de operação.',
     icon: Settings,
     component: ClinicConfigSettings,
   },
   {
-    value: 'horario',
+    value: 'horario', permission: 'configuracoes.horarios',
     label: 'Horário de Funcionamento',
     description: 'Defina os horários de atendimento.',
     icon: Clock,
     component: WorkingHoursSettings,
   },
   {
-    value: 'anamnese',
+    value: 'anamnese', permission: 'configuracoes.modelos',
     label: 'Modelos de Anamnese',
     description: 'Crie e organize modelos para consultas.',
     icon: FileText,
     component: AnamnesisTemplates,
   },
   {
-    value: 'termos',
+    value: 'termos', permission: 'configuracoes.modelos',
     label: 'Termos de Consentimento',
     description: 'Gerencie os termos assinados por pacientes.',
     icon: FileSignature,
     component: ConsentTermsTemplates,
   },
   {
-    value: 'funcionarios',
+    value: 'funcionarios', permission: 'equipe.view',
     label: 'Membros da Equipe',
     description: 'Acessos, papéis e convites da equipe.',
     icon: Users,
     component: EmployeesSettings,
   },
   {
-    value: 'auditoria',
+    value: 'cargos', permission: 'equipe.view',
+    label: 'Cargos e Permissões',
+    description: 'O que cada cargo vê e faz no sistema.',
+    icon: ShieldCheck,
+    component: RolesSettings,
+  },
+  {
+    value: 'auditoria', permission: 'auditoria.view',
     label: 'Histórico de Atividades',
     description: 'Registro de alterações importantes no sistema.',
     icon: History,
@@ -92,14 +105,20 @@ let mobileMediaListener = null
 let previousBodyOverflow = ''
 let previousHtmlOverflow = ''
 
-const isValidTab = (value) => tabs.some((tab) => tab.value === value)
+const tabs = computed(() => allTabs.filter((tab) => permissionsStore.can(tab.permission)))
+const isValidTab = (value) => tabs.value.some((tab) => tab.value === value)
 
 const normalizeTabQuery = (value) => {
   const normalized = Array.isArray(value) ? value[0] : value
   return isValidTab(normalized) ? normalized : null
 }
 
-const currentTab = computed(() => tabs.find((tab) => tab.value === activeTab.value) || tabs[0])
+// Se a aba ativa deixou de ser permitida (ou nunca foi), cai na primeira permitida.
+watch(tabs, (list) => {
+  if (!list.some((tab) => tab.value === activeTab.value) && list[0]) activeTab.value = list[0].value
+}, { immediate: true })
+
+const currentTab = computed(() => tabs.value.find((tab) => tab.value === activeTab.value) || tabs.value[0] || null)
 
 const syncMobileStage = (isMobileViewport) => {
   isMobile.value = isMobileViewport
@@ -215,6 +234,12 @@ watch(
     @mobile-back="handleMobileBack"
     @select-tab="openTab"
   >
-    <component :is="currentTab.component" />
+    <component :is="currentTab.component" v-if="currentTab" />
+    <AppEmptyState
+      v-else
+      :icon="Settings"
+      title="Nenhuma configuração disponível"
+      text="Seu cargo não libera ajustes da clínica. Peça ao responsável pela clínica se precisar alterar algo."
+    />
   </OptionsModalShell>
 </template>

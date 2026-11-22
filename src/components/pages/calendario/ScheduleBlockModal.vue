@@ -11,6 +11,7 @@ import FormInput from '@/components/global/FormInput.vue'
 import { useScheduleBlocksStore } from '@/stores/scheduleBlocks'
 import { useClinicStore } from '@/stores/clinic'
 import { useAuthStore } from '@/stores/auth'
+import { usePermissionsStore } from '@/stores/permissions'
 
 const props = defineProps({
   initialData: {
@@ -60,7 +61,9 @@ const doctorOptions = computed(() => {
   return options
 })
 
-const isCurrentUserDoctor = computed(() => authStore.user?.role === 'medico')
+// Com alcance "só os próprios", o membro só bloqueia a própria agenda.
+const permissionsStore = usePermissionsStore()
+const isCurrentUserDoctor = computed(() => permissionsStore.scopeOf('agenda.bloqueios_manage') === 'own')
 const showDoctorField = computed(() => !isCurrentUserDoctor.value && clinicDoctorOptions.value.length > 1)
 
 const form = ref({

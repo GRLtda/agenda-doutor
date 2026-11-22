@@ -5,6 +5,7 @@ Use este modelo quando criar fluxos de cadastro ou edicao em sidebar modal, como
 ## Estrutura visual
 
 - Use `SideDrawer size="xl"` para formularios com mais de uma etapa.
+- `size="xxl"` (ate 1100px, tela cheia no mobile) e o maior tamanho: use so quando o drawer tem navegacao lateral propria, como o editor de cargo (`RoleEditorDrawer`).
 - Header com icone, titulo e subtitulo curto.
 - Body com `Stepper` no topo e apenas uma etapa visivel por vez.
 - Footer com dois botoes:

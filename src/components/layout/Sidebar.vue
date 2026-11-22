@@ -4,6 +4,8 @@ import { version } from '../../../package.json'
 import { useAuthStore } from '@/stores/auth'
 import { useCrmStore } from '@/stores/crm'
 import { usePlanAccess } from '@/composables/usePlanAccess'
+import { usePermissionsStore } from '@/stores/permissions'
+import { buildSidebarSections } from './sidebarSections'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import UserDropdown from '@/components/global/UserDropdown.vue'
 import SecurityAlertDot from '@/components/auth/SecurityAlertDot.vue'
@@ -29,6 +31,7 @@ const crmStore = useCrmStore()
 const route = useRoute()
 const router = useRouter()
 const { hasAccess } = usePlanAccess()
+const permissionsStore = usePermissionsStore()
 const isUserDropdownOpen = ref(false)
 const isClinicDropdownOpen = ref(false)
 
@@ -180,114 +183,13 @@ onUnmounted(() => {
   }
 })
 
-// Computed para organizar links por seções/módulos
-const sidebarSections = computed(() => {
-  // Seção Principal
-  const principalSection = {
-    title: null, // Sem título para a primeira seção
-    links: [
-      { icon: 'dashboard', text: 'Resumo', to: '/' },
-      { icon: 'calendar-search', text: 'Calendário', to: '/calendario' },
-      { icon: 'calendar', text: 'Atendimentos', to: '/atendimentos' },
-    ]
-  }
-
-  // Seção Gestão
-  const gestaoLinks = [
-    { icon: 'users', text: 'Pacientes', to: '/pacientes' },
-    {
-      icon: 'clipboard-list',
-      text: 'Prontuário',
-      key: 'prontuario',
-      children: [
-        { text: 'Anamneses', to: '/anamneses', icon: 'clipboard-list' },
-        { text: 'Termos', to: '/termos', icon: 'template' },
-        { text: 'Galeria', to: '/galeria', icon: 'image' },
-      ],
-    },
-    { icon: 'stethoscope', text: 'Procedimentos', to: '/procedimentos' },
-  ]
-
-  // Adiciona Financeiro apenas se tiver acesso
-  if (hasAccess('finance')) {
-    gestaoLinks.push({
-      icon: 'dollar',
-      text: 'Financeiro',
-      key: 'financeiro',
-      children: [
-        { text: 'Resumo', to: '/financeiro', icon: 'dashboard' },
-        { text: 'Receber', to: '/financeiro/receber', icon: 'dollar' },
-        { text: 'Pagar', to: '/financeiro/pagar', icon: 'clipboard-list' },
-        { text: 'Caixa', to: '/financeiro/caixa', icon: 'history' },
-      ],
-    })
-  }
-
-  const gestaoSection = {
-    title: 'Gestão',
-    links: gestaoLinks
-  }
-
-  // Seção Marketing - com subitens
-  const allMarketingChildren = [
-    { text: 'Mensagens', to: '/marketing/mensagens', icon: 'message', feature: 'marketing_messages' },
-    { text: 'Modelos', to: '/marketing/modelos', icon: 'template', feature: 'marketing_templates' },
-    { text: 'Conexão', to: '/marketing/conexao', icon: 'link', feature: 'marketing_connection' },
-    { text: 'Histórico', to: '/marketing/logs', icon: 'history', feature: 'marketing_logs' },
-  ]
-
-  const filteredMarketingChildren = allMarketingChildren.filter(child => hasAccess(child.feature))
-
-  const marketingLinks = [
-    {
-      icon: 'megaphone',
-      text: 'Marketing',
-      key: 'marketing',
-      hasAlert: hasWhatsappConnectionError.value,
-      children: filteredMarketingChildren
-    }
-  ]
-
-  // Adiciona Workflows se tiver acesso
-  if (hasAccess('workflows')) {
-    marketingLinks.push({ icon: 'workflow', text: 'Workflows', to: '/workflows' })
-  }
-
-  const marketingSection = {
-    title: 'Automação',
-    links: marketingLinks
-  }
-
-  // Seção Configurações
-  const configSection = {
-    title: 'Sistema',
-    links: [
-      { icon: 'settings', text: 'Configurações', action: 'open-settings' },
-      { icon: 'support', text: 'Suporte', to: '/suporte' },
-    ]
-  }
-
-  // Seção Operações — Estoque
-  const estoqueSection = {
-    title: 'Operações',
-    links: [
-      {
-        icon: 'inventory',
-        text: 'Estoque',
-        key: 'estoque',
-        children: [
-          { text: 'Visão Geral',    to: '/estoque',               icon: 'dashboard'  },
-          { text: 'Produtos',       to: '/estoque/produtos',       icon: 'box'        },
-          { text: 'Lotes',          to: '/estoque/lotes',          icon: 'layers'     },
-          { text: 'Movimentações',  to: '/estoque/movimentacoes',  icon: 'history'    },
-          { text: 'Kits',           to: '/estoque/kits',           icon: 'kit'        },
-        ]
-      }
-    ]
-  }
-
-  return [principalSection, gestaoSection, marketingSection, estoqueSection]
-})
+// Menu filtrado por plano E por permissão do cargo; seção vazia some (docs/permissoes.md).
+const sidebarSections = computed(() => buildSidebarSections({
+  hasAccess,
+  can: (key) => permissionsStore.can(key),
+  canAny: (keys) => permissionsStore.canAny(keys),
+  hasWhatsappAlert: hasWhatsappConnectionError.value,
+}))
 
 </script>
 

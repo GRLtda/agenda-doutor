@@ -3,6 +3,7 @@ import * as Sentry from '@sentry/vue'
 import { useLayoutStore } from '@/stores/layout'
 import { getApiAvailabilityRevision, isApiUnavailable, reportApiFailure, reportApiSuccess } from '@/services/apiAvailability'
 import { isCanceledApiError, isTemporaryApiError } from '@/utils/apiErrors'
+import { handleStalePermission, isStalePermissionError } from '@/permissions/staleAccess'
 
 export const isGlobalOffline = isApiUnavailable
 
@@ -100,6 +101,11 @@ apiClient.interceptors.request.use(async (config) => {
 apiClient.interceptors.response.use(
   (response) => {
     reportApiSuccess(response.config?._availabilityRevision)
+    // A API manda a versão das permissões; se mudou, recarrega menu/botões (docs/permissoes.md).
+    const permissionsVersion = response.headers?.['x-permissions-version']
+    if (permissionsVersion) {
+      import('@/stores/permissions').then(({ usePermissionsStore }) => usePermissionsStore().syncVersion(permissionsVersion)).catch(() => {})
+    }
     return response
   },
   async (error) => {
@@ -170,6 +176,11 @@ apiClient.interceptors.response.use(
           return Promise.reject(err)
         })
       }
+    }
+
+    // Acesso alterado com a tela aberta: avisa, recarrega permissões e ajusta a tela.
+    if (isStalePermissionError(error) && !originalRequest?.skipPermissionRefresh) {
+      void handleStalePermission(error)
     }
 
     // Trata erro de assinatura

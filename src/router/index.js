@@ -1,6 +1,8 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { checkPlanAccess, getRouteFeature } from '@/composables/usePlanAccess'
+import { usePermissionsStore } from '@/stores/permissions'
+import { permissionGuard } from '@/permissions/guard'
 import dashboardRoutes from './dashboard'
 import AuthShell from '../components/auth/AuthShell.vue'
 import LoginView from '../views/pages/autenticacao/LoginView.vue'
@@ -45,7 +47,7 @@ const routes = [
     path: '/onboarding/clinic',
     name: 'clinic-wizard',
     component: ClinicWizardView,
-    meta: { requiresAuth: true, title: 'Configuração da Clínica' },
+    meta: { requiresAuth: true, anyMember: true, skipPermissionGuard: true, title: 'Configuração da Clínica' },
   },
   {
     path: '/anamnese/:token',
@@ -200,6 +202,13 @@ router.beforeEach(async (to, from, next) => {
           }
           return next({ name: 'resumo-dashboard' })
         }
+      }
+
+      // Permissão do cargo (soma-se ao plano: precisa dos dois). Ver docs/permissoes.md.
+      const decision = await permissionGuard(to, router, usePermissionsStore())
+      if (decision !== true) {
+        if (from.name && from.name !== to.name && typeof decision === 'object' && 'name' in decision && decision.name === from.name) return next(false)
+        return next(decision)
       }
     }
   }

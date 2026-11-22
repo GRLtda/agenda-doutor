@@ -23,6 +23,7 @@ import { registerFcmToken, markNotificationsAsRead } from '@/api/notifications-v
 import { messaging, getToken, onMessage } from '@/services/firebase'
 import { trackClarityEvent } from '@/services/clarity'
 import { useClinicStore } from './clinic'
+import { usePermissionsStore } from './permissions'
 import { storageUploadError } from '@/api/storage'
 import { isCanceledApiError, isInvalidSessionError } from '@/utils/apiErrors'
 import { reportApiFailure } from '@/services/apiAvailability'
@@ -144,6 +145,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   function clearLocalSession() {
     user.value = null
+    usePermissionsStore().reset()
     _clearTokens()
     sessionValidationUnavailable.value = false
     localStorage.removeItem(STORAGE_KEY_USER)
@@ -303,6 +305,8 @@ export const useAuthStore = defineStore('auth', () => {
         // API V2 retorna { success: true, data: user }
         const userData = response.data.data
         setUser(userData)
+        // Permissões efetivas vêm frescas do servidor a cada /me (docs/permissoes.md).
+        usePermissionsStore().applyFromServer(userData)
         sessionValidationUnavailable.value = false
 
         // Initialize Push Notifications once user is fetched
