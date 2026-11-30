@@ -5,7 +5,7 @@
 export function parseApiError(error) {
   const response = error?.response
   if (!response) {
-    return { offline: true, status: 0, code: 'OFFLINE', message: '', action: 'retry', retryable: true, retryAfterSeconds: 0 }
+    return { offline: true, status: 0, code: 'OFFLINE', message: '', action: 'retry', retryable: true, retryAfterSeconds: 0, fields: null }
   }
   const body = response.data || {}
   const envelope = body.error && typeof body.error === 'object' ? body.error : body
@@ -16,8 +16,9 @@ export function parseApiError(error) {
     status,
     code: envelope.code || '',
     message: typeof envelope.message === 'string' ? envelope.message : '',
-    action: details.action || (status >= 500 ? 'retry' : ''),
+    action: details.action || envelope.action || (status >= 500 ? 'retry' : ''),
     retryable: details.retryable ?? (status >= 500 ? true : undefined),
     retryAfterSeconds: Number(details.retryAfterSeconds) || 0,
+    fields: envelope.fields && typeof envelope.fields === 'object' ? envelope.fields : null,
   }
 }

@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, onMounted, onUnmounted } from 'vue'
+import { computed, ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import OnboardingShell from '@/components/pages/onboarding/OnboardingShell.vue'
 import StepCreateClinic from '@/components/pages/onboarding/steps/StepCreateClinic.vue'
@@ -9,6 +9,7 @@ import StepReady from '@/components/pages/onboarding/steps/StepReady.vue'
 import PaymentSuccess from '@/components/pages/onboarding/PaymentSuccess.vue'
 import { AlertCircle, Building, Clock, CheckCircle } from 'lucide-vue-next'
 import { useAuthStore } from '@/stores/auth'
+import { openSupportChat } from '@/utils/onboardingErrors'
 
 const router = useRouter()
 const route = useRoute()
@@ -133,8 +134,7 @@ async function syncOnboardingStep() {
 }
 
 function openSupport() {
-  const message = encodeURIComponent('Olá! Preciso de ajuda para continuar meu cadastro.')
-  window.open(`https://wa.me/5511921923978?text=${message}`, '_blank', 'noopener,noreferrer')
+  openSupportChat()
 }
 
 function goToDashboard() {
@@ -148,34 +148,20 @@ async function refreshPaymentStatus() {
   subscriptionStatus.value = authStore.user?.clinic?.subscriptionStatus || null
 }
 
+// Os dados já foram recarregados ao salvar os horários: não chama o /me de novo
+// nem espera um tempo artificial antes de mostrar os planos.
 async function finishOnboarding() {
-  isPreparingPlans.value = true
-
-  try {
-    await authStore.fetchUser()
-    subscriptionStatus.value = authStore.user?.clinic?.subscriptionStatus || null
-
-    if (hasActiveSubscription.value) {
-      await router.push('/')
-      return
-    }
-
-    prepareTimeout = window.setTimeout(() => {
-      currentStep.value = 4
-      isPreparingPlans.value = false
-    }, 2000)
-  } catch {
-    prepareTimeout = window.setTimeout(() => {
-      currentStep.value = 4
-      isPreparingPlans.value = false
-    }, 2000)
+  subscriptionStatus.value = authStore.user?.clinic?.subscriptionStatus || null
+  if (hasActiveSubscription.value) {
+    isPreparingPlans.value = true
+    await router.push('/')
+    return
   }
+  currentStep.value = 4
 }
 
-let prepareTimeout
 
 onMounted(syncOnboardingStep)
-onUnmounted(() => clearTimeout(prepareTimeout))
 
 // Prévia ao vivo da clínica (painel à direita): enquanto a pessoa digita vem do
 // formulário; nas demais etapas, da clínica já salva.

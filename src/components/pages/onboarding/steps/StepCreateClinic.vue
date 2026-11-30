@@ -6,6 +6,8 @@ import { useAuthStore } from '@/stores/auth'
 import FormInput from '@/components/global/FormInput.vue'
 import { fetchAddressByCEP } from '@/api/external'
 import { validateCNPJ } from '@/helpers/cnpj-validator'
+import OnboardingNotice from '@/components/pages/onboarding/OnboardingNotice.vue'
+import { describeOnboardingError, openSupportChat } from '@/utils/onboardingErrors'
 
 // Etapa 1 do onboarding. Cria a clínica (ou atualiza, quando a pessoa volta dos
 // horários) e envia a foto opcional. Documentação: docs/onboarding-visual.md
@@ -21,7 +23,7 @@ const existing = computed(() => authStore.user?.clinic || null)
 const isEditing = computed(() => Boolean(existing.value?._id || existing.value?.id || existing.value?.name))
 
 const clinicData = ref({ name: '', responsibleName: '', cnpj: '', address: emptyAddress() })
-const errorMessage = ref(null)
+const notice = ref(null) // contrato: src/utils/onboardingErrors.js
 const errors = ref({})
 const saving = ref(false)
 const formElement = ref(null)
@@ -37,10 +39,10 @@ function revokePhotoUrl() {
   if (photoUrl.value.startsWith('blob:')) URL.revokeObjectURL(photoUrl.value)
 }
 
-function clearError(field) { delete errors.value[field]; errorMessage.value = null }
+function clearError(field) { delete errors.value[field]; notice.value = null }
 async function focusError() {
   await nextTick()
-  formElement.value?.querySelector('input.has-error, .registration-error')?.focus()
+  formElement.value?.querySelector('input.has-error, .ob-notice')?.focus()
 }
 
 function loadExisting() {
@@ -154,9 +156,12 @@ async function uploadPhoto() {
   if (!photoFile.value) return true
   const formData = new FormData()
   formData.append('image', photoFile.value)
-  const { success } = await clinicStore.uploadLogo(formData)
+  const { success, error } = await clinicStore.uploadLogo(formData)
   if (!success) {
-    photoError.value = 'A clínica foi salva, mas não conseguimos enviar a foto agora. Tente de novo ou continue sem foto e adicione depois em Configurações.'
+    // A clínica já existe: sincroniza o /me (pulado na criação) para o app saber disso.
+    await authStore.fetchUser()
+    const described = describeOnboardingError('logo', error)
+    photoError.value = described.message
     return false
   }
   photoFile.value = null
@@ -168,28 +173,32 @@ function skipPhoto() {
   emit('success')
 }
 
+const KNOWN_FIELDS = ['name', 'responsibleName', 'cnpj', 'address.cep', 'address.street', 'address.number', 'address.district', 'address.city', 'address.state']
+
 async function handleCreateClinic() {
   if (saving.value) return
-  errorMessage.value = null
+  notice.value = null
   if (!validate()) { await focusError(); return }
   saving.value = true
 
   if (!clinicSaved.value) {
+    // Com foto pendente, o /me só é recarregado depois do envio dela (uma chamada a menos).
+    const refresh = !photoFile.value
     let result
     if (isEditing.value) {
       const payload = buildUpdatePayload()
-      result = payload ? await clinicStore.updateClinicDetails(payload) : { success: true }
+      result = payload ? await clinicStore.updateClinicDetails(payload, { refresh }) : { success: true }
     } else {
-      result = await clinicStore.createClinic(buildPayload())
+      result = await clinicStore.createClinic(buildPayload(), { refresh })
     }
 
     if (!result.success) {
       saving.value = false
-      errors.value = result.error?.response?.data?.fields || {}
-      const knownFields = ['name', 'responsibleName', 'cnpj', 'address.cep', 'address.street', 'address.number', 'address.district', 'address.city', 'address.state']
-      if (!Object.keys(errors.value).length || Object.keys(errors.value).some((key) => !knownFields.includes(key))) {
-        errorMessage.value = errors.value.form || result.error?.response?.data?.message || 'Não foi possível salvar a clínica. Verifique a conexão e tente novamente.'
-      }
+      const described = describeOnboardingError('clinic', result.error)
+      const fields = described.fields || {}
+      errors.value = Object.fromEntries(Object.entries(fields).filter(([key]) => KNOWN_FIELDS.includes(key)))
+      // Erro sem campo conhecido (ou só de campos desconhecidos) aparece como aviso.
+      if (!Object.keys(errors.value).length) notice.value = described
       await focusError()
       return
     }
@@ -199,6 +208,12 @@ async function handleCreateClinic() {
   const uploaded = await uploadPhoto()
   saving.value = false
   if (uploaded) emit('success')
+}
+
+function onNoticeAction(action) {
+  if (action === 'retry') return handleCreateClinic()
+  if (action === 'support') return openSupportChat()
+  if (action === 'login') return authStore.logout?.()
 }
 
 const photoLabel = computed(() => (photoUrl.value ? 'Trocar foto' : 'Enviar foto'))
@@ -294,10 +309,7 @@ const photoLabel = computed(() => (photoUrl.value ? 'Trocar foto' : 'Enviar foto
       </section>
 
       <div class="ob-rise ob-d5 actions">
-        <div v-if="errorMessage" class="ob-notice error registration-error" role="alert" tabindex="-1">
-          <span class="ob-notice-ico"><AlertCircle :size="20" aria-hidden="true" /></span>
-          <div><strong>Não foi possível salvar a clínica</strong><p>{{ errorMessage }}</p></div>
-        </div>
+        <OnboardingNotice v-if="notice" :notice="notice" :busy="saving" @action="onNoticeAction" />
         <button type="submit" class="ob-cta" :class="{ 'is-busy': saving }" :disabled="saving">
           <template v-if="saving"><Loader2 :size="20" class="ob-spin" aria-hidden="true" /><span>Salvando...</span></template>
           <template v-else><span>Salvar e Continuar</span><span class="ob-cta-arrow"><ArrowRight :size="20" aria-hidden="true" /></span></template>

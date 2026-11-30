@@ -25,7 +25,9 @@ indicador de etapas (o `Stepper.vue` genérico continua usado por outras telas).
 
 Opcional, JPG/PNG/WebP até 5 MB (validação local com a mensagem no próprio campo). O arquivo
 só é enviado (`clinicStore.uploadLogo`, campo `image`) depois que a clínica existe. Se o envio
-falhar, a clínica continua salva e aparecem a explicação e **Continuar sem foto**.
+falhar, a clínica continua salva e aparecem a explicação e **Continuar sem foto**. Quando há
+foto, a clínica é criada com `{ refresh: false }` e o `/me` é recarregado uma vez só, depois do
+envio.
 
 ## Voltar entre etapas
 
@@ -35,8 +37,10 @@ falhar, a clínica continua salva e aparecem a explicação e **Continuar sem fo
 
 ## Mensagens de erro (regra do AGENTS.md)
 
-Campos: mensagem no próprio input, limpa ao editar. Falhas gerais usam aviso (`ob-notice`)
-com título, motivo e próximo passo, nunca texto técnico:
+Campos: mensagem no próprio input, limpa ao editar. Falhas gerais usam `OnboardingNotice`
+(`ob-notice`) com título, motivo, o que foi preservado e próximo passo, nunca texto técnico.
+Todas as etapas passam pelo mesmo contrato (`describeOnboardingError`); a tabela completa de
+códigos e regras está em [Onboarding: contrato de erros](onboarding-contrato.md).
 
 | Situação | Onde | Ação oferecida |
 | --- | --- | --- |

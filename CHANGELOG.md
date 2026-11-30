@@ -6,6 +6,7 @@ Todas as mudanças notáveis para o projeto **Agenda Doutor** serão documentada
 
 ### ✨ Adicionado
 - **Onboarding redesenhado:** criação da clínica (foto, seções, prévia ao vivo), horários com atalhos, tela "Tudo pronto" e escolha de plano com cabeçalho da clínica/usuário, botão voltar e avisos de erro por situação. Detalhes em `docs/onboarding-visual.md`.
+- **Contrato de erros do onboarding:** cada falha de clínica, horários, foto, checkout e troca de cartão vira um aviso com motivo e ação (tentar de novo, suporte, entrar, continuar sem foto). Menos chamadas ao `/me` e sem espera artificial de 2 s ao concluir. Detalhes em `docs/onboarding-contrato.md`.
 
 ## [1.9.2] - 2026-02-21
 

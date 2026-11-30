@@ -139,7 +139,7 @@ Consulte [API e trial](../api-clinic/docs/ASSINATURA_E_TRIAL.md) e [Interface da
 
 ## Onboarding (criação da clínica e planos)
 
-Consulte [Onboarding: visual](docs/onboarding-visual.md) e [Onboarding, teste gratuito e assinatura](docs/onboarding-assinatura-e-trial.md). Rode `npm run test:signup`.
+Consulte [Onboarding: visual](docs/onboarding-visual.md), [Onboarding: contrato de erros](docs/onboarding-contrato.md) e [Onboarding, teste gratuito e assinatura](docs/onboarding-assinatura-e-trial.md). Rode `npm run test:signup`.
 
 ## Avisos de novas funcionalidades
 

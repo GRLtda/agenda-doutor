@@ -1,6 +1,9 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue'
-import { AlertCircle, ArrowLeft, ArrowRight, Copy, Loader2, WifiOff } from 'lucide-vue-next'
+import { AlertCircle, ArrowLeft, ArrowRight, Copy, Loader2 } from 'lucide-vue-next'
+import OnboardingNotice from '@/components/pages/onboarding/OnboardingNotice.vue'
+import { describeOnboardingError, openSupportChat } from '@/utils/onboardingErrors'
+import { useRetryCountdown } from '@/composables/useRetryCountdown'
 import { weekDays, getWeeklyHours } from '@/utils/workingHours'
 import WorkingHoursFields from '@/components/shared/WorkingHoursFields.vue'
 import { useClinicStore } from '@/stores/clinic'
@@ -37,7 +40,8 @@ function buildDefaults() {
 
 const workingHours = ref(buildDefaults())
 const saving = ref(false)
-const notice = ref(null) // { kind, title, text, retry }
+const notice = ref(null) // contrato: src/utils/onboardingErrors.js
+const { retryAfter, start: startCountdown } = useRetryCountdown()
 const hoursError = ref(null)
 const root = ref(null)
 
@@ -76,15 +80,10 @@ function validate() {
   return true
 }
 
-function describeFailure(error) {
-  const status = error?.response?.status
-  if (!error?.response) {
-    return { kind: 'warning', icon: 'wifi', title: 'Sem conexão com a internet', text: 'Não conseguimos salvar os horários porque a conexão caiu. Seus horários continuam aqui; confira a internet e tente de novo.' }
-  }
-  if (status === 401) {
-    return { kind: 'info', icon: 'info', title: 'Sua sessão terminou por segurança', text: 'Entre novamente para salvar os horários. Os dados da clínica continuam salvos.' }
-  }
-  return { kind: 'error', icon: 'alert', title: 'Não foi possível salvar os horários', text: error.response?.data?.message || 'Tivemos um problema do nosso lado ao salvar. Seus horários continuam aqui; tente novamente em instantes.' }
+function onNoticeAction(action) {
+  if (action === 'retry') return handleSaveHours()
+  if (action === 'support') return openSupportChat()
+  if (action === 'login') return authStore.logout?.()
 }
 
 async function handleSaveHours() {
@@ -99,7 +98,14 @@ async function handleSaveHours() {
     emit('success')
     return
   }
-  notice.value = describeFailure(error)
+  const described = describeOnboardingError('hours', error)
+  // Erro de horário vindo da API vai para o próprio formulário.
+  if (described.fields?.workingHours) {
+    hoursError.value = described.fields.workingHours
+    return
+  }
+  notice.value = described
+  startCountdown(described.wait)
   await nextTick()
   root.value?.querySelector('[role="alert"]')?.scrollIntoView?.({ block: 'nearest' })
 }
@@ -115,19 +121,7 @@ async function handleSaveHours() {
       <p class="ob-sub">Defina os dias e horários em que a clínica estará aberta para atendimentos.</p>
     </header>
 
-    <div v-if="notice" class="ob-notice" :class="notice.kind" role="alert">
-      <span class="ob-notice-ico">
-        <WifiOff v-if="notice.icon === 'wifi'" :size="20" aria-hidden="true" />
-        <AlertCircle v-else :size="20" aria-hidden="true" />
-      </span>
-      <div>
-        <strong>{{ notice.title }}</strong>
-        <p>{{ notice.text }}</p>
-        <div class="ob-notice-act">
-          <button type="button" class="ob-notice-btn" :disabled="saving" @click="handleSaveHours">Tentar novamente</button>
-        </div>
-      </div>
-    </div>
+    <OnboardingNotice v-if="notice" :notice="notice" :busy="saving" :retry-after="retryAfter" @action="onNoticeAction" />
 
     <form novalidate class="form" aria-label="Horário de funcionamento" @submit.prevent="handleSaveHours">
       <div class="chips ob-rise ob-d2">
