@@ -6,7 +6,7 @@ A busca por nome, descrição e tags é feita na API antes da paginação, junto
 
 O envio aceita PNG, JPG e WEBP, com a tela de enviar descrita em [Enviar fotos](#enviar-fotos). É possível selecionar ou arrastar até 100 fotos por lote. Esse limite é por envio; não limita a quantidade total do paciente. Fotos maiores que 10 MB passam por compressão compartilhada com o atendimento. O progresso aguarda persistência no servidor; falhas parciais podem ser reenviadas sem repetir os sucessos. A API respeita a cota da clínica e gera miniaturas também para fotos enviadas sem atendimento.
 
-Em Imagens e montagem, o atendimento mantém envio, arraste e montagens. A pasta é escolhida na própria tela de enviar (não há mais um campo fixo de pasta na aba). Escolher da galeria abre um seletor do mesmo paciente e anexa os IDs selecionados sem novo upload. As fotos já anexadas ficam desabilitadas; a quantidade selecionável considera as vagas restantes entre os 40 anexos. A API aplica esse limite atomicamente, inclusive em envios simultâneos.
+Em Imagens e montagem, o atendimento mantém envio, arraste e montagens. A pasta é escolhida na própria tela de enviar (não há mais um campo fixo de pasta na aba). Escolher da galeria e Criar montagem estão descritos em [Escolher fotos da galeria](#escolher-fotos-da-galeria) e [Criar montagem](#criar-montagem). A API aplica esse limite atomicamente, inclusive em envios simultâneos.
 
 O visualizador (ver [Ver foto](#ver-foto)) inclui zoom, movimento da imagem ampliada, anterior/próxima entre as imagens da página e navegação pelas setas. Quando o endereço preferido falha, ele percorre os demais endereços já devolvidos para o mesmo arquivo (original, legado, assinado e miniatura), renova a consulta e só então declara indisponibilidade. No visualizador aberto, se a resposta contém bytes JPEG, PNG, GIF ou WebP com um tipo declarado diferente, a imagem é reapresentada com o tipo reconhecido, sem enviar a sessão para o armazenamento. Conteúdo que não é imagem continua com erro. A data histórica já exibida não é substituída. As miniaturas percorrem os mesmos endereços e oferecem recarregamento após falha; a releitura dos bytes fica restrita à imagem aberta. O atendimento de origem aparece separado dos atendimentos que utilizam a foto.
 
@@ -34,6 +34,28 @@ As regras sem Vue (rótulos, tag nova, pasta lembrada, sugestões de comparar) f
 - **Somente leitura.** Sem paciente (galeria da clínica) ou com o atendimento bloqueado, o painel só mostra os dados. Excluir aparece apenas na galeria do paciente e passa pela confirmação de exclusão da galeria. No atendimento, o botão de voltar diz "Atendimento" e as edições valem na hora no anexo.
 
 A edição usa `PATCH /gallery/patient/:patientId/files/:uploadId` (documentado na API em `docs/GALERIA_PACIENTES.md`).
+
+## Escolher fotos da galeria
+
+`GalleryPickerModal.vue` abre a galeria do paciente em modo seletor (`PatientGalleryWorkspace` com `picker`) na mesma moldura clara das telas de enviar e ver foto. No celular ocupa a tela inteira.
+
+- Tocar numa foto escolhe ou tira. O número no canto é a ordem em que as fotos entram no atendimento. A lupa abre a foto no visualizador, só para ver.
+- As fotos já anexadas aparecem esmaecidas com "Já anexada" e não podem ser escolhidas.
+- O rodapé mostra as miniaturas escolhidas (tocar tira), quantas cabem ainda entre os 40 anexos, Limpar, Cancelar e "Anexar N fotos". Passar do limite mostra "Cabem só mais N fotos neste atendimento." no rodapé, sem esconder a grade.
+- Anexar envia só os IDs, sem novo upload. A API aplica o limite de forma atômica.
+
+## Criar montagem
+
+`MontageEditor.vue` junta de 2 a 4 fotos em uma imagem JPG nova, salva como foto do atendimento. A tela é clara: prévia à esquerda e painel à direita. No celular a prévia fica presa no topo e o painel rola embaixo.
+
+- **Layout e formato.** Seis layouts (lado a lado, uma sobre a outra, três lado a lado, uma em cima e duas embaixo, duas em cima e uma embaixo, grade de quatro) e três formatos: Quadrado 1080×1080, Retrato 1080×1440 e Stories 1080×1920. Trocar o layout mantém as fotos na mesma ordem.
+- **Fotos.** O painel lista as fotos do atendimento. Tocar põe a foto no espaço escolhido (ou no próximo vazio) e tocar de novo tira. No computador também dá para arrastar a foto até o espaço. "Do computador" usa uma foto do aparelho. As fotos selecionadas na grade antes de abrir já entram nos espaços.
+- **Enquadrar.** Arrastar move a foto dentro do espaço. A roda do mouse, a pinça ou o controle "Foto N" aproximam (100% a 300%). Também há Centralizar, trocar de lugar com o espaço ao lado e Tirar.
+- **Acabamento.** Espaço branco entre as fotos, data e momento (Antes, Depois, Retorno) em cada foto, logo da clínica (quando houver) e "Também baixar neste aparelho".
+- **Fechar.** Com alguma foto nos espaços, fechar troca o rodapé por "Descartar a montagem? Nada foi salvo ainda.".
+- A prévia e a imagem final usam as mesmas contas (`src/utils/montage.js`), então o enquadramento na tela é o que sai no arquivo. As fotos são baixadas como arquivo antes de desenhar, para o navegador permitir gerar a imagem.
+
+Testes: `tests/uploads-montage.spec.js` e o seletor em `tests/uploads-gallery.spec.js`.
 
 ## Preservação e exclusão
 

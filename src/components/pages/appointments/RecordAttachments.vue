@@ -9,8 +9,7 @@ import { useToast } from 'vue-toastification'
 import MontageEditor from './MontageEditor.vue'
 import PhotoViewerUpload from './PhotoViewerUpload.vue'
 import MediaViewerModal from '@/views/pages/pacientes/components/MediaViewerModal.vue'
-import GalleryDialog from '@/components/global/GalleryDialog.vue'
-import PatientGalleryWorkspace from '@/views/pages/pacientes/components/PatientGalleryWorkspace.vue'
+import GalleryPickerModal from '@/components/pages/patients/GalleryPickerModal.vue'
 import { compressImage, MAX_IMAGE_BYTES as MAX_FILE_SIZE_BYTES, IMAGE_ACCEPT, isSupportedPhoto } from '@/utils/imageUpload'
 import { getGalleryItem } from '@/api/gallery'
 import { applyGalleryDelivery, galleryImageCandidates, recoverGalleryImage, revokeGalleryObjectUrl } from '@/utils/galleryImage'
@@ -304,14 +303,14 @@ function handleBulkMontage() {
   showMontageEditor.value = true
 }
 
+// Fotos do atendimento como opções da montagem (a seleção da grade já entra nos espaços).
+function montagePhoto(attachment) {
+  return { id: attachment._id, src: getOriginalImageUrl(attachment), thumb: getThumbnailImageUrl(attachment) || getOriginalImageUrl(attachment), createdAt: attachment.createdAt, tags: attachment.metadata?.tags || [] }
+}
+const montageSources = computed(() => (props.record?.attachments || []).filter(a => a.fileType !== 'pdf' && !imageLoadErrors.has(a._id)).map(montagePhoto))
 const selectedImagesForMontage = computed(() => {
   if (!isSelectionMode.value || selectedAttachmentIds.value.size === 0) return []
-  
-  // Mapeia IDs para objetos { src: url }
-  const attachments = props.record?.attachments || []
-  return attachments
-    .filter(a => selectedAttachmentIds.value.has(a._id))
-    .map(a => ({ src: getOriginalImageUrl(a) }))
+  return (props.record?.attachments || []).filter(a => selectedAttachmentIds.value.has(a._id)).map(montagePhoto)
 })
 
 const MAX_ATTACHMENTS = 40
@@ -841,6 +840,7 @@ async function handleMontageComplete(file) {
     <MontageEditor
       :visible="showMontageEditor"
       :initial-images="selectedImagesForMontage"
+      :sources="montageSources"
       @close="showMontageEditor = false"
       @save="handleMontageComplete"
     />
@@ -857,7 +857,15 @@ async function handleMontageComplete(file) {
       @upload="handlePhotoViewerUpload"
     />
 
-    <GalleryDialog :open="showGalleryPicker" title="Escolher fotos da galeria" wide :busy="isLinking" @close="showGalleryPicker = false"><PatientGalleryWorkspace v-if="showGalleryPicker" :patient-id="patientId" picker :max-selection="MAX_ATTACHMENTS - (record?.attachments?.length || 0)" :excluded-ids="(record?.attachments || []).map(file => file._id)" :submitting="isLinking" @choose="attachExisting" @cancel="showGalleryPicker = false" /></GalleryDialog>
+    <GalleryPickerModal
+      :open="showGalleryPicker"
+      :patient-id="patientId"
+      :max-selection="MAX_ATTACHMENTS - (record?.attachments?.length || 0)"
+      :excluded-ids="(record?.attachments || []).map(file => file._id)"
+      :submitting="isLinking"
+      @choose="attachExisting"
+      @close="showGalleryPicker = false"
+    />
 
     <Transition name="fade">
       <div v-if="showCompare && compareItems.length === 2" class="compare-overlay" role="dialog" aria-modal="true" aria-label="Comparar fotos" @click.self="showCompare = false">

@@ -13,6 +13,7 @@ import {
   Loader2,
   Pencil,
   Trash2,
+  ZoomIn,
 } from 'lucide-vue-next'
 import { useToast } from 'vue-toastification'
 import AppPagination from '@/components/global/AppPagination.vue'
@@ -40,6 +41,7 @@ import {
   galleryError,
 } from '@/api/gallery'
 import { visibleGalleryTags } from '@/utils/galleryTags'
+import { tagLabel } from '@/utils/galleryPhoto'
 import {
   applyGalleryDelivery,
   galleryImageCandidates,
@@ -236,12 +238,21 @@ function navigate(nextView, folder = '') {
   clearTimeout(timer)
   load(1)
 }
+// Escolha da galeria: a ordem dos números é a ordem em que as fotos entram.
+const limitNotice = ref('')
+const selectedList = computed(() => [...selected.value.values()])
+const selectionOrder = computed(() => new Map(selectedList.value.map((file, i) => [file._id, i + 1])))
+function clearSelection() {
+  selected.value = new Map()
+  limitNotice.value = ''
+}
 function toggle(file) {
   if (locked.value || props.excludedIds.includes(file._id)) return
+  limitNotice.value = ''
   if (selected.value.has(file._id)) selected.value.delete(file._id)
   else {
     if (props.picker && selected.value.size >= props.maxSelection) {
-      error.value = `Selecione até ${props.maxSelection} foto(s).`
+      limitNotice.value = `Cabem só mais ${props.maxSelection} ${props.maxSelection === 1 ? 'foto' : 'fotos'} neste atendimento.`
       return
     }
     if (selected.value.size >= 100) {
@@ -256,6 +267,9 @@ async function preview(file) {
     toggle(file)
     return
   }
+  await openViewer(file)
+}
+async function openViewer(file) {
   const current = ++previewId
   const patientId = props.patientId
   previewBusy.value = true
@@ -295,7 +309,7 @@ function askDeleteFromViewer(file) {
 async function changePreview(direction) {
   const index = imageFiles.value.findIndex((file) => file._id === selectedFile.value?._id)
   const target = imageFiles.value[index + direction]
-  if (target) await preview(target)
+  if (target) await openViewer(target)
 }
 function openFolderDialog(folder = null) {
   editingFolder.value = folder
@@ -529,7 +543,7 @@ async function renewThumbnail(file) {
       <UploadCloud :size="36" /><strong>Solte as fotos para adicionar</strong
       ><span>PNG, JPG ou WEBP</span>
     </div>
-    <header class="gallery-heading">
+    <header v-if="!picker" class="gallery-heading">
       <div>
         <div class="eyebrow">{{ picker ? 'GALERIA DO PACIENTE' : 'ARQUIVOS DO PACIENTE' }}</div>
         <h2>{{ picker ? 'Escolha as fotos do atendimento' : 'Galeria' }}</h2>
@@ -789,8 +803,11 @@ async function renewThumbnail(file) {
           >
             <div class="media-image">
               <span v-if="selectionMode || picker" class="check-circle"
+                ><template v-if="picker && selected.has(file._id)">{{
+                  selectionOrder.get(file._id)
+                }}</template
                 ><Check
-                  v-if="selected.has(file._id) || excludedIds.includes(file._id)"
+                  v-else-if="selected.has(file._id) || excludedIds.includes(file._id)"
                   :size="14" /></span
               ><template v-if="file.fileType === 'image'"
                 ><img
@@ -818,10 +835,19 @@ async function renewThumbnail(file) {
                 <span
                   v-for="tag in visibleGalleryTags(file.metadata.tags).slice(0, 2)"
                   :key="tag"
-                  >{{ tag }}</span
+                  >{{ tagLabel(tag) }}</span
                 >
               </div>
             </div></button
+          ><button
+            v-if="picker && file.fileType === 'image' && !imageErrors.has(file._id)"
+            type="button"
+            class="media-zoom"
+            :aria-label="`Ver ${file.metadata?.originalName || 'foto'} maior`"
+            :disabled="previewBusy"
+            @click="openViewer(file)"
+          >
+            <ZoomIn :size="15" /></button
           ><button
             v-if="imageErrors.has(file._id)"
             class="renew-image"
@@ -843,17 +869,47 @@ async function renewThumbnail(file) {
     </template>
 
     <footer v-if="picker" class="picker-footer">
-      <span>{{ selected.size }} de {{ maxSelection }} foto(s) selecionada(s)</span>
-      <div>
-        <button class="btn" :disabled="locked" @click="emit('cancel')">Cancelar</button
-        ><button
-          class="btn primary"
-          :disabled="locked || !selected.size"
-          @click="emit('choose', [...selected.keys()])"
+      <div v-if="selectedList.length" class="picker-tray" aria-label="Fotos escolhidas">
+        <button
+          v-for="(file, i) in selectedList.slice(0, 8)"
+          :key="file._id"
+          type="button"
+          class="tray-thumb"
+          :aria-label="`Tirar a foto ${i + 1} da escolha`"
+          :disabled="locked"
+          @click="toggle(file)"
         >
-          {{ submitting ? 'Anexando…' : `Anexar ${selected.size || ''} foto(s)` }}
+          <img :src="thumbnailSrc(file)" alt="" /><span>{{ i + 1 }}</span><X :size="12" />
         </button>
+        <span v-if="selectedList.length > 8" class="tray-more">+{{ selectedList.length - 8 }}</span>
       </div>
+      <p class="picker-status" :class="{ warn: limitNotice }">
+        {{
+          limitNotice ||
+          (selectedList.length
+            ? `${selectedList.length} ${selectedList.length === 1 ? 'foto escolhida' : 'fotos escolhidas'} · cabem mais ${maxSelection - selectedList.length}`
+            : `Toque nas fotos para escolher. Cabem mais ${maxSelection} neste atendimento.`)
+        }}
+      </p>
+      <span class="picker-spacer"></span>
+      <button v-if="selectedList.length" type="button" class="btn ghost" :disabled="locked" @click="clearSelection">
+        Limpar
+      </button>
+      <button type="button" class="btn" :disabled="locked" @click="emit('cancel')">Cancelar</button
+      ><button
+        type="button"
+        class="btn primary"
+        :disabled="locked || !selected.size"
+        @click="emit('choose', [...selected.keys()])"
+      >
+        <Loader2 v-if="submitting" :size="16" class="spin" />{{
+          submitting
+            ? 'Anexando…'
+            : selected.size
+              ? `Anexar ${selected.size} ${selected.size === 1 ? 'foto' : 'fotos'}`
+              : 'Anexar fotos'
+        }}
+      </button>
     </footer>
     <input
       ref="fileInput"
@@ -883,15 +939,15 @@ async function renewThumbnail(file) {
       :files="imageFiles"
       :strip-label="stripLabel"
       :patient-id="patientId"
-      :readonly="locked"
-      deletable
+      :readonly="locked || picker"
+      :deletable="!picker"
       :has-previous="imageFiles.findIndex((file) => file._id === selectedFile?._id) > 0"
       :has-next="
         imageFiles.findIndex((file) => file._id === selectedFile?._id) < imageFiles.length - 1
       "
       @previous="changePreview(-1)"
       @next="changePreview(1)"
-      @select="preview"
+      @select="openViewer"
       @updated="patchFile"
       @delete="askDeleteFromViewer"
       @close="closePreview"
@@ -1417,22 +1473,199 @@ select:focus-visible {
   border: 0;
   cursor: pointer;
 }
+/* Escolher da galeria (dentro de GalleryPickerModal): rodapé fixo com a escolha. */
+.picker {
+  padding: 20px 24px 0;
+  min-height: 100%;
+  box-sizing: border-box;
+  border-radius: 0;
+}
 .picker-footer {
   position: sticky;
-  bottom: -22px;
-  margin-top: auto;
+  bottom: 0;
+  margin: auto -24px 0;
+  padding: 14px 24px;
   background: #fff;
-  padding: 16px 0 0;
-  border-top: 1px solid #e2e8f0;
-  font-size: 12px;
+  border-top: 1px solid #eef1f5;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  z-index: 3;
+}
+.picker-footer .btn {
+  height: 42px;
+  padding: 0 16px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #334155;
+  border-color: #e5e7eb;
+  flex-shrink: 0;
+}
+.picker-footer .btn.primary {
+  padding: 0 18px;
+  font-weight: 600;
+  color: #fff;
+  border: none;
+  background: linear-gradient(180deg, #1a6bff, #0057ff);
+}
+.picker-footer .btn.ghost {
+  border-color: transparent;
+  background: transparent;
   color: #64748b;
+}
+.picker-tray {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.tray-thumb {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 2px solid #0057ff;
+  border-radius: 9px;
+  overflow: hidden;
+  background: #f1f5f9;
+  cursor: pointer;
+}
+.tray-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.tray-thumb span {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  min-width: 15px;
+  height: 15px;
+  border-radius: 999px;
+  background: #0057ff;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+}
+.tray-thumb svg {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  padding: 4px;
+  border-radius: 999px;
+  background: #dc2626;
+  color: #fff;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.tray-thumb:hover svg,
+.tray-thumb:focus-visible svg {
+  opacity: 1;
+}
+.tray-more {
+  font-size: 12px;
+  font-weight: 600;
+  color: #475569;
+}
+.picker-status {
+  margin: 0;
+  min-width: 0;
+  font-size: 13px;
+  color: #64748b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.picker-status.warn {
+  color: #92400e;
+}
+.picker-spacer {
+  flex: 1;
+}
+.picker .media-grid {
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: 12px;
+}
+.picker .media-card {
+  border-color: #eef1f5;
+  border-radius: 14px;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+.picker .media-card:hover:not(.excluded) {
+  border-color: #c7d7fe;
+}
+.picker .media-card.chosen {
+  border-color: #0057ff;
+  box-shadow: 0 0 0 3px #dbe6ff;
+}
+.picker .media-image {
+  aspect-ratio: 1;
+}
+.picker .check-circle {
+  width: 24px;
+  height: 24px;
+  border: 2px solid #fff;
+  background: rgba(15, 23, 42, 0.25);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+.picker .chosen .check-circle {
+  border-color: #fff;
+  background: #0057ff;
+}
+.picker .excluded .check-circle {
+  background: #94a3b8;
+}
+.picker .media-card.excluded {
+  opacity: 1;
+}
+.picker .media-card.excluded .media-image img {
+  opacity: 0.45;
+  filter: grayscale(0.4);
+}
+.picker .origin-chip {
+  font-size: 11px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-weight: 500;
+}
+.picker .file-tags span {
+  font-size: 11px;
+  text-decoration: none;
+  background: #eef2ff;
+  color: #0046cc;
+  border-radius: 999px;
+  padding: 1px 7px;
+  cursor: default;
+}
+.media-zoom {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.94);
+  color: #334155;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.18);
+  opacity: 0;
+  transition: opacity 0.15s;
   z-index: 2;
 }
-.picker {
-  padding: 0;
-}
-.picker h2 {
-  font-size: 20px;
+.media-card:hover .media-zoom,
+.media-zoom:focus-visible {
+  opacity: 1;
 }
 .drop-zone {
   position: absolute;
@@ -1502,7 +1735,10 @@ select:focus-visible {
     gap: 16px;
   }
   .picker {
-    padding: 0;
+    padding: 12px 12px 0;
+  }
+  .media-zoom {
+    opacity: 1;
   }
   .gallery-heading {
     align-items: flex-start;
@@ -1543,12 +1779,25 @@ select:focus-visible {
     flex-wrap: wrap;
   }
   .picker-footer {
-    bottom: -14px;
-    gap: 10px;
+    margin: auto -12px 0;
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+    flex-wrap: wrap;
+    gap: 8px;
   }
-  .picker-footer > div {
+  .picker-tray {
     width: 100%;
-    justify-content: flex-end;
+    overflow-x: auto;
+  }
+  .picker-status {
+    flex-basis: 100%;
+    white-space: normal;
+  }
+  .picker-spacer,
+  .picker-footer .btn.ghost {
+    display: none;
+  }
+  .picker-footer .btn {
+    flex: 1;
   }
   .section-title {
     flex-wrap: wrap;
