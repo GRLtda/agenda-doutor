@@ -288,9 +288,12 @@ export const useConsentTermsStore = defineStore('consentTerms', () => {
         }
     }
 
-    async function fetchTermsForAppointment(appointmentId) {
-        isLoading.value = true
-        appointmentTerms.value = []
+    // keep: atualiza sem esvaziar a lista (depois de assinar ou gerar novo link).
+    async function fetchTermsForAppointment(appointmentId, { keep = false } = {}) {
+        if (!keep) {
+            isLoading.value = true
+            appointmentTerms.value = []
+        }
         try {
             const response = await apiGetForAppointment(appointmentId)
             if (Array.isArray(response.data)) {

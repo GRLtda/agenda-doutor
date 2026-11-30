@@ -15,6 +15,11 @@ const props = defineProps({
     type: String,
     required: true,
   },
+  // Orçamento já marcado ao abrir (o "Importar" do aviso de orçamento aprovado).
+  initialBudgetId: {
+    type: String,
+    default: null,
+  },
 })
 
 const emit = defineEmits(['close', 'imported'])
@@ -23,7 +28,7 @@ const budgetsStore = useBudgetsStore()
 const toast = useToast()
 
 const isLoading = ref(false)
-const selectedBudgetId = ref(null)
+const selectedBudgetId = ref(props.initialBudgetId)
 
 onMounted(async () => {
   await budgetsStore.fetchBudgetsByPatient(props.patientId)

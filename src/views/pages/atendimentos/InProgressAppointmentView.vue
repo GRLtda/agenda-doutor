@@ -966,7 +966,7 @@ function openPatientProfile() {
         class="att-content"
         :class="{
           'is-flush': activeTab === 'record' && !loadError && !isLoadingData,
-          'is-plain': ['procedures', 'facial-planning', 'consent-terms'].includes(activeTab),
+          'is-plain': activeTab === 'facial-planning',
           'keyboard-open-padding': isMobile && isKeyboardOpen,
         }"
       >
@@ -1042,10 +1042,10 @@ function openPatientProfile() {
           <div v-if="activeTab === 'facial-planning'" class="tab-content tab-content-padded">
             <FacialPlanningHofTab :patient-id="patientId" :patient-gender="patient?.gender" :appointment-id="appointmentId" :record-id="currentRecord?._id" :disabled="isViewMode" />
           </div>
-          <div v-else-if="activeTab === 'procedures'" class="tab-content tab-content-padded">
+          <div v-else-if="activeTab === 'procedures'" class="tab-content">
             <AttendanceProceduresTab :patient-id="patientId" :appointment-id="appointmentId" :record="currentRecord" :disabled="isViewMode" :subtitle="procedureDrawerSubtitle" />
           </div>
-          <div v-else-if="activeTab === 'consent-terms'" class="tab-content tab-content-padded">
+          <div v-else-if="activeTab === 'consent-terms'" class="tab-content">
             <AttendanceConsentTermsTab :patient-id="patientId" :appointment-id="appointmentId" :disabled="isViewMode" />
           </div>
           <div v-else-if="activeTab === 'images'" class="tab-content att-photos">

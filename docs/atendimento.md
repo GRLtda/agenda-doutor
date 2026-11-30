@@ -237,6 +237,53 @@ desfaz a baixa se a gravação falhar. Repetir depois de perder a conexão não 
 Falhas (`describeProcedureAddError`) aparecem acima dos botões como
 “**Não foi possível adicionar.** <causa>”; conflito de saldo recarrega os lotes.
 
+## Aba Procedimentos
+
+`AttendanceProceduresTab` segue a página “Procedimentos e Termos” do desenho. As
+regras de exibição ficam em `src/utils/attendanceTabs.js` (sem Vue).
+
+- Cabeçalho com “N neste atendimento · total”, **Importar orçamento** e
+  **Adicionar procedimento**.
+- Quatro resumos: total, descontos (vermelho, % do valor cheio), custo e lucro
+  estimados (verde, margem). Custo e lucro vêm de `totalCostCents` e
+  `grossProfitCents` gravados ao adicionar.
+- Tabela: procedimento (categoria e hora), quantidade, estoque (“N itens
+  baixados”), valor unitário com o desconto, total com o valor cheio riscado.
+  Clicar abre a linha com a barra azul: lotes baixados (lote, validade,
+  quantidade; vencem antes, primeiro), custo, lucro e quem adicionou. Os lotes vêm
+  de `GET /records/:recordId/procedures/details`, recarregado quando a lista
+  muda; se falhar, a linha continua com a contagem do prontuário.
+- Remover pede confirmação na própria linha, sem janela do navegador: “Remover X?
+  Os itens baixados (...) voltam para o estoque.” A API devolve os lotes e
+  responde `stockReturn`; se algum item não voltar, o aviso manda ajustar no
+  estoque. Falha mantém a confirmação com o motivo e “Tentar de novo”
+  (`describeProcedureRemoveError`); se o item já tinha saído, ele some da lista.
+- Vazia: cartão tracejado com os dois botões e, se a paciente tiver orçamento
+  aprovado, o aviso azul “Orçamento aprovado em dd/mm com N procedimentos (R$)”
+  com **Importar**, que abre o painel com esse orçamento marcado.
+- Celular (≤ 768 px): resumos em 2 colunas, cartões com valor, etiquetas
+  (quantidade, estoque, desconto) e seta; aberto mostra os lotes, o lucro e
+  **Remover**. Total num cartão no fim.
+
+## Aba Termos
+
+`AttendanceConsentTermsTab`, mesma página do desenho.
+
+- Subtítulo “X de N assinados · Y aguardando a paciente” e **Aplicar termo**.
+- Aviso de sugeridos (`buildTermSuggestion`, a partir de
+  `GET /patients/:id/consent-terms/options`): verde quando todos os modelos
+  sugeridos pelos procedimentos já têm termo válido; azul com **Aplicar** (abre
+  o painel com o modelo marcado) quando falta algum. Termo com link vencido não
+  conta como aplicado.
+- Tabela: termo com etiqueta de estado (Assinado, Aberto, falta assinar,
+  Aguardando, Link expirado), como assina (Neste aparelho, WhatsApp, Só o
+  link), andamento Criado › Aberto › Assinado com horários, validade e ações.
+  Pendente: **Copiar link** e **Assinar aqui** (abre a assinatura neste aparelho).
+  Assinado: **Ver assinado** e baixar o PDF. Expirado: **Gerar novo link**
+  (`POST .../renew-link`, 30 dias; o link antigo deixa de valer).
+- O estado é recalculado a cada minuto, para um link que vence com a aba aberta.
+- Abaixo de 960 px vira cartões com a etiqueta à direita e botões em 2 colunas.
+
 ## Fotos e anexos
 
 Cabeçalho com título, contagem (deste atendimento, da galeria, limite de 40) e um
@@ -252,7 +299,7 @@ Reenviar.
 ## Testes
 
 `npm run test:attendance` (sessão, rota que minimiza, widget, contrato de erros,
-aplicar termo e adicionar procedimento) e
+aplicar termo, adicionar procedimento e as abas Procedimentos e Termos) e
 `npm run test:uploads` (fotos). Na API: `npm run test:attendance`.
 
 Conferir manualmente em 1440×900 e no celular: visão geral sem rolagem; minimizar a
@@ -261,7 +308,8 @@ arrastar o widget para os 4 cantos; voltar do navegador minimiza; finalizar fech
 rede desligada durante a escrita (aviso amarelo, volta sozinho); 500 no salvamento
 (aviso vermelho, tentativas); recarregar com rascunho pendente; 503 na abertura;
 checkout com falha de rede; aplicar termo neste aparelho até assinar e voltar;
-adicionar procedimento com lote trocado e sem estoque; `prefers-reduced-motion`.
+adicionar procedimento com lote trocado e sem estoque; remover procedimento e
+conferir o saldo do lote; gerar novo link de termo expirado; `prefers-reduced-motion`.
 
 ## Imagens e anexos sem fotos
 

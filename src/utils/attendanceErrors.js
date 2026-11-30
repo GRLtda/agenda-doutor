@@ -94,6 +94,18 @@ export function describeProcedureAddError(error) {
   return { code: e.code || 'unknown', refreshStock: false, message: e.message || 'Confira os valores e tente de novo.' }
 }
 
+/**
+ * Remover procedimento: `gone` quando já tinha sido removido (a lista é atualizada e
+ * não há o que repetir). Sem conexão ou 5xx, nada mudou e dá para tentar de novo.
+ */
+export function describeProcedureRemoveError(error) {
+  const e = parseApiError(error)
+  if (e.code === 'PROCEDURE_ENTRY_NOT_FOUND') return { code: e.code, gone: true, message: e.message }
+  if (e.offline) return { code: 'offline', gone: false, message: 'A conexão caiu antes da confirmação. Nada mudou no atendimento nem no estoque; tente de novo.' }
+  if (e.status >= 500 || !e.status) return { code: e.code || 'server', gone: false, message: e.message && e.code ? e.message : 'O servidor não respondeu. Nada mudou no atendimento nem no estoque; tente de novo.' }
+  return { code: e.code || 'unknown', gone: false, message: e.message || 'Não foi possível remover. Tente de novo.' }
+}
+
 // Backoff do salvamento automático: 5s, 10s, 20s e depois a cada 30s.
 export function nextRetryDelay(attempt) {
   return Math.min(30000, 5000 * 2 ** Math.max(0, attempt))

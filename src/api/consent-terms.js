@@ -109,3 +109,8 @@ export const previewConsentTerm = (patientId, templateId) => {
 export const getConsentTermStatus = (patientId, termId) => {
     return apiClient.get(`/patients/${patientId}/consent-terms/${termId}/status`)
 }
+
+// Gera um link novo (30 dias) para um termo ainda não assinado; o link antigo deixa de valer.
+export const renewConsentTermLink = (patientId, termId) => {
+    return apiClient.post(`/patients/${patientId}/consent-terms/${termId}/renew-link`)
+}

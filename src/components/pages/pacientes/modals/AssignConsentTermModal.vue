@@ -19,6 +19,8 @@ import { parseApiError } from '@/utils/apiError'
 const props = defineProps({
   patientId: { type: String, required: true },
   appointmentId: { type: String, default: null },
+  // Modelo já marcado ao abrir (ex.: o "Aplicar" do aviso de sugeridos na aba Termos).
+  initialTemplateId: { type: String, default: null },
 })
 const emit = defineEmits(['close', 'applied'])
 
@@ -67,7 +69,8 @@ async function loadOptions() {
     patient.value = data.patient || { name: '', phone: null }
     procedureNames.value = data.procedureNames || []
     if (!templates.value.some((t) => t._id === selectedId.value)) {
-      selectedId.value = (templates.value.find((t) => t.suggested) || null)?._id || null
+      const initial = templates.value.find((t) => t._id === props.initialTemplateId)
+      selectedId.value = (initial || templates.value.find((t) => t.suggested) || null)?._id || null
     }
   } catch (error) {
     const e = parseApiError(error)
