@@ -139,14 +139,28 @@ Os stores `records` (`createRecord`/`updateRecord`) e `patients.checkout` devolv
 
 ## Checkout
 
-`CheckoutModal` mantém os mesmos dados e etapas (Resumo, Pagamento, Saldo) no novo
-estilo: título “Finalizar atendimento” com o total, etapas em barras (`scaleX`),
-forma de pagamento como opções em linha (Dinheiro, PIX, Crédito, Débito, Boleto)
-e Finalizar verde. Finalizar não fica desabilitado sem explicação: ao clicar com algo
+`CheckoutModal` segue a página Checkout do desenho (artefato “Atendimento do médico —
+Redesenho”). Abre num `SideDrawer size="wide"` (680px) sem padding no corpo:
+
+- Cabeçalho: “Finalizar atendimento”, paciente · data às hora, Total à direita e
+  fechar. Abaixo, três etapas em barras de 4px (verde concluída, azul atual) com
+  resumo vivo: “N procedimentos”, “R$ X recebido”, “R$ X em A receber” ou “Quitado”.
+- Resumo: itens com preço original riscado e desconto, métricas (Desconto, Custo
+  estimado, Lucro estimado) e “Ajustar custos deste atendimento” recolhível.
+- Recebimento: chave “Receber agora”, cartões Total recebido / Falta receber, novo
+  pagamento com forma em chips, valor grande, parcelas no cartão (Crédito), atalhos
+  “Receber …” e “Metade …” e “Adicionar pagamento”. Depois de adicionar, o valor já
+  vem com o que falta. A lista mostra “Recebido às HH:MM” (só exibição).
+- Saldo pendente: cartão “Saldo em A receber”, forma prevista e vencimento, chave
+  “Parcelar saldo pendente” com a lista “1/3 · vence dd/mm/aaaa” e o resumo final.
+- Rodapé: Voltar, Agendar retorno, e Continuar ou Finalizar (azul).
+
+Finalizar não fica desabilitado sem explicação: ao clicar com algo
 faltando, o motivo aparece no campo (vencimento, forma prevista, parcelas) ou abaixo
 dos pagamentos (soma acima do total, pagamento sem valor), indo para a etapa certa.
-Falha ao finalizar chega pela prop `submitError` e aparece acima dos botões, que viram
-“Tentar finalizar de novo”; não há mais toast de erro.
+Falha ao finalizar chega pela prop `submitError` e aparece acima dos botões como
+“**Não foi possível finalizar.** <causa>”; o botão vira “Tentar finalizar de novo”.
+Não há toast de erro.
 
 ## Fotos e anexos
 

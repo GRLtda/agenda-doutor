@@ -45,16 +45,16 @@ export function describeRecordSaveError(error, { at } = {}) {
   return { state: 'error', retryable: true, title: 'As últimas alterações do prontuário não foram salvas', message: `A conexão com o servidor falhou${when}. O texto continua guardado neste navegador e vamos tentar salvar de novo sozinhos. Não feche esta aba até aparecer “Salvo”.` }
 }
 
-/** Finalização (checkout). O formulário continua preenchido. */
+/** Finalização (checkout): o motivo, exibido após “Não foi possível finalizar.”. */
 export function describeCheckoutError(error) {
   const e = parseApiError(error)
   if (e.offline) {
-    return 'Não foi possível finalizar porque a conexão caiu antes de registrar o pagamento. Nada foi cobrado e o atendimento continua aberto. Confira a internet e tente finalizar de novo.'
+    return 'A conexão caiu antes de registrar o pagamento, então nada foi cobrado e o atendimento continua aberto. Seus dados continuam preenchidos: tente finalizar de novo.'
   }
   if (e.status >= 500 || !e.status) {
-    return 'Não foi possível finalizar porque o servidor não respondeu. Nada foi cobrado e o atendimento continua aberto. Seus dados continuam preenchidos: tente finalizar de novo.'
+    return 'O servidor não respondeu, então nada foi cobrado e o atendimento continua aberto. Seus dados continuam preenchidos: tente finalizar de novo.'
   }
-  return e.message || 'Não foi possível finalizar o atendimento. Confira os valores e tente de novo.'
+  return e.message || 'Confira os valores e tente de novo.'
 }
 
 // Backoff do salvamento automático: 5s, 10s, 20s e depois a cada 30s.

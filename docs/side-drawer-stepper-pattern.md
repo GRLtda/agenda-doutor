@@ -5,6 +5,7 @@ Use este modelo quando criar fluxos de cadastro ou edicao em sidebar modal, como
 ## Estrutura visual
 
 - Use `SideDrawer size="xl"` para formularios com mais de uma etapa.
+- `size="wide"` (680px) existe para fluxos densos como o checkout do atendimento.
 - Header com icone, titulo e subtitulo curto.
 - Body com `Stepper` no topo e apenas uma etapa visivel por vez.
 - Footer com dois botoes:

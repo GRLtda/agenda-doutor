@@ -63,7 +63,7 @@ describe('salvamento do prontuário', () => {
 
 describe('finalização', () => {
   it('offline garante que nada foi cobrado', () => {
-    expect(describeCheckoutError(new Error('Network Error'))).toMatch(/Nada foi cobrado/)
+    expect(describeCheckoutError(new Error('Network Error'))).toMatch(/nada foi cobrado/i)
   })
   it('erro de validação usa a mensagem da API', () => {
     expect(describeCheckoutError(apiError(400, { message: 'Valor acima do total.' }))).toBe('Valor acima do total.')
