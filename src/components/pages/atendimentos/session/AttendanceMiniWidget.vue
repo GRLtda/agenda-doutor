@@ -9,6 +9,7 @@ import { useAttendanceSessionStore, formatElapsed } from '@/stores/attendanceSes
 const emit = defineEmits(['restore'])
 const session = useAttendanceSessionStore()
 
+const anchorRef = ref(null)
 const cardRef = ref(null)
 const offset = ref({ x: 0, y: 0 })
 const isDragging = ref(false)
@@ -94,10 +95,13 @@ function onHandleKeydown(event) {
   event.preventDefault()
   if (next !== session.corner) snapTo(next)
 }
+
+// Posição do widget (sem o arraste), usada pela camada para encolher até ele.
+defineExpose({ getRect: () => anchorRef.value?.getBoundingClientRect() ?? null })
 </script>
 
 <template>
-  <div class="attendance-widget-anchor" :class="`corner-${session.corner}`">
+  <div ref="anchorRef" class="attendance-widget-anchor" :class="`corner-${session.corner}`">
     <section
       ref="cardRef"
       class="attendance-widget"

@@ -93,10 +93,13 @@ no puxador também trocam o canto. O canto fica salvo em
 `localStorage['attendance-widget-corner']`. Nos cantos direitos inferiores, o
 widget fica acima do botão da Lia.
 
-Animações: a camada encolhe até o canto do widget com `transform: scale` +
-`opacity` (420ms, `cubic-bezier(0.16, 1, 0.3, 1)`) e só então fica `visibility:
-hidden`; `will-change` só durante a animação. O widget entra 160ms depois. A barra
-do widget usa `scaleX`. Com `prefers-reduced-motion`, tudo vira fade de 150ms e o
+Animações: ao minimizar, a camada vai exatamente para o retângulo do widget no
+canto escolhido (`translate3d` + `scale(x, y)` medidos com `getRect()` do widget,
+460ms ease-in-out) e some no fim, quando o widget aparece no mesmo lugar. Ao voltar,
+a tela cresce a partir do widget (420ms, `cubic-bezier(0.16, 1, 0.3, 1)`). Trocar o
+canto ou redimensionar a janela minimizado recalcula o destino. `will-change` só
+durante a animação. A barra do widget usa `scaleX`. Com `prefers-reduced-motion`,
+tudo vira fade de 150ms e o
 pulso do “Em atendimento” para.
 
 Minimizar e voltar não refazem o `/me` no guard do router quando o usuário já está
