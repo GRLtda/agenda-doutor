@@ -24,9 +24,9 @@ export const login = (credentials) => {
   return apiClient.post('/auth/login', credentials)
 }
 
-// Função para solicitar o código de reset via email/telefone
-export const forgotPassword = (emailOrPhone) => {
-  return apiClient.post('/auth/forgot-password', { emailOrPhone })
+// Código enviado exclusivamente ao e-mail da conta.
+export const forgotPassword = (email) => {
+  return apiClient.post('/auth/forgot-password', { email })
 }
 
 // Função para redefinir a senha com o código

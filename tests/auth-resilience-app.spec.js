@@ -23,7 +23,9 @@ it('perfil em cache mantém a página montada durante a falha', () => {
   const wrapper = mount(App)
   wrappers.push(wrapper)
   expect(wrapper.get('.protected-content').text()).toBe('Página atual')
-  expect(document.querySelectorAll('.api-availability-banner')).toHaveLength(1)
+  // Main intentionally disables this banner, while preserving connection state.
+  expect(isApiUnavailable.value).toBe(true)
+  expect(document.querySelectorAll('.api-availability-banner')).toHaveLength(0)
 })
 it('sem perfil, bloqueia montagem protegida até recuperar e revalidar a rota', async () => {
   mocks.auth.user = null

@@ -581,14 +581,13 @@ export const useAuthStore = defineStore('auth', () => {
 
   // --- Funções de Recuperação de Senha (V1) ---
 
-  async function requestPasswordReset(emailOrPhone) {
+  async function requestPasswordReset(email) {
     try {
-      const response = await apiForgotPassword(emailOrPhone)
+      const response = await apiForgotPassword(email)
       return { success: true, message: response.data.data.message }
     } catch (error) {
-      console.error('[Auth] Erro ao solicitar reset de senha:', error)
-      const message = error.response?.data?.message || 'Erro ao solicitar o código.'
-      return { success: false, error: message, status: error.response?.status }
+      const message = error.response?.data?.error?.message || error.response?.data?.message || 'Não conseguimos solicitar o código. Confira sua conexão e tente novamente.'
+      return { success: false, error: message, status: error.response?.status, details: error.response?.data?.error?.details }
     }
   }
 
@@ -598,8 +597,7 @@ export const useAuthStore = defineStore('auth', () => {
       // Não fazemos login automático, apenas retornamos sucesso para redirecionar ao login
       return { success: true }
     } catch (error) {
-      console.error('[Auth] Erro ao redefinir senha:', error)
-      const message = error.response?.data?.message || 'Código inválido ou expirado.'
+      const message = error.response?.data?.error?.message || error.response?.data?.message || 'Não conseguimos salvar sua nova senha. Confira sua conexão e tente novamente.'
       return { success: false, error: message, status: error.response?.status }
     }
   }

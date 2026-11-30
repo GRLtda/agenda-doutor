@@ -1,5 +1,10 @@
 # Autenticação e indisponibilidade da API
 
+Recuperação de senha e avisos de conta agora utilizam e-mail Resend:
+[fluxo, segurança e testes](recuperacao-senha.md). As regras abaixo de preservação
+durante indisponibilidade continuam; redefinição explícita de senha existente
+revoga as sessões por segurança.
+
 ## Preservação da sessão
 
 Falha de conexão não é confirmação de sessão expirada. `fetchUser`,
@@ -66,7 +71,12 @@ montar o conteúdo. Rotas públicas não recebem essa tela de recuperação.
 indisponibilidade. O interceptor Axios marca a falha; `isGlobalOffline`
 continua exportado como alias de compatibilidade desse estado.
 
-`ApiAvailabilityBanner`, montado uma única vez em `App.vue`, usa Teleport
+O banner global está temporariamente desativado em `App.vue`, conforme a main.
+O estado de indisponibilidade e a preservação de sessão continuam ativos. O teste
+da aplicação verifica que a página e esse estado são mantidos sem exigir um
+banner visível; o componente mantém seus testes próprios para futura reativação.
+
+`ApiAvailabilityBanner`, quando montado, usa Teleport
 para `body`, posição fixa no topo e z-index `2147483646`, acima dos modais,
 seletores e notificações da aplicação. Segue o tratamento vermelho do aviso
 de pagamento, com título, descrição e botão de recuperação. A mensagem é:

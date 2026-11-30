@@ -76,6 +76,7 @@ const makeAuth = ({ hasPassword, send = { success: true }, reset = { success: tr
     requestPasswordReset: async () => { await new Promise((r) => setTimeout(r, 700)); return send },
     performPasswordReset: async () => { await new Promise((r) => setTimeout(r, 700)); store.done = reset.success; return reset },
     fetchUser: async () => { if (store.done) { store.hasPassword = true; store.securityAlerts = [] } },
+    logout: async () => { store.done = false },
   })
   return store
 }
@@ -178,7 +179,7 @@ const security = [
                 <SecurityAlertDot v-if="mode === 'set'" :alerts="alerts" size="sm" />
               </h2>
               <p v-if="mode === 'reset'">Envie um código de confirmação e cadastre uma nova senha.</p>
-              <p v-else class="password-set-note">Sua conta foi criada com o Google e ainda não tem senha. Defina uma para também poder entrar com e-mail e senha. Enviaremos um código de confirmação para o seu WhatsApp.</p>
+              <p v-else class="password-set-note">Sua conta foi criada com o Google e ainda não tem senha. Defina uma para também poder entrar com e-mail e senha. Enviaremos um código de confirmação para o e-mail da sua conta.</p>
             </div>
             <button type="button" class="action-btn"><KeyRound :size="15" /><span>Enviar código</span></button>
           </div>

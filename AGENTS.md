@@ -1,5 +1,12 @@
 # Instrucoes para agentes
 
+## E-mail e recuperação de senha
+
+Consulte [Recuperação por e-mail](docs/recuperacao-senha.md) e
+[serviço Resend da API](../api-agendadoutor/docs/EMAIL.md). Login e Perfil →
+Segurança enviam e-mail + código na redefinição. Nunca exponha a chave do Resend
+em variáveis VITE nem volte a buscar códigos globalmente sem identificar a conta.
+
 ## Unidades de atendimento
 
 Consulte [api-clinic/docs/UNIDADES_ATENDIMENTO.md](../api-clinic/docs/UNIDADES_ATENDIMENTO.md)

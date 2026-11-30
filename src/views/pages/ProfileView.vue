@@ -210,8 +210,8 @@ const generalFailure = (result, { sending }) => {
       type: 'error',
       title: sending ? 'Não foi possível enviar o código.' : 'Não foi possível salvar a nova senha.',
       text: sending
-        ? 'A conexão caiu antes do envio. Seus dados continuam aqui; tente enviar novamente.'
-        : 'A conexão caiu. Sua senha atual continua valendo; tente novamente.',
+        ? 'Não conseguimos confirmar o envio. Confira seu e-mail antes de solicitar outro código.'
+        : 'Não conseguimos confirmar a alteração. Tente entrar com a nova senha; se precisar, peça outro código.',
     }
   }
   if (result.status === 429) {
@@ -219,14 +219,15 @@ const generalFailure = (result, { sending }) => {
   }
   return {
     type: 'error',
-    title: sending ? 'Não foi possível enviar o código para o WhatsApp.' : 'Não foi possível salvar a nova senha.',
+    title: sending ? 'Não foi possível solicitar o código por e-mail.' : 'Não foi possível salvar a nova senha.',
     text: sending
-      ? 'Confirme se o número do seu perfil está correto e tente de novo em alguns minutos.'
-      : 'O servidor não respondeu. Sua senha atual continua valendo; tente novamente em alguns minutos.',
+      ? result.error || 'Tente novamente em alguns minutos ou fale com o suporte.'
+      : 'Não conseguimos confirmar a alteração. Tente entrar com a nova senha; se precisar, peça outro código.',
   }
 }
 
 const sendResetCode = async () => {
+  if (isSendingResetCode.value || cooldown.value > 0) return
   const accountEmail = user.value?.email
   feedback.value = null
   if (!accountEmail) {
@@ -247,19 +248,21 @@ const sendResetCode = async () => {
 }
 
 const resetPassword = async () => {
+  if (isResettingPassword.value) return
   codeError.value = ''
   passwordError.value = ''
   feedback.value = null
 
   const token = resetPasswordData.token.trim()
-  if (!token) codeError.value = 'Informe o código que enviamos para o seu WhatsApp.'
+  if (!/^\d{6}$/.test(token)) codeError.value = 'Informe o código de 6 dígitos recebido por e-mail.'
   if (!resetPasswordData.newPassword) passwordError.value = 'Informe a nova senha.'
   else if (resetPasswordData.newPassword.length < MIN_PASSWORD_LENGTH) passwordError.value = `A senha precisa ter pelo menos ${MIN_PASSWORD_LENGTH} caracteres.`
+  else if (resetPasswordData.newPassword.length > 128) passwordError.value = 'A senha deve ter no máximo 128 caracteres.'
   if (codeError.value || passwordError.value) return
 
   const wasSettingPassword = !authStore.hasPassword
   isResettingPassword.value = true
-  const result = await authStore.performPasswordReset({ token, newPassword: resetPasswordData.newPassword })
+  const result = await authStore.performPasswordReset({ email: user.value?.email, token, newPassword: resetPasswordData.newPassword })
   isResettingPassword.value = false
 
   if (result.success) {
@@ -272,14 +275,15 @@ const resetPassword = async () => {
       ? { type: 'success', title: 'Senha definida.', text: 'Agora você pode entrar com e-mail e senha ou com o Google.' }
       : { type: 'success', title: 'Senha redefinida.', text: 'Use a nova senha no próximo acesso com e-mail e senha.' }
     // Atualiza o perfil: some a pendência (bolinha amarela) e o card volta ao modo "Redefinir senha".
-    await authStore.fetchUser()
+    if (wasSettingPassword) await authStore.fetchUser()
+    else await authStore.logout()
     return
   }
 
   // Erro de campo fica no campo; só falha geral vira aviso do cartão.
   if (result.status && result.status < 500 && result.status !== 429) {
     if (/senha/i.test(result.error || '') && !/c[óo]digo/i.test(result.error || '')) passwordError.value = result.error
-    else codeError.value = 'O código está incorreto ou expirou. Confira o código recebido no WhatsApp ou peça um novo.'
+    else codeError.value = 'O código está incorreto ou expirou. Confira o e-mail ou peça um novo código.'
     return
   }
   feedback.value = generalFailure(result, { sending: false })
@@ -557,9 +561,9 @@ const updateFinancialAlerts = async (enabled) => {
                     {{ authStore.hasPassword ? 'Redefinir senha' : 'Definir senha' }}
                     <SecurityAlertDot :alerts="authStore.securityAlerts" size="sm" />
                   </h2>
-                  <p v-if="authStore.hasPassword">Envie um código de confirmação para o seu WhatsApp e cadastre uma nova senha.</p>
+                  <p v-if="authStore.hasPassword">Receba um código por e-mail e cadastre uma nova senha. Depois, entre novamente nos seus dispositivos.</p>
                   <p v-else class="password-set-note">
-                    Defina uma senha para também poder entrar com e-mail e senha. Enviaremos um código de confirmação para o seu WhatsApp.
+                    Defina uma senha para também poder entrar com e-mail e senha. Enviaremos um código de confirmação para o e-mail da sua conta.
                   </p>
                 </div>
                 <button
@@ -603,7 +607,7 @@ const updateFinancialAlerts = async (enabled) => {
                 <Transition name="sec-collapse">
                   <div v-if="codeSent && !feedback" class="sec-banner is-info" role="status">
                     <MessageCircle :size="18" aria-hidden="true" />
-                    <p><strong>Código enviado.</strong> Confira as mensagens do seu WhatsApp e digite o código abaixo.</p>
+                    <p><strong>Confira seu e-mail.</strong> Se houver uma conta ativa com esse e-mail, você receberá um código válido por 15 minutos. Confira também o spam.</p>
                   </div>
                 </Transition>
 

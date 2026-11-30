@@ -46,7 +46,8 @@ let countdownTimer = null
 
 const email = ref('')
 const password = ref('')
-const emailOrPhone = ref('')
+const recoveryEmail = ref('')
+const recoveryErrors = ref({ email: '', token: '', password: '' })
 const token = ref('')
 const newPassword = ref('')
 const emailInputRef = ref(null)
@@ -97,6 +98,7 @@ function goToStep(stepName) {
   notice.value = null
   notificationMessage.value = null
   isLoading.value = false
+  recoveryErrors.value = { email: '', token: '', password: '' }
 }
 
 // Traduz a falha do login em aviso: cada situação tem texto próprio e uma saída.
@@ -184,29 +186,47 @@ async function handleLogin() {
 }
 
 async function handleForgotPassword() {
+  if (isLoading.value || isBlocked.value) return
   notice.value = null
   notificationMessage.value = null
+  recoveryErrors.value.email = ''
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recoveryEmail.value.trim())) {
+    recoveryErrors.value.email = 'Informe o e-mail da sua conta.'
+    return
+  }
   isLoading.value = true
-  const { success, error } = await authStore.requestPasswordReset(emailOrPhone.value)
+  const { success, error, status, message } = await authStore.requestPasswordReset(recoveryEmail.value.trim())
   isLoading.value = false
   if (success) {
     goToStep('reset')
-    notificationMessage.value = 'Código enviado! Verifique seu email ou telefone.'
+    notificationMessage.value = message || 'Se houver uma conta com esse e-mail, enviaremos um código. Confira também a pasta de spam.'
   } else {
-    notice.value = { tone: 'error', title: 'Não foi possível enviar o código.', text: error || 'Confira o e-mail ou telefone e tente novamente.' }
+    if (status === 400) recoveryErrors.value.email = error || 'Confira o e-mail informado.'
+    else {
+      if (status === 429) startCountdown(60)
+      notice.value = { tone: 'error', title: 'Não foi possível solicitar o código.', text: error || 'Tente novamente em alguns instantes.' }
+    }
   }
 }
 
 async function handleResetPassword() {
+  if (isLoading.value) return
   notice.value = null
+  recoveryErrors.value.token = /^\d{6}$/.test(token.value.trim()) ? '' : 'Informe o código de 6 dígitos recebido por e-mail.'
+  recoveryErrors.value.password = newPassword.value.length >= 6 && newPassword.value.length <= 128 ? '' : 'A senha deve ter de 6 a 128 caracteres.'
+  if (recoveryErrors.value.token || recoveryErrors.value.password) return
   isLoading.value = true
-  const { success, error } = await authStore.performPasswordReset({ token: token.value, newPassword: newPassword.value })
+  const { success, error, status } = await authStore.performPasswordReset({ email: recoveryEmail.value.trim(), token: token.value.trim(), newPassword: newPassword.value })
   isLoading.value = false
   if (success) {
+    email.value = recoveryEmail.value.trim()
+    token.value = ''
+    newPassword.value = ''
     goToStep('login')
     notificationMessage.value = 'Senha redefinida com sucesso. Faça login para continuar.'
   } else {
-    notice.value = { tone: 'error', title: 'Não foi possível redefinir a senha.', text: error || 'O código está incorreto ou expirou. Confira o código ou peça um novo.' }
+    if (status === 400) recoveryErrors.value.token = error || 'O código está incorreto ou expirou. Peça um novo código.'
+    else notice.value = { tone: 'error', title: 'Não foi possível redefinir a senha.', text: error || 'Confira sua conexão e tente novamente.' }
   }
 }
 </script>
@@ -313,22 +333,25 @@ async function handleResetPassword() {
 
       <!-- RECUPERAR SENHA -->
       <div v-else-if="step === 'forgot'" key="forgot" class="step-body">
-        <AuthHeader accent="Recuperar" after="senha" subtitle="Digite seu email ou telefone e enviaremos um código de verificação para redefinir sua senha." />
+        <AuthHeader accent="Recuperar" after="senha" subtitle="Informe o e-mail da sua conta para receber um código de recuperação." />
         <Transition name="notice">
           <AuthBanner v-if="notice" :tone="notice.tone" :title="notice.title">{{ notice.text }}</AuthBanner>
         </Transition>
         <form class="auth-form" novalidate @submit.prevent="handleForgotPassword">
           <FormInput
-            v-model="emailOrPhone"
-            label="Email ou Telefone"
-            name="emailOrPhone"
+            v-model="recoveryEmail"
+            label="E-mail da conta"
+            name="recoveryEmail"
+            type="email"
             placeholder="seuemail@exemplo.com"
             autocomplete="username"
             :icon="Mail"
             :input-attrs="emailAttrs"
             :required="true"
+            :error="recoveryErrors.email"
+            @input="recoveryErrors.email = ''"
           />
-          <AppButton type="submit" variant="primary" size="lg" class="auth-cta" :loading="isLoading">Enviar código</AppButton>
+          <AppButton type="submit" variant="primary" size="lg" class="auth-cta" :loading="isLoading" :disabled="isLoading || isBlocked">{{ isBlocked ? `Aguarde ${countdownLabel}` : 'Enviar código' }}</AppButton>
         </form>
         <footer class="auth-footer">
           <p>Lembrou a senha? <a href="#" class="link-accent" @click.prevent="goToStep('login')">Voltar ao login</a></p>
@@ -337,7 +360,7 @@ async function handleResetPassword() {
 
       <!-- REDEFINIR SENHA -->
       <div v-else-if="step === 'reset'" key="reset" class="step-body">
-        <AuthHeader accent="Redefinir" after="senha" subtitle="Digite o código de 6 dígitos que enviamos e sua nova senha." />
+        <AuthHeader accent="Redefinir" after="senha" subtitle="Digite o código recebido por e-mail e sua nova senha. O código vale por 15 minutos." />
         <Transition name="notice">
           <AuthBanner v-if="notice" :tone="notice.tone" :title="notice.title">{{ notice.text }}</AuthBanner>
           <AuthBanner v-else-if="notificationMessage" tone="success">{{ notificationMessage }}</AuthBanner>
@@ -351,9 +374,11 @@ async function handleResetPassword() {
             autocomplete="one-time-code"
             :input-attrs="{ inputmode: 'numeric', enterkeyhint: 'next' }"
             :required="true"
+            :error="recoveryErrors.token"
+            @input="recoveryErrors.token = ''"
           />
-          <PasswordInput v-model="newPassword" label="Nova Senha" :required="true" :icon="true" />
-          <AppButton type="submit" variant="primary" size="lg" class="auth-cta" :loading="isLoading">Salvar e Entrar</AppButton>
+          <PasswordInput v-model="newPassword" label="Nova Senha" :required="true" :icon="true" :error="recoveryErrors.password" @input="recoveryErrors.password = ''" />
+          <AppButton type="submit" variant="primary" size="lg" class="auth-cta" :loading="isLoading" :disabled="isLoading">Salvar nova senha</AppButton>
         </form>
         <footer class="auth-footer">
           <p>Não recebeu o código? <a href="#" class="link-accent" @click.prevent="goToStep('forgot')">Tentar novamente</a></p>
