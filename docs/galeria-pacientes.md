@@ -29,7 +29,7 @@ As regras sem Vue (rótulos, tag nova, pasta lembrada, sugestões de comparar) f
 
 - **Palco.** Zoom (botões, roda do mouse, duplo clique), arrastar a foto ampliada, girar, tela cheia e anterior/próxima (setas, teclado e deslizar no celular). Abaixo, a tira com as fotos da lista atual (pasta, Todas as fotos, resultados da busca ou Neste atendimento).
 - **Painel.** Descrição e tags editáveis (Enter salva, Esc cancela; as tags automáticas não aparecem nem são apagadas), mover para outra pasta, "Comparar com outra data" (até 3 fotos de outros dias, do mesmo ângulo quando a foto tem ângulo, da mais antiga para a mais nova), atendimento de origem e os que usam a foto, e dados do arquivo (data, quem enviou, tamanho, nome). Uma falha ao salvar desfaz a mudança na tela e avisa.
-- **Comparar.** Antes e depois lado a lado ou com divisória deslizante. Zoom, posição e giro valem para as duas fotos. "Trocar foto" deixa escolher a foto de antes na tira.
+- **Comparar.** Antes e depois lado a lado ou com divisória deslizante. Zoom, posição e giro valem para as duas fotos. "Trocar foto" deixa escolher a foto de antes na tira. No celular o modo é a divisória: arrastar o dedo na foto move a divisória, dois dedos aproximam e, com zoom, um dedo move as fotos. As datas ficam curtas (dd/mm/aa) e o botão de trocar abre ali mesmo a lista de fotos para escolher a de antes.
 - **Celular.** Barra inferior com Detalhes, Comparar, Mover e Baixar; os detalhes abrem como folha.
 - **Somente leitura.** Sem paciente (galeria da clínica) ou com o atendimento bloqueado, o painel só mostra os dados. Excluir aparece apenas na galeria do paciente e passa pela confirmação de exclusão da galeria. No atendimento, o botão de voltar diz "Atendimento" e as edições valem na hora no anexo.
 
@@ -46,7 +46,7 @@ A edição usa `PATCH /gallery/patient/:patientId/files/:uploadId` (documentado 
 
 ## Criar montagem
 
-`MontageEditor.vue` junta de 2 a 4 fotos em uma imagem JPG nova, salva como foto do atendimento. A tela é clara: prévia à esquerda e painel à direita. No celular a prévia fica presa no topo e o painel rola embaixo.
+`MontageEditor.vue` junta de 2 a 4 fotos em uma imagem JPG nova, salva como foto do atendimento. A tela é clara: prévia à esquerda e painel à direita. No celular a prévia ocupa a maior parte da tela e o painel embaixo vira abas (Fotos, Ajustar, Layout, Acabamento). Tocar numa foto da montagem abre Ajustar; tocar num espaço vazio abre Fotos.
 
 - **Layout e formato.** Seis layouts (lado a lado, uma sobre a outra, três lado a lado, uma em cima e duas embaixo, duas em cima e uma embaixo, grade de quatro) e três formatos: Quadrado 1080×1080, Retrato 1080×1440 e Stories 1080×1920. Trocar o layout mantém as fotos na mesma ordem.
 - **Fotos.** O painel lista as fotos do atendimento. Tocar põe a foto no espaço escolhido (ou no próximo vazio) e tocar de novo tira. No computador também dá para arrastar a foto até o espaço. "Do computador" usa uma foto do aparelho. As fotos selecionadas na grade antes de abrir já entram nos espaços.

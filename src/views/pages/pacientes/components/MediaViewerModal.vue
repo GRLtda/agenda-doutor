@@ -73,19 +73,28 @@
                     <span class="mv-spacer"></span>
                     <button v-if="side.key === 'before'" type="button" class="mv-mini" :class="{ 'is-soft': choosingBefore }" @click="choosingBefore = !choosingBefore"><Repeat :size="13" />{{ choosingBefore ? 'Escolha abaixo' : 'Trocar foto' }}</button>
                   </figcaption>
-                  <div class="mv-cmp-frame" @pointerdown="startPan" @pointermove="pan" @pointerup="dragging = false" @pointercancel="dragging = false">
+                  <div class="mv-cmp-frame" @pointerdown="gestureDown($event, false)" @pointermove="gestureMove($event, false)" @pointerup="gestureUp" @pointercancel="gestureUp">
                     <img :src="side.url" :alt="`${side.label} · ${side.date}`" :style="photoStyle" draggable="false" @dragstart.prevent />
                   </div>
                 </figure>
               </template>
               <template v-else>
                 <div class="mv-slide-head">
-                  <span class="mv-cmp-pill is-before">ANTES</span><strong>{{ compareSides[0].date }}</strong>
-                  <button type="button" class="mv-mini" :class="{ 'is-soft': choosingBefore }" @click="choosingBefore = !choosingBefore"><Repeat :size="13" />{{ choosingBefore ? 'Escolha abaixo' : 'Trocar' }}</button>
+                  <span class="mv-slide-side"><span class="mv-cmp-pill is-before">ANTES</span><strong>{{ mobile ? compareSides[0].short : compareSides[0].date }}</strong></span>
+                  <button type="button" class="mv-mini" :class="{ 'is-soft': choosingBefore, 'is-icon-m': mobile }" :aria-label="choosingBefore ? 'Cancelar a troca da foto de antes' : 'Trocar a foto de antes'" @click="choosingBefore = !choosingBefore"><Repeat :size="13" /><span v-if="!mobile">{{ choosingBefore ? 'Escolha abaixo' : 'Trocar' }}</span></button>
                   <span class="mv-spacer"></span>
-                  <strong>{{ compareSides[1].date }}</strong><span class="mv-cmp-pill is-after">DEPOIS</span>
+                  <span class="mv-slide-side"><strong>{{ mobile ? compareSides[1].short : compareSides[1].date }}</strong><span class="mv-cmp-pill is-after">DEPOIS</span></span>
                 </div>
-                <div class="mv-slide-frame" @pointerdown="startPan" @pointermove="pan" @pointerup="dragging = false" @pointercancel="dragging = false">
+                <!-- Celular: sem tira de fotos, a foto de antes é escolhida aqui. -->
+                <div v-if="choosingBefore && mobile" class="mv-choose">
+                  <div class="mv-choose-head"><strong>Escolha a foto de antes</strong><button type="button" class="mv-mini" @click="choosingBefore = false">Cancelar</button></div>
+                  <div class="mv-choose-list">
+                    <button v-for="item in strip.filter((f) => f._id !== file._id)" :key="item._id" type="button" :class="{ 'is-on': item._id === beforeFile?._id }" :aria-label="`Usar a foto de ${fullDate(item.createdAt)}`" @click="onStripClick(item)">
+                      <img :src="thumbOf(item)" alt="" loading="lazy" /><small>{{ dayMonth(item.createdAt) }}</small>
+                    </button>
+                  </div>
+                </div>
+                <div class="mv-slide-frame" @pointerdown="gestureDown($event, true)" @pointermove="gestureMove($event, true)" @pointerup="gestureUp" @pointercancel="gestureUp">
                   <img :src="compareSides[0].url" alt="Antes" :style="photoStyle" draggable="false" @dragstart.prevent />
                   <img class="mv-slide-after" :src="compareSides[1].url" alt="Depois" :style="[photoStyle, { clipPath: `inset(0 0 0 ${slide}%)` }]" draggable="false" @dragstart.prevent />
                   <span class="mv-slide-line" :style="{ left: `${slide}%` }"><span></span></span>
@@ -277,6 +286,43 @@ function startPan(event) {
   start = { x: event.clientX - offset.value.x, y: event.clientY - offset.value.y };
   event.target.setPointerCapture?.(event.pointerId);
 }
+// Comparar: um dedo arrasta a divisória (ou move a foto com zoom), dois dedos aproximam.
+const touches = new Map();
+let pinch = null;
+function slideTo(event) {
+  const rect = event.currentTarget.getBoundingClientRect();
+  if (rect.width) slide.value = Math.round(Math.min(100, Math.max(0, ((event.clientX - rect.left) / rect.width) * 100)));
+}
+function gestureDown(event, slideMode) {
+  event.currentTarget.setPointerCapture?.(event.pointerId);
+  touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+  if (touches.size === 2) {
+    const [a, b] = [...touches.values()];
+    pinch = { distance: Math.hypot(a.x - b.x, a.y - b.y) || 1, zoom: zoom.value };
+    dragging.value = false;
+    return;
+  }
+  if (zoom.value > 1) {
+    dragging.value = true;
+    start = { x: event.clientX - offset.value.x, y: event.clientY - offset.value.y };
+  } else if (slideMode) slideTo(event);
+}
+function gestureMove(event, slideMode) {
+  if (!touches.has(event.pointerId)) return;
+  touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+  if (pinch && touches.size === 2) {
+    const [a, b] = [...touches.values()];
+    setZoom(pinch.zoom * (Math.hypot(a.x - b.x, a.y - b.y) / pinch.distance));
+    return;
+  }
+  if (dragging.value) pan(event);
+  else if (slideMode && zoom.value <= 1 && !pinch) slideTo(event);
+}
+function gestureUp(event) {
+  touches.delete(event.pointerId);
+  if (touches.size < 2) pinch = null;
+  if (!touches.size) dragging.value = false;
+}
 function pan(event) { if (dragging.value) offset.value = { x: event.clientX - start.x, y: event.clientY - start.y }; }
 function onWheel(event) { setZoom(zoom.value + (event.deltaY < 0 ? 0.25 : -0.25)); }
 // Deslizar para o lado troca de foto (sem zoom).
@@ -426,8 +472,8 @@ const compareSides = computed(() => {
   const b = beforeFile.value;
   const a = props.file;
   return [
-    { key: 'before', label: 'ANTES', date: fullDate(b?.createdAt), meta: b?.metadata?.description || '', url: urlOf(b) },
-    { key: 'after', label: 'DEPOIS', date: fullDate(a?.createdAt), meta: description.value, url: displayUrl.value || urlOf(a) },
+    { key: 'before', label: 'ANTES', date: fullDate(b?.createdAt), short: shortDate(b?.createdAt), meta: b?.metadata?.description || '', url: urlOf(b) },
+    { key: 'after', label: 'DEPOIS', date: fullDate(a?.createdAt), short: shortDate(a?.createdAt), meta: description.value, url: displayUrl.value || urlOf(a) },
   ];
 });
 function toggleCompare() {
@@ -596,6 +642,7 @@ async function onImageError(event) {
 function urlOf(item) { return item ? galleryImageCandidates(item, 'full')[0] || '' : ''; }
 function thumbOf(item) { return galleryImageCandidates(item, 'thumb')[0] || ''; }
 function fullDate(value) { return value ? new Date(value).toLocaleDateString('pt-BR') : ''; }
+function shortDate(value) { return value ? new Date(value).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' }) : ''; }
 function dayMonth(value) { return value ? new Date(value).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : ''; }
 function relativeTo(value) {
   const days = Math.round((new Date(props.file.createdAt) - new Date(value)) / 86400000);
@@ -691,6 +738,15 @@ function formatAppointment(appointment) {
 .mv-slide-line { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #fff; box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.15); pointer-events: none; }
 .mv-slide-line span { position: absolute; top: 50%; left: 50%; width: 28px; height: 28px; margin: -14px 0 0 -14px; border-radius: 999px; background: #fff; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.25); }
 .mv-slide-range { width: 100%; accent-color: #0057ff; }
+.mv-slide-side { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.mv-slide-frame { cursor: ew-resize; }
+.mv-choose { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid #dbe6ff; border-radius: 12px; background: #fff; flex-shrink: 0; }
+.mv-choose-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }
+.mv-choose-list { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; }
+.mv-choose-list button { flex-shrink: 0; width: 64px; padding: 0; border: 2px solid transparent; border-radius: 10px; background: none; display: flex; flex-direction: column; gap: 3px; align-items: center; cursor: pointer; }
+.mv-choose-list button img { width: 60px; height: 60px; border-radius: 8px; object-fit: cover; display: block; }
+.mv-choose-list button small { font-size: 11px; color: #64748b; }
+.mv-choose-list button.is-on { border-color: #0057ff; }
 .mv-cmp-note { grid-column: 1 / -1; margin: 0; min-height: 44px; padding-right: 230px; display: flex; align-items: center; gap: 8px; font-size: 13px; color: #64748b; }
 .mv-mini { height: 30px; padding: 0 10px; border: 1px solid #e5e7eb; border-radius: 8px; background: #fff; color: #334155; font-size: 12px; font-weight: 500; display: flex; align-items: center; gap: 4px; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
 .mv-mini:hover:not(:disabled) { background: #f3f5f8; }
@@ -780,6 +836,11 @@ function formatAppointment(appointment) {
   .mv-dots span { width: 6px; height: 6px; border-radius: 6px; background: #cbd5e1; transition: width 150ms ease; }
   .mv-dots span.is-on { width: 16px; background: #0057ff; }
   .mv-compare { padding: 12px; }
+  .mv-slide-head { gap: 6px; }
+  .mv-slide-head strong { font-size: 13px; }
+  .mv-slide-head .mv-cmp-pill { height: 22px; padding: 0 7px; font-size: 11px; }
+  .mv-mini.is-icon-m { width: 36px; height: 36px; padding: 0; justify-content: center; flex-shrink: 0; }
+  .mv-slide-range { height: 28px; }
   .mv-cmp-note { min-height: 0; padding-right: 0; justify-content: center; }
   .mv-panel {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; width: auto; max-height: 78%; border-left: none;

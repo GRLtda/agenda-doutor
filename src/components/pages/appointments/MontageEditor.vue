@@ -36,6 +36,10 @@ const canvasEl = ref(null)
 const canvasPx = ref(0)
 const dropTarget = ref(-1)
 const mobile = ref(false)
+// Celular: o painel vira abas para a prévia ficar grande.
+const MOBILE_TABS = [{ id: 'fotos', label: 'Fotos' }, { id: 'ajustar', label: 'Ajustar' }, { id: 'layout', label: 'Layout' }, { id: 'acabamento', label: 'Acabamento' }]
+const mobileTab = ref('fotos')
+const showSec = (id) => !mobile.value || mobileTab.value === id
 let fileTarget = -1
 let resizeObserver = null
 let media = null
@@ -64,6 +68,7 @@ function resetAll() {
   ratio.value = MONTAGE_RATIOS[0]
   slots.value = layout.value.cells.map((_, i) => (initial[i] ? makeSlot(initial[i]) : null))
   active.value = Math.max(0, slots.value.findIndex((s) => !s))
+  mobileTab.value = 'fotos'
   withGap.value = true
   withCaptions.value = false
   withLogo.value = true
@@ -198,6 +203,7 @@ let panning = null
 let pinchStart = null
 function onPointerDown(i, event) {
   active.value = i
+  if (slots.value[i]) mobileTab.value = 'ajustar'
   const slot = slots.value[i]
   if (!slot?.width) return
   event.currentTarget.setPointerCapture?.(event.pointerId)
@@ -433,7 +439,7 @@ onBeforeUnmount(() => {
                       </div>
                       <span class="me-slot-num">{{ i + 1 }}</span>
                     </template>
-                    <button v-else type="button" class="me-slot-add" @click="active = i; sources.length ? null : pickFromComputer(i)">
+                    <button v-else type="button" class="me-slot-add" @click="active = i; mobileTab = 'fotos'; sources.length ? null : pickFromComputer(i)">
                       <Plus :size="22" />
                       <span>{{ active === i && sources.length ? (mobile ? 'Escolha uma foto abaixo' : 'Escolha uma foto ao lado') : 'Escolher foto' }}</span>
                     </button>
@@ -445,7 +451,10 @@ onBeforeUnmount(() => {
             </div>
 
             <aside class="me-panel">
-              <section class="me-sec">
+              <div v-if="mobile" class="me-tabs" role="tablist" aria-label="Ajustes da montagem">
+                <button v-for="t in MOBILE_TABS" :key="t.id" type="button" role="tab" :aria-selected="mobileTab === t.id ? 'true' : 'false'" :class="{ 'is-on': mobileTab === t.id }" @click="mobileTab = t.id">{{ t.label }}</button>
+              </div>
+              <section v-show="showSec('layout')" class="me-sec">
                 <span class="me-label">Layout</span>
                 <div class="me-layouts">
                   <button v-for="l in MONTAGE_LAYOUTS" :key="l.id" type="button" class="me-layout" :class="{ 'is-on': layout.id === l.id }" :aria-pressed="layout.id === l.id ? 'true' : 'false'" :aria-label="l.name" :title="l.name" @click="chooseLayout(l)">
@@ -457,7 +466,7 @@ onBeforeUnmount(() => {
                 </div>
               </section>
 
-              <section class="me-sec">
+              <section v-show="showSec('layout')" class="me-sec">
                 <span class="me-label">Formato</span>
                 <div class="me-seg" role="group" aria-label="Formato">
                   <button v-for="r in MONTAGE_RATIOS" :key="r.id" type="button" :class="{ 'is-on': ratio.id === r.id }" :aria-pressed="ratio.id === r.id ? 'true' : 'false'" @click="ratio = r">
@@ -466,9 +475,9 @@ onBeforeUnmount(() => {
                 </div>
               </section>
 
-              <div class="me-divider"></div>
+              <div v-if="!mobile" class="me-divider"></div>
 
-              <section class="me-sec">
+              <section v-show="showSec('fotos')" class="me-sec">
                 <div class="me-label-row"><span class="me-label">Fotos</span><span class="me-aside">{{ sources.length ? 'toque para pôr ou tirar' : '' }}</span></div>
                 <div class="me-sources">
                   <button
@@ -491,7 +500,8 @@ onBeforeUnmount(() => {
                 <p v-if="!sources.length" class="me-note">As fotos deste atendimento aparecem aqui. Você também pode usar fotos do computador.</p>
               </section>
 
-              <section v-if="activeSlot" class="me-sec me-adjust">
+              <p v-if="mobile && mobileTab === 'ajustar' && !activeSlot" class="me-note">Toque numa foto da montagem para ajustar.</p>
+              <section v-if="activeSlot" v-show="showSec('ajustar')" class="me-sec me-adjust">
                 <div class="me-label-row"><span class="me-label">Foto {{ active + 1 }}</span><span class="me-aside">{{ Math.round(activeSlot.scale * 100) }}%</span></div>
                 <div class="me-zoom">
                   <button type="button" class="me-icon-btn" aria-label="Afastar" :disabled="activeSlot.scale <= 1" @click="setZoom(active, activeSlot.scale - 0.1)"><Minus :size="16" /></button>
@@ -507,9 +517,9 @@ onBeforeUnmount(() => {
                 </div>
               </section>
 
-              <div class="me-divider"></div>
+              <div v-if="!mobile" class="me-divider"></div>
 
-              <section class="me-sec me-toggles">
+              <section v-show="showSec('acabamento')" class="me-sec me-toggles">
                 <span class="me-label">Acabamento</span>
                 <button type="button" class="me-switch-row" role="switch" :aria-checked="withGap ? 'true' : 'false'" @click="withGap = !withGap">
                   <span class="me-switch" :class="{ 'is-on': withGap }"><span></span></span><span>Espaço branco entre as fotos</span>
@@ -666,13 +676,20 @@ onBeforeUnmount(() => {
   .me-head-icon, .me-head-text span { display: none; }
   .me-head-text strong { font-size: 16px; }
   .me-close { order: -1; width: 44px; height: 44px; color: #334155; }
-  .me-body { flex-direction: column; overflow: auto; }
-  /* A prévia fica presa no topo enquanto o painel rola embaixo. */
-  .me-left { flex: 0 0 auto; position: sticky; top: 0; z-index: 2; border-bottom: 1px solid #eef1f5; }
-  .me-stage { height: 40vh; min-height: 260px; flex: 0 0 auto; padding: 14px 16px 6px; }
-  .me-hint { padding: 0 16px 12px; }
-  .me-panel { width: auto; border-left: none; overflow: visible; padding: 16px; gap: 18px; }
-  .me-divider { margin: 0 -16px; }
+  .me-body { flex-direction: column; }
+  /* Prévia ocupa o espaço que sobra; o painel em abas fica embaixo. */
+  .me-left { flex: 1 1 auto; min-height: 0; }
+  .me-stage { padding: 12px 12px 4px; }
+  .me-hint { padding: 0 12px 8px; font-size: 11px; }
+  .me-panel { flex: 0 0 auto; width: auto; max-height: 44%; border-left: none; border-top: 1px solid #eef1f5; overflow-y: auto; padding: 0 16px 14px; gap: 12px; }
+  .me-tabs { position: sticky; top: 0; z-index: 1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 0 -16px; padding: 8px 12px; background: #fff; border-bottom: 1px solid #eef1f5; }
+  .me-tabs button { height: 36px; border: none; border-radius: 10px; background: transparent; color: #475569; font-size: 13px; font-weight: 500; cursor: pointer; }
+  .me-tabs button.is-on { background: #eef2ff; color: #0046cc; font-weight: 600; }
+  .me-layouts { grid-template-columns: repeat(6, 1fr); gap: 6px; }
+  .me-layout { padding: 8px 4px 6px; }
+  .me-layout-art { width: 32px; height: 32px; }
+  .me-adjust { padding: 10px 0 0; border: none; background: none; }
+  .me-zoom input { height: 32px; }
   .me-sources { grid-template-columns: repeat(5, 1fr); }
   .me-switch-row { padding: 10px 0; }
   .me-foot { padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); flex-wrap: wrap; }
