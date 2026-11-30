@@ -39,7 +39,8 @@ raio de 16px ficam no container do conteúdo (`.att-content`, fundo `#fafbfc`).
 - **Minimizar atendimento**: botão fixo no canto inferior direito. Com a Lia
   disponível, fica logo antes do botão dela, alinhado ao centro: a tela mede o
   `.lia-launcher-area` (largura muda com o texto) com `ResizeObserver` e recalcula
-  ao redimensionar ou quando a Lia abre/fecha. Sem a Lia, ocupa o canto. Veja [Minimizar o atendimento](#minimizar-o-atendimento).
+  ao redimensionar ou quando a Lia abre/fecha. Usa a mesma altura do botão da
+  Lia (54px por padrão). Sem a Lia, ocupa o canto. Veja [Minimizar o atendimento](#minimizar-o-atendimento).
 - **Celular** (até 1024px): a sidebar vira gaveta (botão de menu na topbar), o
   minimizar continua disponível (só o ícone, no canto inferior esquerdo) e as
   colunas da visão geral empilham.

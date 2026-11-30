@@ -560,9 +560,12 @@ function placeMinimize() {
     minimizeStyle.value = {}
     return
   }
+  // Mesma altura do botão da Lia, lado a lado e alinhados pela base.
+  const button = lia.querySelector('.lia-launcher')?.getBoundingClientRect() || rect
   minimizeStyle.value = {
     right: `${Math.round(window.innerWidth - rect.left + 12)}px`,
-    bottom: `${Math.round(window.innerHeight - rect.bottom + (rect.height - 44) / 2)}px`,
+    bottom: `${Math.round(window.innerHeight - button.bottom)}px`,
+    height: `${Math.round(button.height)}px`,
   }
 }
 function observeLia() {
@@ -1160,10 +1163,11 @@ function openPatientProfile() {
   right: 1.5rem;
   bottom: 1.5rem;
   z-index: 20;
-  height: 44px;
-  padding: 0 16px;
+  height: 54px;
+  padding: 0 18px 0 16px;
   border: 1px solid #e5e7eb;
   border-radius: 999px;
+  box-sizing: border-box;
   background: #fff;
   color: #334155;
   font-size: 14px; font-weight: 600;
