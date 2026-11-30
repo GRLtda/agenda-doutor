@@ -15,6 +15,7 @@ import { useProceduresStore } from '@/stores/procedures'
 import { usePatientNotesStore } from '@/stores/patientNotes'
 import { useLayoutStore } from '@/stores/layout'
 import { useAuthStore } from '@/stores/auth'
+import { useLiaStore } from '@/stores/lia'
 import { useAttendanceSessionStore, formatElapsed } from '@/stores/attendanceSession'
 import {
   describeAttendanceLoadError,
@@ -81,6 +82,7 @@ const notesStore = usePatientNotesStore()
 const layoutStore = useLayoutStore()
 const authStore = useAuthStore()
 const session = useAttendanceSessionStore()
+const liaStore = useLiaStore()
 const toast = useToast()
 
 const appointmentId = props.appointmentId
@@ -546,6 +548,42 @@ const focusEditor = () => {
   if (editor.value && !editor.value.isFocused) editor.value.commands.focus()
 }
 
+// ---------- Botão minimizar ao lado da Lia ----------
+// O botão da Lia tem largura variável (texto muda). Medimos o botão e colocamos
+// o minimizar logo antes dele, alinhado ao centro; sem Lia, fica no canto.
+const minimizeStyle = ref({})
+let liaObserver = null
+function placeMinimize() {
+  const lia = document.querySelector('.lia-launcher-area')
+  const rect = lia?.getBoundingClientRect()
+  if (!rect || !rect.width || window.innerWidth <= 768) {
+    minimizeStyle.value = {}
+    return
+  }
+  minimizeStyle.value = {
+    right: `${Math.round(window.innerWidth - rect.left + 12)}px`,
+    bottom: `${Math.round(window.innerHeight - rect.bottom + (rect.height - 44) / 2)}px`,
+  }
+}
+function observeLia() {
+  liaObserver?.disconnect()
+  const lia = document.querySelector('.lia-launcher-area')
+  if (lia && typeof ResizeObserver !== 'undefined') {
+    liaObserver = new ResizeObserver(placeMinimize)
+    liaObserver.observe(lia)
+  }
+  placeMinimize()
+}
+watch(() => [liaStore.isAvailable, liaStore.isOpen], () => nextTick(observeLia))
+onMounted(() => {
+  nextTick(observeLia)
+  window.addEventListener('resize', placeMinimize)
+})
+onBeforeUnmount(() => {
+  liaObserver?.disconnect()
+  window.removeEventListener('resize', placeMinimize)
+})
+
 // ---------- Finalizar, minimizar, sair ----------
 async function saveAndFinish() {
   if (!appointment.value) return
@@ -902,6 +940,7 @@ function openPatientProfile() {
       v-if="!loadError"
       type="button"
       class="att-minimize"
+      :style="minimizeStyle"
       title="Minimizar atendimento"
       aria-label="Minimizar atendimento e navegar pela plataforma"
       @click="minimizeAttendance"
@@ -1118,7 +1157,7 @@ function openPatientProfile() {
 
 .att-minimize {
   position: fixed;
-  right: calc(1.5rem + 68px);
+  right: 1.5rem;
   bottom: 1.5rem;
   z-index: 20;
   height: 44px;
@@ -1352,7 +1391,7 @@ function openPatientProfile() {
   .att-content { padding: 16px 12px; }
   .att-content.is-flush, .att-content.is-plain { padding: 0; }
   .att-skeleton-grid { grid-template-columns: 1fr; }
-  .att-minimize { right: auto; left: 12px; bottom: 12px; height: 40px; padding: 0 14px; }
+  .att-minimize { right: auto !important; left: 12px; bottom: 12px !important; height: 40px; padding: 0 14px; }
   .att-minimize span { display: none; }
   .att-content.keyboard-open-padding .editor-content { padding-bottom: 80px; }
   .tab-content-padded { padding: 1.5rem 1rem; }
