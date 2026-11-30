@@ -16,6 +16,7 @@ const labels = {
   login: 'Entrar novamente',
   panel: 'Ir para o painel',
   skip_photo: 'Continuar sem foto',
+  update_card: 'Atualizar cartão',
 }
 </script>
 

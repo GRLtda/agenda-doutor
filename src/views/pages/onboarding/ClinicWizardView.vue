@@ -9,6 +9,7 @@ import StepReady from '@/components/pages/onboarding/steps/StepReady.vue'
 import PaymentSuccess from '@/components/pages/onboarding/PaymentSuccess.vue'
 import { AlertCircle, Building, Clock, CheckCircle } from 'lucide-vue-next'
 import { useAuthStore } from '@/stores/auth'
+import { resumeStep } from '@/utils/onboardingResume'
 import { openSupportChat } from '@/utils/onboardingErrors'
 
 const router = useRouter()
@@ -127,7 +128,10 @@ async function syncOnboardingStep() {
       router.replace({ query: { ...route.query, payment: undefined } })
     }
 
-    currentStep.value = isPaymentSuccessReturn.value ? 5 : 4
+    if (isPaymentSuccessReturn.value) currentStep.value = 5
+    else if (canceledReturn) currentStep.value = 4
+    // Recarregou no meio: volta para os horários se ainda não foram salvos.
+    else currentStep.value = resumeStep(authStore.user.clinic)
   } finally {
     isCheckingPayment.value = false
   }

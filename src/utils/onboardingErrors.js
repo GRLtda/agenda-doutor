@@ -47,6 +47,11 @@ export function describeOnboardingError(step, error) {
     result = notice('info', 'shield', 'Sua sessão terminou por segurança', `Entre novamente para continuar. ${kept}`, ['login'])
   } else if (e.code === 'TRIAL_ACTIVE') {
     result = notice('info', 'info', 'Seu teste gratuito ainda está ativo', e.message || 'Você pode usar o Agenda Doutor normalmente. Escolha um plano quando o teste estiver perto de acabar.', ['panel'])
+  } else if (e.code === 'ALREADY_SUBSCRIBED') {
+    // Voltou ao onboarding depois de pagar (outra aba, botão voltar): a API não abre outro checkout.
+    result = notice('info', 'info', 'Sua assinatura já está ativa', e.message || 'Nada foi cobrado de novo. É só entrar no painel.', ['panel'])
+  } else if (e.code === 'SUBSCRIPTION_PAST_DUE') {
+    result = notice('warning', 'alert', 'Atualize o cartão da assinatura', e.message || 'O último pagamento não foi aprovado. Troque o cartão para regularizar; nada novo será cobrado.', ['update_card', 'support'])
   } else if (e.code === 'CLINIC_ALREADY_EXISTS') {
     result = notice('info', 'info', 'Sua clínica já está cadastrada', e.message || 'Encontramos uma clínica neste cadastro. Siga para os horários.', [])
   } else if (e.code === 'STORAGE_QUOTA_EXCEEDED') {

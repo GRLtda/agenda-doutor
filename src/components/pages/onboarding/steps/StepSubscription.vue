@@ -144,6 +144,7 @@ function onNoticeAction(action) {
   if (action === 'support') return handleSupport()
   if (action === 'login') return login()
   if (action === 'panel') return emit('dashboard')
+  if (action === 'update_card') return updateCard()
 }
 
 // Retorno do checkout com cartão recusado: abre o portal para trocar o cartão

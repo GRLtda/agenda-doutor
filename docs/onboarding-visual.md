@@ -89,3 +89,18 @@ Estilos compartilhados em `src/assets/css/onboarding.css` (prefixo `ob-`).
   `signup-payment-success`).
 - `npm run dev:onboarding-preview` abre `http://127.0.0.1:5190/?v=1|2|3|plans|success|pending`
   com stores simulados; `&fail=500|401|429|409|offline` simula falhas do checkout/horários; `&rs=canceled|declined` mostra os retornos do checkout.
+
+## Riscos do fluxo
+
+Problemas que podiam deixar a pessoa presa ou cobrada duas vezes, e o que o app faz.
+Testes: `tests/signup-onboarding-risks.spec.js` e `tests/signup-onboarding-risks-ui.spec.js`
+(`npm run test:signup`). A parte da API está em `api-agendadoutor/docs/ASSINATURA_E_TRIAL.md#riscos-do-onboarding`.
+
+| Risco | O que acontece agora |
+| --- | --- |
+| Recarregar a página na etapa de horários pulava direto para os planos e a clínica ficava sem expediente | `resumeStep` (`src/utils/onboardingResume.js`): clínica sem `workingHours` volta para os horários |
+| Digitar um CEP e trocar rápido: a resposta do CEP antigo chegava depois e sobrescrevia o endereço | `createLatestGuard`: só a última consulta preenche; busca cancelada ao sair da etapa |
+| Voltar dos horários refazia a busca do CEP salvo e apagava ajustes no endereço | CEP igual ao da clínica salva não é consultado |
+| A resposta da criação se perdia (rede móvel) com a clínica já salva; o reenvio dava "já possui clínica" e a pessoa não saía da etapa | `mayHaveCreatedClinic` + `recoverCreatedClinic`: confere a conta, segue com a clínica e grava só o que mudou |
+| Quem já pagou voltava aos planos (botão voltar, outra aba) e podia assinar de novo | API recusa com `ALREADY_SUBSCRIBED` (aviso "Sua assinatura já está ativa" → painel) |
+| Quem está em atraso voltava ao onboarding e abria um checkout novo | API recusa com `SUBSCRIPTION_PAST_DUE` (aviso com "Atualizar cartão", que abre o portal) |

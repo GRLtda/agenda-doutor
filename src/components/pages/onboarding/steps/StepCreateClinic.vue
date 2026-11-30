@@ -8,6 +8,7 @@ import { fetchAddressByCEP } from '@/api/external'
 import { validateCNPJ } from '@/helpers/cnpj-validator'
 import OnboardingNotice from '@/components/pages/onboarding/OnboardingNotice.vue'
 import { describeOnboardingError, openSupportChat } from '@/utils/onboardingErrors'
+import { createLatestGuard, mayHaveCreatedClinic } from '@/utils/onboardingResume'
 
 // Etapa 1 do onboarding. Cria a clínica (ou atualiza, quando a pessoa volta dos
 // horários) e envia a foto opcional. Documentação: docs/onboarding-visual.md
@@ -94,13 +95,23 @@ watch(
   { deep: true, immediate: true },
 )
 
+// Só a consulta do último CEP digitado preenche o endereço: a resposta de um
+// CEP anterior pode chegar depois e sobrescrever o endereço certo (rede móvel).
+const cepGuard = createLatestGuard()
 watch(
   () => clinicData.value.address.cep,
   async (newCep) => {
     const numericCep = newCep.replace(/\D/g, '')
-    if (numericCep.length === 8) {
+    // CEP da clínica já salva (voltou dos horários): não sobrescreve o endereço editado.
+    const savedCep = String(existing.value?.address?.cep || '').replace(/\D/g, '')
+    if (numericCep.length !== 8 || numericCep === savedCep) {
+      cepGuard.cancel()
+      return
+    }
+    const token = cepGuard.next()
+    {
       const address = await fetchAddressByCEP(numericCep)
-      if (address) {
+      if (address && cepGuard.isCurrent(token)) {
         clinicData.value.address.street = address.street
         clinicData.value.address.district = address.neighborhood
         clinicData.value.address.city = address.city
@@ -111,7 +122,7 @@ watch(
 )
 
 onMounted(loadExisting)
-onBeforeUnmount(revokePhotoUrl)
+onBeforeUnmount(() => { revokePhotoUrl(); cepGuard.cancel() })
 
 function validate() {
   errors.value = {}
@@ -175,6 +186,21 @@ function skipPhoto() {
 
 const KNOWN_FIELDS = ['name', 'responsibleName', 'cnpj', 'address.cep', 'address.street', 'address.number', 'address.district', 'address.city', 'address.state']
 
+// A resposta da criação pode se perder (rede caiu, timeout) com a clínica já
+// salva; o reenvio então falha com "já possui clínica" e a pessoa ficava presa.
+// Confere a conta: se a clínica existe, segue com ela (e grava o que mudou).
+async function recoverCreatedClinic(failed, refresh) {
+  if (!mayHaveCreatedClinic(failed.error)) return failed
+  try {
+    await authStore.fetchUser()
+  } catch {
+    return failed
+  }
+  if (!existing.value) return failed
+  const payload = buildUpdatePayload()
+  return payload ? clinicStore.updateClinicDetails(payload, { refresh }) : { success: true }
+}
+
 async function handleCreateClinic() {
   if (saving.value) return
   notice.value = null
@@ -190,6 +216,7 @@ async function handleCreateClinic() {
       result = payload ? await clinicStore.updateClinicDetails(payload, { refresh }) : { success: true }
     } else {
       result = await clinicStore.createClinic(buildPayload(), { refresh })
+      if (!result.success) result = await recoverCreatedClinic(result, refresh)
     }
 
     if (!result.success) {
