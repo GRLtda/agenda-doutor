@@ -1,25 +1,34 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import {
   AlertCircle, ArrowLeft, ArrowRight, Check, ChevronDown, Gift, Loader2, MessageCircle, RefreshCw,
-  ServerCrash, ShieldAlert, Timer, Users, WifiOff, Building2, Info,
+  ServerCrash, ShieldAlert, Timer, Users, WifiOff, Building2, Info, CreditCard,
 } from 'lucide-vue-next'
 import { createCheckoutSession } from '@/api/subscriptions/subscriptions.service'
 import ClinicLogo from '@/components/global/ClinicLogo.vue'
 import UserDropdown from '@/components/global/UserDropdown.vue'
 import { useAuthStore } from '@/stores/auth'
 import { formatCNPJ } from '@/directives/cnpj-mask.js'
+import { parseApiError } from '@/utils/apiError'
+import { useClinicStore } from '@/stores/clinic'
 import '@/assets/css/onboarding.css'
 
 // Escolha do plano no onboarding. A cobrança, o checkout e a Stripe continuam
 // exatamente como antes: esta tela só apresenta os planos e traduz os erros.
 // Documentação: docs/onboarding-assinatura-e-trial.md e docs/onboarding-visual.md
 const authStore = useAuthStore()
+const clinicStore = useClinicStore()
 
 const props = defineProps({
   installationFeeCharged: {
     type: Boolean,
     default: false,
+  },
+  // Como a pessoa voltou do checkout: 'canceled' (fechou a Stripe) ou 'declined' (cartão recusado).
+  returnState: {
+    type: String,
+    default: null,
+    validator: (value) => [null, 'canceled', 'declined'].includes(value),
   },
 })
 
@@ -125,6 +134,8 @@ function formatCurrency(value) {
 
 const noticeIcons = { wifi: WifiOff, server: ServerCrash, clock: Timer, shield: ShieldAlert, info: Info, alert: AlertCircle }
 const errorIcon = ref('alert')
+const retryAfter = ref(0)
+let retryTimer = 0
 
 function handleSupport() {
   const message = encodeURIComponent('Olá! Preciso de ajuda para escolher meu plano.')
@@ -132,34 +143,67 @@ function handleSupport() {
 }
 
 // Traduz a falha do checkout em uma mensagem com o motivo e o próximo passo.
+// O `code` e a `action` vêm da API (docs/ASSINATURA_E_TRIAL.md#erros-do-checkout).
 function describeError(error) {
-  const status = error?.response?.status
-  const code = error?.response?.data?.code
-  const apiMessage = error?.response?.data?.message
-  if (!error?.response) {
-    return { kind: 'warning', icon: 'wifi', title: 'Sem conexão com a internet', message: 'Não conseguimos abrir o checkout porque a conexão caiu. Nada foi cobrado. Confira a internet e tente de novo.', actions: ['retry'] }
+  const e = parseApiError(error)
+  const retryText = 'Nada foi cobrado.'
+  if (e.offline) {
+    return { kind: 'warning', icon: 'wifi', title: 'Sem conexão com a internet', message: `Não conseguimos abrir o checkout porque a conexão caiu. ${retryText} Confira a internet e tente de novo.`, actions: ['retry'] }
   }
-  if (status === 401) {
-    return { kind: 'info', icon: 'shield', title: 'Sua sessão terminou por segurança', message: apiMessage || 'Entre novamente para continuar escolhendo o plano. Nada foi cobrado e os dados da clínica continuam salvos.', actions: ['login'] }
+  if (e.status === 401) {
+    return { kind: 'info', icon: 'shield', title: 'Sua sessão terminou por segurança', message: 'Entre novamente para continuar escolhendo o plano. Nada foi cobrado e os dados da clínica continuam salvos.', actions: ['login'] }
   }
-  if (status === 409 && code === 'TRIAL_ACTIVE') {
-    return { kind: 'info', icon: 'info', title: 'Seu teste gratuito ainda está ativo', message: apiMessage || 'Você pode usar o Agenda Doutor normalmente. Escolha um plano quando o teste estiver perto de acabar.', actions: ['panel'] }
+  if (e.code === 'TRIAL_ACTIVE') {
+    return { kind: 'info', icon: 'info', title: 'Seu teste gratuito ainda está ativo', message: e.message || 'Você pode usar o Agenda Doutor normalmente. Escolha um plano quando o teste estiver perto de acabar.', actions: ['panel'] }
   }
-  if (status === 429) {
-    return { kind: 'warning', icon: 'clock', title: 'Muitas tentativas seguidas', message: apiMessage || 'Por segurança, pausamos novas tentativas por alguns instantes. Aguarde cerca de um minuto e tente de novo.', actions: ['retry'] }
+  if (e.status === 429 || e.action === 'wait') {
+    return { kind: 'warning', icon: 'clock', title: e.code === 'CHECKOUT_IN_PROGRESS' ? 'Já estamos abrindo o checkout' : 'Muitas tentativas seguidas', message: e.message || 'Aguarde cerca de um minuto e tente de novo.', actions: ['retry'], wait: e.retryAfterSeconds || (e.status === 429 ? 60 : 0) }
   }
-  if (status >= 500) {
-    return { kind: 'error', icon: 'server', title: 'Não foi possível abrir o checkout', message: apiMessage || 'Tivemos um problema do nosso lado. Nada foi cobrado e os dados da clínica continuam salvos. Tente novamente em instantes ou fale com o suporte.', actions: ['retry', 'support'] }
+  if (e.action === 'support' || e.retryable === false) {
+    return { kind: 'error', icon: 'server', title: 'Este plano não pôde ser aberto agora', message: e.message || `O pagamento deste plano não está disponível. ${retryText} Fale com o suporte para concluir a assinatura.`, actions: ['support'] }
   }
-  return { kind: 'error', icon: 'alert', title: 'Não foi possível iniciar o pagamento', message: apiMessage || 'Não foi possível iniciar o pagamento. Tente novamente.', actions: ['retry', 'support'] }
+  if (e.status >= 500) {
+    return { kind: 'error', icon: 'server', title: 'Não foi possível abrir o checkout', message: e.message || `Tivemos um problema do nosso lado. ${retryText} Tente novamente em instantes ou fale com o suporte.`, actions: ['retry', 'support'] }
+  }
+  return { kind: 'error', icon: 'alert', title: 'Não foi possível iniciar o pagamento', message: e.message || 'Não foi possível iniciar o pagamento. Tente novamente.', actions: ['retry', 'support'] }
 }
 
+function startCountdown(seconds) {
+  window.clearInterval(retryTimer)
+  retryAfter.value = seconds
+  if (!seconds) return
+  retryTimer = window.setInterval(() => {
+    retryAfter.value = Math.max(0, retryAfter.value - 1)
+    if (!retryAfter.value) window.clearInterval(retryTimer)
+  }, 1000)
+}
+onBeforeUnmount(() => window.clearInterval(retryTimer))
+
 function showError(info) {
+  startCountdown(info.wait || 0)
   errorKind.value = info.kind
   errorIcon.value = info.icon
   errorTitle.value = info.title
   errorMessage.value = info.message
   errorActions.value = info.actions
+}
+
+// Retorno do checkout com cartão recusado: abre o portal para trocar o cartão
+// (evita criar uma segunda assinatura). Falhas usam as mesmas mensagens.
+async function updateCard() {
+  if (loadingPlan.value) return
+  errorMessage.value = null
+  loadingPlan.value = 'card'
+  try {
+    const { success, data, error } = await clinicStore.createPortalSession()
+    if (success && data?.url) {
+      window.location.href = data.url
+      return
+    }
+    showError(describeError(typeof error === 'object' ? error : { response: { status: 500, data: {} } }))
+  } finally {
+    loadingPlan.value = null
+  }
 }
 
 async function login() {
@@ -280,14 +324,37 @@ const buttonLabel = (plan) =>
         </p>
       </div>
 
+      <div v-if="returnState === 'canceled' && !errorMessage" class="ob-notice info" role="status">
+        <span class="ob-notice-ico"><Info :size="20" aria-hidden="true" /></span>
+        <div class="notice-body">
+          <strong>Checkout cancelado</strong>
+          <p>Você saiu do pagamento antes de concluir, então nada foi cobrado. Escolha o plano de novo quando quiser continuar.</p>
+        </div>
+      </div>
+
+      <div v-if="returnState === 'declined' && !errorMessage" class="ob-notice error" role="alert">
+        <span class="ob-notice-ico"><CreditCard :size="20" aria-hidden="true" /></span>
+        <div class="notice-body">
+          <strong>Pagamento não aprovado</strong>
+          <p>{{ authStore.user?.paymentIssue?.message || 'O banco não aprovou o pagamento. Tente com outro cartão ou fale com o emissor do cartão.' }}</p>
+          <div class="ob-notice-act">
+            <button type="button" class="ob-notice-btn" :disabled="Boolean(loadingPlan)" @click="updateCard">
+              <Loader2 v-if="loadingPlan === 'card'" :size="15" class="ob-spin" aria-hidden="true" />
+              <CreditCard v-else :size="15" aria-hidden="true" /><span>Tentar com outro cartão</span>
+            </button>
+            <button type="button" class="ob-notice-btn" @click="handleSupport"><MessageCircle :size="15" aria-hidden="true" /><span>Falar com o suporte</span></button>
+          </div>
+        </div>
+      </div>
+
       <div v-if="errorMessage" class="ob-notice" :class="errorKind" role="alert">
         <span class="ob-notice-ico"><component :is="noticeIcons[errorIcon]" :size="20" aria-hidden="true" /></span>
         <div class="notice-body">
           <strong>{{ errorTitle }}</strong>
           <p class="error-message">{{ errorMessage }}</p>
           <div class="ob-notice-act">
-            <button v-if="errorActions.includes('retry')" type="button" class="ob-notice-btn" :disabled="Boolean(loadingPlan)" @click="handleSubscribe()">
-              <RefreshCw :size="15" aria-hidden="true" /><span>Tentar novamente</span>
+            <button v-if="errorActions.includes('retry')" type="button" class="ob-notice-btn" :disabled="Boolean(loadingPlan) || retryAfter > 0" @click="handleSubscribe()">
+              <RefreshCw :size="15" aria-hidden="true" /><span>{{ retryAfter > 0 ? `Tentar novamente em ${retryAfter}s` : 'Tentar novamente' }}</span>
             </button>
             <button v-if="errorActions.includes('panel')" type="button" class="ob-notice-btn" @click="emit('dashboard')">
               <span>Ir para o painel</span><ArrowRight :size="15" aria-hidden="true" />

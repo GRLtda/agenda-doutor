@@ -7,7 +7,7 @@ import StepWorkingHours from '@/components/pages/onboarding/steps/StepWorkingHou
 import StepSubscription from '@/components/pages/onboarding/steps/StepSubscription.vue'
 import StepReady from '@/components/pages/onboarding/steps/StepReady.vue'
 import PaymentSuccess from '@/components/pages/onboarding/PaymentSuccess.vue'
-import { Building, Clock, CheckCircle } from 'lucide-vue-next'
+import { AlertCircle, Building, Clock, CheckCircle } from 'lucide-vue-next'
 import { useAuthStore } from '@/stores/auth'
 
 const router = useRouter()
@@ -17,6 +17,10 @@ const currentStep = ref(1)
 const subscriptionStatus = ref(null)
 const isCheckingPayment = ref(false)
 const isPreparingPlans = ref(false)
+// Retorno do checkout: 'canceled' (fechou a Stripe) ou 'declined' (cartão recusado).
+const returnState = ref(null)
+// Falha ao carregar a conta (sem conexão/servidor): mostra "Falha ao carregar os planos".
+const loadFailed = ref(false)
 
 const activeSubscriptionStatuses = ['active', 'trialing', 'lifetime', 'past_due']
 
@@ -28,6 +32,7 @@ const steps = [
 
 const clinic = computed(() => authStore.user?.clinic || null)
 const isPaymentSuccessReturn = computed(() => route.query.payment === 'success')
+const paymentIssue = computed(() => authStore.user?.paymentIssue || null)
 const hasActiveSubscription = computed(() => {
   const status = subscriptionStatus.value || clinic.value?.subscriptionStatus
   if (activeSubscriptionStatuses.includes(status)) {
@@ -69,6 +74,8 @@ function previousStep() {
 
 async function syncOnboardingStep() {
   isCheckingPayment.value = true
+  loadFailed.value = false
+  const canceledReturn = route.query.payment === 'canceled'
   try {
     const maxAttempts = isPaymentSuccessReturn.value ? 4 : 1
 
@@ -76,6 +83,8 @@ async function syncOnboardingStep() {
       await authStore.fetchUser()
       subscriptionStatus.value = authStore.user?.clinic?.subscriptionStatus || null
 
+      // Cartão recusado: não espera a confirmação, que nunca virá.
+      if (paymentIssue.value) break
       if (!authStore.user?.clinic || hasActiveSubscription.value || attempt === maxAttempts - 1) {
         break
       }
@@ -83,8 +92,21 @@ async function syncOnboardingStep() {
       await new Promise((resolve) => setTimeout(resolve, 1000))
     }
 
+    // Sem dados da conta por falha de conexão/servidor: não presume clínica ausente.
+    if (authStore.sessionValidationUnavailable && !authStore.user?.clinic) {
+      loadFailed.value = true
+      return
+    }
+
     if (!authStore.user?.clinic) {
       currentStep.value = 1
+      return
+    }
+
+    // Pagamento recusado (retorno do checkout ou assinatura em atraso no cadastro).
+    if (paymentIssue.value && (isPaymentSuccessReturn.value || canceledReturn)) {
+      returnState.value = 'declined'
+      currentStep.value = 4
       return
     }
 
@@ -98,10 +120,21 @@ async function syncOnboardingStep() {
       return
     }
 
+    if (canceledReturn) {
+      returnState.value = 'canceled'
+      // O aviso não deve voltar num recarregamento.
+      router.replace({ query: { ...route.query, payment: undefined } })
+    }
+
     currentStep.value = isPaymentSuccessReturn.value ? 5 : 4
   } finally {
     isCheckingPayment.value = false
   }
+}
+
+function openSupport() {
+  const message = encodeURIComponent('Olá! Preciso de ajuda para continuar meu cadastro.')
+  window.open(`https://wa.me/5511921923978?text=${message}`, '_blank', 'noopener,noreferrer')
 }
 
 function goToDashboard() {
@@ -159,14 +192,15 @@ const secondImageUrl = new URL('@/assets/clinic1.webp', import.meta.url).href
 
 <template>
   <StepSubscription
-    v-if="currentStep === 4 && !isCheckingPayment"
+    v-if="currentStep === 4 && !isCheckingPayment && !loadFailed"
     :installation-fee-charged="installationFeeCharged"
+    :return-state="returnState"
     @back="previousStep"
     @dashboard="goToDashboard"
   />
 
   <PaymentSuccess
-    v-else-if="currentStep === 5 && !isCheckingPayment"
+    v-else-if="currentStep === 5 && !isCheckingPayment && !loadFailed"
     :confirmed="hasActiveSubscription"
     :trialing="(subscriptionStatus || clinic?.subscriptionStatus) === 'trialing'"
     :campaign-trial="authStore.user?.signupCampaignTrial || null"
@@ -186,7 +220,17 @@ const secondImageUrl = new URL('@/assets/clinic1.webp', import.meta.url).href
     :second-image-url="secondImageUrl"
     :celebrate="currentStep === 3 && !isCheckingPayment"
   >
-    <div v-if="isCheckingPayment" class="ob-skeleton" aria-busy="true" aria-label="Carregando onboarding">
+    <div v-if="loadFailed" class="ob-fail" role="alert">
+      <span class="ob-fail-ico"><AlertCircle :size="26" aria-hidden="true" /></span>
+      <strong>Não foi possível carregar os planos.</strong>
+      <p>Não conseguimos buscar as informações da sua conta agora. Os dados da clínica continuam salvos; tente de novo em instantes.</p>
+      <div class="ob-fail-act">
+        <button type="button" class="ob-notice-btn" :disabled="isCheckingPayment" @click="syncOnboardingStep">Tentar novamente</button>
+        <button type="button" class="ob-notice-btn" @click="openSupport">Falar com o suporte</button>
+      </div>
+    </div>
+
+    <div v-else-if="isCheckingPayment" class="ob-skeleton" aria-busy="true" aria-label="Carregando onboarding">
       <div class="ob-sk" style="height: 40px; width: 78%"></div>
       <div class="ob-sk" style="height: 16px; width: 92%"></div>
       <div class="ob-sk" style="height: 120px"></div>
@@ -203,6 +247,11 @@ const secondImageUrl = new URL('@/assets/clinic1.webp', import.meta.url).href
 
 <style scoped>
 .ob-skeleton { display: flex; flex-direction: column; gap: 16px; }
+.ob-fail { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px; padding: 44px 24px; border: 1px dashed #cbd5e1; border-radius: 20px; background: rgba(255, 255, 255, 0.8); }
+.ob-fail-ico { width: 56px; height: 56px; border-radius: 16px; background: #fef2f2; color: #dc2626; display: flex; align-items: center; justify-content: center; }
+.ob-fail strong { font-size: 20px; }
+.ob-fail p { margin: 0; max-width: 44ch; color: #64748b; font-size: 15px; line-height: 1.5; }
+.ob-fail-act { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 6px; color: #0057ff; }
 
 /* Troca de etapa: só opacity/transform */
 .step-slide-enter-active,

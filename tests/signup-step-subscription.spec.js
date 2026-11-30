@@ -2,7 +2,8 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 
-const mocks = vi.hoisted(() => ({ user: null, createCheckoutSession: null }))
+const mocks = vi.hoisted(() => ({ user: null, createCheckoutSession: null, portal: null }))
+vi.mock('@/stores/clinic', () => ({ useClinicStore: () => ({ createPortalSession: (...args) => mocks.portal(...args) }) }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ user: mocks.user }) }))
 vi.mock('@/api/subscriptions/subscriptions.service', () => ({ createCheckoutSession: (...args) => mocks.createCheckoutSession(...args) }))
 const { default: StepSubscription } = await import('@/components/pages/onboarding/steps/StepSubscription.vue')
@@ -19,6 +20,7 @@ const summary = (wrapper) => wrapper.find('.checkout-summary').text()
 beforeEach(() => {
   mocks.user = { name: 'Ana', signupCampaignOffer: null }
   mocks.createCheckoutSession = vi.fn().mockResolvedValue({ data: { url: 'https://checkout.stripe.test/1' } })
+  mocks.portal = vi.fn().mockResolvedValue({ success: true, data: { url: 'https://portal.stripe.test/1' } })
 })
 
 it('com campanha: total hoje R$ 0,00, taxa sem data e primeira cobrança com data', () => {
@@ -110,4 +112,49 @@ it('cabeçalho mostra clínica com CNPJ e não exibe o card da Stripe', () => {
   expect(wrapper.text()).not.toContain('Pagamento protegido por')
   mocks.user.clinic = { name: 'Sem CNPJ' }
   expect(mountStep().find('.clinic-chip').text()).toContain('CNPJ não informado')
+})
+
+// Erros tipados da API (envelope { error: { code, message, details } }).
+it('lê o envelope da API: indisponível pede nova tentativa; configuração pede suporte', async () => {
+  const wrapper = mountStep()
+  mocks.createCheckoutSession.mockRejectedValue({ response: { status: 503, data: { error: { code: 'CHECKOUT_UNAVAILABLE', message: 'Stripe fora do ar. Nada foi cobrado.', details: { action: 'retry', retryable: true } } } } })
+  await clickPlan(wrapper)
+  expect(wrapper.find('.error-message').text()).toBe('Stripe fora do ar. Nada foi cobrado.')
+  expect(wrapper.text()).toContain('Tentar novamente')
+
+  mocks.createCheckoutSession.mockRejectedValue({ response: { status: 502, data: { error: { code: 'CHECKOUT_CONFIG_ERROR', message: 'Plano indisponível.', details: { action: 'support', retryable: false } } } } })
+  await clickPlan(wrapper)
+  expect(wrapper.find('.ob-notice').text()).toContain('Este plano não pôde ser aberto agora')
+  expect(wrapper.text()).not.toContain('Tentar novamente')
+  expect(wrapper.text()).toContain('Falar com o suporte')
+})
+
+it('limite da Stripe: botão de tentar de novo espera a contagem', async () => {
+  vi.useFakeTimers()
+  const wrapper = mountStep()
+  mocks.createCheckoutSession.mockRejectedValue({ response: { status: 429, data: { error: { code: 'CHECKOUT_RATE_LIMITED', message: 'Aguarde.', details: { action: 'wait', retryable: true, retryAfterSeconds: 3 } } } } })
+  await clickPlan(wrapper)
+  const retry = () => wrapper.findAll('.ob-notice-btn').find((b) => b.text().includes('Tentar novamente'))
+  expect(retry().attributes('disabled')).toBeDefined()
+  expect(retry().text()).toContain('3s')
+  await vi.advanceTimersByTimeAsync(3100)
+  expect(retry().attributes('disabled')).toBeUndefined()
+  vi.useRealTimers()
+})
+
+it('retorno cancelado e cartão recusado mostram avisos próprios', async () => {
+  const canceled = mountStep({ returnState: 'canceled' })
+  expect(canceled.find('.ob-notice').text()).toContain('Checkout cancelado')
+  expect(canceled.find('.ob-notice').text()).toContain('nada foi cobrado')
+
+  mocks.user.paymentIssue = { message: 'O banco não aprovou.' }
+  const declined = mountStep({ returnState: 'declined' })
+  expect(declined.find('.ob-notice').text()).toContain('Pagamento não aprovado')
+  expect(declined.find('.ob-notice').text()).toContain('O banco não aprovou.')
+  const assign = vi.fn()
+  Object.defineProperty(window, 'location', { value: { set href(value) { assign(value) } }, configurable: true })
+  await declined.findAll('.ob-notice-btn')[0].trigger('click')
+  await flushPromises()
+  expect(mocks.portal).toHaveBeenCalled()
+  expect(assign).toHaveBeenCalledWith('https://portal.stripe.test/1')
 })

@@ -41,16 +41,29 @@ com título, motivo e próximo passo, nunca texto técnico:
 | Situação | Onde | Ação oferecida |
 | --- | --- | --- |
 | Sem conexão | Salvar clínica/horários, checkout | Tentar novamente |
-| Erro do servidor (5xx) | Idem | Tentar novamente, Falar com o suporte |
+| Erro do servidor / Stripe indisponível (`CHECKOUT_UNAVAILABLE`, `CHECKOUT_FAILED`) | Idem | Tentar novamente, Falar com o suporte |
+| Plano não disponível (`CHECKOUT_CONFIG_ERROR`) | Checkout | Falar com o suporte |
 | 401 sessão expirada | Horários, checkout | Entrar novamente |
-| 429 muitas tentativas | Checkout | Tentar novamente |
+| 429 / `wait` | Checkout | Tentar novamente com contagem |
 | 409 `TRIAL_ACTIVE` | Checkout | Ir para o painel (`dashboard`) |
 | Foto inválida/grande/falha no envio | Etapa 1 | Trocar foto, Continuar sem foto |
 | Horário: nenhum dia aberto / fechamento antes da abertura | Etapa 2 | Mensagem no formulário |
 
-Não implementados (não existem no contrato atual): variantes de pagamento recusado e
-checkout cancelado (a Stripe devolve ao app sem sinal próprio) e "falha ao carregar planos"
-(os planos são fixos no front).
+### Retorno do checkout e estados novos
+
+| Situação | Como o app detecta | Tela |
+| --- | --- | --- |
+| Checkout cancelado | `?payment=canceled` (`cancel_url` da API), sem assinatura | Planos com aviso "Checkout cancelado... nada foi cobrado" (a query é removida para o aviso não voltar ao recarregar) |
+| Pagamento não aprovado | `paymentIssue` em `/v2/auth/me` (assinatura `past_due`, `unpaid`, `incomplete`...) no retorno `?payment=success` ou `canceled` | Planos com "Pagamento não aprovado" e **Tentar com outro cartão** (abre o portal da Stripe via `createPortalSession`, sem criar segunda assinatura) |
+| Falha ao carregar os planos | `sessionValidationUnavailable` sem clínica em cache depois de `fetchUser` | Painel "Não foi possível carregar os planos" com Tentar novamente e suporte |
+| Pagamento confirmado | `?payment=success` com assinatura ativa/em teste e sem `paymentIssue` | `PaymentSuccess` |
+
+`src/utils/apiError.js` (`parseApiError`) lê os dois formatos de erro da API (plano e envelope
+`{ error: { code, message, details } }`) e entrega `code`, `message`, `action`, `retryable` e
+`retryAfterSeconds`. Os códigos do checkout (`CHECKOUT_UNAVAILABLE`, `CHECKOUT_RATE_LIMITED`,
+`CHECKOUT_IN_PROGRESS`, `CHECKOUT_CONFIG_ERROR`, `CHECKOUT_FAILED`) estão em
+`api-agendadoutor/docs/ASSINATURA_E_TRIAL.md#erros-do-checkout`. `action: 'wait'` mostra o botão
+com contagem regressiva; `support` esconde "Tentar novamente".
 
 ## Animações e desempenho
 
@@ -71,4 +84,4 @@ Estilos compartilhados em `src/assets/css/onboarding.css` (prefixo `ob-`).
 - `npm run test:signup` (inclui `signup-step-subscription`, `signup-working-hours`,
   `signup-payment-success`).
 - `npm run dev:onboarding-preview` abre `http://127.0.0.1:5190/?v=1|2|3|plans|success|pending`
-  com stores simulados; `&fail=500|401|429|409|offline` simula falhas do checkout/horários.
+  com stores simulados; `&fail=500|401|429|409|offline` simula falhas do checkout/horários; `&rs=canceled|declined` mostra os retornos do checkout.

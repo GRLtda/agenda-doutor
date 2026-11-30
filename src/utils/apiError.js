@@ -1,0 +1,23 @@
+// Lê qualquer formato de erro da API em um objeto único para as telas.
+// A API usa dois formatos: plano { code, message } (erros de uso) e o envelope
+// { success:false, error:{ code, message, details:{ action, retryable, retryAfterSeconds } } }.
+// Documentação: docs/onboarding-visual.md#erros-tipados-da-api
+export function parseApiError(error) {
+  const response = error?.response
+  if (!response) {
+    return { offline: true, status: 0, code: 'OFFLINE', message: '', action: 'retry', retryable: true, retryAfterSeconds: 0 }
+  }
+  const body = response.data || {}
+  const envelope = body.error && typeof body.error === 'object' ? body.error : body
+  const details = envelope.details || {}
+  const status = response.status || 0
+  return {
+    offline: false,
+    status,
+    code: envelope.code || '',
+    message: typeof envelope.message === 'string' ? envelope.message : '',
+    action: details.action || (status >= 500 ? 'retry' : ''),
+    retryable: details.retryable ?? (status >= 500 ? true : undefined),
+    retryAfterSeconds: Number(details.retryAfterSeconds) || 0,
+  }
+}

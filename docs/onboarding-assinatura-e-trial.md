@@ -69,6 +69,13 @@ A landing page do evento (`agendadoutor.com/evento/<código>`) leva para
 - O checkout da Stripe cria a assinatura em `trialing`, que já libera o painel.
   `signupCampaignOffer` volta `null` depois que o teste é resgatado.
 
+## Retorno cancelado ou recusado
+
+`/onboarding/clinic?payment=canceled` (cancel_url) volta aos planos com aviso e sem cobrança.
+Cartão recusado aparece em `paymentIssue` de `/v2/auth/me` e leva aos planos com
+"Pagamento não aprovado". Detalhes em [Onboarding: visual](onboarding-visual.md#retorno-do-checkout-e-estados-novos)
+e [API](../../api-agendadoutor/docs/ASSINATURA_E_TRIAL.md#erros-do-checkout).
+
 ## Tela de retorno do pagamento
 
 `/onboarding/clinic?payment=success` mostra `components/pages/onboarding/PaymentSuccess.vue`

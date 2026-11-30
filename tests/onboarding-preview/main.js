@@ -13,7 +13,7 @@ const steps = [{ name: 'Dados da Clínica', subtitle: 'Informações principais'
 const a = new URL('../../src/assets/clinic2.webp', import.meta.url).href, b = new URL('../../src/assets/clinic1.webp', import.meta.url).href
 const app = createApp({ setup() { const pv = ref({ name: 'Clínica Sorriso Vivo', responsibleName: 'Marina Alves', address: { street: 'Av. Brasil', number: '123', city: 'São Paulo', state: 'SP' } })
   return () => {
-    if (v === 'plans') return h(StepSubscription, { onBack(){}, onDashboard(){} })
+    if (v === 'plans') return h(StepSubscription, { returnState: q.get('rs'), onBack(){}, onDashboard(){} })
     if (v === 'success' || v === 'pending') return h(PaymentSuccess, { confirmed: v === 'success', userName: 'Marina Alves' })
     const n = Number(v)
     return h(OnboardingShell, { steps, currentStep: n, preview: pv.value, imageUrl: a, secondImageUrl: b, celebrate: n === 3 }, () =>
