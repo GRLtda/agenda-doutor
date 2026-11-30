@@ -1,1027 +1,495 @@
 <script setup>
-import { ref, computed, watch, onBeforeUnmount } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { IMAGE_ACCEPT, isSupportedPhoto } from '@/utils/imageUpload'
-import { X, ChevronLeft, ChevronRight, Upload, Trash2, Tag, FileText, Check, Plus } from 'lucide-vue-next'
+import { ANGLE_TAGS, MOMENT_TAGS, formatBytes, normalizeCustomTag, recallUploadFolder, rememberUploadFolder, tagLabel } from '@/utils/galleryPhoto'
+import { ChevronLeft, ChevronRight, Copy, Images, Pin, Plus, Tag, Upload, X } from 'lucide-vue-next'
+import GalleryFolderPicker from '@/components/pages/patients/GalleryFolderPicker.vue'
 
+// Tela de enviar fotos (galeria e atendimento): palco claro, miniaturas que
+// reordenam, pasta opcional que pode ficar lembrada e descrição/tags por foto.
+// Documentação: docs/galeria-pacientes.md#enviar-fotos
 const props = defineProps({
-  visible: {
-    type: Boolean,
-    default: false,
-  },
-  files: {
-    type: Array,
-    default: () => [],
-  },
-  existingCount: {
-    type: Number,
-    default: 0,
-  },
-  maxAttachments: {
-    type: Number,
-    default: 40,
-  },
+  visible: { type: Boolean, default: false },
+  files: { type: Array, default: () => [] },
+  existingCount: { type: Number, default: 0 },
+  maxAttachments: { type: Number, default: 40 },
+  // Com paciente, mostra a escolha de pasta (v-model:folder).
+  patientId: { type: String, default: '' },
+  folder: { type: String, default: '' },
+  subtitle: { type: String, default: '' },
 })
+const emit = defineEmits(['close', 'upload', 'update:folder'])
 
-const emit = defineEmits(['close', 'upload'])
-
-// Estado das fotos com metadados
-const photosData = ref([])
-const selectedIndex = ref(0)
+const photos = ref([])
+const index = ref(0)
 const addInput = ref(null)
-
-const canAddMore = computed(() => {
-  const total = props.existingCount + photosData.value.length
-  return total < props.maxAttachments
-})
-
-// Tags disponíveis para seleção
-const availableTags = [
-  { id: 'frontal', label: 'Frontal', color: '#3b82f6' },
-  { id: 'lateral-esquerda', label: 'Lateral Esquerda', color: '#8b5cf6' },
-  { id: 'lateral-direita', label: 'Lateral Direita', color: '#a855f7' },
-  { id: 'perfil', label: 'Perfil', color: '#ec4899' },
-  { id: 'boca', label: 'Boca', color: '#ef4444' },
-  { id: 'olhos', label: 'Olhos', color: '#14b8a6' },
-  { id: 'nariz', label: 'Nariz', color: '#f59e0b' },
-  { id: 'antes', label: 'Antes', color: '#22c55e' },
-  { id: 'depois', label: 'Depois', color: '#06b6d4' },
-  { id: 'outro', label: 'Outro', color: '#64748b' },
-]
-
-// Tags customizadas da sessão
-const customTags = ref([])
-const newTagInput = ref('')
 const validationError = ref('')
+const confirmingDiscard = ref(false)
+const remember = ref(true)
+const rememberedFolder = ref('')
+const folderNames = ref({})
+const customTags = ref([])
+const addingTag = ref(false)
+const tagDraft = ref('')
+const tagInput = ref(null)
+const dragFrom = ref(-1)
+let sequence = 0
 
-// Combinar tags padrão com customizadas
-const displayedTags = computed(() => {
-  return [...availableTags, ...customTags.value]
+const current = computed(() => photos.value[index.value] || null)
+const count = computed(() => photos.value.length)
+const plural = (n) => `${n} foto${n === 1 ? '' : 's'}`
+const canAddMore = computed(() => props.existingCount + count.value < props.maxAttachments)
+const totalSize = computed(() => formatBytes(photos.value.reduce((s, p) => s + (p.file?.size || 0), 0)))
+const folderName = computed(() => (props.folder ? folderNames.value[props.folder] || '' : ''))
+const isRemembered = computed(() => !!props.folder && props.folder === rememberedFolder.value)
+const folderHint = computed(() => {
+  if (!props.folder) return 'As fotos ficam em Todas as fotos'
+  if (isRemembered.value) return 'Usada no último envio'
+  return count.value === 1 ? 'A foto vai para esta pasta' : `As ${count.value} fotos vão para esta pasta`
+})
+const rememberHint = computed(() => (remember.value
+  ? `Os próximos envios deste paciente já começam em ${folderName.value || 'esta pasta'}.`
+  : 'Só este envio. O próximo começa sem pasta.'))
+const sendLabel = computed(() => (folderName.value ? `Enviar ${plural(count.value)} para ${folderName.value}` : `Enviar ${plural(count.value)}`))
+const summary = computed(() => [plural(count.value), totalSize.value, props.patientId ? (folderName.value ? `pasta ${folderName.value}` : 'sem pasta') : null].filter(Boolean).join(' · '))
+const extraTags = computed(() => {
+  const known = new Set([...ANGLE_TAGS, ...MOMENT_TAGS].map((t) => t.id))
+  const ids = [...customTags.value, ...photos.value.flatMap((p) => p.tags)].filter((t) => !known.has(t))
+  return [...new Set(ids)].map((id) => ({ id, label: tagLabel(id) }))
 })
 
-// Foto atualmente selecionada
-const currentPhoto = computed(() => photosData.value[selectedIndex.value] || null)
+function makePhoto(file) {
+  sequence += 1
+  return { id: `foto-${sequence}`, file, preview: URL.createObjectURL(file), description: '', tags: [] }
+}
+function revokeAll() {
+  photos.value.forEach((p) => p.preview && URL.revokeObjectURL(p.preview))
+}
 
-// Converter arquivos para objetos com preview e metadados
-watch(() => props.files, (newFiles) => {
-  if (newFiles.length > 0) {
-    const remainingSlots = Math.max(0, props.maxAttachments - props.existingCount)
-    photosData.value = newFiles.slice(0, remainingSlots).map((file, index) => ({
-      id: `photo-${Date.now()}-${index}`,
-      file,
-      preview: URL.createObjectURL(file),
-      description: '',
-      tags: [],
-    }))
-    selectedIndex.value = 0
-  }
+watch(() => props.files, (list) => {
+  if (!list?.length) return
+  revokeAll()
+  const slots = Math.max(0, props.maxAttachments - props.existingCount)
+  photos.value = list.slice(0, slots).map(makePhoto)
+  index.value = 0
 }, { immediate: true })
 
-// Limpar URLs ao fechar
-watch(() => props.visible, (isVisible) => {
-  if (!isVisible) {
-    photosData.value.forEach(photo => {
-      if (photo.preview) {
-        URL.revokeObjectURL(photo.preview)
+watch(() => props.visible, (visible) => {
+  if (visible) {
+    confirmingDiscard.value = false
+    validationError.value = ''
+    remember.value = true
+    rememberedFolder.value = ''
+    // Sem pasta definida pela tela de origem: começa na pasta lembrada da paciente.
+    if (props.patientId && !props.folder) {
+      const recalled = recallUploadFolder(props.patientId)
+      if (recalled) {
+        rememberedFolder.value = recalled
+        emit('update:folder', recalled)
       }
-    })
-    photosData.value = []
-    customTags.value = []
-    newTagInput.value = ''
-    selectedIndex.value = 0
-  }
-})
-
-function selectPhoto(index) {
-  selectedIndex.value = index
-}
-
-function navigatePrev() {
-  if (selectedIndex.value > 0) {
-    selectedIndex.value--
-  }
-}
-
-function navigateNext() {
-  if (selectedIndex.value < photosData.value.length - 1) {
-    selectedIndex.value++
-  }
-}
-
-function toggleTag(tagId) {
-  if (!currentPhoto.value) return
-  
-  const tagIndex = currentPhoto.value.tags.indexOf(tagId)
-  if (tagIndex === -1) {
-    currentPhoto.value.tags.push(tagId)
-  } else {
-    currentPhoto.value.tags.splice(tagIndex, 1)
-  }
-}
-
-function addCustomTag() {
-  const label = newTagInput.value.trim()
-  if (!label) return
-  
-  const id = label.toLowerCase().replace(/\s+/g, '-')
-  
-  // Evitar duplicatas (global ou customizada)
-  const exists = displayedTags.value.some(t => t.id === id)
-  
-  if (!exists) {
-    customTags.value.push({
-      id,
-      label,
-      color: '#64748b'
-    })
-  }
-  
-  // Auto-selecionar a tag recém criada
-  if (currentPhoto.value && !currentPhoto.value.tags.includes(id)) {
-    currentPhoto.value.tags.push(id)
-  }
-  
-  newTagInput.value = ''
-}
-
-function isTagSelected(tagId) {
-  return currentPhoto.value?.tags?.includes(tagId) || false
-}
-
-function removePhoto(index) {
-  const photo = photosData.value[index]
-  if (photo?.preview) {
-    URL.revokeObjectURL(photo.preview)
-  }
-  
-  photosData.value.splice(index, 1)
-  
-  if (photosData.value.length === 0) {
-    handleClose()
-  } else if (selectedIndex.value >= photosData.value.length) {
-    selectedIndex.value = photosData.value.length - 1
-  }
-}
-
-function triggerAddFiles() {
-  addInput.value.click()
-}
-
-function handleAddFiles(event) {
-  const newFiles = Array.from(event.target.files)
-  validationError.value = ''
-  if (newFiles.some(file => !isSupportedPhoto(file))) { validationError.value = 'Use fotos PNG, JPG ou WEBP.'; event.target.value = ''; return }
-  if (!newFiles.length) return
-
-  // Verifica quantos ainda podem ser adicionados
-  const currentTotal = props.existingCount + photosData.value.length
-  const remainingSlots = props.maxAttachments - currentTotal
-  
-  if (remainingSlots <= 0) return
-
-  const filesToAdd = newFiles.slice(0, remainingSlots)
-  
-  const newPhotos = filesToAdd.map((file, index) => ({
-    id: `photo-${Date.now()}-${photosData.value.length + index}`,
-    file,
-    preview: URL.createObjectURL(file),
-    description: '',
-    tags: [],
-  }))
-
-  photosData.value = [...photosData.value, ...newPhotos]
-  
-  // Seleciona a primeira das novas fotos
-  selectedIndex.value = photosData.value.length - newPhotos.length
-  
-  event.target.value = ''
-}
-
-function handleClose() {
-  if (photosData.value.length > 0) {
-    if (!window.confirm('Tem certeza que deseja sair? As fotos preparadas serão perdidas.')) {
-      return
     }
+    window.addEventListener('keydown', onKeydown)
+    return
   }
+  window.removeEventListener('keydown', onKeydown)
+  revokeAll()
+  photos.value = []
+  customTags.value = []
+  addingTag.value = false
+  tagDraft.value = ''
+  index.value = 0
+}, { immediate: true })
+
+function select(i) { index.value = i }
+function prev() { if (count.value > 1) index.value = (index.value - 1 + count.value) % count.value }
+function next() { if (count.value > 1) index.value = (index.value + 1) % count.value }
+
+function hasTag(id) { return !!current.value?.tags.includes(id) }
+function toggleTag(id) {
+  const photo = current.value
+  if (!photo) return
+  photo.tags = photo.tags.includes(id) ? photo.tags.filter((t) => t !== id) : [...photo.tags, id]
+}
+async function startTag() {
+  addingTag.value = true
+  tagDraft.value = ''
+  await nextTick()
+  tagInput.value?.focus()
+}
+function commitTag() {
+  const id = normalizeCustomTag(tagDraft.value)
+  addingTag.value = false
+  tagDraft.value = ''
+  if (!id) return
+  if (!customTags.value.includes(id)) customTags.value = [...customTags.value, id]
+  if (!hasTag(id)) toggleTag(id)
+}
+function copyTagsToAll() {
+  const tags = [...(current.value?.tags || [])]
+  photos.value.forEach((p) => { p.tags = [...tags] })
+}
+
+function remove(i) {
+  const [photo] = photos.value.splice(i, 1)
+  if (photo?.preview) URL.revokeObjectURL(photo.preview)
+  if (!photos.value.length) {
+    emit('close')
+    return
+  }
+  if (index.value >= photos.value.length) index.value = photos.value.length - 1
+  else if (i < index.value) index.value -= 1
+}
+
+function addMore() { addInput.value?.click() }
+function onAddFiles(event) {
+  const list = Array.from(event.target.files || [])
+  event.target.value = ''
+  validationError.value = ''
+  if (!list.length) return
+  if (list.some((f) => !isSupportedPhoto(f))) {
+    validationError.value = 'Use fotos PNG, JPG ou WEBP.'
+    return
+  }
+  const slots = props.maxAttachments - props.existingCount - photos.value.length
+  if (slots <= 0) return
+  if (list.length > slots) validationError.value = `Cabem mais ${slots} foto(s). As demais não foram adicionadas.`
+  const added = list.slice(0, slots).map(makePhoto)
+  photos.value = [...photos.value, ...added]
+  index.value = photos.value.length - added.length
+}
+
+// Reordenar arrastando as miniaturas (a ordem é a do envio).
+function onDragStart(i, event) {
+  dragFrom.value = i
+  event.dataTransfer.effectAllowed = 'move'
+}
+function onDrop(i) {
+  const from = dragFrom.value
+  dragFrom.value = -1
+  if (from < 0 || from === i) return
+  const selectedId = current.value?.id
+  const list = [...photos.value]
+  const [moved] = list.splice(from, 1)
+  list.splice(i, 0, moved)
+  photos.value = list
+  index.value = Math.max(0, list.findIndex((p) => p.id === selectedId))
+}
+
+function requestClose() {
+  if (photos.value.length) confirmingDiscard.value = true
+  else emit('close')
+}
+function discard() {
+  confirmingDiscard.value = false
   emit('close')
 }
 
-function handleUpload() {
-  // Emite os arquivos com seus metadados
-  const result = photosData.value.map(photo => ({
-    file: photo.file,
-    description: photo.description,
-    tags: photo.tags,
-  }))
-  emit('upload', result)
+function send() {
+  if (!count.value) return
+  if (props.patientId) rememberUploadFolder(props.patientId, remember.value ? props.folder : '')
+  emit('upload', photos.value.map((p) => ({ file: p.file, description: p.description.trim(), tags: [...p.tags] })))
 }
 
-// Keyboard navigation
-function handleKeydown(e) {
+function onKeydown(event) {
   if (!props.visible) return
-  
-  // Se estiver digitando no input de tag ou descrição, ignorar navegação por setas
-  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') {
-    if (e.key === 'Escape') {
-        e.target.blur() 
-        return 
-    }
+  const typing = ['INPUT', 'TEXTAREA'].includes(event.target?.tagName)
+  if (event.key === 'Escape') {
+    if (typing) { event.target.blur(); return }
+    if (confirmingDiscard.value) confirmingDiscard.value = false
+    else requestClose()
     return
   }
-  
-  if (e.key === 'ArrowLeft') {
-    navigatePrev()
-  } else if (e.key === 'ArrowRight') {
-    navigateNext()
-  } else if (e.key === 'Escape') {
-    handleClose()
-  }
+  if (typing) return
+  if (event.key === 'ArrowLeft') prev()
+  if (event.key === 'ArrowRight') next()
+}
+function onFolderMissing() {
+  rememberedFolder.value = ''
+  rememberUploadFolder(props.patientId, '')
+  emit('update:folder', '')
+}
+function onFoldersLoaded(list) {
+  folderNames.value = Object.fromEntries(list.map((f) => [f._id, f.name]))
+}
+function onFolderCreated(folder) {
+  folderNames.value = { ...folderNames.value, [folder._id]: folder.name }
+}
+function sendWithoutFolder() {
+  rememberedFolder.value = ''
+  emit('update:folder', '')
 }
 
-// Adicionar listener global
-watch(() => props.visible, (isVisible) => {
-  if (isVisible) {
-    window.addEventListener('keydown', handleKeydown)
-  } else {
-    window.removeEventListener('keydown', handleKeydown)
-  }
-})
 onBeforeUnmount(() => {
-  window.removeEventListener('keydown', handleKeydown)
-  photosData.value.forEach(photo => { if (photo.preview) URL.revokeObjectURL(photo.preview) })
+  window.removeEventListener('keydown', onKeydown)
+  revokeAll()
 })
 </script>
 
 <template>
   <Teleport to="body">
-    <Transition name="viewer-fade">
-      <div v-if="visible && photosData.length > 0" class="photo-viewer-overlay">
-        <!-- Header -->
-        <header class="viewer-header">
-          <div class="header-left">
-            <span class="photo-counter">
-              {{ selectedIndex + 1 }} / {{ photosData.length }}
-            </span>
-          </div>
-          <div class="header-center">
-            <h2 class="viewer-title">Preparar Fotos para Upload</h2>
-          </div>
-          <div class="header-right">
-            <button class="close-btn" @click="handleClose" title="Fechar (Esc)">
-              <X :size="24" />
-            </button>
-          </div>
-        </header>
+    <Transition name="pvu-fade">
+      <div v-if="visible && photos.length" class="pvu-layer" @click.self="requestClose">
+        <div class="pvu" role="dialog" aria-modal="true" :aria-label="`Enviar ${plural(count)}`">
+          <header class="pvu-head">
+            <span class="pvu-head-icon"><Upload :size="18" /></span>
+            <div class="pvu-head-text">
+              <strong>Enviar {{ plural(count) }}</strong>
+              <span v-if="subtitle">{{ subtitle }}</span>
+            </div>
+            <span class="pvu-counter-m">{{ index + 1 }} de {{ count }}</span>
+            <button type="button" class="pvu-close" aria-label="Fechar" @click="requestClose"><X :size="20" /></button>
+          </header>
 
-        <!-- Filmstrip Bar (Desktop: Bottom, Mobile: Top) -->
-        <div class="viewer-filmstrip-bar">
-          <div class="filmstrip-container">
-            <div class="filmstrip">
-              <div
-                v-for="(photo, index) in photosData"
-                :key="photo.id"
-                class="filmstrip-item"
-                :class="{ active: index === selectedIndex }"
-                @click="selectPhoto(index)"
-              >
-                <img :src="photo.preview" :alt="`Miniatura ${index + 1}`" />
-                <span class="filmstrip-number">{{ index + 1 }}</span>
-                <button 
-                  class="filmstrip-remove" 
-                  @click.stop="removePhoto(index)"
-                  title="Remover foto"
+          <div class="pvu-body">
+            <div class="pvu-left">
+              <div class="pvu-stage">
+                <img v-if="current" :key="current.id" :src="current.preview" :alt="`Foto ${index + 1}`" class="pvu-photo" />
+                <template v-if="count > 1">
+                  <button type="button" class="pvu-arrow is-left" aria-label="Foto anterior" @click="prev"><ChevronLeft :size="20" /></button>
+                  <button type="button" class="pvu-arrow is-right" aria-label="Próxima foto" @click="next"><ChevronRight :size="20" /></button>
+                </template>
+                <span class="pvu-counter">{{ index + 1 }} de {{ count }}</span>
+              </div>
+              <div class="pvu-strip">
+                <div
+                  v-for="(p, i) in photos"
+                  :key="p.id"
+                  class="pvu-thumb"
+                  :class="{ 'is-active': i === index, 'is-dragging': dragFrom === i }"
+                  draggable="true"
+                  @dragstart="onDragStart(i, $event)"
+                  @dragover.prevent
+                  @drop.prevent="onDrop(i)"
+                  @dragend="dragFrom = -1"
                 >
-                  <Trash2 :size="12" />
-                </button>
-                <!-- Indicador de tags/descrição -->
-                <div v-if="photo.tags.length > 0 || photo.description" class="meta-indicator">
-                  <span v-if="photo.tags.length > 0" class="tag-count">{{ photo.tags.length }}</span>
+                  <button type="button" class="pvu-thumb-open" :aria-label="`Foto ${i + 1}`" :aria-current="i === index ? 'true' : undefined" @click="select(i)">
+                    <img :src="p.preview" alt="" />
+                  </button>
+                  <span v-if="p.tags.length || p.description.trim()" class="pvu-thumb-meta"><Tag :size="10" />{{ p.tags.length || '' }}</span>
+                  <button type="button" class="pvu-thumb-remove" :aria-label="`Tirar a foto ${i + 1}`" @click="remove(i)"><X :size="12" /></button>
                 </div>
+                <button v-if="canAddMore" type="button" class="pvu-more" @click="addMore"><Plus :size="18" /><span>Mais fotos</span></button>
+                <span class="pvu-spacer"></span>
+                <span v-if="count > 1" class="pvu-strip-hint">Arraste para reordenar</span>
               </div>
-
-              <!-- Botão Adicionar Mais -->
-              <div 
-                v-if="canAddMore"
-                class="filmstrip-item add-more-item"
-                @click="triggerAddFiles"
-                title="Adicionar mais fotos"
-              >
-                <Plus :size="24" />
-                <span class="add-text">Adicionar</span>
-              </div>
-            </div>
-          </div>
-
-          <input
-            type="file"
-            ref="addInput"
-            @change="handleAddFiles"
-            :accept="IMAGE_ACCEPT"
-            multiple
-            hidden
-          />
-        </div>
-
-        <!-- Main Content -->
-        <div class="viewer-content">
-          <!-- Sidebar Esquerda - Metadados -->
-          <aside class="sidebar-left">
-            <slot name="destination" />
-            <p v-if="validationError" role="alert" style="color: #fca5a5; font-size: 13px; padding: 12px">{{ validationError }}</p>
-            <div class="sidebar-section">
-              <label class="section-label">
-                <FileText :size="16" />
-                Descrição
-              </label>
-              <textarea
-                v-if="currentPhoto"
-                v-model="currentPhoto.description"
-                class="description-input"
-                placeholder="Adicione uma descrição para esta foto..."
-                rows="2"
-              ></textarea>
+              <input ref="addInput" type="file" :accept="IMAGE_ACCEPT" multiple hidden @change="onAddFiles" />
             </div>
 
-            <div class="sidebar-section">
-              <label class="section-label">
-                <Tag :size="16" />
-                Tags
-              </label>
-              <div class="tags-grid">
-                <button
-                  v-for="tag in displayedTags"
-                  :key="tag.id"
-                  class="tag-btn"
-                  :class="{ selected: isTagSelected(tag.id) }"
-                  :style="{ 
-                    '--tag-color': tag.color,
-                    '--tag-color-light': tag.color + '20'
-                  }"
-                  @click="toggleTag(tag.id)"
-                >
-                  <Check v-if="isTagSelected(tag.id)" :size="14" class="tag-check" />
-                  {{ tag.label }}
-                </button>
-              </div>
-              
-              <div class="custom-tag-input-container">
-                <input
-                  v-model="newTagInput"
-                  type="text"
-                  placeholder="Nova tag (máx 20)"
-                  maxlength="20"
-                  class="custom-tag-input"
-                  @keydown.enter.prevent="addCustomTag"
+            <aside class="pvu-panel">
+              <section v-if="patientId" class="pvu-section pvu-folder">
+                <div class="pvu-label-row"><span class="pvu-label">Pasta</span><span class="pvu-aside">opcional · {{ count === 1 ? 'vale para a foto' : `vale para as ${count} fotos` }}</span></div>
+                <GalleryFolderPicker
+                  :model-value="folder"
+                  :patient-id="patientId"
+                  :hint="folderHint"
+                  :count="count"
+                  @update:model-value="emit('update:folder', $event)"
+                  @loaded="onFoldersLoaded"
+                  @created="onFolderCreated"
+                  @missing="onFolderMissing"
                 />
-                <button 
-                  class="add-tag-btn" 
-                  @click="addCustomTag"
-                  :disabled="!newTagInput.trim()"
-                >
-                  <Plus :size="16" />
+                <div v-if="isRemembered" class="pvu-remembered">
+                  <Pin :size="14" /><span>Lembrada do último envio.</span>
+                  <button type="button" @click="sendWithoutFolder">Enviar sem pasta</button>
+                </div>
+                <button v-if="folder" type="button" class="pvu-switch-row" role="switch" :aria-checked="remember ? 'true' : 'false'" @click="remember = !remember">
+                  <span class="pvu-switch" :class="{ 'is-on': remember }"><span></span></span>
+                  <span class="pvu-switch-text"><strong>Manter nesta pasta</strong><span>{{ rememberHint }}</span></span>
                 </button>
-              </div>
-            </div>
-          </aside>
+              </section>
+              <div v-if="patientId" class="pvu-divider"></div>
 
-          <!-- Área Central - Foto Principal -->
-          <main class="main-view">
-            <!-- Navigation Arrows -->
-            <button 
-              v-if="selectedIndex > 0"
-              class="nav-arrow nav-prev" 
-              @click="navigatePrev"
-            >
-              <ChevronLeft :size="32" />
-            </button>
-
-            <div class="photo-display">
-              <img 
-                v-if="currentPhoto"
-                :src="currentPhoto.preview" 
-                :alt="`Foto ${selectedIndex + 1}`"
-                class="main-photo"
-              />
-            </div>
-
-            <button 
-              v-if="selectedIndex < photosData.length - 1"
-              class="nav-arrow nav-next" 
-              @click="navigateNext"
-            >
-              <ChevronRight :size="32" />
-            </button>
-          </main>
-        </div>
-
-        <!-- Footer -->
-        <footer class="viewer-footer">
-          <!-- Botão de Upload -->
-          <div class="footer-actions">
-            <button class="cancel-btn" @click="handleClose">
-              Cancelar
-            </button>
-            <button class="upload-btn" @click="handleUpload">
-              <Upload :size="18" />
-              Enviar {{ photosData.length }} foto{{ photosData.length > 1 ? 's' : '' }}
-            </button>
+              <section v-if="current" class="pvu-section">
+                <div class="pvu-current">
+                  <img :src="current.preview" alt="" />
+                  <div><strong>Foto {{ index + 1 }}</strong><span>{{ current.file.name }} · {{ formatBytes(current.file.size) }}</span></div>
+                </div>
+                <label class="pvu-field">
+                  <span class="pvu-label">Descrição</span>
+                  <textarea v-model="current.description" rows="2" maxlength="500" placeholder="Adicionar uma descrição…"></textarea>
+                </label>
+                <div class="pvu-group">
+                  <span class="pvu-label">Ângulo</span>
+                  <div class="pvu-chips">
+                    <button v-for="t in ANGLE_TAGS" :key="t.id" type="button" class="pvu-chip" :class="{ 'is-on': hasTag(t.id) }" :aria-pressed="hasTag(t.id) ? 'true' : 'false'" @click="toggleTag(t.id)">{{ t.label }}</button>
+                  </div>
+                </div>
+                <div class="pvu-group">
+                  <span class="pvu-label">Momento</span>
+                  <div class="pvu-chips">
+                    <button v-for="t in [...MOMENT_TAGS, ...extraTags]" :key="t.id" type="button" class="pvu-chip" :class="{ 'is-on': hasTag(t.id) }" :aria-pressed="hasTag(t.id) ? 'true' : 'false'" @click="toggleTag(t.id)">{{ t.label }}</button>
+                    <form v-if="addingTag" class="pvu-tag-form" @submit.prevent="commitTag">
+                      <input ref="tagInput" v-model="tagDraft" maxlength="20" placeholder="Nova tag" aria-label="Nova tag" @blur="commitTag" />
+                    </form>
+                    <button v-else type="button" class="pvu-chip is-add" @click="startTag"><Plus :size="13" />Outra tag</button>
+                  </div>
+                </div>
+                <button v-if="count > 1" type="button" class="pvu-copy" :disabled="!current.tags.length" @click="copyTagsToAll"><Copy :size="14" />Usar estas tags nas {{ count }} fotos</button>
+                <p v-if="validationError" class="pvu-error" role="alert">{{ validationError }}</p>
+              </section>
+            </aside>
           </div>
-        </footer>
+
+          <footer class="pvu-foot">
+            <template v-if="confirmingDiscard">
+              <span class="pvu-discard-text"><strong>Descartar {{ count === 1 ? 'a foto' : `as ${count} fotos` }}?</strong> Nada foi enviado ainda.</span>
+              <span class="pvu-spacer"></span>
+              <button type="button" class="pvu-btn pvu-btn-outline is-grow" @click="confirmingDiscard = false">Continuar editando</button>
+              <button type="button" class="pvu-btn pvu-btn-danger is-grow" @click="discard">Descartar</button>
+            </template>
+            <template v-else>
+              <span class="pvu-summary"><Images :size="16" />{{ summary }}</span>
+              <span class="pvu-spacer"></span>
+              <button type="button" class="pvu-btn pvu-btn-outline" @click="requestClose">Cancelar</button>
+              <button type="button" class="pvu-btn pvu-btn-primary" @click="send"><Upload :size="16" /><span class="pvu-send-long">{{ sendLabel }}</span><span class="pvu-send-short">Enviar {{ plural(count) }}</span></button>
+            </template>
+          </footer>
+        </div>
       </div>
     </Transition>
   </Teleport>
 </template>
 
 <style scoped>
-.photo-viewer-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 9999;
-  background: linear-gradient(180deg, #0f0f0f 0%, #1a1a1a 100%);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
+.pvu-layer { position: fixed; inset: 0; z-index: 9999; background: rgba(15, 23, 42, 0.42); display: flex; padding: 28px 40px; box-sizing: border-box; font-family: inherit; }
+.pvu { flex: 1; min-width: 0; background: #fff; border-radius: 20px; box-shadow: 0 30px 80px rgba(15, 23, 42, 0.28); display: flex; flex-direction: column; overflow: hidden; color: #0f172a; font-size: 14px; animation: pvu-up 220ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes pvu-up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+.pvu button { font-family: inherit; }
+.pvu button:focus-visible, .pvu textarea:focus-visible { outline: 2px solid #0057ff; outline-offset: 2px; }
+
+.pvu-head { height: 68px; flex-shrink: 0; display: flex; align-items: center; gap: 14px; padding: 0 20px 0 24px; border-bottom: 1px solid #eef1f5; }
+.pvu-head-icon { width: 38px; height: 38px; border-radius: 11px; background: #eef2ff; color: #0057ff; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.pvu-head-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.pvu-head-text strong { font-size: 17px; font-weight: 600; }
+.pvu-head-text span { font-size: 13px; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pvu-counter-m { display: none; font-size: 13px; color: #64748b; }
+.pvu-close { width: 38px; height: 38px; border: none; border-radius: 10px; background: transparent; color: #64748b; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.pvu-close:hover { background: #f3f5f8; }
+
+.pvu-body { flex: 1; min-height: 0; display: flex; }
+.pvu-left { flex: 1; min-width: 0; display: flex; flex-direction: column; background: #f6f7f9; }
+.pvu-stage { flex: 1; min-height: 0; position: relative; display: flex; align-items: center; justify-content: center; padding: 24px 72px; }
+.pvu-photo { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 14px; box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14); background: #fff; animation: pvu-photo 180ms ease-out both; }
+@keyframes pvu-photo { from { opacity: 0.4; } to { opacity: 1; } }
+.pvu-arrow { position: absolute; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; border-radius: 999px; border: 1px solid #e6eaf0; background: #fff; color: #334155; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08); }
+.pvu-arrow:hover { background: #f9fbff; }
+.pvu-arrow.is-left { left: 20px; }
+.pvu-arrow.is-right { right: 20px; }
+.pvu-counter { position: absolute; left: 24px; top: 20px; height: 28px; padding: 0 10px; border-radius: 999px; background: #fff; border: 1px solid #e6eaf0; font-size: 12px; font-weight: 600; color: #334155; display: flex; align-items: center; }
+
+.pvu-strip { flex-shrink: 0; display: flex; align-items: center; gap: 10px; padding: 14px 24px 18px; border-top: 1px solid #eef1f5; background: #fff; overflow-x: auto; }
+.pvu-thumb { position: relative; width: 76px; height: 76px; flex-shrink: 0; border-radius: 12px; border: 2px solid transparent; box-sizing: border-box; background: #f1f5f9; cursor: grab; transition: border-color 150ms ease, opacity 150ms ease; }
+.pvu-thumb:hover { border-color: #c7d7fe; }
+.pvu-thumb.is-active { border-color: #0057ff; box-shadow: 0 0 0 3px #dbe6ff; }
+.pvu-thumb.is-dragging { opacity: 0.4; }
+.pvu-thumb-open { position: absolute; inset: 0; padding: 0; border: none; background: none; border-radius: 10px; overflow: hidden; cursor: pointer; }
+.pvu-thumb-open img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+.pvu-thumb-meta { position: absolute; left: 5px; bottom: 5px; height: 18px; padding: 0 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.95); color: #047857; font-size: 11px; font-weight: 600; display: flex; align-items: center; gap: 3px; pointer-events: none; }
+.pvu-thumb-remove { position: absolute; right: 4px; top: 4px; width: 22px; height: 22px; border-radius: 999px; border: none; background: rgba(15, 23, 42, 0.6); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+.pvu-thumb-remove:hover { background: #dc2626; }
+.pvu-more { width: 76px; height: 76px; flex-shrink: 0; border: 1.5px dashed #cbd5e1; border-radius: 12px; background: #fff; color: #64748b; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; font-weight: 500; cursor: pointer; }
+.pvu-more:hover { background: #f3f5f8; }
+.pvu-spacer { flex: 1; }
+.pvu-strip-hint { font-size: 12px; color: #94a3b8; white-space: nowrap; }
+
+.pvu-panel { width: 380px; flex-shrink: 0; border-left: 1px solid #eef1f5; overflow: auto; padding: 20px; box-sizing: border-box; display: flex; flex-direction: column; gap: 22px; }
+.pvu-section { display: flex; flex-direction: column; gap: 14px; }
+.pvu-folder { gap: 8px; }
+.pvu-divider { height: 1px; background: #eef1f5; margin: 0 -20px; flex-shrink: 0; }
+.pvu-label-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.pvu-label { font-size: 13px; font-weight: 600; color: #334155; }
+.pvu-aside { font-size: 12px; color: #94a3b8; }
+.pvu-remembered { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #0046cc; background: #f5f8ff; border: 1px solid #dbe6ff; border-radius: 10px; padding: 8px 10px; }
+.pvu-remembered span { flex: 1; }
+.pvu-remembered button { border: none; background: none; color: #0046cc; font-weight: 600; font-size: 12px; cursor: pointer; padding: 0; white-space: nowrap; }
+.pvu-switch-row { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid #eef1f5; border-radius: 12px; background: #fff; cursor: pointer; text-align: left; }
+.pvu-switch { width: 36px; height: 20px; border-radius: 999px; flex-shrink: 0; position: relative; margin-top: 1px; background: #cbd5e1; transition: background 150ms ease; }
+.pvu-switch span { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 999px; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2); transition: left 150ms ease; }
+.pvu-switch.is-on { background: #0057ff; }
+.pvu-switch.is-on span { left: 18px; }
+.pvu-switch-text { display: flex; flex-direction: column; gap: 2px; }
+.pvu-switch-text strong { font-size: 13px; font-weight: 600; color: #0f172a; }
+.pvu-switch-text span { font-size: 12px; color: #64748b; line-height: 1.4; }
+
+.pvu-current { display: flex; align-items: center; gap: 10px; }
+.pvu-current img { width: 40px; height: 40px; border-radius: 10px; object-fit: cover; flex-shrink: 0; }
+.pvu-current div { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.pvu-current strong { font-size: 14px; font-weight: 600; }
+.pvu-current span { font-size: 12px; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pvu-field { display: flex; flex-direction: column; gap: 6px; }
+.pvu-field textarea { min-height: 64px; border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px 12px; font: inherit; font-size: 14px; color: #0f172a; line-height: 1.45; resize: vertical; box-sizing: border-box; }
+.pvu-field textarea:focus { outline: none; border-color: #0057ff; box-shadow: 0 0 0 3px #eef2ff; }
+.pvu-group { display: flex; flex-direction: column; gap: 8px; }
+.pvu-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.pvu-chip { height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; cursor: pointer; display: flex; align-items: center; gap: 4px; border: 1px solid #e5e7eb; background: #fff; color: #334155; font-weight: 500; transition: background 150ms ease, border-color 150ms ease; }
+.pvu-chip:hover { background: #f3f5f8; }
+.pvu-chip.is-on { border-color: #0057ff; background: #eef2ff; color: #0046cc; font-weight: 600; }
+.pvu-chip.is-add { border-style: dashed; border-color: #cbd5e1; color: #64748b; }
+.pvu-tag-form input { height: 30px; width: 120px; padding: 0 12px; border-radius: 999px; border: 1px solid #0057ff; box-shadow: 0 0 0 3px #eef2ff; font: inherit; font-size: 13px; outline: none; box-sizing: border-box; }
+.pvu-copy { align-self: flex-start; height: 32px; padding: 0 10px; border: 1px solid #e5e7eb; border-radius: 8px; background: #fff; color: #334155; font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.pvu-copy:hover:not(:disabled) { background: #f3f5f8; }
+.pvu-copy:disabled { opacity: 0.5; cursor: default; }
+.pvu-error { margin: 0; color: #b91c1c; font-size: 13px; }
+
+.pvu-foot { height: 72px; flex-shrink: 0; display: flex; align-items: center; gap: 10px; padding: 0 20px 0 24px; border-top: 1px solid #eef1f5; }
+.pvu-summary { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #64748b; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pvu-summary svg { color: #94a3b8; flex-shrink: 0; }
+.pvu-discard-text { color: #7f1d1d; font-size: 14px; }
+.pvu-discard-text strong { font-weight: 600; }
+.pvu-btn { height: 42px; padding: 0 16px; border-radius: 10px; font-size: 14px; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
+.pvu-btn-outline { border: 1px solid #e5e7eb; background: #fff; color: #334155; font-weight: 500; }
+.pvu-btn-outline:hover { background: #f3f5f8; }
+.pvu-btn-primary { padding: 0 18px; border: none; background: linear-gradient(180deg, #1a6bff, #0057ff); color: #fff; font-weight: 600; max-width: 420px; }
+.pvu-btn-primary .pvu-send-long { overflow: hidden; text-overflow: ellipsis; }
+.pvu-btn-danger { border: none; background: #dc2626; color: #fff; font-weight: 600; }
+.pvu-send-short { display: none; }
+
+.pvu-fade-enter-active, .pvu-fade-leave-active { transition: opacity 200ms ease; }
+.pvu-fade-enter-from, .pvu-fade-leave-to { opacity: 0; }
+
+@media (max-width: 1080px) {
+  .pvu-layer { padding: 16px; }
+  .pvu-panel { width: 340px; }
+  .pvu-stage { padding: 20px 64px; }
 }
 
-/* Header */
-.viewer-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0.75rem 1.5rem;
-  background-color: rgba(0, 0, 0, 0.6);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-  flex-shrink: 0;
-}
-
-.header-left,
-.header-right {
-  flex: 1;
-  display: flex;
-}
-
-.header-right {
-  justify-content: flex-end;
-}
-
-.header-center {
-  flex: 2;
-  text-align: center;
-}
-
-.photo-counter {
-  background: rgba(255, 255, 255, 0.1);
-  padding: 0.375rem 0.75rem;
-  border-radius: 9999px;
-  font-size: 0.875rem;
-  font-weight: 500;
-  color: rgba(255, 255, 255, 0.8);
-}
-
-.viewer-title {
-  font-size: 1rem;
-  font-weight: 600;
-  color: white;
-  margin: 0;
-}
-
-.close-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  background: rgba(255, 255, 255, 0.1);
-  border: none;
-  border-radius: 50%;
-  color: white;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.close-btn:hover {
-  background: rgba(255, 255, 255, 0.2);
-}
-
-/* Content Area */
-.viewer-content {
-  flex: 1;
-  display: flex;
-  overflow: hidden;
-  min-height: 0;
-}
-
-/* Sidebar */
-.sidebar-left {
-  width: 280px;
-  background: rgba(0, 0, 0, 0.4);
-  border-right: 1px solid rgba(255, 255, 255, 0.1);
-  padding: 1.25rem;
-  overflow-y: auto;
-  flex-shrink: 0;
-}
-
-.sidebar-section {
-  margin-bottom: 1.5rem;
-}
-
-.section-label {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: rgba(255, 255, 255, 0.6);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  margin-bottom: 0.75rem;
-}
-
-.description-input {
-  width: 100%;
-  padding: 0.75rem;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  border-radius: 0.5rem;
-  color: white;
-  font-size: 0.875rem;
-  resize: none;
-  min-height: 100px;
-  transition: all 0.2s ease;
-}
-
-.description-input::placeholder {
-  color: rgba(255, 255, 255, 0.4);
-}
-
-.description-input:focus {
-  outline: none;
-  border-color: var(--primary-color, #3b82f6);
-  background: rgba(255, 255, 255, 0.1);
-}
-
-.tags-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-bottom: 0.75rem;
-}
-
-.tag-btn {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  /* Padding simétrico inicial grande o suficiente para acomodar a troca */
-  padding: 0.5rem 1.5rem; 
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  border-radius: 9999px;
-  color: rgba(255, 255, 255, 0.7);
-  font-size: 0.75rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  white-space: nowrap;
-  text-transform: capitalize;
-  min-height: 30px;
-  min-width: 80px;
-}
-
-.tag-btn:hover {
-  background: rgba(255, 255, 255, 0.12);
-  border-color: rgba(255, 255, 255, 0.25);
-  color: white;
-}
-
-.tag-btn.selected {
-  background: var(--tag-color-light);
-  border-color: var(--tag-color);
-  color: white;
-  /* Mantém a SOMA do padding horizontal igual (1.5 + 1.5 = 3.0) -> (2.25 + 0.75 = 3.0) */
-  padding-left: 2.25rem;
-  padding-right: 0.75rem;
-}
-
-.tag-check {
-  position: absolute;
-  left: 0.75rem;
-  color: var(--tag-color);
-  opacity: 0;
-  transform: translateX(-10px) scale(0.5);
-  transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-}
-
-.tag-btn.selected .tag-check {
-  opacity: 1;
-  transform: translateX(0) scale(1);
-}
-
-/* Custom Tag Input */
-.custom-tag-input-container {
-  display: flex;
-  gap: 0.5rem;
-  margin-top: 0.5rem;
-}
-
-.custom-tag-input {
-  flex: 1;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  border-radius: 0.5rem;
-  padding: 0.5rem 0.75rem;
-  color: white;
-  font-size: 0.875rem;
-  min-width: 0;
-}
-
-.custom-tag-input:focus {
-  outline: none;
-  border-color: var(--primary-color, #3b82f6);
-  background: rgba(255, 255, 255, 0.1);
-}
-
-.add-tag-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  border-radius: 0.5rem;
-  color: white;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.add-tag-btn:hover:not(:disabled) {
-  background: var(--primary-color, #3b82f6);
-  border-color: var(--primary-color, #3b82f6);
-}
-
-.add-tag-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-/* Main View */
-.main-view {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  position: relative;
-  padding: 2rem;
-  min-width: 0;
-}
-
-.photo-display {
-  max-width: 100%;
-  max-height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.main-photo {
-  max-width: 100%;
-  max-height: calc(100vh - 240px);
-  object-fit: contain;
-  border-radius: 0.5rem;
-  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
-}
-
-/* Navigation Arrows */
-.nav-arrow {
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 48px;
-  height: 48px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(0, 0, 0, 0.5);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 50%;
-  color: white;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  z-index: 10;
-}
-
-.nav-arrow:hover {
-  background: rgba(0, 0, 0, 0.7);
-  border-color: rgba(255, 255, 255, 0.4);
-}
-
-.nav-prev {
-  left: 1rem;
-}
-
-.nav-next {
-  right: 1rem;
-}
-
-/* Filmstrip Bar */
-.viewer-filmstrip-bar {
-  background: rgba(0, 0, 0, 0.6);
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
-  padding: 0.75rem 1.5rem 0.25rem 1.5rem; 
-  flex-shrink: 0;
-  overflow-x: auto;
-  order: 2; /* Desktop: Abaixo do content */
-}
-
-/* Content Area */
-.viewer-content {
-  flex: 1;
-  display: flex;
-  overflow: hidden;
-  min-height: 0;
-  order: 1; /* Desktop: Acima do filmstrip */
-}
-
-.filmstrip-container {
-  overflow-x: auto;
-  padding-bottom: 0.5rem;
-}
-
-.filmstrip {
-  display: flex;
-  gap: 0.75rem;
-  padding: 0.25rem;
-}
-
-.filmstrip-item {
-  position: relative;
-  width: 80px;
-  height: 80px;
-  flex-shrink: 0;
-  border-radius: 0.5rem;
-  overflow: hidden;
-  cursor: pointer;
-  border: 2px solid transparent;
-  transition: all 0.2s ease;
-}
-
-.filmstrip-item img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.filmstrip-item:hover {
-  border-color: rgba(255, 255, 255, 0.4);
-  transform: translateY(-2px);
-}
-
-.filmstrip-item.active {
-  border-color: var(--primary-color, #3b82f6);
-  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.3);
-}
-
-.filmstrip-number {
-  position: absolute;
-  bottom: 4px;
-  left: 4px;
-  background: rgba(0, 0, 0, 0.7);
-  color: white;
-  font-size: 0.625rem;
-  font-weight: 600;
-  padding: 2px 6px;
-  border-radius: 4px;
-}
-
-.filmstrip-remove {
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  width: 20px;
-  height: 20px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(239, 68, 68, 0.8);
-  border: none;
-  border-radius: 50%;
-  color: white;
-  cursor: pointer;
-  opacity: 0;
-  transition: all 0.2s ease;
-}
-
-.filmstrip-item:hover .filmstrip-remove {
-  opacity: 1;
-}
-
-.filmstrip-remove:hover {
-  background: rgb(239, 68, 68);
-}
-
-.filmstrip-item.add-more-item {
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px dashed rgba(255, 255, 255, 0.3);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  color: rgba(255, 255, 255, 0.6);
-}
-
-.filmstrip-item.add-more-item:hover {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: rgba(255, 255, 255, 0.5);
-  color: white;
-  transform: translateY(-2px);
-}
-
-.add-text {
-  font-size: 0.65rem;
-  font-weight: 500;
-}
-
-.meta-indicator {
-  position: absolute;
-  top: 4px;
-  left: 4px;
-  display: flex;
-  gap: 2px;
-}
-
-.tag-count {
-  background: var(--primary-color, #3b82f6);
-  color: white;
-  font-size: 0.5rem;
-  font-weight: 700;
-  padding: 2px 5px;
-  border-radius: 4px;
-}
-
-/* Footer (Actions Only) */
-.viewer-footer {
-  background: rgba(0, 0, 0, 0.6);
-  /* Sem border-top se quisermos juntar visualmente com filmstrip no desktop */
-  padding: 0.5rem 1.5rem 1rem 1.5rem;
-  flex-shrink: 0;
-  order: 3; /* Desktop: No final */
-}
-
-.footer-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.75rem;
-}
-
-.cancel-btn {
-  padding: 0.625rem 1.25rem;
-  background: transparent;
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  border-radius: 0.5rem;
-  color: rgba(255, 255, 255, 0.8);
-  font-size: 0.875rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.cancel-btn:hover {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: rgba(255, 255, 255, 0.5);
-  color: white;
-}
-
-.upload-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.625rem 1.5rem;
-  background: var(--primary-color, #3b82f6);
-  border: none;
-  border-radius: 0.5rem;
-  color: white;
-  font-size: 0.875rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.upload-btn:hover {
-  background: #2563eb;
-  transform: translateY(-1px);
-}
-
-/* Transitions */
-.viewer-fade-enter-active,
-.viewer-fade-leave-active {
-  transition: opacity 0.3s ease;
-}
-
-.viewer-fade-enter-from,
-.viewer-fade-leave-to {
-  opacity: 0;
-}
-
-/* Scrollbar */
-.sidebar-left::-webkit-scrollbar,
-.filmstrip-container::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-.sidebar-left::-webkit-scrollbar-track,
-.filmstrip-container::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.sidebar-left::-webkit-scrollbar-thumb,
-.filmstrip-container::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.2);
-  border-radius: 3px;
-}
-
-.sidebar-left::-webkit-scrollbar-thumb:hover,
-.filmstrip-container::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.3);
-}
-
-/* Responsive */
 @media (max-width: 768px) {
-  .viewer-content {
-    flex-direction: column;
-    order: 3; /* Conteúdo depois do filmstrip */
-  }
+  .pvu-layer { padding: 0; }
+  .pvu { border-radius: 0; animation: none; }
+  .pvu-head { height: 56px; padding: 0 16px 0 12px; gap: 8px; }
+  .pvu-head-icon, .pvu-head-text span { display: none; }
+  .pvu-head-text strong { font-size: 16px; }
+  .pvu-counter-m { display: block; }
+  .pvu-close { order: -1; width: 44px; height: 44px; margin-left: -8px; color: #334155; }
+  .pvu-body { flex-direction: column; overflow: auto; }
+  .pvu-left { flex: 0 0 auto; }
+  .pvu-stage { height: 44vh; min-height: 280px; flex: 0 0 auto; padding: 16px; }
+  .pvu-photo { border-radius: 12px; }
+  .pvu-arrow, .pvu-counter, .pvu-strip-hint { display: none; }
+  .pvu-strip { padding: 10px 12px; gap: 8px; border-bottom: 1px solid #eef1f5; }
+  .pvu-thumb, .pvu-more { width: 60px; height: 60px; border-radius: 10px; }
+  .pvu-more span { display: none; }
+  .pvu-thumb-remove { width: 20px; height: 20px; }
+  .pvu-panel { width: auto; border-left: none; overflow: visible; padding: 14px 16px 20px; gap: 16px; }
+  .pvu-divider, .pvu-label-row, .pvu-current { display: none; }
+  .pvu-switch-row { border: none; padding: 0; align-items: center; }
+  .pvu-switch-text strong { font-size: 13px; font-weight: 500; color: #334155; }
+  .pvu-switch-text span { display: none; }
+  .pvu-field textarea { font-size: 16px; min-height: 48px; }
+  .pvu-chip { height: 36px; padding: 0 14px; }
+  .pvu-foot { height: auto; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); gap: 8px; }
+  .pvu-summary { display: none; }
+  .pvu-btn { height: 48px; font-size: 15px; border-radius: 12px; }
+  .pvu-btn-primary { flex: 1; max-width: none; }
+  .pvu-send-long { display: none; }
+  .pvu-send-short { display: inline; }
+  .pvu-foot { flex-wrap: wrap; }
+  .pvu-foot .pvu-spacer { display: none; }
+  .pvu-discard-text { width: 100%; padding: 2px 2px 4px; }
+  .pvu-btn.is-grow { flex: 1; }
+}
 
-  .viewer-header {
-    order: 1;
-  }
-
-  .viewer-filmstrip-bar {
-    order: 2; /* Filmstrip no topo */
-    border-top: none;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-    padding: 0.5rem;
-    overflow-x: auto;
-    white-space: nowrap;
-    display: flex;
-    /* Ajuste para garantir scroll horizontal suave */
-    -webkit-overflow-scrolling: touch;
-  }
-
-  .filmstrip {
-    /* Ajustes para alinhar items no mobile se necessário */
-    padding: 0;
-  }
-
-  .viewer-footer {
-    order: 4; /* Actions no rodapé */
-    padding: 1rem;
-    border-top: 1px solid rgba(255, 255, 255, 0.1);
-  }
-
-  .sidebar-left {
-    display: block; 
-    width: 100%;
-    border-right: none;
-    border-top: 1px solid rgba(255, 255, 255, 0.1);
-    height: 30%; 
-    padding: 1rem;
-    order: 2; /* No contexto flex-column do viewer-content */
-  }
-  
-  .main-view {
-    height: 70%; 
-    flex: none;
-    padding: 1.5rem; 
-    overflow: hidden; 
-    order: 1; /* No contexto flex-column do viewer-content */
-  }
-  
-  .main-photo {
-    max-height: 100%;
-    max-width: 100%;
-    width: auto;
-    height: auto;
-    object-fit: contain;
-  }
-
-  .tags-grid {
-    max-height: 150px;
-    overflow-y: auto;
-    padding-right: 4px; 
-    align-content: flex-start;
-  }
-
-  .nav-arrow {
-    width: 36px;
-    height: 36px;
-    background: rgba(0, 0, 0, 0.3); 
-  }
-  
-  .filmstrip-item {
-    width: 60px;
-    height: 60px;
-  }
+@media (prefers-reduced-motion: reduce) {
+  .pvu, .pvu-photo { animation: none; }
 }
 </style>

@@ -123,6 +123,11 @@ const title = computed(() => currentFolder.value?.name || '')
 const tagOptions = computed(() =>
   visibleGalleryTags(tags.value.map((tag) => tag.name)).map((tag) => ({ value: tag, label: tag })),
 )
+const stripLabel = computed(() =>
+  search.value || filterTags.value.length || dateRange.value
+    ? 'Nos resultados'
+    : currentFolder.value?.name || 'Todas as fotos',
+)
 const imageFiles = computed(() => files.value.filter((file) => file.fileType === 'image'))
 
 async function load(page = 1) {
@@ -265,6 +270,27 @@ async function preview(file) {
   } finally {
     if (current === previewId) previewBusy.value = false
   }
+}
+// Edições feitas no visualizador valem na hora na lista; ao fechar, a lista
+// e as pastas são recarregadas para refletir contagens e filtros.
+let viewerChanged = false
+function patchFile(id, patch) {
+  viewerChanged = true
+  files.value = files.value.map((file) => (file._id === id ? { ...file, ...patch } : file))
+  if (selectedFile.value?._id === id) selectedFile.value = { ...selectedFile.value, ...patch }
+}
+function closePreview() {
+  selectedFile.value = null
+  previewId++
+  if (viewerChanged) {
+    viewerChanged = false
+    refresh()
+  }
+}
+function askDeleteFromViewer(file) {
+  closePreview()
+  dialogError.value = ''
+  confirmDialog.value = { ids: [file._id] }
 }
 async function changePreview(direction) {
   const index = imageFiles.value.findIndex((file) => file._id === selectedFile.value?._id)
@@ -838,9 +864,11 @@ async function renewThumbnail(file) {
       @change="selectFiles"
     />
     <PhotoViewerUpload
+      v-model:folder="uploadFolder"
       :visible="preparing"
       :files="pendingFiles"
       :max-attachments="100"
+      :patient-id="patientId"
       @close="
         () => {
           preparing = false
@@ -848,30 +876,25 @@ async function renewThumbnail(file) {
         }
       "
       @upload="upload"
-      ><template #destination
-        ><div class="upload-destination">
-          <GalleryFolderSelect
-            v-model="uploadFolder"
-            :patient-id="patientId"
-            dark
-            @created="refreshMetadata"
-          /></div></template
-    ></PhotoViewerUpload>
+    />
     <MediaViewerModal
       :show="!!selectedFile"
       :file="selectedFile"
+      :files="imageFiles"
+      :strip-label="stripLabel"
+      :patient-id="patientId"
+      :readonly="locked"
+      deletable
       :has-previous="imageFiles.findIndex((file) => file._id === selectedFile?._id) > 0"
       :has-next="
         imageFiles.findIndex((file) => file._id === selectedFile?._id) < imageFiles.length - 1
       "
       @previous="changePreview(-1)"
       @next="changePreview(1)"
-      @close="
-        () => {
-          selectedFile = null
-          previewId++
-        }
-      "
+      @select="preview"
+      @updated="patchFile"
+      @delete="askDeleteFromViewer"
+      @close="closePreview"
     />
     <GalleryDialog
       :open="folderDialog"
@@ -1428,11 +1451,6 @@ select:focus-visible {
 }
 .drop-zone span {
   font-size: 12px;
-}
-.upload-destination {
-  padding-bottom: 16px;
-  margin-bottom: 16px;
-  border-bottom: 1px solid #ffffff1a;
 }
 .gallery-form {
   display: grid;

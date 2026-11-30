@@ -4,11 +4,11 @@ import AttachmentsEmptyIllustration from './AttachmentsEmptyIllustration.vue'
 import StyledMultiSelect from '@/components/global/StyledMultiSelect.vue'
 import { ref, reactive, computed, watch, onBeforeUnmount } from 'vue'
 import { useRecordsStore } from '@/stores/records'
-import { Images, ImageOff, UploadCloud, X, Calendar, Trash2, LayoutGrid, Loader2, Copy, AlertTriangle, FileText, Search, CheckSquare, Download, Check, Plus, ChevronDown, Columns2 } from 'lucide-vue-next'
+import { Images, ImageOff, UploadCloud, X, Calendar, Trash2, LayoutGrid, Loader2, Copy, AlertTriangle, Search, CheckSquare, Download, Check, Plus, ChevronDown, Columns2 } from 'lucide-vue-next'
 import { useToast } from 'vue-toastification'
 import MontageEditor from './MontageEditor.vue'
 import PhotoViewerUpload from './PhotoViewerUpload.vue'
-import GalleryFolderSelect from '@/components/pages/patients/GalleryFolderSelect.vue'
+import MediaViewerModal from '@/views/pages/pacientes/components/MediaViewerModal.vue'
 import GalleryDialog from '@/components/global/GalleryDialog.vue'
 import PatientGalleryWorkspace from '@/views/pages/pacientes/components/PatientGalleryWorkspace.vue'
 import { compressImage, MAX_IMAGE_BYTES as MAX_FILE_SIZE_BYTES, IMAGE_ACCEPT, isSupportedPhoto } from '@/utils/imageUpload'
@@ -39,16 +39,12 @@ const toast = useToast()
 const fileInput = ref(null)
 const isUploading = ref(false)
 const selectedImage = ref(null)
-const isImageLoading = ref(false)
 const showMontageEditor = ref(false)
 const isCompressing = ref(false)
 const imageLoadErrors = reactive(new Set())
 const thumbSrc = reactive({})
 const thumbFailed = new Map()
 const thumbBusy = new Set()
-const fullSrc = ref('')
-const fullFailed = new Set()
-let fullAdvancing = false
 const showPhotoViewer = ref(false)
 const pendingFiles = ref([])
 const dragDepth = ref(0)
@@ -406,52 +402,20 @@ URL Expira em: ${attachment.expiresIn ? attachment.expiresIn + 's' : '—'}
 }
 
 const MAX_FILE_SIZE_MB = 10
+// Visualizador: mesma tela da galeria, percorrendo as fotos na ordem da grade.
+const viewerFiles = computed(() => groupedAttachments.value.flatMap(group => group.items).filter(att => !imageLoadErrors.has(att._id)))
+const viewerIndex = computed(() => viewerFiles.value.findIndex(att => att._id === selectedImage.value?._id))
 function openImageViewer(attachment) {
-  revokeGalleryObjectUrl(fullSrc.value)
-  fullFailed.clear()
-  fullSrc.value = galleryImageCandidates(attachment, 'full')[0] || ''
-  isImageLoading.value = Boolean(fullSrc.value)
   selectedImage.value = attachment
 }
-
-function closeImageViewer() {
-  revokeGalleryObjectUrl(fullSrc.value)
-  fullSrc.value = ''
-  fullFailed.clear()
-  selectedImage.value = null
-  isImageLoading.value = false
+function stepImageViewer(direction) {
+  const target = viewerFiles.value[viewerIndex.value + direction]
+  if (target) selectedImage.value = target
 }
-
-async function onFullImageError(event) {
-  const current = fullSrc.value
-  const attribute = event?.target?.getAttribute?.('src')
-  if (!selectedImage.value || fullAdvancing || !current || (attribute && attribute !== current)) return
-  fullFailed.add(current)
-  const image = selectedImage.value
-  fullAdvancing = true
-  try {
-    const result = await recoverGalleryImage({
-      file: image,
-      failed: fullFailed,
-      prefer: 'full',
-      relabel: true,
-      refresh: () => getGalleryItem(image._id),
-    })
-    if (selectedImage.value !== image) {
-      revokeGalleryObjectUrl(result?.url)
-      return
-    }
-    if (result?.file) applyGalleryDelivery(image, result.file, image.createdAt)
-    if (result?.url) {
-      revokeGalleryObjectUrl(fullSrc.value)
-      fullSrc.value = result.url
-      isImageLoading.value = true
-      return
-    }
-    isImageLoading.value = false
-  } finally {
-    fullAdvancing = false
-  }
+// Descrição, tags e pasta editadas no visualizador valem na hora no anexo.
+function patchAttachment(id, patch) {
+  const attachment = props.record?.attachments?.find(att => att._id === id)
+  if (attachment) Object.assign(attachment, patch)
 }
 function formatDate(dateString) {
   return new Date(dateString).toLocaleDateString('pt-BR', {
@@ -503,6 +467,7 @@ async function handleFileUpload(event) {
 
   // Abre o PhotoViewer para preparar as fotos antes do upload
   pendingFiles.value = files
+  galleryFolder.value = ''
   showPhotoViewer.value = true
   
 }
@@ -689,7 +654,6 @@ async function handleMontageComplete(file) {
       </div>
     </div>
     <p v-if="uploadValidationError" class="upload-validation-error" role="alert">{{ uploadValidationError }}</p>
-    <div v-if="!disabled" class="attachment-folder-field"><GalleryFolderSelect v-model="galleryFolder" :patient-id="patientId" :disabled="!canUpload" label="Pasta para novas fotos" /></div>
     <div v-if="failedUploads.length" class="upload-failed-banner" role="alert">
       <AlertTriangle :size="18" aria-hidden="true" />
       <div><strong>{{ failedUploads.length }} foto(s) não foram enviadas</strong><span>A conexão falhou durante o envio. As outras fotos ficaram salvas; as que falharam continuam prontas para reenviar.</span></div>
@@ -887,9 +851,11 @@ async function handleMontageComplete(file) {
       :files="pendingFiles"
       :existing-count="record?.attachments?.length || 0"
       :max-attachments="MAX_ATTACHMENTS"
+      v-model:folder="galleryFolder"
+      :patient-id="patientId"
       @close="handlePhotoViewerClose"
       @upload="handlePhotoViewerUpload"
-    ><template #destination><div class="attachment-upload-destination"><GalleryFolderSelect v-model="galleryFolder" :patient-id="patientId" dark /></div></template></PhotoViewerUpload>
+    />
 
     <GalleryDialog :open="showGalleryPicker" title="Escolher fotos da galeria" wide :busy="isLinking" @close="showGalleryPicker = false"><PatientGalleryWorkspace v-if="showGalleryPicker" :patient-id="patientId" picker :max-selection="MAX_ATTACHMENTS - (record?.attachments?.length || 0)" :excluded-ids="(record?.attachments || []).map(file => file._id)" :submitting="isLinking" @choose="attachExisting" @cancel="showGalleryPicker = false" /></GalleryDialog>
 
@@ -910,82 +876,26 @@ async function handleMontageComplete(file) {
       </div>
     </Transition>
 
-    <Transition name="fade">
-      <div v-if="selectedImage" class="image-viewer-overlay" @click.self="closeImageViewer">
-        <div class="viewer-layout">
-          <!-- Sidebar Metadata -->
-          <div class="viewer-sidebar" v-if="!isImageLoading && selectedImage" @click.stop>
-            <div class="sidebar-header">
-              <h3 class="sidebar-title">Detalhes da Imagem</h3>
-            </div>
-            
-            <div class="sidebar-content">
-              <!-- Info Básica -->
-              <div class="metadata-group">
-                <label class="meta-label">Data de Criação</label>
-                <div class="meta-value date-value">
-                  <Calendar :size="14" />
-                  <span>{{ formatDate(selectedImage.createdAt) }}</span>
-                </div>
-              </div>
-
-              <!-- Descrição -->
-              <div class="metadata-group">
-                <label class="meta-label">Descrição</label>
-                <div class="meta-value description-value">
-                  <template v-if="selectedImage.metadata?.description">
-                    <FileText :size="14" class="meta-icon" />
-                    <p>{{ selectedImage.metadata.description }}</p>
-                  </template>
-                  <span v-else class="empty-value">Sem descrição</span>
-                </div>
-              </div>
-              
-              <!-- Tags -->
-              <div class="metadata-group">
-                <label class="meta-label">Tags</label>
-                <div v-if="selectedImage.metadata?.tags?.length" class="tags-list">
-                  <span 
-                    v-for="tag in selectedImage.metadata.tags" 
-                    :key="tag"
-                    class="meta-tag"
-                  >
-                    {{ tag }}
-                  </span>
-                </div>
-                <span v-else class="empty-value">Sem tags</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Main Image Area -->
-          <div class="viewer-main" @click.self="closeImageViewer">
-            <button @click="closeImageViewer" class="close-button">
-              <X :size="32" />
-            </button>
-
-            <!-- Loading spinner -->
-            <div v-if="isImageLoading" class="image-loading">
-              <Loader2 :size="48" class="spinner" />
-              <span>Carregando imagem...</span>
-            </div>
-            
-            <img 
-              :src="fullSrc || getOriginalImageUrl(selectedImage)" 
-              alt="Visualização em tela cheia" 
-              class="fullscreen-image"
-              @load="isImageLoading = false"
-              @error="onFullImageError"
-            />
-          </div>
-        </div>
-      </div>
-    </Transition>
+    <MediaViewerModal
+      :show="!!selectedImage"
+      :file="selectedImage"
+      :files="viewerFiles"
+      strip-label="Neste atendimento"
+      back-label="Atendimento"
+      :patient-id="patientId"
+      :readonly="disabled"
+      :has-previous="viewerIndex > 0"
+      :has-next="viewerIndex >= 0 && viewerIndex < viewerFiles.length - 1"
+      @previous="stepImageViewer(-1)"
+      @next="stepImageViewer(1)"
+      @select="openImageViewer"
+      @updated="patchAttachment"
+      @close="selectedImage = null"
+    />
   </div>
 </template>
 
 <style scoped>
-.attachment-folder-field { width: min(380px, 100%); margin-bottom: 16px; }
 
 /* Cabeçalho com "Adicionar foto" (menu) na mesma linha do título */
 .photos-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
@@ -1074,7 +984,6 @@ async function handleMontageComplete(file) {
   .add-menu-enter-active, .add-menu-leave-active, .add-menu-chevron, .add-menu-trigger { transition: none; }
   .spin { animation: none; }
 }
-.attachment-upload-destination { padding-bottom: 16px; margin-bottom: 16px; border-bottom: 1px solid #ffffff1a; }
 .gallery-picker-card { background: transparent; font: inherit; width: 100%; }
 .attachment-origin { font-size: 9px; opacity: .85; }
 
@@ -1273,29 +1182,6 @@ async function handleMontageComplete(file) {
   /* Força renderização em baixa qualidade */
 }
 
-/* Loading spinner no viewer */
-.image-loading {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1rem;
-  color: white;
-  z-index: 10;
-}
-
-.image-loading .spinner {
-  animation: spin 1s linear infinite;
-}
-
-@keyframes spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-
 .image-overlay {
   position: absolute;
   bottom: 0;
@@ -1377,221 +1263,6 @@ async function handleMontageComplete(file) {
   background-color: rgb(239, 68, 68);
 }
 
-.image-viewer-overlay {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  background-color: rgba(0, 0, 0, 0.70);
-  backdrop-filter: blur(8px);
-  z-index: 5000;
-  display: flex;
-}
-
-.viewer-layout {
-  display: flex;
-  width: 100%;
-  height: 100%;
-}
-
-/* Sidebar */
-.viewer-sidebar {
-  width: 320px;
-  background: rgba(20, 20, 20, 0.95);
-  border-right: 1px solid rgba(255, 255, 255, 0.1);
-  padding: 1.5rem;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-  color: white;
-  animation: slideRight 0.3s ease-out;
-  flex-shrink: 0;
-}
-
-@keyframes slideRight {
-  from { opacity: 0; transform: translateX(-20px); }
-  to { opacity: 1; transform: translateX(0); }
-}
-
-.sidebar-header {
-  padding-bottom: 1rem;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-}
-
-.sidebar-title {
-  font-size: 1.1rem;
-  font-weight: 600;
-  color: white;
-  margin: 0;
-}
-
-.sidebar-content {
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-}
-
-.metadata-group {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.meta-label {
-  font-size: 0.75rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: rgba(255, 255, 255, 0.5);
-}
-
-.meta-value {
-  color: rgba(255, 255, 255, 0.9);
-  font-size: 0.95rem;
-}
-
-.date-value {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.description-value {
-  line-height: 1.5;
-  display: flex;
-  gap: 0.5rem;
-}
-
-.meta-icon {
-  margin-top: 3px;
-  flex-shrink: 0;
-  color: rgba(255, 255, 255, 0.5);
-}
-
-.empty-value {
-  color: rgba(255, 255, 255, 0.3);
-  font-style: italic;
-  font-size: 0.875rem;
-}
-
-.tags-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  padding-bottom: 0.5rem;
-}
-
-.tags-list::-webkit-scrollbar {
-  height: 4px;
-}
-.tags-list::-webkit-scrollbar-track {
-  background: rgba(255, 255, 255, 0.05);
-  border-radius: 2px;
-}
-.tags-list::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.2);
-  border-radius: 2px;
-}
-.tags-list::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.3);
-}
-
-.meta-tag {
-  flex-shrink: 0;
-  white-space: nowrap;
-  text-transform: capitalize;
-  background: rgba(255, 255, 255, 0.12);
-  padding: 0.25rem 0.75rem;
-  border-radius: 9999px;
-  font-size: 0.8rem;
-  font-weight: 500;
-  color: rgba(255, 255, 255, 0.9);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  transition: all 0.2s ease;
-}
-
-.meta-tag:hover {
-  background: rgba(255, 255, 255, 0.2);
-  border-color: rgba(255, 255, 255, 0.3);
-}
-
-/* Main Area */
-.viewer-main {
-  flex: 1;
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 2rem;
-  overflow: hidden;
-}
-
-.close-button {
-  position: absolute;
-  top: 1.5rem;
-  right: 1.5rem;
-  background-color: rgba(0, 0, 0, 0.3);
-  border: none;
-  border-radius: 50%;
-  color: white;
-  cursor: pointer;
-  width: 48px;
-  height: 48px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: background-color 0.2s ease;
-  z-index: 50;
-}
-
-.close-button:hover {
-  background-color: rgba(0, 0, 0, 0.5);
-}
-
-.fullscreen-image {
-  max-width: 100%;
-  max-height: 100%;
-  object-fit: contain;
-  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
-}
-
-.fullscreen-image.placeholder {
-  filter: blur(1);
-  transform: scale(7.5);
-  opacity: 1;
-  transition: opacity 0.5s ease-out;
-  z-index: 10;
-}
-
-.fullscreen-image.main-image {
-  opacity: 0;
-  transition: opacity 0.5s ease-in;
-  z-index: 20;
-}
-
-.fullscreen-image.main-image.loaded {
-  opacity: 1;
-}
-
-/* Loading spinner */
-.image-loading {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1rem;
-  color: white;
-  z-index: 10;
-}
-
-.image-loading .spinner {
-  animation: spin 1s linear infinite;
-}
-
 .fade-enter-active,
 .fade-leave-active {
   transition: opacity 0.3s ease;
@@ -1600,26 +1271,6 @@ async function handleMontageComplete(file) {
 .fade-enter-from,
 .fade-leave-to {
   opacity: 0;
-}
-
-/* Scrollbar Sidebar */
-.viewer-sidebar::-webkit-scrollbar {
-  width: 6px;
-}
-.viewer-sidebar::-webkit-scrollbar-track {
-  background: transparent;
-}
-.viewer-sidebar::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.2);
-  border-radius: 3px;
-}
-.viewer-sidebar::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.3);
-}
-
-@keyframes slideRight {
-  from { transform: translateX(-100%); opacity: 0; }
-  to { transform: translateX(0); opacity: 1; }
 }
 
 /* Toolbar */

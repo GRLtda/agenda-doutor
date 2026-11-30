@@ -4,11 +4,36 @@ A aba Galeria do paciente permite enviar fotos sem atendimento, criar pastas per
 
 A busca por nome, descrição e tags é feita na API antes da paginação, junto com os filtros de período, tipo e pasta. O tipo usa `StyledSelect`, as tags usam `StyledMultiSelect` e o período usa `AppDateRangePicker`. O período considera o início/fim do dia no fuso do navegador e envia instantes ISO; o limite final é exclusivo. Trocar de paciente cancela a consulta anterior e limpa a seleção. A paginação só aparece com mais de uma página e usa uma única navegação, sem repetir o campo de salto de página.
 
-O envio aceita PNG, JPG e WEBP, com preparação de descrição/tags e destino. É possível selecionar ou arrastar até 100 fotos por lote. Esse limite é por envio; não limita a quantidade total do paciente. Fotos maiores que 10 MB passam por compressão compartilhada com o atendimento. O progresso aguarda persistência no servidor; falhas parciais podem ser reenviadas sem repetir os sucessos. A API respeita a cota da clínica e gera miniaturas também para fotos enviadas sem atendimento.
+O envio aceita PNG, JPG e WEBP, com a tela de enviar descrita em [Enviar fotos](#enviar-fotos). É possível selecionar ou arrastar até 100 fotos por lote. Esse limite é por envio; não limita a quantidade total do paciente. Fotos maiores que 10 MB passam por compressão compartilhada com o atendimento. O progresso aguarda persistência no servidor; falhas parciais podem ser reenviadas sem repetir os sucessos. A API respeita a cota da clínica e gera miniaturas também para fotos enviadas sem atendimento.
 
-Em Imagens e montagem, o atendimento mantém envio, arraste e montagens. O campo Pasta para novas fotos permite escolher/criar a pasta de destino. Escolher da galeria abre um seletor do mesmo paciente e anexa os IDs selecionados sem novo upload. As fotos já anexadas ficam desabilitadas; a quantidade selecionável considera as vagas restantes entre os 40 anexos. A API aplica esse limite atomicamente, inclusive em envios simultâneos.
+Em Imagens e montagem, o atendimento mantém envio, arraste e montagens. A pasta é escolhida na própria tela de enviar (não há mais um campo fixo de pasta na aba). Escolher da galeria abre um seletor do mesmo paciente e anexa os IDs selecionados sem novo upload. As fotos já anexadas ficam desabilitadas; a quantidade selecionável considera as vagas restantes entre os 40 anexos. A API aplica esse limite atomicamente, inclusive em envios simultâneos.
 
-O visualizador da galeria inclui zoom, movimento da imagem ampliada, anterior/próxima entre as imagens da página e navegação pelas setas. Quando o endereço preferido falha, ele percorre os demais endereços já devolvidos para o mesmo arquivo (original, legado, assinado e miniatura), renova a consulta e só então declara indisponibilidade. No visualizador aberto, se a resposta contém bytes JPEG, PNG, GIF ou WebP com um tipo declarado diferente, a imagem é reapresentada com o tipo reconhecido, sem enviar a sessão para o armazenamento. Conteúdo que não é imagem continua com erro. A data histórica já exibida não é substituída. As miniaturas percorrem os mesmos endereços e oferecem recarregamento após falha; a releitura dos bytes fica restrita à imagem aberta. O atendimento de origem aparece separado dos atendimentos que utilizam a foto.
+O visualizador (ver [Ver foto](#ver-foto)) inclui zoom, movimento da imagem ampliada, anterior/próxima entre as imagens da página e navegação pelas setas. Quando o endereço preferido falha, ele percorre os demais endereços já devolvidos para o mesmo arquivo (original, legado, assinado e miniatura), renova a consulta e só então declara indisponibilidade. No visualizador aberto, se a resposta contém bytes JPEG, PNG, GIF ou WebP com um tipo declarado diferente, a imagem é reapresentada com o tipo reconhecido, sem enviar a sessão para o armazenamento. Conteúdo que não é imagem continua com erro. A data histórica já exibida não é substituída. As miniaturas percorrem os mesmos endereços e oferecem recarregamento após falha; a releitura dos bytes fica restrita à imagem aberta. O atendimento de origem aparece separado dos atendimentos que utilizam a foto.
+
+
+## Enviar fotos
+
+`PhotoViewerUpload.vue` é a mesma tela na galeria e no atendimento: palco claro com a foto, miniaturas abaixo e painel à direita. No celular (até 768 px) ocupa a tela inteira, o painel vem abaixo das miniaturas e o rodapé tem Cancelar e Enviar.
+
+- **Pasta opcional.** Começa em "Sem pasta" (as fotos ficam só em Todas as fotos). O seletor (`GalleryFolderPicker.vue`) busca, lista as pastas com quantidade e data da última foto, e cria uma pasta ali mesmo. No celular abre como folha "Salvar em". A pasta vale para o lote inteiro. Dentro de uma pasta da galeria, o envio já começa nela.
+- **Pasta lembrada.** Com uma pasta escolhida aparece "Manter nesta pasta" (ligado por padrão). Ligado, o próximo envio do mesmo paciente começa nessa pasta, com o aviso "Lembrada do último envio" e o atalho "Enviar sem pasta". Desligado, o próximo envio começa sem pasta. A lembrança fica neste navegador, por paciente (`localStorage`, chave `agenda:gallery-folder:<pacienteId>`). Se a pasta lembrada foi excluída, a tela volta para sem pasta e esquece a lembrança.
+- **Por foto.** Descrição, Ângulo (Frontal, 3/4 esq., 3/4 dir., Perfil esq., Perfil dir.), Momento (Antes, Depois, Retorno) e "Outra tag" (até 20 caracteres). "Usar estas tags nas N fotos" copia as tags da foto atual para o lote. As tags são gravadas em minúsculas (`frontal`, `tres-quartos-esquerdo`, `antes`…); a tela mostra o rótulo.
+- **Miniaturas.** Arrastar reordena (a ordem é a do envio), o X tira a foto do lote e "Mais fotos" adiciona respeitando as vagas restantes.
+- **Fechar.** Com fotos no lote, fechar (X, Cancelar, Esc ou clique fora) troca o rodapé por "Descartar as N fotos? Nada foi enviado ainda." com "Continuar editando" e "Descartar". Não usa `window.confirm`.
+
+As regras sem Vue (rótulos, tag nova, pasta lembrada, sugestões de comparar) ficam em `src/utils/galleryPhoto.js`; os testes estão em `tests/uploads-photo-screens.spec.js`.
+
+## Ver foto
+
+`MediaViewerModal.vue` abre por cima da página em tela clara, na galeria, no atendimento e na galeria da clínica.
+
+- **Palco.** Zoom (botões, roda do mouse, duplo clique), arrastar a foto ampliada, girar, tela cheia e anterior/próxima (setas, teclado e deslizar no celular). Abaixo, a tira com as fotos da lista atual (pasta, Todas as fotos, resultados da busca ou Neste atendimento).
+- **Painel.** Descrição e tags editáveis (Enter salva, Esc cancela; as tags automáticas não aparecem nem são apagadas), mover para outra pasta, "Comparar com outra data" (até 3 fotos de outros dias, do mesmo ângulo quando a foto tem ângulo, da mais antiga para a mais nova), atendimento de origem e os que usam a foto, e dados do arquivo (data, quem enviou, tamanho, nome). Uma falha ao salvar desfaz a mudança na tela e avisa.
+- **Comparar.** Antes e depois lado a lado ou com divisória deslizante. Zoom, posição e giro valem para as duas fotos. "Trocar foto" deixa escolher a foto de antes na tira.
+- **Celular.** Barra inferior com Detalhes, Comparar, Mover e Baixar; os detalhes abrem como folha.
+- **Somente leitura.** Sem paciente (galeria da clínica) ou com o atendimento bloqueado, o painel só mostra os dados. Excluir aparece apenas na galeria do paciente e passa pela confirmação de exclusão da galeria. No atendimento, o botão de voltar diz "Atendimento" e as edições valem na hora no anexo.
+
+A edição usa `PATCH /gallery/patient/:patientId/files/:uploadId` (documentado na API em `docs/GALERIA_PACIENTES.md`).
 
 ## Preservação e exclusão
 

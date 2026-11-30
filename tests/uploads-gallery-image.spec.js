@@ -148,7 +148,7 @@ async function renderViewer(file) {
   })
   const wrapper = mount(MediaViewerModal, {
     props: { show: true, file },
-    global: { plugins: [router] },
+    global: { plugins: [router], stubs: { teleport: true } },
     attachTo: document.body,
   })
   wrappers.push(wrapper)
@@ -172,7 +172,7 @@ it('usa o endereço assinado quando miniatura e original migrados não renderiza
   await flushPromises()
   expect(wrapper.get('img').attributes('src')).toBe('/assinado.webp')
   expect(wrapper.text()).not.toContain('A imagem não está disponível')
-  expect(wrapper.text()).toContain('antes')
+  expect(wrapper.text()).toContain('Antes')
   expect(wrapper.text()).not.toContain('cloudinary-legacy')
   expect(file.createdAt).toBe('2020-04-02T15:00:00.000Z')
   expect(mocks.detail).not.toHaveBeenCalled()
