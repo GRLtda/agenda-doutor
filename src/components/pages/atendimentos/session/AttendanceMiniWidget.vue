@@ -47,12 +47,48 @@ const canCompact = computed(() => session.saveState !== 'error' && !isHovered.va
 function scheduleCompact(delay = COMPACT_AFTER_MS) {
   clearTimeout(compactTimer)
   if (!canCompact.value) return
-  compactTimer = setTimeout(() => { if (canCompact.value) isCompact.value = true }, delay)
+  compactTimer = setTimeout(() => { if (canCompact.value) setCompact(true) }, delay)
 }
 
 function expand() {
   clearTimeout(compactTimer)
-  isCompact.value = false
+  setCompact(false)
+}
+
+// Troca cartão ↔ pílula sem pulo: mede o tamanho antes e depois e anima só o
+// cartão (largura, altura e raio) a partir do canto em que ele está preso. O
+// conteúdo novo entra com fade; o cartão corta o que ainda não cabe.
+const reducedMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+let sizeAnimation = null
+async function setCompact(value) {
+  if (isCompact.value === value) return
+  const card = cardRef.value
+  const before = card?.getBoundingClientRect()
+  sizeAnimation?.cancel()
+  isCompact.value = value
+  await nextTick()
+  emit('layout')
+  if (!card || !before || reducedMotion || typeof card.animate !== 'function') return
+  const after = card.getBoundingClientRect()
+  if (!before.width || !after.width) return
+  sizeAnimation = card.animate(
+    [
+      { width: `${before.width}px`, height: `${before.height}px`, borderRadius: value ? '14px' : `${before.height / 2}px` },
+      { width: `${after.width}px`, height: `${after.height}px`, borderRadius: value ? `${after.height / 2}px` : '14px' },
+    ],
+    { duration: 300, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' },
+  )
+  sizeAnimation.onfinish = () => { sizeAnimation = null }
+}
+
+// Clicar fora do widget compacta na hora (passar o mouse por cima mantém aberto).
+function onDocumentPointerDown(event) {
+  if (isCompact.value || cardRef.value?.contains(event.target)) return
+  isHovered.value = false
+  hasFocus.value = false
+  if (session.saveState === 'error' || isDragging.value) return
+  clearTimeout(compactTimer)
+  setCompact(true)
 }
 
 function onPointerEnter(event) {
@@ -73,8 +109,7 @@ async function onPillKeydown(event) {
     event.preventDefault()
     expand()
     await nextTick()
-    // espera a troca (out-in) para focar o puxador do cartão
-    setTimeout(() => cardRef.value?.querySelector('.widget-handle')?.focus(), 140)
+    cardRef.value?.querySelector('.widget-handle')?.focus()
     return
   }
   onHandleKeydown(event)
@@ -86,9 +121,15 @@ function onFocusOut(event) {
 }
 
 watch(() => session.saveState, (state) => { if (state === 'error') expand(); else scheduleCompact() })
-watch(isCompact, async () => { await nextTick(); emit('layout') })
-onMounted(() => scheduleCompact())
-onBeforeUnmount(() => clearTimeout(compactTimer))
+onMounted(() => {
+  scheduleCompact()
+  document.addEventListener('pointerdown', onDocumentPointerDown, true)
+})
+onBeforeUnmount(() => {
+  clearTimeout(compactTimer)
+  sizeAnimation?.cancel()
+  document.removeEventListener('pointerdown', onDocumentPointerDown, true)
+})
 
 const initial = computed(() => (session.summary.patientName || 'P').trim().charAt(0).toUpperCase())
 
@@ -179,7 +220,6 @@ defineExpose({ getRect: () => anchorRef.value?.getBoundingClientRect() ?? null }
       @focusin="onFocusIn"
       @focusout="onFocusOut"
     >
-      <Transition name="widget-morph" mode="out-in">
       <div
         v-if="isCompact"
         key="compact"
@@ -261,7 +301,6 @@ defineExpose({ getRect: () => anchorRef.value?.getBoundingClientRect() ?? null }
         </button>
       </div>
       </div>
-      </Transition>
     </section>
   </div>
 </template>
@@ -270,13 +309,11 @@ defineExpose({ getRect: () => anchorRef.value?.getBoundingClientRect() ?? null }
 .attendance-widget-anchor {
   position: fixed;
   z-index: 3100;
-  width: min(340px, calc(100vw - 24px));
 }
 .corner-bottom-right { right: 1.5rem; bottom: calc(1.5rem + 64px); }
 .corner-bottom-left { left: 1.5rem; bottom: 1.5rem; }
 .corner-top-right { right: 1.5rem; top: 1.5rem; }
 .corner-top-left { left: 1.5rem; top: 1.5rem; }
-.attendance-widget-anchor.is-compact { width: auto; }
 
 .attendance-widget {
   background: #fff;
@@ -415,14 +452,15 @@ defineExpose({ getRect: () => anchorRef.value?.getBoundingClientRect() ?? null }
 .pill-restore:active { transform: scale(0.94); }
 .pill-restore:focus-visible { outline: 2px solid #0057ff; outline-offset: 2px; }
 
-/* Troca entre cartão e pílula: some e aparece encolhendo a partir do canto. */
-.widget-morph-enter-active { transition: opacity 180ms cubic-bezier(0.16, 1, 0.3, 1), transform 220ms cubic-bezier(0.16, 1, 0.3, 1); }
-.widget-morph-leave-active { transition: opacity 120ms linear, transform 120ms cubic-bezier(0.4, 0, 1, 1); }
-.widget-morph-enter-from, .widget-morph-leave-to { opacity: 0; transform: scale(0.94); }
-.corner-bottom-right .widget-pill, .corner-bottom-right .widget-full { transform-origin: 100% 100%; }
-.corner-bottom-left .widget-pill, .corner-bottom-left .widget-full { transform-origin: 0% 100%; }
-.corner-top-right .widget-pill, .corner-top-right .widget-full { transform-origin: 100% 0%; }
-.corner-top-left .widget-pill, .corner-top-left .widget-full { transform-origin: 0% 0%; }
+/* Troca entre cartão e pílula: o cartão anima o tamanho (setCompact) e corta o
+   conteúdo; o conteúdo fica preso ao canto do widget e entra com fade. */
+.attendance-widget { display: flex; overflow: hidden; }
+.widget-full { width: min(340px, calc(100vw - 24px)); flex-shrink: 0; }
+.widget-pill { flex-shrink: 0; }
+.widget-pill, .widget-full { animation: widget-content-in 220ms cubic-bezier(0.16, 1, 0.3, 1) 60ms both; }
+@keyframes widget-content-in { from { opacity: 0; } to { opacity: 1; } }
+.corner-bottom-right .attendance-widget, .corner-top-right .attendance-widget { justify-content: flex-end; }
+.corner-bottom-right .attendance-widget, .corner-bottom-left .attendance-widget { align-items: flex-end; }
 
 @media (max-width: 640px) {
   .corner-bottom-right, .corner-bottom-left { bottom: calc(0.75rem + 64px); }
@@ -434,7 +472,6 @@ defineExpose({ getRect: () => anchorRef.value?.getBoundingClientRect() ?? null }
 @media (prefers-reduced-motion: reduce) {
   .pulse-dot::after { animation: none; }
   .attendance-widget.is-snapping, .widget-bar-fill { transition: none; }
-  .widget-morph-enter-active, .widget-morph-leave-active { transition: opacity 150ms linear; }
-  .widget-morph-enter-from, .widget-morph-leave-to { transform: none; }
+  .widget-pill, .widget-full { animation: widget-content-in 150ms linear both; }
 }
 </style>

@@ -88,6 +88,23 @@ describe('widget compacto', () => {
     wrapper.unmount()
   })
 
+  it('clicar fora compacta na hora; clicar dentro não', async () => {
+    openSession()
+    const wrapper = mount(AttendanceMiniWidget, { attachTo: document.body })
+    await wrapper.get('.attendance-widget').trigger('pointerenter', { pointerType: 'mouse' })
+    wrapper.get('.widget-handle').element.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+    await flushPromises()
+    expect(wrapper.find('.widget-pill').exists()).toBe(false)
+    vi.advanceTimersByTime(20000)
+    await flushPromises()
+    expect(wrapper.find('.widget-pill').exists()).toBe(false) // mouse em cima mantém aberto
+
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+    await flushPromises()
+    expect(wrapper.find('.widget-pill').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
   it('o botão da pílula volta ao atendimento', async () => {
     openSession()
     const wrapper = mount(AttendanceMiniWidget, { attachTo: document.body })

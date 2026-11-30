@@ -97,7 +97,9 @@ Compacto: depois de 8s sem o mouse ou o foco no widget (4s depois de sair dele),
 cartão vira uma pílula com a inicial da paciente num anel de progresso do tempo
 agendado (azul, âmbar nos 5 min finais, vermelho além do previsto), primeiro nome,
 estado e cronômetro, e um botão redondo de voltar ao atendimento. Passar o mouse
-abre o cartão; no toque, tocar na pílula abre; no teclado, Enter ou espaço na pílula
+abre o cartão e, com o mouse em cima, ele não compacta; clicar fora dele compacta na
+hora. A troca anima só o tamanho e o raio do cartão (Web Animations, 300ms), preso
+ao canto, com o conteúdo novo entrando em fade, sem pulo. No toque, tocar na pílula abre; no teclado, Enter ou espaço na pílula
 abrem e as setas trocam o canto. A pílula também é arrastável. Com o prontuário não
 salvo, o widget não compacta (e abre se estiver compacto), para o aviso ficar à
 vista. Ao compactar ou abrir, a camada recalcula o destino para voltar a partir do
