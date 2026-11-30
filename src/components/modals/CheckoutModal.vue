@@ -1,7 +1,9 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
+// Novo visual e erros no lugar certo: docs/atendimento.md#checkout
 import {
   ArrowLeft,
+  AlertCircle,
   ArrowRight,
   Banknote,
   Calendar,
@@ -33,9 +35,12 @@ const props = defineProps({
   appointmentDate: { type: String, required: true },
   appointmentTime: { type: String, required: true },
   isLoading: { type: Boolean, default: false },
+  // Motivo da falha ao finalizar (vem da tela, já em linguagem do usuário).
+  submitError: { type: String, default: '' },
 })
 
-const emit = defineEmits(['close', 'confirm', 'schedule-return'])
+const emit = defineEmits(['close', 'confirm', 'schedule-return', 'dismiss-error'])
+const showValidation = ref(false)
 
 const paidNow = ref(true)
 const expectedPaymentMethod = ref('PIX')
@@ -55,8 +60,8 @@ const currentPayment = ref({
 const paymentMethodOptions = [
   { label: 'Dinheiro', value: 'DINHEIRO', icon: Banknote },
   { label: 'PIX', value: 'PIX', icon: Smartphone },
-  { label: 'Cartão de Crédito', value: 'CARTAO_CREDITO', icon: CreditCard },
-  { label: 'Cartão de Débito', value: 'CARTAO_DEBITO', icon: CreditCard },
+  { label: 'Cartão de Crédito', short: 'Crédito', value: 'CARTAO_CREDITO', icon: CreditCard },
+  { label: 'Cartão de Débito', short: 'Débito', value: 'CARTAO_DEBITO', icon: CreditCard },
   { label: 'Boleto', value: 'BOLETO', icon: Receipt },
 ]
 
@@ -225,6 +230,23 @@ const isValid = computed(() => {
   return true
 })
 
+// Por que não dá para finalizar ainda: cada motivo aponta a etapa e o campo.
+const validationIssues = computed(() => {
+  const issues = {}
+  if (totalAmount.value === 0) return issues
+  if (totalPaid.value - totalAmount.value > 0.01) {
+    issues.payments = `Os pagamentos somam ${formatCurrency(totalPaid.value)}, mais que o total de ${formatCurrency(totalAmount.value)}. Remova ou ajuste um pagamento.`
+  } else if (paidNow.value && confirmedPayments.value.some(pm => !(Number(pm.amount || 0) > 0))) {
+    issues.payments = 'Há um pagamento sem valor. Remova-o ou lance de novo com o valor recebido.'
+  }
+  if (hasPendingBalance.value) {
+    if (!dueDate.value) issues.dueDate = 'Informe o vencimento do saldo pendente.'
+    if (!expectedPaymentMethod.value) issues.expectedMethod = 'Escolha a forma prevista para o saldo pendente.'
+    if (useInstallments.value && !generatedInstallments.value.length) issues.installments = 'Informe em quantas parcelas o saldo será dividido.'
+  }
+  return issues
+})
+
 function confirmPayment() {
   if (currentPayment.value.amount <= 0) return
 
@@ -280,7 +302,14 @@ function previousStep() {
 }
 
 function handleSubmit() {
-  if (!isValid.value || props.isLoading) return
+  if (props.isLoading) return
+  if (!isValid.value) {
+    showValidation.value = true
+    if (validationIssues.value.payments) goToStep(2)
+    return
+  }
+  showValidation.value = false
+  emit('dismiss-error')
 
   const paymentsNow = paidNow.value
     ? confirmedPayments.value.map(pm => ({
@@ -428,8 +457,8 @@ watch(
     <template #header>
       <header class="drawer-header">
         <div class="header-texts">
-          <h2 class="header-title">Finalizar</h2>
-          <p class="header-subtitle">{{ patientName }} - {{ appointmentDate }} às {{ appointmentTime }}</p>
+          <h2 class="header-title">Finalizar atendimento</h2>
+          <p class="header-subtitle">{{ patientName }} · {{ appointmentDate }} às {{ appointmentTime }}</p>
         </div>
 
         <div class="header-total">
@@ -452,14 +481,12 @@ watch(
             type="button"
             class="step-button"
             :class="[`step-${step.tone}`, { active: activeStep === step.id, done: activeStep > step.id }]"
+            :aria-current="activeStep === step.id ? 'step' : undefined"
             @click="goToStep(step.id)"
           >
-            <span class="step-icon">
-              <Check v-if="activeStep > step.id" :size="16" />
-              <component v-else :is="step.icon" :size="16" />
-            </span>
+            <span class="step-bar" aria-hidden="true"><span class="step-bar-fill"></span></span>
             <span class="step-copy">
-              <strong>{{ step.label }}</strong>
+              <strong>{{ step.id }}. {{ step.label }}</strong>
               <small>{{ step.description }}</small>
             </span>
           </button>
@@ -603,9 +630,23 @@ watch(
               </div>
 
               <div class="form-grid">
-                <div class="form-group">
-                  <label class="form-label">Forma de pagamento</label>
-                  <StyledSelect v-model="currentPayment.method" :options="paymentMethodOptions" />
+                <div class="form-group method-group">
+                  <span class="form-label" id="checkout-method-label">Forma de pagamento</span>
+                  <div class="method-chips" role="radiogroup" aria-labelledby="checkout-method-label">
+                    <button
+                      v-for="option in paymentMethodOptions"
+                      :key="option.value"
+                      type="button"
+                      role="radio"
+                      class="method-chip"
+                      :class="{ 'is-on': currentPayment.method === option.value }"
+                      :aria-checked="currentPayment.method === option.value"
+                      @click="currentPayment.method = option.value"
+                    >
+                      <component :is="option.icon" :size="16" aria-hidden="true" />
+                      {{ option.short || option.label }}
+                    </button>
+                  </div>
                 </div>
                 <div class="form-group amount-group">
                   <label class="form-label">Valor recebido</label>
@@ -675,6 +716,7 @@ watch(
                 </div>
               </div>
               <div v-else class="empty-list compact">Nenhum pagamento adicionado.</div>
+              <p v-if="showValidation && validationIssues.payments" class="field-error" role="alert">{{ validationIssues.payments }}</p>
             </div>
           </div>
 
@@ -707,6 +749,7 @@ watch(
                 <div class="form-group">
                   <label class="form-label">Forma prevista</label>
                   <StyledSelect v-model="expectedPaymentMethod" :options="paymentMethodOptions" />
+                  <p v-if="showValidation && validationIssues.expectedMethod" class="field-error" role="alert">{{ validationIssues.expectedMethod }}</p>
                 </div>
                 <div class="form-group">
                   <label class="form-label">Vencimento</label>
@@ -714,6 +757,7 @@ watch(
                     :model-value="dueDatePickerModel"
                     @update:model-value="dueDatePickerModel = $event"
                     class="date-picker-field"
+                    :class="{ 'has-error': showValidation && validationIssues.dueDate }"
                     :enable-time-picker="false"
                     locale="pt-BR"
                     format="dd/MM/yyyy"
@@ -723,6 +767,7 @@ watch(
                     :z-index="12000"
                     :clearable="false"
                   />
+                  <p v-if="showValidation && validationIssues.dueDate" class="field-error" role="alert">{{ validationIssues.dueDate }}</p>
                 </div>
               </div>
 
@@ -734,6 +779,7 @@ watch(
                 <div class="form-group installments-count">
                   <label class="form-label">Quantidade de parcelas</label>
                   <input v-model.number="installmentCount" type="number" min="1" max="24" class="form-input" />
+                  <p v-if="showValidation && validationIssues.installments" class="field-error" role="alert">{{ validationIssues.installments }}</p>
                 </div>
 
                 <div class="received-list">
@@ -787,6 +833,12 @@ watch(
     </template>
 
     <template #footer>
+      <div v-if="submitError" class="submit-error-wrap">
+        <div class="submit-error" role="alert">
+          <AlertCircle :size="16" aria-hidden="true" />
+          <span>{{ submitError }}</span>
+        </div>
+      </div>
       <div class="drawer-footer step-navigation-footer">
         <div class="footer-actions-right">
           <AppButton variant="default" class="footer-btn-back" @click="activeStep > 1 ? previousStep() : $emit('close')" :disabled="isLoading">
@@ -801,9 +853,9 @@ watch(
             <span class="footer-btn-label">Continuar</span>
             <ArrowRight :size="18" />
           </AppButton>
-          <AppButton v-else variant="primary" class="footer-btn-finish" @click="handleSubmit" :disabled="!isValid || isLoading" :loading="isLoading">
+          <AppButton v-else variant="secondary" class="footer-btn-finish" @click="handleSubmit" :disabled="isLoading" :loading="isLoading">
             <Check :size="18" />
-            <span class="footer-btn-label">Finalizar</span>
+            <span class="footer-btn-label">{{ submitError ? 'Tentar finalizar de novo' : 'Finalizar' }}</span>
           </AppButton>
         </div>
       </div>
@@ -1157,76 +1209,42 @@ input[type='number'] {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.5rem;
-  padding: 0.25rem;
-  border: 1px solid #e5e7eb;
-  border-radius: 0.75rem;
-  background: #f8fafc;
+  padding: 0 0 1rem;
+  border-bottom: 1px solid #eef1f5;
 }
 
 .step-button {
   display: flex;
-  align-items: center;
+  flex-direction: column;
   gap: 0.5rem;
   min-width: 0;
-  min-height: 54px;
-  padding: 0.55rem 0.75rem;
-  border: 1px solid transparent;
-  border-radius: 0.625rem;
+  padding: 0;
+  border: none;
   background: transparent;
   color: #64748b;
   text-align: left;
   cursor: pointer;
-  transition: 0.18s ease;
 }
+.step-button:focus-visible { outline: 2px solid #0057ff; outline-offset: 4px; border-radius: 4px; }
 
-.step-button.active {
-  border-color: #bfdbfe;
-  background: #fff;
-  color: #111827;
-  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
-}
-
-.step-button.done {
-  color: #047857;
-}
-
-.step-button.step-received.done .step-icon,
-.step-button.step-received.active .step-icon {
-  background: #dcfce7;
-  color: #047857;
-}
-
-.step-button.step-pending.active .step-icon {
-  background: #ffedd5;
-  color: #c2410c;
-}
-
-.step-button.step-pending.done .step-icon {
-  background: #d1fae5;
-  color: #047857;
-}
-
-.step-icon {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
+/* Barra de progresso por etapa: só transform (scaleX) anima. */
+.step-bar {
+  display: block;
+  height: 4px;
   border-radius: 999px;
-  background: #e2e8f0;
-  color: #475569;
+  background: #eef1f5;
+  overflow: hidden;
 }
-
-.step-button.active .step-icon {
-  background: var(--azul-principal, #2563eb);
-  color: #fff;
+.step-bar-fill {
+  display: block;
+  height: 100%;
+  background: #0057ff;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 320ms cubic-bezier(0.16, 1, 0.3, 1), background-color 200ms ease;
 }
-
-.step-button.done .step-icon {
-  background: #d1fae5;
-  color: #047857;
-}
+.step-button.active .step-bar-fill { transform: scaleX(1); }
+.step-button.done .step-bar-fill { transform: scaleX(1); background: #10b981; }
 
 .step-copy {
   display: flex;
@@ -1236,23 +1254,48 @@ input[type='number'] {
 }
 
 .step-copy strong {
-  font-size: 0.8125rem;
-  font-weight: 800;
-  line-height: 1.15;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.2;
+  color: #64748b;
 }
+.step-button.active .step-copy strong { color: #0f172a; }
+.step-button.done .step-copy strong { color: #047857; }
 
 .step-copy small {
   color: #64748b;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   line-height: 1.2;
 }
 
-.step-received .step-copy small {
-  color: #047857;
+/* Forma de pagamento como opções (radio) em vez de lista. */
+.method-group { grid-column: 1 / -1; }
+.method-chips { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.method-chip {
+  min-height: 40px; padding: 6px 8px; border: 1px solid #e5e7eb; border-radius: 10px; background: #fff; color: #334155;
+  font-size: 13px; font-weight: 500; font-family: inherit; display: flex; align-items: center; justify-content: center; gap: 6px;
+  text-align: center; cursor: pointer; transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease;
 }
+.method-chip:hover { border-color: #c7d7fe; }
+.method-chip.is-on { border-color: #0057ff; background: #eef2ff; color: #0046cc; font-weight: 600; box-shadow: 0 0 0 1px #0057ff inset; }
+.method-chip:focus-visible { outline: 2px solid #0057ff; outline-offset: 2px; }
 
-.step-pending .step-copy small {
-  color: #c2410c;
+.field-error { margin: 6px 0 0; font-size: 13px; color: #b91c1c; line-height: 1.4; }
+.date-picker-field.has-error :deep(.dp__input) { border-color: #ef4444; box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.15); }
+
+.submit-error-wrap { padding: 12px 1.5rem 0; border-top: 1px solid #f3f4f6; background: #fff; }
+.submit-error {
+  display: flex; gap: 10px; padding: 10px 12px; border-radius: 10px;
+  background: #fef2f2; border: 1px solid #fecaca; color: #7f1d1d; font-size: 13px; line-height: 1.5;
+}
+.submit-error svg { flex-shrink: 0; margin-top: 2px; }
+.submit-error strong { font-weight: 600; }
+
+@media (max-width: 640px) {
+  .method-chips { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .step-bar-fill, .method-chip { transition: none; }
 }
 
 .step-panel {

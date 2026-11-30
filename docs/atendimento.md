@@ -1,59 +1,189 @@
-# Abertura do atendimento
+# Atendimento em andamento
 
-`InProgressAppointmentView` consulta uma vez `GET /appointments/:id/attendance`
-para obter agendamento, paciente, prontuário (ou null), anamneses ativas e catálogo
-de procedimentos. O paciente da URL deve corresponder ao paciente retornado.
-Os stores são preenchidos a partir dessa resposta, sem repetir as cinco consultas.
-O contrato canônico está em [Agendamentos](../../api-clinic/docs/APPOINTMENT_UPDATES.md).
+Tela do médico durante a consulta: `InProgressAppointmentView`, aberta pela rota
+`atendimentos/:appointmentId/patient/:patientId` (nome `atendimento-em-andamento`).
+Desenho aprovado no Claude Design (páginas atendimento, erros e checkout).
+API: [Contrato do atendimento](../../api-agendadoutor/docs/ATENDIMENTO_CONTRATO.md)
+e [Agendamentos](../../api-agendadoutor/docs/APPOINTMENT_UPDATES.md).
 
-Iniciar continua sendo uma escrita separada na rota auditada `PUT /appointments/:id`,
-somente quando ainda não iniciado nem realizado. Não recarrega agenda/dashboard.
-Uma falha na consulta ou na escrita bloqueia a tela com opção de tentar novamente.
-O layout e a sidebar real permanecem montados desde a abertura, inclusive em erro.
-AppSkeleton aparece apenas no card do paciente e no container principal (duas
-colunas no desktop, uma no celular). O menu mantém rótulos e ícones visíveis;
-suas ações ficam desabilitadas até carregar. Voltar continua disponível, assim
-como abrir/fechar a sidebar móvel. Ações de finalizar/reabrir, relógio e salvamento
-não aparecem durante carregamento ou erro. O erro e a nova tentativa ficam no
-container principal. Abas posteriores só montam após concluir o carregamento.
-O editor não agenda salvamento automático enquanto inicializa ou exibe erro.
+## Abertura do atendimento
 
-O card lateral mostra a imagem/inicial à esquerda, nome (com acesso ao perfil)
-ao lado e telefone abaixo do nome quando informado. Inclui idade e convênio quando
-cadastrados, além de status (exceto o badge Iniciado), data, horário, tipo e indicação
-de retorno do atendimento. O primeiro atendimento e valores vazios de idade/convênio
-não ocupam espaço no card. O bloco `header-left` foi removido; o topo mantém somente
-cronômetro centralizado, salvamento e ações à direita, além do botão independente
-de abrir o menu no celular. O cronômetro fica no centro também em telas estreitas;
-atendimentos realizados continuam sem contagem ativa.
-O skeleton do card acompanha a nova quantidade de informações, sem novas consultas.
-Verificar nomes/convênios longos, telefone internacional, ausência de dados opcionais,
-status realizado, retorno e acesso ao menu em tela estreita.
+A tela consulta uma vez `GET /appointments/:id/attendance` e recebe agendamento,
+paciente, prontuário (ou null), anamneses ativas, catálogo de procedimentos e
+`summary` (última consulta realizada, totais de consultas e faltas, até 5 notas
+com as fixadas primeiro). O paciente da URL deve corresponder ao paciente retornado;
+se não corresponder, a tela mostra o erro `ATTENDANCE_PATIENT_MISMATCH` (gerado no
+app) e só oferece voltar. Os stores são preenchidos a partir dessa resposta.
 
-Verificar com rede lenta em desktop/celular: skeleton, sucesso, falha e nova tentativa;
-na aba Network, uma consulta attendance e, se necessário, um PUT de status.
-Conferir menu/Voltar visíveis durante rede lenta e erro; no celular abrir a sidebar
-durante o carregamento e verificar skeleton somente no card. Não mostrar dados
-antigos do paciente nem ações de escrita enquanto aguarda a resposta.
-Conferir prontuário ausente, anexos, anamneses, atendimento realizado somente leitura
-e rejeição de URL com paciente diferente. A consulta mantém a primeira página de
-até 20 anamneses ativas, conforme a rota existente. Não há cache de dados clínicos.
+Iniciar continua sendo uma escrita separada na rota auditada `PUT /appointments/:id`
+(`status: 'Iniciado'`), só quando ainda não iniciado nem realizado. A API grava
+`startedAt` na primeira vez e devolve no corpo; o cronômetro conta a partir dele
+(não zera ao recarregar a página nem ao minimizar). Ao finalizar, a API grava
+`finishedAt`; atendimentos realizados mostram “Finalizado às HH:MM · N min” no lugar
+do cronômetro. Atendimentos antigos sem `startedAt` contam a partir da abertura.
+
+## Layout
+
+Mesmo padrão do `DefaultLayout`: sidebar e topbar brancas e contínuas; a borda e o
+raio de 16px ficam no container do conteúdo (`.att-content`, fundo `#fafbfc`).
+
+- **Sidebar** no estilo da sidebar padrão (240px, recolhe para 72px junto com a
+  preferência `layoutStore.isSidebarCollapsed`): nome da clínica, Visão geral e
+  Prontuário; seções Clínico (Procedimentos, Planejamento facial) e Documentos
+  (Termos, Fotos e anexos); “Voltar aos atendimentos” no rodapé. Item ativo com
+  fundo `#eef2ff`, texto azul e indicador de 3px. O nome do médico não aparece.
+- **Topbar**: paciente (nome abre o perfil em nova aba; idade, retorno e tipo),
+  horário agendado, início real, cronômetro com anel de progresso sobre a duração
+  agendada (âmbar nos últimos 5 minutos, vermelho além do previsto), estado do
+  salvamento e Finalizar (verde). Em realizados, Reabrir.
+- **Minimizar atendimento**: botão fixo no canto inferior direito, ao lado do
+  botão da Lia. Veja [Minimizar o atendimento](#minimizar-o-atendimento).
+- **Celular** (até 1024px): a sidebar vira gaveta (botão de menu na topbar), o
+  minimizar continua disponível (só o ícone, no canto inferior esquerdo) e as
+  colunas da visão geral empilham.
+
+Prontuário, Procedimentos, Planejamento facial e Termos mantêm o conteúdo de antes;
+só ganharam a nova casca. As abas “Exames”, “Prescrições” e “Documentos”, que nunca
+eram alcançáveis pelo menu, foram removidas.
+
+## Visão geral
+
+`AttendanceOverview` mostra tudo sem rolagem em telas a partir de 1280px (1440×900
+foi a referência). Abaixo disso as colunas empilham e a página rola.
+
+- Faixa do paciente: sexo, idade e nascimento, telefone, e-mail, CPF, paciente desde
+  (`createdAt`), consultas realizadas, faltas e Ver perfil. Convênio não aparece.
+- Observação do atendimento (`appointment.notes`), quando existir.
+- Notas do paciente, com as fixadas destacadas como “Importante”. “Ver todas” (ou
+  “Nota”, quando não há nenhuma) abre a gaveta com `PatientNotesTab`; ao fechar,
+  a visão geral usa as notas que a gaveta já buscou, sem nova chamada.
+- Última consulta realizada: data, tipo, duração real (`finishedAt - startedAt`) e
+  prevista, procedimentos, trecho do prontuário e até 4 fotos.
+- Esta consulta: prontuário, procedimentos, fotos e anamneses, com atalho para cada.
+- Anamneses pendentes e respondidas, com aplicar, responder e ver respostas.
+
+## Minimizar o atendimento
+
+O atendimento não vive na rota: `AttendanceHost` (montado no `DefaultLayout`)
+renderiza a tela numa camada fixa enquanto a sessão (`useAttendanceSessionStore`)
+estiver aberta. A rota (`AttendanceRouteView`) só sincroniza a URL com a sessão:
+
+| Ação | O que acontece |
+| --- | --- |
+| Entrar na rota | `beforeEnter` abre a sessão e guarda a tela de origem (`returnRoute`). |
+| Minimizar | A sessão minimiza e o app volta para a tela de origem (ou `/atendimentos`). |
+| Sair da rota por qualquer link ou pelo voltar do navegador | Minimiza (não fecha). |
+| Voltar ao atendimento (widget) | Restaura e volta para a rota; o ícone de prontuário abre direto nessa aba. |
+| Voltar aos atendimentos / finalizar | Fecha a sessão e vai para `/atendimentos`. |
+| Sair da área logada | `DefaultLayout` fecha a sessão. |
+
+Minimizado, a tela continua montada (editor, salvamento automático, cronômetro e
+gavetas abertas seguem vivos), fica `inert`, invisível e sem eventos. Abrir outro
+atendimento troca a sessão; antes de desmontar, a tela envia o que faltava salvar
+(o rascunho local cobre falhas).
+
+Widget (`AttendanceMiniWidget`): paciente, tipo e horário, cronômetro, barra do tempo
+agendado, estado do salvamento (“Em atendimento”, “Prontuário não salvo” ou “Sem
+internet”), Voltar ao atendimento e abrir prontuário. Arraste para qualquer canto;
+ao soltar, encaixa no mais próximo (FLIP só com `transform`). As setas do teclado
+no puxador também trocam o canto. O canto fica salvo em
+`localStorage['attendance-widget-corner']`. Nos cantos direitos inferiores, o
+widget fica acima do botão da Lia.
+
+Animações: a camada encolhe até o canto do widget com `transform: scale` +
+`opacity` (420ms, `cubic-bezier(0.16, 1, 0.3, 1)`) e só então fica `visibility:
+hidden`; `will-change` só durante a animação. O widget entra 160ms depois. A barra
+do widget usa `scaleX`. Com `prefers-reduced-motion`, tudo vira fade de 150ms e o
+pulso do “Em atendimento” para.
+
+Minimizar e voltar não refazem o `/me` no guard do router quando o usuário já está
+carregado. A tela do atendimento é carregada sob demanda (chunk próprio).
+
+## Salvamento do prontuário
+
+Salvamento automático 1,5s depois da última tecla, em fila (nunca dois salvamentos
+ao mesmo tempo, o que evitava prontuários duplicados no primeiro salvamento).
+Cada alteração também vai para `localStorage['attendance-draft:<appointmentId>']`
+(300ms), apagado quando o servidor confirma.
+
+| Estado | Topbar | Aviso no conteúdo | Repetição |
+| --- | --- | --- | --- |
+| Salvando | “Salvando…” | | |
+| Salvo | “Salvo às HH:MM” | | |
+| Sem internet | “Salvo neste aparelho” | Amarelo: pode continuar escrevendo | Ao voltar a conexão (`online`) |
+| Falha temporária (5xx, timeout) | “Não salvo · tentar de novo” | Vermelho, com o horário da falha e “Tentar salvar agora” | 5s, 10s, 20s, depois a cada 30s |
+| Recusado (4xx, `RECORD_LOCKED`...) | Igual | Vermelho com a mensagem da API | Não repete sozinho |
+
+Ao abrir, se houver rascunho local mais novo que o prontuário do servidor, ele volta
+para o editor, aparece o aviso azul “Recuperamos o texto…” e o envio começa. Finalizar
+salva antes; se o salvamento falhar, o checkout não abre e a tela vai para o
+prontuário com o aviso. Fechar a aba com alterações não salvas pede confirmação.
+
+## Contrato de erros
+
+`src/utils/attendanceErrors.js` traduz a API (`{ code, message, action }`) em avisos
+com título, motivo e próximo passo:
+
+- `describeAttendanceLoadError`: abertura. `back` (não encontrado, id inválido,
+  paciente diferente) só oferece voltar; offline e `ATTENDANCE_LOAD_FAILED` (503)
+  oferecem tentar de novo e dizem que nada foi alterado.
+- `describeRecordSaveError`: estado do salvamento (tabela acima).
+- `describeCheckoutError`: finalização. Sem conexão ou 5xx garantem que nada foi
+  cobrado e que o formulário continua preenchido.
+
+Os stores `records` (`createRecord`/`updateRecord`) e `patients.checkout` devolvem
+`cause` com o erro original para essa classificação.
+
+## Checkout
+
+`CheckoutModal` mantém os mesmos dados e etapas (Resumo, Pagamento, Saldo) no novo
+estilo: título “Finalizar atendimento” com o total, etapas em barras (`scaleX`),
+forma de pagamento como opções em linha (Dinheiro, PIX, Crédito, Débito, Boleto)
+e Finalizar verde. Finalizar não fica desabilitado sem explicação: ao clicar com algo
+faltando, o motivo aparece no campo (vencimento, forma prevista, parcelas) ou abaixo
+dos pagamentos (soma acima do total, pagamento sem valor), indo para a etapa certa.
+Falha ao finalizar chega pela prop `submitError` e aparece acima dos botões, que viram
+“Tentar finalizar de novo”; não há mais toast de erro.
+
+## Fotos e anexos
+
+Cabeçalho com título, contagem (deste atendimento, da galeria, limite de 40) e um
+único botão **Adicionar foto** do outro lado da linha, que abre o menu: Enviar do
+computador, Escolher da galeria e Criar montagem. Enquanto envia, o botão mostra
+“Enviando…”/“Comprimindo…”; no limite, “Limite atingido”. Filtro por origem (Todas,
+Deste atendimento, Da galeria) ao lado da busca e das tags. A grade agrupa por dia
+(“Hoje · data”). No modo de seleção, duas fotos podem ser comparadas lado a lado
+(antes à esquerda, pela data). Em atendimento realizado, seleção serve para baixar
+e comparar; desvincular e montar ficam ocultos. Falha de envio mostra aviso com
+Reenviar.
+
+## Testes
+
+`npm run test:attendance` (sessão, rota que minimiza, widget e contrato de erros) e
+`npm run test:uploads` (fotos). Na API: `npm run test:attendance`.
+
+Conferir manualmente em 1440×900 e no celular: visão geral sem rolagem; minimizar a
+partir de cada aba, navegar e voltar pelo widget (texto do prontuário intacto);
+arrastar o widget para os 4 cantos; voltar do navegador minimiza; finalizar fecha;
+rede desligada durante a escrita (aviso amarelo, volta sozinho); 500 no salvamento
+(aviso vermelho, tentativas); recarregar com rascunho pendente; 503 na abertura;
+checkout com falha de rede; `prefers-reduced-motion`.
 
 ## Imagens e anexos sem fotos
 
 Quando não há anexos, Imagens e montagem usa `AppEmptyState` com a ilustração vetorial em `src/assets/illustrations/attachments-empty.svg`, exibida por `AttachmentsEmptyIllustration`: pasta e cartões de fotografia sobrepostos, composição centralizada e margens generosas em `viewBox="0 0 240 180"`. O SVG é decorativo, responsivo e usa as variáveis CSS `--empty-paper`, `--empty-backdrop`, `--empty-layer`, `--empty-shadow` e `--empty-accent`, com padrões branco e azuis suaves da marca. A profundidade usa camadas e transparências, sem contornos escuros.
 
-O título informa ausência de imagens. Em edição, o texto orienta adicionar fotos ou criar montagem, usando os controles existentes acima. Em somente leitura, descreve a ausência sem sugerir escrita. O vazio não aparece durante envio/compressão, quando já existem anexos ou quando filtros não encontram resultados entre anexos existentes.
+O título informa ausência de imagens. Em edição, o texto orienta adicionar fotos ou criar montagem pelo botão Adicionar foto do cabeçalho. Em somente leitura, descreve a ausência sem sugerir escrita. O vazio não aparece durante envio/compressão, quando já existem anexos ou quando filtros não encontram resultados entre anexos existentes.
 
 Verifique atendimento sem prontuário, prontuário sem anexos, somente leitura, envio/compressão e retorno após excluir a última foto. Confira desktop e celular, variáveis de tema, primeira foto salva e filtros sem resultados.
 
-O conjunto de ilustração, título e texto fica centralizado horizontal e verticalmente no espaço restante da aba. Em edição, os controles de adicionar foto e montagem permanecem acima; em somente leitura, a grade vazia não ocupa espaço. O SVG é importado como conteúdo estático local (`?raw`), preservando a herança das variáveis CSS do tema; nunca injete SVG vindo de usuários nesse componente. Verifique o alinhamento em atendimento realizado e editável, desktop e celular.
+O conjunto de ilustração, título e texto fica centralizado horizontal e verticalmente no espaço restante da aba. Em edição, o botão Adicionar foto permanece no cabeçalho; em somente leitura, a grade vazia não ocupa espaço. O SVG é importado como conteúdo estático local (`?raw`), preservando a herança das variáveis CSS do tema; nunca injete SVG vindo de usuários nesse componente. Verifique o alinhamento em atendimento realizado e editável, desktop e celular.
 
 ## Upload de imagens
 
 O container inteiro de **Imagens e Anexos** aceita imagens arrastadas do
 computador. Ao soltar, inicia o envio diretamente, com descrição e tags vazias.
-O destaque de arraste informa onde soltar. Selecionar pelo botão Adicionar Foto
+O destaque de arraste informa onde soltar. Enviar do computador (menu Adicionar foto)
 continua abrindo a preparação com descrição e tags antes do envio; montagens
 usam o mesmo fluxo de upload com seu marcador `isMontage`.
 

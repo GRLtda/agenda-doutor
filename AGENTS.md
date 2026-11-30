@@ -137,6 +137,10 @@ Consulte [API](../api-clinic/docs/SUMMARY_MEDICO.md) e [Interface](docs/resumo-m
 
 Consulte [API e trial](../api-clinic/docs/ASSINATURA_E_TRIAL.md) e [Interface da assinatura](docs/assinatura-perfil.md) para plano, avisos de acesso, pagamentos e checkout.
 
+## Atendimento em andamento
+
+Consulte [docs/atendimento.md](docs/atendimento.md) (layout, visão geral, minimizar, salvamento, contrato de erros, checkout e fotos) e o contrato da API em `api-agendadoutor/docs/ATENDIMENTO_CONTRATO.md`. Rode `npm run test:attendance` e `npm run test:uploads`.
+
 ## Onboarding (criação da clínica e planos)
 
 Consulte [Onboarding: visual](docs/onboarding-visual.md), [Onboarding: contrato de erros](docs/onboarding-contrato.md) e [Onboarding, teste gratuito e assinatura](docs/onboarding-assinatura-e-trial.md). Rode `npm run test:signup`.

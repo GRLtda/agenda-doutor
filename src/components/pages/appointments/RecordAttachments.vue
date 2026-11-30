@@ -2,9 +2,9 @@
 import AppEmptyState from '@/components/global/AppEmptyState.vue'
 import AttachmentsEmptyIllustration from './AttachmentsEmptyIllustration.vue'
 import StyledMultiSelect from '@/components/global/StyledMultiSelect.vue'
-import { ref, reactive, computed, watch } from 'vue'
+import { ref, reactive, computed, watch, onBeforeUnmount } from 'vue'
 import { useRecordsStore } from '@/stores/records'
-import { Images, ImageOff, UploadCloud, X, Calendar, Trash2, LayoutGrid, Loader2, Copy, AlertTriangle, FileText, Search, CheckSquare, Download, Check } from 'lucide-vue-next'
+import { Images, ImageOff, UploadCloud, X, Calendar, Trash2, LayoutGrid, Loader2, Copy, AlertTriangle, FileText, Search, CheckSquare, Download, Check, Plus, ChevronDown, Columns2 } from 'lucide-vue-next'
 import { useToast } from 'vue-toastification'
 import MontageEditor from './MontageEditor.vue'
 import PhotoViewerUpload from './PhotoViewerUpload.vue'
@@ -93,8 +93,26 @@ const availableTags = computed(() => {
 const filterTags = ref([]) // ✨ Filtro de tags (Array para v-model)
 // toggleTagFilter removida (usando v-model)
 
+// Origem: foto enviada neste atendimento ou vinda da galeria do paciente.
+const originFilter = ref('all') // 'all' | 'current' | 'gallery'
+function isFromThisAppointment(attachment) {
+  return String(attachment?.appointment?._id || attachment?.appointment || '') === String(props.appointmentId)
+}
+const originCounts = computed(() => {
+  const attachments = props.record?.attachments || []
+  const current = attachments.filter(isFromThisAppointment).length
+  return { all: attachments.length, current, gallery: attachments.length - current }
+})
+const originOptions = computed(() => [
+  { value: 'all', label: 'Todas', count: originCounts.value.all },
+  { value: 'current', label: 'Deste atendimento', count: originCounts.value.current },
+  { value: 'gallery', label: 'Da galeria', count: originCounts.value.gallery },
+])
+
 const filteredAttachments = computed(() => {
   let attachments = props.record?.attachments || []
+  if (originFilter.value === 'current') attachments = attachments.filter(isFromThisAppointment)
+  else if (originFilter.value === 'gallery') attachments = attachments.filter(att => !isFromThisAppointment(att))
   const query = searchQuery.value.trim().toLowerCase()
   const activeTags = filterTags.value
 
@@ -117,6 +135,75 @@ const filteredAttachments = computed(() => {
 
   return attachments
 })
+
+// Grade agrupada por dia (mais recente primeiro).
+const groupedAttachments = computed(() => {
+  const groups = new Map()
+  const todayKey = new Date().toDateString()
+  const sorted = [...filteredAttachments.value].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0))
+  for (const attachment of sorted) {
+    const date = attachment.createdAt ? new Date(attachment.createdAt) : null
+    const key = date ? date.toDateString() : 'sem-data'
+    if (!groups.has(key)) {
+      const label = date ? formatDate(attachment.createdAt) : 'Sem data'
+      groups.set(key, { key, title: key === todayKey ? `Hoje · ${label}` : label, items: [] })
+    }
+    groups.get(key).items.push(attachment)
+  }
+  return Array.from(groups.values()).map(group => {
+    const current = group.items.filter(isFromThisAppointment).length
+    const origin = current === group.items.length ? 'Deste atendimento' : current === 0 ? 'Da galeria do paciente' : 'Deste atendimento e da galeria'
+    return { ...group, meta: `${origin} · ${group.items.length} foto${group.items.length > 1 ? 's' : ''}` }
+  })
+})
+
+// Menu "Adicionar foto": enviar do computador, escolher da galeria ou criar montagem.
+const isAddMenuOpen = ref(false)
+const addMenuRef = ref(null)
+const addButtonLabel = computed(() => {
+  if (isCompressing.value) return 'Comprimindo…'
+  if (isUploading.value || isLinking.value) return 'Enviando…'
+  if (hasReachedLimit.value) return 'Limite atingido'
+  return 'Adicionar foto'
+})
+function handleAddMenuOutside(event) {
+  if (addMenuRef.value && !addMenuRef.value.contains(event.target)) closeAddMenu()
+}
+function handleAddMenuKey(event) {
+  if (event.key === 'Escape') closeAddMenu()
+}
+function openAddMenu() {
+  if (!canUpload.value || hasReachedLimit.value) return
+  isAddMenuOpen.value = true
+  document.addEventListener('pointerdown', handleAddMenuOutside)
+  document.addEventListener('keydown', handleAddMenuKey)
+}
+function closeAddMenu() {
+  isAddMenuOpen.value = false
+  document.removeEventListener('pointerdown', handleAddMenuOutside)
+  document.removeEventListener('keydown', handleAddMenuKey)
+}
+function toggleAddMenu() {
+  if (isAddMenuOpen.value) closeAddMenu()
+  else openAddMenu()
+}
+function runAddAction(action) {
+  closeAddMenu()
+  if (action === 'upload') triggerFileUpload()
+  else if (action === 'gallery') showGalleryPicker.value = true
+  else if (action === 'montage') showMontageEditor.value = true
+}
+onBeforeUnmount(closeAddMenu)
+
+// Comparar: duas fotos selecionadas lado a lado (antes à esquerda).
+const showCompare = ref(false)
+const compareItems = computed(() => {
+  const attachments = (props.record?.attachments || []).filter(a => selectedAttachmentIds.value.has(a._id))
+  return attachments.sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0)).slice(0, 2)
+})
+function openCompare() {
+  if (selectedAttachmentIds.value.size === 2) showCompare.value = true
+}
 
 function toggleSelectionMode() {
   isSelectionMode.value = !isSelectionMode.value
@@ -559,12 +646,69 @@ async function handleMontageComplete(file) {
       <UploadCloud :size="32" aria-hidden="true" />
       <span>Solte as imagens para enviar</span>
     </div>
+    <div class="photos-header">
+      <div class="photos-heading">
+        <h2>Fotos e anexos</h2>
+        <p>
+          {{ originCounts.current }} deste atendimento · {{ originCounts.gallery }} da galeria do paciente · até {{ MAX_ATTACHMENTS }} por atendimento.
+          <span v-if="!disabled"> Arraste imagens para qualquer parte desta área.</span>
+        </p>
+      </div>
+      <div v-if="!disabled" ref="addMenuRef" class="add-menu">
+        <button
+          type="button"
+          class="add-menu-trigger"
+          aria-haspopup="menu"
+          :aria-expanded="isAddMenuOpen"
+          :disabled="!canUpload || hasReachedLimit"
+          :title="hasReachedLimit ? `Este atendimento já tem ${MAX_ATTACHMENTS} fotos. Desvincule alguma para adicionar outra.` : undefined"
+          @click="toggleAddMenu"
+        >
+          <Loader2 v-if="isUploading || isCompressing || isLinking" :size="16" class="spin" aria-hidden="true" />
+          <AlertTriangle v-else-if="hasReachedLimit" :size="16" aria-hidden="true" />
+          <Plus v-else :size="16" aria-hidden="true" />
+          {{ addButtonLabel }}
+          <ChevronDown :size="15" class="add-menu-chevron" :class="{ 'is-open': isAddMenuOpen }" aria-hidden="true" />
+        </button>
+        <Transition name="add-menu">
+          <div v-if="isAddMenuOpen" class="add-menu-panel" role="menu">
+            <button type="button" role="menuitem" class="add-menu-item" @click="runAddAction('upload')">
+              <span class="add-menu-icon is-primary"><UploadCloud :size="16" /></span>
+              <span class="add-menu-text"><strong>Enviar do computador</strong><small>Escolha arquivos e adicione descrição e tags</small></span>
+            </button>
+            <button type="button" role="menuitem" class="add-menu-item" @click="runAddAction('gallery')">
+              <span class="add-menu-icon"><Images :size="16" /></span>
+              <span class="add-menu-text"><strong>Escolher da galeria</strong><small>Usar fotos que o paciente já tem</small></span>
+            </button>
+            <button type="button" role="menuitem" class="add-menu-item" @click="runAddAction('montage')">
+              <span class="add-menu-icon"><LayoutGrid :size="16" /></span>
+              <span class="add-menu-text"><strong>Criar montagem</strong><small>Junte de 2 a 4 fotos em uma imagem</small></span>
+            </button>
+          </div>
+        </Transition>
+      </div>
+    </div>
     <p v-if="uploadValidationError" class="upload-validation-error" role="alert">{{ uploadValidationError }}</p>
     <div v-if="!disabled" class="attachment-folder-field"><GalleryFolderSelect v-model="galleryFolder" :patient-id="patientId" :disabled="!canUpload" label="Pasta para novas fotos" /></div>
-    <div v-if="failedUploads.length" class="upload-validation-error" role="alert">{{ failedUploads.length }} foto(s) com falha. <button :disabled="!canUpload" @click="handlePhotoViewerUpload(failedUploads)">Reenviar com falha</button></div>
+    <div v-if="failedUploads.length" class="upload-failed-banner" role="alert">
+      <AlertTriangle :size="18" aria-hidden="true" />
+      <div><strong>{{ failedUploads.length }} foto(s) não foram enviadas</strong><span>A conexão falhou durante o envio. As outras fotos ficaram salvas; as que falharam continuam prontas para reenviar.</span></div>
+      <button type="button" :disabled="!canUpload" @click="handlePhotoViewerUpload(failedUploads)">Reenviar</button>
+    </div>
     <!-- Toolbar de Filtro e Seleção -->
-    <div class="gallery-toolbar" v-if="!disabled && (record?.attachments?.length > 0 || searchQuery)">
+    <div class="gallery-toolbar" v-if="record?.attachments?.length > 0 || searchQuery">
       <div class="toolbar-main-row">
+        <div class="origin-tabs" role="tablist" aria-label="Origem das fotos">
+          <button
+            v-for="option in originOptions"
+            :key="option.value"
+            type="button"
+            role="tab"
+            :aria-selected="originFilter === option.value"
+            :class="{ 'is-active': originFilter === option.value }"
+            @click="originFilter = option.value"
+          >{{ option.label }} · {{ option.count }}</button>
+        </div>
         <div class="search-box">
           <Search :size="16" class="search-icon" />
           <input 
@@ -614,7 +758,16 @@ async function handleMontageComplete(file) {
           <button @click="handleBulkDownload" class="bulk-btn" title="Baixar selecionadas">
             <Download :size="18" />
           </button>
+          <button
+            @click="openCompare"
+            class="bulk-btn"
+            title="Comparar lado a lado (selecione 2)"
+            :disabled="selectedAttachmentIds.size !== 2"
+          >
+            <Columns2 :size="18" />
+          </button>
           <button 
+            v-if="!disabled"
             @click="handleBulkMontage" 
             class="bulk-btn" 
             title="Criar Montagem (Máx 4)" 
@@ -622,62 +775,20 @@ async function handleMontageComplete(file) {
           >
             <LayoutGrid :size="18" />
           </button>
-          <div class="bulk-divider"></div>
-          <button @click="handleBulkDelete" class="bulk-btn delete" title="Desvincular selecionadas">
+          <div v-if="!disabled" class="bulk-divider"></div>
+          <button v-if="!disabled" @click="handleBulkDelete" class="bulk-btn delete" title="Desvincular selecionadas">
             <Trash2 :size="18" />
           </button>
         </div>
       </div>
     </Transition>
 
-    <div v-if="!disabled || record?.attachments?.length" class="attachments-grid">
-      <!-- Botão Adicionar -->
+    <div v-if="record?.attachments?.length" class="attachment-groups">
+      <section v-for="group in groupedAttachments" :key="group.key" class="attachment-group">
+        <div class="attachment-group-head"><strong>{{ group.title }}</strong><span>{{ group.meta }}</span></div>
+        <div class="attachments-grid">
       <div
-        v-if="!disabled"
-        class="action-card"
-        :class="{ disabled: !canUpload || hasReachedLimit }"
-        @click="!hasReachedLimit && triggerFileUpload()"
-      >
-        <div v-if="hasReachedLimit" class="action-content limit-reached">
-          <AlertTriangle :size="22" />
-          <span>Limite atingido</span>
-        </div>
-        <div v-else-if="isCompressing" class="action-content">
-          <Loader2 :size="22" class="icon-loading" />
-          <span>Comprimindo...</span>
-        </div>
-        <div v-else-if="isUploading" class="action-content">
-          <UploadCloud :size="22" class="icon-loading" />
-          <span>Enviando...</span>
-        </div>
-        <div v-else class="action-content">
-          <UploadCloud :size="24" />
-          <span class="action-label">Adicionar Foto</span>
-          <span class="upload-limits">Máx: {{ MAX_ATTACHMENTS }} Fotos</span>
-        </div>
-      </div>
-
-      <button v-if="!disabled" type="button" class="action-card gallery-picker-card" :disabled="!canUpload || hasReachedLimit" @click="showGalleryPicker = true"><div class="action-content"><Images :size="24" /><span>Escolher da galeria</span><span class="upload-limits">Usar fotos já adicionadas</span></div></button>
-
-      <!-- Botão de Montagem -->
-      <div
-        v-if="!disabled"
-        class="action-card"
-        :class="{ disabled: !canUpload || hasReachedLimit }"
-        @click="canUpload && !hasReachedLimit && (showMontageEditor = true)"
-      >
-        <div v-if="hasReachedLimit" class="action-content limit-reached">
-          <AlertTriangle :size="22" />
-          <span>Limite atingido</span>
-        </div>
-        <div v-else class="action-content">
-          <LayoutGrid :size="22" />
-          <span>Montagem</span>
-        </div>
-      </div>
-
-      <div
-        v-for="attachment in filteredAttachments"
+        v-for="attachment in group.items"
         :key="attachment._id"
         class="image-card"
         :class="{ 'selection-mode': isSelectionMode, 'selected': selectedAttachmentIds.has(attachment._id) }"
@@ -734,6 +845,9 @@ async function handleMontageComplete(file) {
           </button>
         </div>
       </div>
+        </div>
+      </section>
+      <p v-if="!groupedAttachments.length" class="attachment-filter-empty">Nenhuma foto encontrada com esses filtros.</p>
     </div>
 
     <AppEmptyState
@@ -778,6 +892,23 @@ async function handleMontageComplete(file) {
     ><template #destination><div class="attachment-upload-destination"><GalleryFolderSelect v-model="galleryFolder" :patient-id="patientId" dark /></div></template></PhotoViewerUpload>
 
     <GalleryDialog :open="showGalleryPicker" title="Escolher fotos da galeria" wide :busy="isLinking" @close="showGalleryPicker = false"><PatientGalleryWorkspace v-if="showGalleryPicker" :patient-id="patientId" picker :max-selection="MAX_ATTACHMENTS - (record?.attachments?.length || 0)" :excluded-ids="(record?.attachments || []).map(file => file._id)" :submitting="isLinking" @choose="attachExisting" @cancel="showGalleryPicker = false" /></GalleryDialog>
+
+    <Transition name="fade">
+      <div v-if="showCompare && compareItems.length === 2" class="compare-overlay" role="dialog" aria-modal="true" aria-label="Comparar fotos" @click.self="showCompare = false">
+        <div class="compare-panel">
+          <header class="compare-header">
+            <h3>Comparar fotos</h3>
+            <button type="button" class="compare-close" aria-label="Fechar comparação" @click="showCompare = false"><X :size="20" /></button>
+          </header>
+          <div class="compare-grid">
+            <figure v-for="(item, index) in compareItems" :key="item._id" class="compare-item" :class="{ 'is-after': index === 1 }">
+              <img :src="getOriginalImageUrl(item)" :alt="index === 0 ? 'Antes' : 'Depois'" decoding="async" />
+              <figcaption>{{ index === 0 ? 'Antes' : 'Depois' }} · {{ item.createdAt ? formatDate(item.createdAt) : 'sem data' }}<span v-if="item.metadata?.tags?.length"> · {{ item.metadata.tags.join(', ') }}</span></figcaption>
+            </figure>
+          </div>
+        </div>
+      </div>
+    </Transition>
 
     <Transition name="fade">
       <div v-if="selectedImage" class="image-viewer-overlay" @click.self="closeImageViewer">
@@ -855,6 +986,94 @@ async function handleMontageComplete(file) {
 
 <style scoped>
 .attachment-folder-field { width: min(380px, 100%); margin-bottom: 16px; }
+
+/* Cabeçalho com "Adicionar foto" (menu) na mesma linha do título */
+.photos-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+.photos-heading h2 { margin: 0; font-size: 20px; font-weight: 600; color: #0f172a; }
+.photos-heading p { margin: 4px 0 0; color: #64748b; font-size: 13px; line-height: 1.5; }
+.add-menu { position: relative; flex-shrink: 0; }
+.add-menu-trigger {
+  height: 40px; padding: 0 14px 0 16px; border: none; border-radius: 8px;
+  background: linear-gradient(180deg, #5b8bf7 0%, #0057ff 100%); color: #fff; font-weight: 600; font-size: 14px; font-family: inherit;
+  display: flex; align-items: center; gap: 8px; cursor: pointer; box-shadow: 0 1px 2px rgb(16 24 40 / 0.05);
+  transition: filter 150ms ease, transform 150ms ease;
+}
+.add-menu-trigger:hover:not(:disabled) { filter: brightness(1.05); }
+.add-menu-trigger:active:not(:disabled) { transform: scale(0.98); }
+.add-menu-trigger:disabled { opacity: 0.6; cursor: not-allowed; }
+.add-menu-trigger:focus-visible, .add-menu-item:focus-visible, .origin-tabs button:focus-visible { outline: 2px solid #0057ff; outline-offset: 2px; }
+.add-menu-chevron { transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1); }
+.add-menu-chevron.is-open { transform: rotate(180deg); }
+.add-menu-panel {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; width: 300px; padding: 6px;
+  background: #fff; border: 1px solid #e6eaf0; border-radius: 12px; transform-origin: top right;
+  box-shadow: 0 20px 24px -4px rgb(16 24 40 / 0.1), 0 8px 8px -4px rgb(16 24 40 / 0.04);
+}
+.add-menu-item {
+  display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 10px 12px; border: none; border-radius: 8px;
+  background: transparent; text-align: left; cursor: pointer; font-family: inherit; transition: background-color 150ms ease;
+}
+.add-menu-item:hover { background: #f5f7fa; }
+.add-menu-icon { width: 32px; height: 32px; border-radius: 8px; background: #f1f4f8; color: #334155; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.add-menu-icon.is-primary { background: #eef2ff; color: #0057ff; }
+.add-menu-text { display: flex; flex-direction: column; gap: 1px; }
+.add-menu-text strong { font-weight: 600; color: #0f172a; font-size: 14px; }
+.add-menu-text small { font-size: 12px; color: #64748b; }
+.add-menu-enter-active { transition: opacity 160ms ease, transform 200ms cubic-bezier(0.16, 1, 0.3, 1); }
+.add-menu-leave-active { transition: opacity 120ms ease, transform 120ms ease; }
+.add-menu-enter-from, .add-menu-leave-to { opacity: 0; transform: translate3d(0, -4px, 0) scale(0.98); }
+.spin { animation: attachments-spin 1s linear infinite; }
+@keyframes attachments-spin { to { transform: rotate(360deg); } }
+
+.origin-tabs { display: flex; background: #f1f4f8; border-radius: 10px; padding: 3px; flex-shrink: 0; }
+.origin-tabs button {
+  height: 32px; padding: 0 12px; border: none; border-radius: 8px; background: transparent; color: #64748b;
+  font-size: 13px; font-weight: 500; font-family: inherit; cursor: pointer; white-space: nowrap; transition: background-color 150ms ease, color 150ms ease;
+}
+.origin-tabs button.is-active { background: #fff; color: #0f172a; box-shadow: 0 1px 2px rgb(16 24 40 / 0.08); }
+
+.attachment-groups { display: flex; flex-direction: column; gap: 20px; }
+.attachment-group { display: flex; flex-direction: column; gap: 10px; }
+.attachment-group-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.attachment-group-head strong { font-weight: 600; color: #0f172a; }
+.attachment-group-head span { font-size: 13px; color: #64748b; }
+.attachment-filter-empty { margin: 0; padding: 24px 0; color: #64748b; font-size: 14px; text-align: center; }
+
+.upload-failed-banner {
+  display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; margin-bottom: 16px; border-radius: 10px;
+  background: #fef2f2; border: 1px solid #fecaca; color: #7f1d1d; font-size: 14px;
+}
+.upload-failed-banner > div { flex: 1; display: flex; flex-direction: column; gap: 2px; line-height: 1.5; }
+.upload-failed-banner button {
+  flex-shrink: 0; height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid currentColor; background: #fff; color: inherit;
+  font-weight: 600; font-size: 13px; font-family: inherit; cursor: pointer;
+}
+
+.compare-overlay {
+  position: fixed; inset: 0; z-index: 5000; background: rgba(15, 23, 42, 0.72); display: flex; align-items: center; justify-content: center; padding: 24px;
+}
+.compare-panel { width: min(1200px, 100%); max-height: 100%; background: #fff; border-radius: 16px; display: flex; flex-direction: column; overflow: hidden; }
+.compare-header { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid #eef1f5; }
+.compare-header h3 { margin: 0; font-size: 16px; font-weight: 600; }
+.compare-close { width: 36px; height: 36px; border: none; border-radius: 8px; background: transparent; color: #64748b; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.compare-close:hover { background: #f0f2f5; }
+.compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 16px; min-height: 0; }
+.compare-item { margin: 0; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.compare-item img { width: 100%; max-height: 70vh; object-fit: contain; border-radius: 10px; background: #f1f4f8; }
+.compare-item.is-after img { box-shadow: inset 0 0 0 2px #0057ff; outline: 2px solid #0057ff; outline-offset: -2px; }
+.compare-item figcaption { font-size: 13px; font-weight: 600; color: #334155; }
+
+@media (max-width: 640px) {
+  .photos-header { flex-direction: column; align-items: stretch; }
+  .add-menu-trigger { width: 100%; justify-content: center; }
+  .add-menu-panel { left: 0; right: 0; width: auto; }
+  .origin-tabs { width: 100%; overflow-x: auto; }
+  .compare-grid { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .add-menu-enter-active, .add-menu-leave-active, .add-menu-chevron, .add-menu-trigger { transition: none; }
+  .spin { animation: none; }
+}
 .attachment-upload-destination { padding-bottom: 16px; margin-bottom: 16px; border-bottom: 1px solid #ffffff1a; }
 .gallery-picker-card { background: transparent; font: inherit; width: 100%; }
 .attachment-origin { font-size: 9px; opacity: .85; }

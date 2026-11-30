@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterView, useRoute, useRouter } from 'vue-router'
 import Sidebar from '@/components/layout/Sidebar.vue'
 import TopBar from '@/components/layout/TopBar.vue'
@@ -11,6 +11,8 @@ import PaymentErrorBanner from '@/components/layout/PaymentErrorBanner.vue'
 import LiaChatDrawer from '@/components/lia/LiaChatDrawer.vue'
 import LiaLauncher from '@/components/lia/LiaLauncher.vue'
 import RetrospectiveOverlay from '@/features/retrospective/components/RetrospectiveOverlay.vue'
+import AttendanceHost from '@/components/pages/atendimentos/session/AttendanceHost.vue'
+import { useAttendanceSessionStore } from '@/stores/attendanceSession'
 import { useRetrospectiveOpener } from '@/features/retrospective/composables/useRetrospectiveOpener'
 import { useLayoutStore } from '@/stores/layout'
 import { useAuthStore } from '@/stores/auth'
@@ -26,6 +28,10 @@ const clinicStore = useClinicStore()
 const liaStore = useLiaStore()
 const toast = useToast()
 const retrospective = useRetrospectiveOpener()
+const attendanceSession = useAttendanceSessionStore()
+
+// Saiu da área logada (logout, sessão expirada): o atendimento minimizado não pode sobreviver.
+onBeforeUnmount(() => attendanceSession.close())
 
 const isMobileSidebarOpen = ref(false)
 const isAppointmentModalOpen = ref(false)
@@ -194,6 +200,7 @@ watch(
     <LiaChatDrawer v-if="liaStore.isAvailable" :open="liaStore.isOpen" @close="liaStore.isOpen = false" />
     <LiaLauncher />
     <RetrospectiveOverlay :open="retrospective.isOpen.value" @close="retrospective.close" />
+    <AttendanceHost />
 
     <Transition name="sidebar-overlay-fade">
       <div

@@ -28,7 +28,8 @@ export const useRecordsStore = defineStore('records', () => {
       return { success: true, data: response.data }
     } catch (err) {
       error.value = err.response?.data?.message || 'Erro ao criar o prontuário.'
-      return { success: false, error: error.value }
+      // cause: o erro original, para a tela classificar (offline, sessão, bloqueado...).
+      return { success: false, error: error.value, cause: err }
     } finally {
       isLoading.value = false
     }
@@ -62,7 +63,8 @@ export const useRecordsStore = defineStore('records', () => {
       return { success: true, data: response.data }
     } catch (err) {
       error.value = err.response?.data?.message || 'Erro ao atualizar o prontuário.'
-      return { success: false, error: error.value }
+      // cause: o erro original, para a tela classificar (offline, sessão, bloqueado...).
+      return { success: false, error: error.value, cause: err }
     } finally {
       isLoading.value = false
     }

@@ -236,7 +236,8 @@ export const usePatientsStore = defineStore('patients', () => {
     } catch (err) {
       error.value = err.response?.data?.message || 'Erro ao processar checkout.'
       console.error('Falha em checkout:', err)
-      return { success: false, error: error.value }
+      // cause: erro original para a tela explicar o motivo (offline, servidor, validação).
+      return { success: false, error: error.value, cause: err }
     } finally {
       isLoading.value = false
     }
