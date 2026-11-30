@@ -31,9 +31,9 @@ raio de 16px ficam no container do conteúdo (`.att-content`, fundo `#fafbfc`).
   preferência `layoutStore.isSidebarCollapsed`). No topo, no lugar do nome da
   clínica, o card da paciente: avatar, nome (abre o perfil em nova aba), idade e
   retorno; uma divisória e os dados do agendamento (dia e horário, tipo, início
-  real). Recolhida, fica só o avatar. Depois vêm Visão geral e Prontuário; seções
-  Clínico (Procedimentos, Planejamento facial) e Documentos (Termos, Fotos e
-  anexos); “Voltar aos atendimentos” no rodapé. Item ativo com fundo `#eef2ff`,
+  real). Recolhida, fica só o avatar. Depois, numa lista única sem rótulos de seção:
+  Visão geral, Prontuário, Procedimentos, Planejamento facial, Termos e Fotos e
+  anexos; “Voltar aos atendimentos” no rodapé. Item ativo com fundo `#eef2ff`,
   texto azul e indicador de 3px.
 - **Topbar**: o tempo do atendimento (cronômetro com anel de progresso sobre a
   duração agendada, âmbar nos últimos 5 minutos, vermelho além do previsto), o

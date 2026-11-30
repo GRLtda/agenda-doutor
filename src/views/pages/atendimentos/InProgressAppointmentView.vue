@@ -113,19 +113,14 @@ const clinicName = computed(() => authStore.user?.clinic?.name || 'Clínica')
 const isOwnSession = computed(() => session.appointmentId === appointmentId)
 
 // ---------- Navegação lateral ----------
-const menuGroups = [
-  { label: null, items: [
-    { id: 'overview', label: 'Visão geral', icon: LayoutDashboard },
-    { id: 'record', label: 'Prontuário', icon: FileText },
-  ] },
-  { label: 'Clínico', items: [
-    { id: 'procedures', label: 'Procedimentos', icon: Syringe },
-    { id: 'facial-planning', label: 'Planejamento facial', icon: ScanFace },
-  ] },
-  { label: 'Documentos', items: [
-    { id: 'consent-terms', label: 'Termos', icon: FileSignature },
-    { id: 'images', label: 'Fotos e anexos', icon: Image },
-  ] },
+// Lista única, sem rótulos de seção.
+const menuItems = [
+  { id: 'overview', label: 'Visão geral', icon: LayoutDashboard },
+  { id: 'record', label: 'Prontuário', icon: FileText },
+  { id: 'procedures', label: 'Procedimentos', icon: Syringe },
+  { id: 'facial-planning', label: 'Planejamento facial', icon: ScanFace },
+  { id: 'consent-terms', label: 'Termos', icon: FileSignature },
+  { id: 'images', label: 'Fotos e anexos', icon: Image },
 ]
 const isCollapsed = computed(() => layoutStore.isSidebarCollapsed && !isMobile.value)
 
@@ -823,11 +818,9 @@ function openPatientProfile() {
         </div>
       </div>
 
-      <div v-for="(group, groupIndex) in menuGroups" :key="groupIndex" class="att-nav-group">
-        <div v-if="group.label && !isCollapsed" class="att-nav-label">{{ group.label }}</div>
-        <div v-else-if="group.label" class="att-nav-divider" aria-hidden="true"></div>
+      <div class="att-nav-group">
         <button
-          v-for="item in group.items"
+          v-for="item in menuItems"
           :key="item.id"
           type="button"
           class="att-nav-link"
@@ -1157,8 +1150,6 @@ function openPatientProfile() {
 .att-pc-appt dd { margin: 0; font-size: 13px; font-weight: 600; color: #0f172a; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .att-patient-card .att-mobile-close { position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; }
 .att-nav-group { display: flex; flex-direction: column; gap: 4px; }
-.att-nav-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: #6b7280; padding: 8px 12px 6px; margin-top: 8px; }
-.att-nav-divider { height: 1px; background: #e5e7eb; margin: 8px; }
 .att-nav-link {
   position: relative;
   display: flex;
