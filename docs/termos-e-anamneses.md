@@ -20,6 +20,10 @@ inválida/grande, simular conexão perdida e respostas 403/409/413/500/503,
 confirmar mensagem persistente e nova tentativa. Teste das mensagens:
 `node --test tests/consent-signature-error.test.js`.
 
+Quando a página está dentro do iframe de “Neste aparelho”, depois de assinar ela
+avisa a janela do CRM com `postMessage({ type: 'agenda:consent-signed', token })`,
+só para a mesma origem. Veja [Aplicar termo](atendimento.md#aplicar-termo).
+
 ### Testes automatizados
 
 Execute `npm run test:consent` em `crm-clinica`. O comando roda o teste de
@@ -53,6 +57,10 @@ Para verificar, abra os dois modais com WhatsApp conectado e desconectado:
 não deve aparecer toast de status na abertura, e a opção de notificação deve
 respeitar a disponibilidade da conexão. Na tela de conexão, confirme que o
 aviso de sucesso continua aparecendo após conectar.
+
+O painel de aplicar termo (modelos sugeridos, canais, QR code e linha do tempo)
+está em [Aplicar termo](atendimento.md#aplicar-termo). A sugestão depende de ligar
+o modelo a procedimentos em Configurações › Termos.
 
 ## Listagens
 

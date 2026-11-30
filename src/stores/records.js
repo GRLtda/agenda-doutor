@@ -155,10 +155,10 @@ export const useRecordsStore = defineStore('records', () => {
     try {
       const response = await apiAddProcedureToRecord(procedureData)
       currentRecord.value = response.data
-      return { success: true, data: response.data }
+      return { success: true, data: response.data, replayed: response.status === 200 }
     } catch (err) {
       error.value = err.response?.data?.message || 'Erro ao adicionar procedimento.'
-      return { success: false, error: error.value }
+      return { success: false, error: error.value, cause: err }
     } finally {
       isLoading.value = false
     }

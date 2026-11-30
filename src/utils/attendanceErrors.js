@@ -57,6 +57,43 @@ export function describeCheckoutError(error) {
   return e.message || 'Confira os valores e tente de novo.'
 }
 
+/**
+ * Aplicar termo: o motivo exibido após “Não foi possível gerar o link.”.
+ * `field` aponta onde mostrar no painel: 'template' | 'channel' | null (rodapé).
+ */
+export function describeConsentApplyError(error) {
+  const e = parseApiError(error)
+  if (e.offline) {
+    return { field: null, code: 'offline', message: 'A conexão caiu, então nada foi enviado à paciente. A escolha continua marcada: tente de novo.' }
+  }
+  if (e.code === 'CONSENT_TEMPLATE_REQUIRED' || e.code === 'CONSENT_TEMPLATE_NOT_FOUND') {
+    return { field: 'template', code: e.code, message: e.message }
+  }
+  if (e.code === 'CONSENT_WHATSAPP_OFF' || e.code === 'CONSENT_PATIENT_NO_PHONE' || e.code === 'CONSENT_INVALID_CHANNEL') {
+    return { field: 'channel', code: e.code, message: e.message }
+  }
+  if (e.status >= 500 || !e.status) {
+    return { field: null, code: e.code || 'server', message: 'O servidor não respondeu, então nada foi enviado à paciente. A escolha continua marcada: tente de novo.' }
+  }
+  return { field: null, code: e.code || 'unknown', message: e.message || 'Confira a escolha e tente de novo.' }
+}
+
+/**
+ * Adicionar procedimento: o motivo exibido após “Não foi possível adicionar.”.
+ * O envio leva um clientRequestId, então repetir depois de perder a conexão é seguro.
+ */
+export function describeProcedureAddError(error) {
+  const e = parseApiError(error)
+  if (e.offline) {
+    return { code: 'offline', refreshStock: false, message: 'A conexão caiu antes da confirmação. Os valores continuam preenchidos: tente de novo, que não duplica o procedimento nem baixa o estoque duas vezes.' }
+  }
+  if (e.code === 'PROCEDURE_STOCK_CONFLICT') return { code: e.code, refreshStock: true, message: e.message }
+  if (e.status >= 500 || !e.status) {
+    return { code: e.code || 'server', refreshStock: false, message: e.message && e.code ? e.message : 'O servidor não respondeu. Nada saiu do estoque; tente de novo em alguns segundos.' }
+  }
+  return { code: e.code || 'unknown', refreshStock: false, message: e.message || 'Confira os valores e tente de novo.' }
+}
+
 // Backoff do salvamento automático: 5s, 10s, 20s e depois a cada 30s.
 export function nextRetryDelay(attempt) {
   return Math.min(30000, 5000 * 2 ** Math.max(0, attempt))

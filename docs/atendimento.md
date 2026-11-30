@@ -162,6 +162,52 @@ Falha ao finalizar chega pela prop `submitError` e aparece acima dos botões com
 “**Não foi possível finalizar.** <causa>”; o botão vira “Tentar finalizar de novo”.
 Não há toast de erro.
 
+## Aplicar termo
+
+`AssignConsentTermModal` segue a página “Aplicar termo” do desenho. Abre num
+`SideDrawer size="lg"` a partir da aba Termos (atendimento e ficha da paciente).
+
+- Modelo do termo: busca e lista em rádio. Vêm primeiro os **Sugeridos** (modelos
+  ligados a um procedimento do atendimento, em Configurações › Termos › “Procedimentos
+  que pedem este termo”), depois os não assinados e por fim os **Já assinados**. O
+  primeiro sugerido vem marcado. “Pré-visualizar” busca o texto já preenchido com os
+  dados da paciente só quando é aberto. Sem modelos, aparece o estado vazio com
+  “Criar modelo”.
+- Como a paciente vai assinar: **Neste aparelho**, **WhatsApp** (desligado, com o
+  motivo e “Conectar WhatsApp”, quando a clínica não está conectada ou a paciente não
+  tem telefone) e **Só o link**. A validade é fixa em 30 dias; não há escolha.
+- Depois de aplicar: link com Copiar, “Válido até”, QR code (gerado na API) e a linha
+  do tempo Link criado › Aberto › Assinado, atualizada a cada 4s até 30s de intervalo,
+  parando quando assina. Em “Neste aparelho”, “Abrir termo em tela cheia” abre
+  `ConsentSignOverlay`: a página pública `/termo/:token` num iframe em tela cheia. Ao
+  assinar, a página avisa por `postMessage` (mesma origem, só o iframe, só o token
+  certo) e a tela volta ao atendimento em 2,5s.
+- Erros (`describeConsentApplyError`): modelo removido aparece na lista, problema de
+  canal aparece sob os canais e falha de servidor ou conexão aparece no rodapé como
+  “**Não foi possível gerar o link.** <causa>”, com “Tentar de novo”. Sem toast.
+
+## Adicionar procedimento
+
+`AddProcedureModal` segue a página “Adicionar procedimento” do desenho, num
+`SideDrawer size="wide"`, em três passos:
+
+1. Procedimento: busca, chips de categoria (o campo Categoria do cadastro de
+   procedimentos) e lista com “Já neste atendimento”. Escolhido, vira um cartão com
+   “Trocar”.
+2. Quantidade e valor: botões − e + (1 em unidades, 0,1 em mL), atalhos de
+   quantidade, desconto em % ou R$ com o equivalente ao lado e o resumo.
+3. Consumo de estoque (só dentro de um atendimento): os lotes sugeridos pela API
+   (vencem antes, primeiro), com aviso de vencimento próximo. “Trocar lote” lista os
+   outros lotes e pede o motivo (pelo menos 5 letras), que fica no histórico do
+   estoque. Falta de produto mostra o alerta com “Abrir estoque” e bloqueia o envio.
+   A quantidade dos itens de kit é a do cadastro.
+
+O envio é uma única chamada (`POST /records/procedures`) com um `clientRequestId`
+gerado ao abrir o painel: a API baixa o estoque e grava o procedimento juntos, e
+desfaz a baixa se a gravação falhar. Repetir depois de perder a conexão não duplica.
+Falhas (`describeProcedureAddError`) aparecem acima dos botões como
+“**Não foi possível adicionar.** <causa>”; conflito de saldo recarrega os lotes.
+
 ## Fotos e anexos
 
 Cabeçalho com título, contagem (deste atendimento, da galeria, limite de 40) e um
@@ -176,7 +222,8 @@ Reenviar.
 
 ## Testes
 
-`npm run test:attendance` (sessão, rota que minimiza, widget e contrato de erros) e
+`npm run test:attendance` (sessão, rota que minimiza, widget, contrato de erros,
+aplicar termo e adicionar procedimento) e
 `npm run test:uploads` (fotos). Na API: `npm run test:attendance`.
 
 Conferir manualmente em 1440×900 e no celular: visão geral sem rolagem; minimizar a
@@ -184,7 +231,8 @@ partir de cada aba, navegar e voltar pelo widget (texto do prontuário intacto);
 arrastar o widget para os 4 cantos; voltar do navegador minimiza; finalizar fecha;
 rede desligada durante a escrita (aviso amarelo, volta sozinho); 500 no salvamento
 (aviso vermelho, tentativas); recarregar com rascunho pendente; 503 na abertura;
-checkout com falha de rede; `prefers-reduced-motion`.
+checkout com falha de rede; aplicar termo neste aparelho até assinar e voltar;
+adicionar procedimento com lote trocado e sem estoque; `prefers-reduced-motion`.
 
 ## Imagens e anexos sem fotos
 

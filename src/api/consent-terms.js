@@ -92,3 +92,20 @@ export const getAllConsentTerms = (page = 1, limit = 20, status = 'Todos', searc
         params: { page, limit, status, search }
     })
 }
+
+// Modelos para aplicar à paciente: sugeridos pelo atendimento e já assinados.
+export const getConsentTermOptions = (patientId, appointmentId) => {
+    return apiClient.get(`/patients/${patientId}/consent-terms/options`, {
+        params: appointmentId ? { appointmentId } : {},
+    })
+}
+
+// Termo preenchido com os dados da paciente, para pré-visualizar antes de aplicar.
+export const previewConsentTerm = (patientId, templateId) => {
+    return apiClient.get(`/patients/${patientId}/consent-terms/preview`, { params: { templateId } })
+}
+
+// Andamento leve (enviado, aberto, assinado) para acompanhar com a tela aberta.
+export const getConsentTermStatus = (patientId, termId) => {
+    return apiClient.get(`/patients/${patientId}/consent-terms/${termId}/status`)
+}

@@ -292,6 +292,10 @@ async function handleSubmit() {
 
   if (success) {
     submissionStatus.value = 'success'
+    // Aberto "neste aparelho" dentro do atendimento: avisa a tela da clínica para voltar sozinha.
+    if (window.parent !== window) {
+      window.parent.postMessage({ type: 'agenda:consent-signed', token }, window.location.origin)
+    }
     confetti({
       particleCount: 150,
       spread: 90,

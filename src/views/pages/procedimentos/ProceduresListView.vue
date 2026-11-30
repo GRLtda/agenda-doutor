@@ -79,6 +79,9 @@ const previewMarginPercent = computed(() => (
     : '0.00'
 ))
 
+// Categorias já usadas, sugeridas no campo para manter os nomes iguais.
+const procedureCategories = computed(() => [...new Set(proceduresStore.procedures.map((p) => p.category).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR')))
+
 function hydrateProcedureForm(procedure) {
   const commissionType = procedure.professionalCommissionType || 'NONE'
   return {
@@ -120,6 +123,7 @@ function handleNew() {
   selectedProcedure.value = {
     name: '',
     description: '',
+    category: '',
     baseValue: 0,
     pricingType: 'FIXED',
     costType: 'FIXED',
@@ -192,6 +196,7 @@ async function handleSave() {
 
   try {
     const procedureData = { ...selectedProcedure.value }
+    procedureData.category = (procedureData.category || '').trim()
     procedureData.defaultCostCents = Math.round(Number(procedureData.defaultCostValue || 0) * 100)
     procedureData.costPerUnitCents = Math.round(Number(procedureData.costPerUnitValue || 0) * 100)
     procedureData.professionalCommissionValue = procedureData.professionalCommissionType === 'FIXED'
@@ -506,6 +511,23 @@ const getPricingTypeInfo = (type) => {
                 required
                 autofocus
               />
+            </div>
+
+            <div class="procedure-create-field">
+              <label for="procedure-category">Categoria</label>
+              <input
+                id="procedure-category"
+                v-model="selectedProcedure.category"
+                type="text"
+                class="procedure-create-input"
+                list="procedure-category-options"
+                maxlength="40"
+                placeholder="Ex: Toxina, Preenchedores, Pele"
+              />
+              <datalist id="procedure-category-options">
+                <option v-for="c in procedureCategories" :key="c" :value="c" />
+              </datalist>
+              <small class="procedure-create-help">Agrupa a lista ao adicionar o procedimento no atendimento. Opcional.</small>
             </div>
 
             <div class="procedure-create-field">
@@ -1142,6 +1164,11 @@ th.actions-header .th-content {
 
 .procedure-create-field label span {
   color: #dc2626;
+}
+
+.procedure-create-help {
+  color: #6b7280;
+  font-size: 0.75rem;
 }
 
 .procedure-create-input,

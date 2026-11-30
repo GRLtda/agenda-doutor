@@ -158,10 +158,9 @@ export const useConsentTermsStore = defineStore('consentTerms', () => {
             }
             return { success: true, data: response.data }
         } catch (error) {
+            // O painel mostra o motivo no lugar certo (contrato CONSENT_*), sem toast.
             console.error('Erro ao atribuir termo:', error)
-            const errorMessage = error.response?.data?.message || error.message || 'Erro desconhecido'
-            toast.error(`Erro ao atribuir termo: ${errorMessage}`)
-            return { success: false, error }
+            return { success: false, error, cause: error }
         } finally {
             isLoading.value = false
         }

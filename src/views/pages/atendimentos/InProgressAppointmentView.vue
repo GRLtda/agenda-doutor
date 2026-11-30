@@ -195,6 +195,14 @@ const scheduledMinutes = computed(() => {
   if (!appointment.value?.startTime || !appointment.value?.endTime) return 0
   return Math.max(0, Math.round((new Date(appointment.value.endTime) - new Date(appointment.value.startTime)) / 60000))
 })
+// "Mariana Couto Ferreira · atendimento de hoje, 14:00" no painel de adicionar procedimento.
+const procedureDrawerSubtitle = computed(() => {
+  if (!patient.value?.name || !appointment.value?.startTime) return patient.value?.name || ''
+  const start = new Date(appointment.value.startTime)
+  const today = start.toDateString() === new Date().toDateString()
+  const day = today ? 'atendimento de hoje' : `atendimento de ${start.toLocaleDateString('pt-BR')}`
+  return `${patient.value.name} · ${day}, ${timeFmt(appointment.value.startTime)}`
+})
 const scheduledLabel = computed(() => appointment.value ? `${timeFmt(appointment.value.startTime)} – ${timeFmt(appointment.value.endTime)}` : '')
 const startedLabel = computed(() => (appointment.value?.startedAt ? timeFmt(appointment.value.startedAt) : session.startedAtMs && isOwnSession.value ? timeFmt(session.startedAtMs) : '—'))
 const elapsedSeconds = computed(() => (isOwnSession.value ? session.elapsedSeconds : 0))
@@ -926,7 +934,7 @@ function openPatientProfile() {
             <FacialPlanningHofTab :patient-id="patientId" :patient-gender="patient?.gender" :appointment-id="appointmentId" :record-id="currentRecord?._id" :disabled="isViewMode" />
           </div>
           <div v-else-if="activeTab === 'procedures'" class="tab-content tab-content-padded">
-            <AttendanceProceduresTab :patient-id="patientId" :appointment-id="appointmentId" :record="currentRecord" :disabled="isViewMode" />
+            <AttendanceProceduresTab :patient-id="patientId" :appointment-id="appointmentId" :record="currentRecord" :disabled="isViewMode" :subtitle="procedureDrawerSubtitle" />
           </div>
           <div v-else-if="activeTab === 'consent-terms'" class="tab-content tab-content-padded">
             <AttendanceConsentTermsTab :patient-id="patientId" :appointment-id="appointmentId" :disabled="isViewMode" />

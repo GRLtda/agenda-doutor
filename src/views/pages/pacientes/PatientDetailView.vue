@@ -421,6 +421,8 @@ const missingInfo = computed(() => {
 
 // --- PROCEDIMENTOS ---
 const isAddProcedureModalOpen = ref(false)
+const isAddingProcedure = ref(false)
+const addProcedureError = ref(null)
 const currentPatientId = computed(() => patient.value?._id || route.params.id)
 
 const formatCurrency = (value) => {
@@ -436,13 +438,17 @@ async function handleAddProcedure(payload) {
     return
   }
 
+  addProcedureError.value = null
+  isAddingProcedure.value = true
   const { success } = await patientsStore.addProcedureToPatient(currentPatientId.value, payload)
+  isAddingProcedure.value = false
   if (success) {
     toast.success('Procedimento adicionado com sucesso!')
     isAddProcedureModalOpen.value = false
     // Não precisamos recarregar tudo, pois o addProcedureToPatient atualiza o selectedPatient
   } else {
-    toast.error(patientsStore.error || 'Erro ao adicionar procedimento.')
+    // O painel mostra o motivo no rodapé, com os valores preenchidos.
+    addProcedureError.value = { message: patientsStore.error || 'Não foi possível adicionar agora. Tente de novo em alguns segundos.' }
   }
 }
 
@@ -549,7 +555,11 @@ async function deleteAppointment(appointment) {
     />
     <AddProcedureModal
       v-if="isAddProcedureModalOpen"
-      @close="isAddProcedureModalOpen = false"
+      :subtitle="patient?.name || ''"
+      :is-loading="isAddingProcedure"
+      :submit-error="addProcedureError"
+      @close="isAddProcedureModalOpen = false; addProcedureError = null"
+      @dismiss-error="addProcedureError = null"
       @save="handleAddProcedure"
     />
     <AppointmentDetailsModal

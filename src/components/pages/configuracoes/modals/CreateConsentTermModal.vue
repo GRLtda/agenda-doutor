@@ -6,6 +6,8 @@ import { X, FileSignature } from 'lucide-vue-next'
 import SideDrawer from '@/components/global/SideDrawer.vue'
 import AppButton from '@/components/global/AppButton.vue'
 import FormInput from '@/components/global/FormInput.vue'
+import StyledMultiSelect from '@/components/global/StyledMultiSelect.vue'
+import { useProceduresStore } from '@/stores/procedures'
 import EditorToolbar from '@/components/shared/EditorToolbar.vue'
 
 // TipTap imports
@@ -75,6 +77,11 @@ const activeTab = ref('variables') // 'variables' ou 'formatting'
 
 const isEditMode = computed(() => !!props.templateIdToEdit)
 
+// Procedimentos que pedem este termo: no atendimento ele aparece como "Sugerido".
+const proceduresStore = useProceduresStore()
+const linkedProcedures = ref([])
+const procedureOptions = computed(() => proceduresStore.procedures.map((p) => ({ value: p._id, label: p.name })))
+
 // Tags disponíveis para inserção
 const availableTags = [
   { tag: '{paciente}', label: 'Nome Completo do Paciente' },
@@ -126,9 +133,11 @@ const editor = useEditor({
 
 onMounted(async () => {
   isLoading.value = true
+  if (proceduresStore.procedures.length === 0) proceduresStore.fetchProcedures()
   try {
     if (props.templateToDuplicate) {
       templateName.value = `${props.templateToDuplicate.name} (Cópia)`
+      linkedProcedures.value = (props.templateToDuplicate.procedures || []).map(String)
       // Aguarda o editor estar pronto
       setTimeout(() => {
         if (editor.value) {
@@ -139,6 +148,7 @@ onMounted(async () => {
       const template = await consentTermsStore.fetchTemplateById(props.templateIdToEdit)
       if (template) {
         templateName.value = template.name
+        linkedProcedures.value = (template.procedures || []).map(String)
         setTimeout(() => {
           if (editor.value) {
             editor.value.commands.setContent(processContent(template.content) || '')
@@ -201,6 +211,7 @@ async function handleSubmit() {
     const payload = {
       name: templateName.value.trim(),
       content: cleanContentForSave(content),
+      procedures: linkedProcedures.value,
     }
 
     if (isEditMode.value) {
@@ -254,6 +265,16 @@ async function handleSubmit() {
         label="Nome do Modelo"
         placeholder="Ex: Termo de Consentimento para Procedimentos Estéticos"
       />
+
+      <div class="procedures-link">
+        <StyledMultiSelect
+          v-model="linkedProcedures"
+          label="Procedimentos que pedem este termo"
+          :options="procedureOptions"
+          placeholder="Nenhum (opcional)"
+        />
+        <p class="procedures-link-hint">No atendimento, o termo aparece como “Sugerido” quando um destes procedimentos está na consulta.</p>
+      </div>
 
       <div class="editor-section">
         <div class="editor-container">
@@ -618,4 +639,6 @@ h2 {
     min-height: 250px;
   }
 }
+.procedures-link { display: flex; flex-direction: column; gap: 0.375rem; }
+.procedures-link-hint { margin: 0; font-size: 0.75rem; color: #6b7280; }
 </style>
