@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>Código de verificação — prévia</title></head>
+<body>
+  <div id="app"></div>
+  <script type="module">
+    import { createApp, ref, h } from 'vue'
+    import VerificationCodeInput from '/src/components/global/VerificationCodeInput.vue'
+    import PasswordInput from '/src/components/global/PasswordInput.vue'
+    import AppButton from '/src/components/global/AppButton.vue'
+    import '/src/assets/css/tokens.css'
+    const app = createApp({
+      setup() {
+        const code = ref(''), password = ref(''), error = ref('')
+        return () => h('main', { class: 'panel' }, [
+          h('h1', 'Redefinir senha'),
+          h('p', { class: 'intro' }, 'Digite o código recebido por e-mail e sua nova senha. O código vale por 15 minutos.'),
+          h('form', { onSubmit: event => { event.preventDefault(); error.value = code.value.length === 6 ? '' : 'Informe os seis dígitos recebidos por e-mail.' } }, [
+            h(VerificationCodeInput, { modelValue: code.value, 'onUpdate:modelValue': value => code.value = value, name: 'token', label: 'Código de verificação', required: true, error: error.value, onInput: () => error.value = '' }),
+            h(PasswordInput, { modelValue: password.value, 'onUpdate:modelValue': value => password.value = value, label: 'Nova senha' }),
+            h(AppButton, { type: 'submit', variant: 'primary', size: 'lg' }, () => 'Salvar nova senha'),
+          ]),
+        ])
+      },
+    })
+    for (const name of ['phone-mask', 'cpf-mask', 'cnpj-mask', 'cep-mask', 'auto-animate']) app.directive(name, {})
+    app.mount('#app')
+  </script>
+  <style>
+    :root { --azul-principal:#0057ff; --branco:#fff; --preto:#0f172a; font-family:'DM Sans',Arial,sans-serif; color:#0f172a; background:#f6f8fb; }
+    * { box-sizing:border-box; }
+    body { margin:0; padding:48px 24px; }
+    .panel { max-width:500px; margin:auto; }
+    h1 { font-size:32px; letter-spacing:-1px; margin:0 0 12px; }
+    .intro { color:#64748b; line-height:1.6; margin-bottom:24px; }
+    button { width:100%; }
+    input { font-family:inherit; }
+  </style>
+</body>
+</html>

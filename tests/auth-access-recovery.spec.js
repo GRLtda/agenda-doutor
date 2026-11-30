@@ -76,7 +76,7 @@ it('código inválido aparece no campo e conserva a nova senha para correção',
   await w.find('input[name=token]').setValue('123456')
   await w.find('input[type=password]').setValue('senha-nova')
   await w.find('form').trigger('submit'); await flushPromises()
-  expect(w.find('.field-error').text()).toContain('Código inválido')
+  expect(w.find('.code-error').text()).toContain('Código inválido')
   expect(w.find('input[type=password]').element.value).toBe('senha-nova')
 })
 it('envio em andamento bloqueia clique duplo', async () => {
@@ -98,7 +98,7 @@ it.each([true, false])('perfil envia código ao e-mail e mantém o fluxo correto
   expect(w.find('.password-card').text()).toContain('e-mail')
   expect(w.find('.password-card').text()).not.toContain('WhatsApp')
   const fields = w.findAll('.password-card input')
-  await fields[0].setValue('123456'); await fields[1].setValue('nova-senha')
+  await fields[0].setValue('123456'); await w.find('.password-card input[type=password]').setValue('nova-senha')
   await w.find('.password-card .save-btn').trigger('click'); await flushPromises()
   expect(mocks.reset).toHaveBeenCalledWith({ email: 'ana@example.com', token: '123456', newPassword: 'nova-senha' })
   if (hasPassword) expect(mocks.logout).toHaveBeenCalledOnce()

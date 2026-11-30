@@ -7,6 +7,11 @@ As fundações de bordas, cores, fontes e skeleton ficam no
 
 ## Contratos de reutilização
 
+- `VerificationCodeInput`: código numérico de seis casas, composto por `FormInput`.
+  Usa `v-model` de string, colagem/autofill, avanço e navegação por teclado, com
+  `label`, `name`, `error`, `required` e `disabled`. Compartilhado entre login e
+  Perfil → Segurança. Visual e acessibilidade em [Formulários](<Design System/formularios.md#código-de-verificação-verificationcodeinput>).
+
 - `ApiAvailabilityBanner`: props `visible`, `loading` e `canRetry`; evento
   `retry`. Aviso único fixo no topo, teleportado para `body` acima dos modais,
   sem expiração durante indisponibilidade. Reutilizado globalmente em `App.vue`.

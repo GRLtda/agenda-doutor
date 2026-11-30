@@ -35,5 +35,6 @@ Todas as decisões abaixo foram tomadas em 10/11/2026.
 | Mensagens de erro | Sempre tratadas, amigáveis, com o motivo e o próximo passo; sem termos técnicos nem textos genéricos. |
 | Estados semânticos e modo escuro | Tokens `--ds-success/warning/danger-*` (texto, fundo, contorno) e bloco `.dark` em `tokens.css`, adicionados para o login social e o perfil (19/11/2026). Mensagens inline sempre com ícone. |
 | Nome | Documentação única "Design System", sem numeração de versão. |
+| Código de verificação | `VerificationCodeInput` compartilhado: seis casas compostas por FormInput, raio 12px, gap 8px, números de 22px, colagem/autofill e navegação por teclado. Login e perfil usam o mesmo componente. |
 
 Registre novas decisões nesta tabela sempre que o Design System mudar.

@@ -23,6 +23,7 @@ import {
   Circle,
 } from 'lucide-vue-next'
 import FormInput from '@/components/global/FormInput.vue'
+import VerificationCodeInput from '@/components/global/VerificationCodeInput.vue'
 import PasswordInput from '@/components/global/PasswordInput.vue'
 import AppTabs from '@/components/global/AppTabs.vue'
 import Switch from '@/components/global/Switch.vue'
@@ -613,11 +614,10 @@ const updateFinancialAlerts = async (enabled) => {
 
                 <div class="security-form-grid">
                   <div class="simple-info-item">
-                    <span class="simple-label">Código de verificação</span>
-                    <FormInput
+                    <VerificationCodeInput
                       v-model="resetPasswordData.token"
-                      placeholder="Digite o código recebido"
-                      autocomplete="one-time-code"
+                      label="Código de verificação"
+                      :disabled="isResettingPassword"
                       :error="codeError"
                     />
                   </div>

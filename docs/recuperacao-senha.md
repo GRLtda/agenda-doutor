@@ -5,8 +5,11 @@ Login social: [LOGIN_SOCIAL.md](auth/LOGIN_SOCIAL.md).
 
 ## Login
 
-`LoginView.vue` mantém os componentes FormInput, PasswordInput, AppButton,
-AuthHeader e AuthBanner existentes, sem novos estilos. Esqueci minha senha pede
+`LoginView.vue` usa FormInput, PasswordInput, AppButton, AuthHeader e AuthBanner.
+O código utiliza `VerificationCodeInput`, compartilhado com o perfil: seis casas
+numéricas, avanço automático, colagem do código inteiro, preenchimento automático
+e correção com Backspace/setas. Erros são associados ao grupo e aos seis campos;
+o envio continua dependendo do botão de salvar. Esqueci minha senha pede
 o e-mail da conta. A mensagem de solicitação é condicional, sem revelar se a
 conta existe; orienta conferir o spam. O código expira em 15 minutos.
 
@@ -59,3 +62,7 @@ npm run build
 `tests/auth-access-recovery.spec.js` cobre recuperação e perfil, identidade no
 pedido, validação, indisponibilidade, erro de código, clique duplo, primeira
 senha e saída da sessão após redefinição. Não envia e-mails reais.
+
+Prévia do componente sem API: com `npm run dev`, abra
+`/tests/fixtures/verification-code-preview.html`. Os testes específicos de
+digitação, colagem, foco e acessibilidade estão em `auth-access-code-input.spec.js`.

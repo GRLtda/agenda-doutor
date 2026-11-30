@@ -13,6 +13,7 @@ import { ref, computed, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import FormInput from '@/components/global/FormInput.vue'
+import VerificationCodeInput from '@/components/global/VerificationCodeInput.vue'
 import PasswordInput from '@/components/global/PasswordInput.vue'
 import AppButton from '@/components/global/AppButton.vue'
 import AuthHeader from '@/components/auth/AuthHeader.vue'
@@ -366,14 +367,12 @@ async function handleResetPassword() {
           <AuthBanner v-else-if="notificationMessage" tone="success">{{ notificationMessage }}</AuthBanner>
         </Transition>
         <form class="auth-form" novalidate @submit.prevent="handleResetPassword">
-          <FormInput
+          <VerificationCodeInput
             v-model="token"
             label="Código de Verificação"
             name="token"
-            placeholder="123456"
-            autocomplete="one-time-code"
-            :input-attrs="{ inputmode: 'numeric', enterkeyhint: 'next' }"
             :required="true"
+            :disabled="isLoading"
             :error="recoveryErrors.token"
             @input="recoveryErrors.token = ''"
           />

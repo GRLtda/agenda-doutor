@@ -16,6 +16,7 @@ nativo sem estilo. Use sempre o componente compartilhado correspondente:
 | --- | --- |
 | Texto, e-mail, número, CPF, CNPJ, CEP, telefone simples | [FormInput](../../src/components/global/FormInput.vue) (`cpfMask`, `cnpjMask`, `cepMask`, `phoneMask`) |
 | Senha | [PasswordInput](../../src/components/global/PasswordInput.vue) |
+| Código de verificação de seis dígitos | [VerificationCodeInput](../../src/components/global/VerificationCodeInput.vue), composto por `FormInput` |
 | Valor em reais | [CurrencyInput](../../src/components/global/CurrencyInput.vue) |
 | Telefone com país (DDI) | [PhoneInputWithDDI](../../src/components/global/PhoneInputWithDDI.vue) (a lista mostra sempre todos os países; os que combinam com o DDI digitado, como `+1`, sobem para o topo, sem texto de recomendação) |
 | Seleção simples | [StyledSelect](../../src/components/global/StyledSelect.vue) |
@@ -30,6 +31,21 @@ Antes de criar um campo novo, procure o componente em `src/components/global`
 e em [Componentes compartilhados](../componentes-compartilhados.md). Se
 nenhum servir, estenda o componente existente com uma prop em vez de escrever
 estilo local.
+
+## Código de verificação (VerificationCodeInput)
+
+Seis casas numéricas com `v-model` de string, preservando zeros iniciais. Reutiliza
+`FormInput` com raio `--ds-radius-md` (12px), gap `--ds-space-2` (8px), foco e bordas
+do DS. A grade se ajusta ao celular sem rolagem horizontal; fonte de 22px evita o
+zoom de foco do iOS. O primeiro campo aceita `autocomplete="one-time-code"`.
+
+Digitação avança e seleciona a próxima casa. Colar código completo preenche as
+seis; espaços/letras/traços são descartados. Backspace e Delete permitem corrigir
+sem deslocar os dígitos restantes, e setas/Home/End navegam entre as casas.
+Não envia o formulário automaticamente. O grupo e cada casa possuem rótulo;
+erro aparece uma única vez abaixo, associado aos seis campos com `aria-describedby`.
+Props: `modelValue`, `label`, `name`, `error`, `required`, `disabled`. Eventos:
+`update:modelValue` e `input` (string). Não duplicar seis inputs nas telas.
 
 ## Campo de texto (FormInput)
 
