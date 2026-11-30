@@ -137,6 +137,10 @@ Consulte [API](../api-clinic/docs/SUMMARY_MEDICO.md) e [Interface](docs/resumo-m
 
 Consulte [API e trial](../api-clinic/docs/ASSINATURA_E_TRIAL.md) e [Interface da assinatura](docs/assinatura-perfil.md) para plano, avisos de acesso, pagamentos e checkout.
 
+## Onboarding (criação da clínica e planos)
+
+Consulte [Onboarding: visual](docs/onboarding-visual.md) e [Onboarding, teste gratuito e assinatura](docs/onboarding-assinatura-e-trial.md). Rode `npm run test:signup`.
+
 ## Avisos de novas funcionalidades
 
 Consulte [docs/avisos-funcionalidades.md](docs/avisos-funcionalidades.md) para campanhas, expiração e dispensa dos balões da clínica.

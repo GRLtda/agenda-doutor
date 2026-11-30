@@ -1,14 +1,13 @@
 <script setup>
 import { computed, ref, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import AuthCard from '@/components/pages/autenticacao/AuthCard.vue'
-import Stepper from '@/components/pages/onboarding/Stepper.vue'
+import OnboardingShell from '@/components/pages/onboarding/OnboardingShell.vue'
 import StepCreateClinic from '@/components/pages/onboarding/steps/StepCreateClinic.vue'
 import StepWorkingHours from '@/components/pages/onboarding/steps/StepWorkingHours.vue'
 import StepSubscription from '@/components/pages/onboarding/steps/StepSubscription.vue'
-import ClinicLogo from '@/components/global/ClinicLogo.vue'
+import StepReady from '@/components/pages/onboarding/steps/StepReady.vue'
 import PaymentSuccess from '@/components/pages/onboarding/PaymentSuccess.vue'
-import { Building, Clock, CheckCircle, Sparkles } from 'lucide-vue-next'
+import { Building, Clock, CheckCircle } from 'lucide-vue-next'
 import { useAuthStore } from '@/stores/auth'
 
 const router = useRouter()
@@ -140,30 +139,22 @@ async function finishOnboarding() {
   }
 }
 
-const currentQuoteIndex = ref(0)
-const quotes = [
-  'Falta pouco para sua rotina automatizada',
-  'Gestão simplificada e eficiente para sua clínica',
-  'Tecnologia que transforma o seu dia a dia',
-]
-
-let quoteInterval
 let prepareTimeout
 
-onMounted(() => {
-  syncOnboardingStep()
+onMounted(syncOnboardingStep)
+onUnmounted(() => clearTimeout(prepareTimeout))
 
-  quoteInterval = setInterval(() => {
-    currentQuoteIndex.value = (currentQuoteIndex.value + 1) % quotes.length
-  }, 5000)
-})
-
-onUnmounted(() => {
-  clearInterval(quoteInterval)
-  clearTimeout(prepareTimeout)
+// Prévia ao vivo da clínica (painel à direita): enquanto a pessoa digita vem do
+// formulário; nas demais etapas, da clínica já salva.
+const livePreview = ref(null)
+const preview = computed(() => {
+  if (currentStep.value === 1 && livePreview.value) return livePreview.value
+  const c = clinic.value || {}
+  return { name: c.name, responsibleName: c.responsibleName, address: c.address || {}, photoUrl: c.logoUrl || '' }
 })
 
 const imageUrl = new URL('@/assets/clinic2.webp', import.meta.url).href
+const secondImageUrl = new URL('@/assets/clinic1.webp', import.meta.url).href
 </script>
 
 <template>
@@ -171,6 +162,7 @@ const imageUrl = new URL('@/assets/clinic2.webp', import.meta.url).href
     v-if="currentStep === 4 && !isCheckingPayment"
     :installation-fee-charged="installationFeeCharged"
     @back="previousStep"
+    @dashboard="goToDashboard"
   />
 
   <PaymentSuccess
@@ -179,301 +171,46 @@ const imageUrl = new URL('@/assets/clinic2.webp', import.meta.url).href
     :trialing="(subscriptionStatus || clinic?.subscriptionStatus) === 'trialing'"
     :campaign-trial="authStore.user?.signupCampaignTrial || null"
     :user-name="authStore.user?.name || ''"
+    :clinic-name="clinic?.name || ''"
     @refresh="refreshPaymentStatus"
     @dashboard="goToDashboard"
     @navigate="(target) => router.push(target)"
   />
 
-  <AuthCard v-else :image-url="imageUrl" panel-width="large" class="onboarding-auth-card">
-    <template #image-content>
-      <div class="brand-logo">
-        <ClinicLogo size="120px" />
-      </div>
-      <div class="testimonial-overlay">
-        <Transition name="fade" mode="out-in">
-          <p :key="currentQuoteIndex" class="quote">"{{ quotes[currentQuoteIndex] }}"</p>
-        </Transition>
-      </div>
-    </template>
-
-    <template #title>
-      <Stepper :steps="steps" :currentStep="Math.min(currentStep, steps.length)" />
-    </template>
-
-    <div class="step-content-wrapper">
-      <div v-if="isCheckingPayment" class="skeleton-state" aria-label="Carregando onboarding">
-        <div class="skeleton skeleton-title"></div>
-        <div class="skeleton-row">
-          <div class="skeleton skeleton-card"></div>
-          <div class="skeleton skeleton-card"></div>
-          <div class="skeleton skeleton-card"></div>
-        </div>
-        <div class="skeleton-bottom">
-          <div class="skeleton skeleton-panel"></div>
-          <div class="skeleton skeleton-panel small"></div>
-        </div>
-      </div>
-
-      <Transition name="step-slide" mode="out-in">
-        <div :key="currentStep" class="step-transition-frame">
-          <div v-if="currentStep === 1 && !isCheckingPayment">
-            <StepCreateClinic @success="nextStep" />
-          </div>
-
-          <div v-else-if="currentStep === 2 && !isCheckingPayment">
-            <StepWorkingHours @success="nextStep" />
-          </div>
-
-          <div v-else-if="currentStep === 3 && !isCheckingPayment" class="text-content thanks-stage">
-            <Transition name="step-slide" mode="out-in">
-              <div v-if="!isPreparingPlans" key="thanks" class="thanks-card">
-                <div class="success-icon-wrapper">
-                  <Sparkles :size="42" />
-                </div>
-                <span class="thanks-kicker">Configuração concluída</span>
-                <h2>Obrigado!</h2>
-                <p>
-                  Sua clínica já tem o básico pronto. Vamos preparar o ambiente para liberar o
-                  acesso ao painel com o plano ideal para sua equipe.
-                </p>
-
-                <button @click="finishOnboarding" class="auth-button">Ir para painel</button>
-              </div>
-
-              <div v-else key="preparing" class="preparing-card">
-                <ClinicLogo size="150px" />
-                <div class="preparing-loader" aria-hidden="true"></div>
-                <h2>Estamos preparando tudo</h2>
-                <p>Organizando sua clínica e carregando as opções finais para continuar.</p>
-              </div>
-            </Transition>
-          </div>
-        </div>
-      </Transition>
+  <OnboardingShell
+    v-else
+    :steps="steps"
+    :current-step="Math.min(currentStep, steps.length)"
+    :preview="preview"
+    :image-url="imageUrl"
+    :second-image-url="secondImageUrl"
+    :celebrate="currentStep === 3 && !isCheckingPayment"
+  >
+    <div v-if="isCheckingPayment" class="ob-skeleton" aria-busy="true" aria-label="Carregando onboarding">
+      <div class="ob-sk" style="height: 40px; width: 78%"></div>
+      <div class="ob-sk" style="height: 16px; width: 92%"></div>
+      <div class="ob-sk" style="height: 120px"></div>
+      <div class="ob-sk" style="height: 220px"></div>
     </div>
-  </AuthCard>
+
+    <Transition v-else name="step-slide" mode="out-in">
+      <StepCreateClinic v-if="currentStep === 1" key="s1" @success="nextStep" @preview="livePreview = $event" />
+      <StepWorkingHours v-else-if="currentStep === 2" key="s2" @success="nextStep" @back="currentStep = 1" />
+      <StepReady v-else-if="currentStep === 3" key="s3" :preparing="isPreparingPlans" @continue="finishOnboarding" @back="currentStep = 2" />
+    </Transition>
+  </OnboardingShell>
 </template>
 
 <style scoped>
-.fade-enter-active,
-.fade-leave-active {
-  transition: opacity 0.5s ease;
-}
+.ob-skeleton { display: flex; flex-direction: column; gap: 16px; }
 
-.fade-enter-from,
-.fade-leave-to {
-  opacity: 0;
-}
-
-.brand-logo {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: 1.5rem;
-  font-weight: 700;
-}
-
-.testimonial-overlay {
-  margin-bottom: 2rem;
-  min-height: 120px;
-  display: flex;
-  align-items: flex-end;
-}
-
-.quote {
-  font-size: 1.75rem;
-  font-weight: 600;
-  line-height: 1.3;
-  color: white;
-  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-  margin: 0;
-}
-
-.step-content-wrapper {
-  margin-top: 1rem;
-  min-height: 520px;
-  position: relative;
-}
-
-.step-transition-frame {
-  width: 100%;
-}
-
+/* Troca de etapa: só opacity/transform */
 .step-slide-enter-active,
 .step-slide-leave-active {
   transition:
     opacity 0.22s ease,
     transform 0.22s ease;
 }
-
-.step-slide-enter-from {
-  opacity: 0;
-  transform: translateY(10px);
-}
-
-.step-slide-leave-to {
-  opacity: 0;
-  transform: translateY(-8px);
-}
-
-.onboarding-auth-card :deep(.form-panel) {
-  /* "safe" evita cortar o topo quando as mensagens de erro aumentam o formulário. */
-  align-items: safe center;
-  height: 100vh;
-  height: 100dvh;
-  min-height: 0;
-  overflow-x: hidden;
-  overflow-y: auto;
-  padding: 1rem 1.5rem;
-}
-
-.onboarding-auth-card :deep(.form-content) {
-  max-width: 760px;
-}
-
-.onboarding-auth-card :deep(.content-title) {
-  margin-bottom: 0.85rem;
-}
-
-.skeleton-state {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
-.skeleton {
-  animation: shimmer 1.25s ease-in-out infinite;
-  background: linear-gradient(90deg, #f3f4f6 25%, #e5e7eb 37%, #f3f4f6 63%);
-  background-size: 400% 100%;
-  border-radius: 8px;
-}
-
-.skeleton-title {
-  height: 34px;
-  width: 56%;
-}
-
-.skeleton-row,
-.skeleton-bottom {
-  display: grid;
-  gap: 0.75rem;
-}
-
-.skeleton-row {
-  grid-template-columns: repeat(3, 1fr);
-}
-
-.skeleton-bottom {
-  grid-template-columns: 1fr 0.9fr;
-}
-
-.skeleton-card {
-  height: 154px;
-}
-
-.skeleton-panel {
-  height: 230px;
-}
-
-.skeleton-panel.small {
-  height: 230px;
-}
-
-@keyframes shimmer {
-  0% {
-    background-position: 100% 0;
-  }
-
-  100% {
-    background-position: 0 0;
-  }
-}
-
-.text-content {
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-
-.thanks-stage {
-  min-height: 430px;
-  justify-content: center;
-}
-
-.thanks-card,
-.preparing-card {
-  align-items: center;
-  display: flex;
-  flex-direction: column;
-  max-width: 460px;
-}
-
-.thanks-kicker {
-  color: var(--azul-principal);
-  font-size: 0.78rem;
-  font-weight: 800;
-  margin-bottom: 0.45rem;
-}
-
-.preparing-loader {
-  animation: spin 0.9s linear infinite;
-  border: 3px solid #e5e7eb;
-  border-top-color: var(--azul-principal);
-  border-radius: 999px;
-  height: 34px;
-  margin: 1.5rem 0 1rem;
-  width: 34px;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.success-icon-wrapper {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 72px;
-  height: 72px;
-  background-color: #eef2ff;
-  color: var(--azul-principal);
-  border-radius: 50%;
-  margin-bottom: 1rem;
-}
-
-h2 {
-  font-size: 1.6rem;
-  font-weight: 700;
-  margin-bottom: 0.5rem;
-}
-
-p {
-  color: var(--cinza-texto);
-  line-height: 1.6;
-  max-width: 450px;
-  margin-bottom: 1.25rem;
-}
-
-.auth-button {
-  display: inline-block;
-  text-decoration: none;
-  max-width: 300px;
-  width: 100%;
-  padding: 0.875rem;
-  border-radius: 0.75rem;
-  border: none;
-  background-color: var(--azul-principal);
-  color: var(--branco);
-  font-size: 1rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color 0.3s ease;
-}
-
-.auth-button:hover {
-  background-color: var(--azul-escuro);
-}
+.step-slide-enter-from { opacity: 0; transform: translateY(10px); }
+.step-slide-leave-to { opacity: 0; transform: translateY(-8px); }
 </style>

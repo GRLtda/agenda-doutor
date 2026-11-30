@@ -1,8 +1,9 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { ArrowRight, CalendarDays, MessageCircle, UserPlus, Gift } from 'lucide-vue-next'
+import { ArrowRight, CalendarDays, Check, ClipboardList, MessageCircle, UserPlus, Gift } from 'lucide-vue-next'
 import confetti from 'canvas-confetti'
 import ClinicLogo from '@/components/global/ClinicLogo.vue'
+import '@/assets/css/onboarding.css'
 
 // Retorno do checkout (/onboarding/clinic?payment=success).
 // Enquanto o webhook da Stripe não confirma, mostra a confirmação em andamento e
@@ -14,6 +15,7 @@ const props = defineProps({
   campaignTrial: { type: Object, default: null },
   trialing: { type: Boolean, default: false },
   userName: { type: String, default: '' },
+  clinicName: { type: String, default: '' },
 })
 const emit = defineEmits(['refresh', 'dashboard', 'navigate'])
 
@@ -49,10 +51,12 @@ const subtitle = computed(() => {
   return 'Assinatura confirmada. Sua clínica já está liberada para começar.'
 })
 
+// Primeiros passos sugeridos. O WhatsApp aparece em destaque (primeiro item).
+const whatsapp = { icon: MessageCircle, title: 'Conecte o WhatsApp da clínica', text: 'Envie lembretes e confirmações de atendimento aos seus pacientes.', route: { name: 'marketing-conexao' } }
 const actions = [
-  { icon: CalendarDays, title: 'Monte sua agenda', text: 'Abra o calendário e marque a primeira consulta.', route: { name: 'calendario' } },
-  { icon: UserPlus, title: 'Cadastre um paciente', text: 'Comece o histórico e o prontuário digital.', route: { name: 'novo-paciente' } },
-  { icon: MessageCircle, title: 'Conecte o WhatsApp', text: 'Ative as confirmações automáticas de consulta.', route: { name: 'marketing-conexao' } },
+  { icon: UserPlus, title: 'Cadastrar o primeiro paciente', text: 'Comece o histórico e a anamnese.', route: { name: 'novo-paciente' } },
+  { icon: CalendarDays, title: 'Abrir o calendário', text: 'Veja a agenda e crie o primeiro atendimento.', route: { name: 'calendario' } },
+  { icon: ClipboardList, title: 'Cadastrar procedimentos', text: 'Defina o que a clínica realiza e os valores.', route: { name: 'procedimentos' } },
 ]
 
 const reduceMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
@@ -111,8 +115,9 @@ onBeforeUnmount(stopPolling)
 </script>
 
 <template>
-  <main class="success-page">
+  <main class="success-page ob-scope ob-scroll">
     <div class="success-grid" aria-hidden="true"></div>
+    <div v-if="confirmed" class="ob-glow" aria-hidden="true"></div>
 
     <Transition name="swap" mode="out-in">
       <!-- Confirmando com a Stripe -->
@@ -158,7 +163,18 @@ onBeforeUnmount(stopPolling)
           <b>{{ days }} dias grátis</b>
         </div>
 
-        <h2 class="next-title">Aproveite agora</h2>
+        <div class="steps-head">
+          <strong>Primeiros passos</strong>
+          <span class="steps-progress">1 de {{ actions.length + 2 }} concluídos</span>
+        </div>
+        <div class="done-item"><i><Check :size="14" aria-hidden="true" /></i><span>Assinatura ativada{{ isCampaign ? '' : ' e pagamento confirmado' }}</span></div>
+
+        <button type="button" class="action wa" @click="emit('navigate', whatsapp.route)">
+          <span class="action-icon wa-icon"><component :is="whatsapp.icon" :size="22" aria-hidden="true" /></span>
+          <span class="action-copy"><strong>{{ whatsapp.title }}</strong><small>{{ whatsapp.text }}</small></span>
+          <span class="wa-go">Conectar <ArrowRight :size="16" aria-hidden="true" /></span>
+        </button>
+
         <ul class="actions">
           <li v-for="(action, index) in actions" :key="action.title" :style="{ '--i': index }">
             <button type="button" class="action" @click="emit('navigate', action.route)">
@@ -176,6 +192,7 @@ onBeforeUnmount(stopPolling)
           Ir para o painel
           <ArrowRight :size="18" aria-hidden="true" />
         </button>
+        <span class="later">Você pode fazer esses passos depois, direto pelo painel.</span>
       </section>
     </Transition>
   </main>
@@ -184,12 +201,12 @@ onBeforeUnmount(stopPolling)
 <style scoped>
 .success-page {
   align-items: center;
-  background: linear-gradient(180deg, #ffffff 0%, #f6f8fc 100%);
+  background: linear-gradient(180deg, #ffffff 0%, #f8faff 100%);
   display: flex;
   justify-content: center;
   min-height: 100vh;
   min-height: 100svh;
-  overflow: hidden;
+  overflow-x: hidden;
   padding: 2.5rem 1.25rem;
   position: relative;
 }
@@ -381,6 +398,7 @@ onBeforeUnmount(stopPolling)
 }
 
 .action {
+  box-sizing: border-box;
   align-items: center;
   background: #ffffff;
   border: 1px solid #e5e7eb;
@@ -414,12 +432,22 @@ onBeforeUnmount(stopPolling)
   width: 42px;
 }
 
-.action-copy { display: flex; flex: 1; flex-direction: column; gap: 2px; }
+.action-copy { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
 .action-copy strong { color: var(--preto); font-size: 0.95rem; }
 .action-copy small { color: var(--cinza-texto); font-size: 0.82rem; }
 .action-arrow { color: #94a3b8; flex-shrink: 0; transition: transform 0.2s, color 0.2s; }
 .action:hover .action-arrow { color: var(--azul-principal); transform: translateX(3px); }
 
+.steps-head { align-items: center; animation: rise 0.5s ease 1.05s both; display: flex; justify-content: space-between; margin: 2rem 0 0.75rem; width: 100%; }
+.steps-head strong { color: var(--preto); font-size: 1rem; }
+.steps-progress { color: #64748b; font-size: 0.82rem; font-weight: 600; }
+.done-item { align-items: center; animation: rise 0.5s ease 1.1s both; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 14px; color: #14532d; display: flex; font-size: 0.92rem; font-weight: 500; gap: 0.7rem; margin-bottom: 0.6rem; padding: 0.7rem 1rem; text-align: left; width: 100%; }
+.done-item i { align-items: center; background: #d1fae5; border-radius: 50%; color: #059669; display: flex; flex: none; height: 24px; justify-content: center; width: 24px; }
+.action.wa { animation: slide-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) 1.15s both; background: linear-gradient(135deg, #f0fdf4, #ffffff 70%); border-color: #bbf7d0; margin-bottom: 0.6rem; }
+.action.wa:hover { border-color: #4ade80; }
+.wa-icon { background: #dcfce7; color: #15803d; }
+.wa-go { align-items: center; background: #16a34a; border-radius: 999px; color: #fff; display: inline-flex; flex: none; font-size: 0.82rem; font-weight: 700; gap: 0.3rem; padding: 0.4rem 0.8rem; }
+.later { animation: rise 0.5s ease 1.6s both; color: #64748b; font-size: 0.82rem; margin-top: 0.6rem; }
 .btn-primary {
   align-items: center;
   background: linear-gradient(180deg, #1b69ff 0%, #0057ff 100%);
@@ -467,11 +495,12 @@ onBeforeUnmount(stopPolling)
   .action { align-items: flex-start; flex-direction: column; height: 100%; min-height: 150px; }
   .action-copy { flex: 0 0 auto; }
   .action-arrow { margin-top: auto; }
+  .action.wa { align-items: center; flex-direction: row; height: auto; min-height: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .check, .check-circle, .check-mark, .check-ring, .kicker, .title, .subtitle, .pass, .pass-dot,
-  .next-title, .actions li, .btn-dashboard, .pending-orbit, .pending-steps li::before { animation: none; }
+  .next-title, .actions li, .btn-dashboard, .steps-head, .done-item, .action.wa, .later, .pending-orbit, .pending-steps li::before { animation: none; }
   .check-circle { stroke-dashoffset: 0; }
   .check-mark { stroke-dashoffset: 0; }
   .swap-enter-active, .swap-leave-active { transition: none; }

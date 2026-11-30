@@ -71,6 +71,14 @@ async function handleLogout() {
 
 <template>
   <div class="dropdown-menu" :class="`direction-${direction}`" role="menu">
+    <div v-if="isOnboarding" class="onboarding-account">
+      <strong>{{ authStore.user?.name }}</strong>
+      <span>{{ authStore.user?.email }}</span>
+      <div v-if="authStore.user?.clinic?.name" class="onboarding-clinic">
+        <small>Clínica conectada</small>
+        <strong>{{ authStore.user.clinic.name }}</strong>
+      </div>
+    </div>
     <ul>
       <li v-if="!isOnboarding">
         <button class="dropdown-item" role="menuitem" @click="openProfileModal">
@@ -192,4 +200,35 @@ ul {
   background-color: #fef2f2;
   color: #dc2626;
 }
+.onboarding-account {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px 8px;
+  min-width: 0;
+}
+.onboarding-account > strong { font-size: 0.95rem; }
+.onboarding-account > span {
+  color: var(--cinza-texto);
+  font-size: 0.8rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.onboarding-clinic {
+  background: #ecfdf5;
+  border: 1px solid #d1fae5;
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  margin-top: 8px;
+  padding: 8px 10px;
+}
+.onboarding-clinic small {
+  color: #047857;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.onboarding-clinic strong { color: #064e3b; font-size: 0.85rem; }
 </style>

@@ -61,11 +61,10 @@ it('sem campanha: confirmação da assinatura sem selo', () => {
 it('atalhos navegam para as rotas reais e o botão vai para o painel', async () => {
   const wrapper = mount(PaymentSuccess, { props: { confirmed: true } })
   const actions = wrapper.findAll('.action')
-  expect(actions).toHaveLength(3)
-  await actions[0].trigger('click')
-  await actions[1].trigger('click')
-  await actions[2].trigger('click')
-  expect(wrapper.emitted('navigate').map(([route]) => route.name)).toEqual(['calendario', 'novo-paciente', 'marketing-conexao'])
+  expect(actions).toHaveLength(4)
+  for (const action of actions) await action.trigger('click')
+  // O WhatsApp aparece em destaque, antes dos demais passos.
+  expect(wrapper.emitted('navigate').map(([route]) => route.name)).toEqual(['marketing-conexao', 'novo-paciente', 'calendario', 'procedimentos'])
   await wrapper.find('.btn-dashboard').trigger('click')
   expect(wrapper.emitted('dashboard')).toHaveLength(1)
 })

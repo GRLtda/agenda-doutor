@@ -1,5 +1,8 @@
 # Onboarding, teste gratuito e assinatura
 
+A apresentação das telas (etapas, animações, mensagens de erro e componentes) está em
+[Onboarding: criação da clínica e escolha do plano (visual)](onboarding-visual.md).
+
 Este documento descreve o fluxo de acesso financeiro aplicado ao onboarding da clínica no frontend.
 
 Falha de conexão na consulta da conta preserva a sessão e não presume que a
@@ -36,7 +39,7 @@ O teste não cria cliente, sessão ou assinatura na Stripe. Enquanto ele estiver
 
 1. Gere um convite administrativo com um período de teste maior que zero.
 2. Cadastre o usuário e conclua os dados e horários da clínica.
-3. Confirme que o botão **Ir para painel** abre o dashboard sem passar pela Stripe.
+3. Confirme que o botão **Ir para painel** abre o dashboard sem passar pela Stripe. (Sem teste ativo, a tela "Tudo pronto" mostra **Escolher meu plano**.)
 4. Altere `trialEndsAt` para uma data passada em um ambiente de teste e faça um novo acesso.
 5. Confirme o redirecionamento para a seleção de planos e, ao escolher um plano, para o checkout da Stripe.
 

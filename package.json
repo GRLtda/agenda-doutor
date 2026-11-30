@@ -21,7 +21,8 @@
     "dev:lia": "vite --config vite.lia-preview.config.js",
     "test:retrospective": "vitest run --config vitest.retrospective.config.js",
     "dev:retrospectiva": "vite --config vite.retrospective-preview.config.js",
-    "dev:oauth-preview": "vite --config vite.oauth-preview.config.js"
+    "dev:oauth-preview": "vite --config vite.oauth-preview.config.js",
+    "dev:onboarding-preview": "vite --config vite.onboarding-preview.config.js"
   },
   "dependencies": {
     "@fontsource/dm-mono": "^5.3.0",

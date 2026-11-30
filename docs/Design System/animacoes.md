@@ -12,6 +12,9 @@ Classes em [motion.css](../../src/assets/css/motion.css) e tokens em
 - Tudo que entra na tela usa `--ds-ease-out`; o que sai é mais curto que o que entra.
 - Animação nunca bloqueia a próxima ação nem esconde conteúdo à espera de scroll.
 
+O onboarding (criação da clínica e planos) tem estilos próprios com prefixo `ob-`,
+regras de desempenho e `prefers-reduced-motion` em [Onboarding: visual](../onboarding-visual.md#animações-e-desempenho).
+
 ## Ritmo
 
 | Token | Valor | Uso |

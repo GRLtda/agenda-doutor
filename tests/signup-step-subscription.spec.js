@@ -60,3 +60,54 @@ it('escolher plano abre o checkout do onboarding e trata erro da API', async () 
   await flushPromises()
   expect(wrapper.find('.error-message').text()).toBe('Plano inválido.')
 })
+
+// Variantes de erro do checkout: cada falha explica o motivo e o próximo passo.
+const clickPlan = async (wrapper) => {
+  await wrapper.findAll('.plan-button')[1].trigger('click')
+  await flushPromises()
+}
+
+it('sem conexão: avisa que nada foi cobrado e oferece tentar de novo', async () => {
+  mocks.createCheckoutSession.mockRejectedValue({})
+  const wrapper = mountStep()
+  await clickPlan(wrapper)
+  expect(wrapper.find('.ob-notice').text()).toContain('Sem conexão com a internet')
+  expect(wrapper.find('.error-message').text()).toContain('Nada foi cobrado')
+  expect(wrapper.text()).toContain('Tentar novamente')
+})
+
+it('erro do servidor oferece suporte; 429 pede para aguardar; 401 pede novo login', async () => {
+  const wrapper = mountStep()
+  mocks.createCheckoutSession.mockRejectedValue({ response: { status: 500, data: {} } })
+  await clickPlan(wrapper)
+  expect(wrapper.text()).toContain('Falar com o suporte')
+
+  mocks.createCheckoutSession.mockRejectedValue({ response: { status: 429, data: {} } })
+  await clickPlan(wrapper)
+  expect(wrapper.find('.ob-notice').text()).toContain('Muitas tentativas')
+
+  mocks.createCheckoutSession.mockRejectedValue({ response: { status: 401, data: {} } })
+  await clickPlan(wrapper)
+  expect(wrapper.text()).toContain('Entrar novamente')
+})
+
+it('teste ativo (409 TRIAL_ACTIVE) leva ao painel; voltar emite back', async () => {
+  mocks.createCheckoutSession.mockRejectedValue({ response: { status: 409, data: { code: 'TRIAL_ACTIVE' } } })
+  const wrapper = mountStep()
+  await clickPlan(wrapper)
+  const panel = wrapper.findAll('.ob-notice-btn').find((b) => b.text().includes('Ir para o painel'))
+  await panel.trigger('click')
+  expect(wrapper.emitted('dashboard')).toHaveLength(1)
+  await wrapper.find('.back-button').trigger('click')
+  expect(wrapper.emitted('back')).toHaveLength(1)
+})
+
+it('cabeçalho mostra clínica com CNPJ e não exibe o card da Stripe', () => {
+  mocks.user.clinic = { name: 'Clínica Sorriso Vivo', cnpj: '12345678000190' }
+  const wrapper = mountStep()
+  expect(wrapper.find('.clinic-chip').text()).toContain('Clínica Sorriso Vivo')
+  expect(wrapper.find('.clinic-chip').text()).toContain('CNPJ 12.345.678/0001-90')
+  expect(wrapper.text()).not.toContain('Pagamento protegido por')
+  mocks.user.clinic = { name: 'Sem CNPJ' }
+  expect(mountStep().find('.clinic-chip').text()).toContain('CNPJ não informado')
+})

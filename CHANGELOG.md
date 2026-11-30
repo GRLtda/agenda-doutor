@@ -2,6 +2,11 @@
 
 Todas as mudanças notáveis para o projeto **Agenda Doutor** serão documentadas neste arquivo.
 
+## [Não lançado]
+
+### ✨ Adicionado
+- **Onboarding redesenhado:** criação da clínica (foto, seções, prévia ao vivo), horários com atalhos, tela "Tudo pronto" e escolha de plano com cabeçalho da clínica/usuário, botão voltar e avisos de erro por situação. Detalhes em `docs/onboarding-visual.md`.
+
 ## [1.9.2] - 2026-02-21
 
 ### ✨ Adicionado
