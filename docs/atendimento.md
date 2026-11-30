@@ -93,6 +93,16 @@ no puxador também trocam o canto. O canto fica salvo em
 `localStorage['attendance-widget-corner']`. Nos cantos direitos inferiores, o
 widget fica acima do botão da Lia.
 
+Compacto: depois de 8s sem o mouse ou o foco no widget (4s depois de sair dele), o
+cartão vira uma pílula com a inicial da paciente num anel de progresso do tempo
+agendado (azul, âmbar nos 5 min finais, vermelho além do previsto), primeiro nome,
+estado e cronômetro, e um botão redondo de voltar ao atendimento. Passar o mouse
+abre o cartão; no toque, tocar na pílula abre; no teclado, Enter ou espaço na pílula
+abrem e as setas trocam o canto. A pílula também é arrastável. Com o prontuário não
+salvo, o widget não compacta (e abre se estiver compacto), para o aviso ficar à
+vista. Ao compactar ou abrir, a camada recalcula o destino para voltar a partir do
+tamanho atual.
+
 Animações: ao minimizar, a camada vai exatamente para o retângulo do widget no
 canto escolhido (`translate3d` + `scale(x, y)` medidos com `getRect()` do widget,
 460ms ease-in-out) e some no fim, quando o widget aparece no mesmo lugar. Ao voltar,

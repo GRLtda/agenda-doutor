@@ -1,12 +1,14 @@
 <script setup>
 // Widget do atendimento minimizado. Arrastável (pointer events + transform),
-// encaixa no canto mais próximo e lembra o canto escolhido.
+// encaixa no canto mais próximo e lembra o canto escolhido. Parado por alguns
+// segundos, vira uma pílula compacta (paciente, cronômetro e progresso) para não
+// cobrir a tela; passar o mouse, focar ou tocar abre de novo.
 // Documentação: docs/atendimento.md#minimizar-o-atendimento
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { FileText, Maximize2, Move, AlertCircle, WifiOff } from 'lucide-vue-next'
 import { useAttendanceSessionStore, formatElapsed } from '@/stores/attendanceSession'
 
-const emit = defineEmits(['restore'])
+const emit = defineEmits(['restore', 'layout'])
 const session = useAttendanceSessionStore()
 
 const anchorRef = ref(null)
@@ -28,6 +30,66 @@ const remainingLabel = computed(() => {
   if (diff === 0) return 'No horário previsto de término'
   return `${Math.abs(diff)} min além do previsto`
 })
+const firstName = computed(() => (session.summary.patientName || 'Paciente').trim().split(/\s+/)[0])
+const progressDeg = computed(() => `${Math.round((scheduledSeconds.value ? progress.value : 0) * 360)}deg`)
+
+// Compacto: depois de COMPACT_AFTER_MS sem o mouse ou o foco no widget. Erro de
+// salvamento nunca compacta, porque o aviso precisa ficar à vista.
+const COMPACT_AFTER_MS = 8000
+const COMPACT_AFTER_LEAVE_MS = 4000
+const isCompact = ref(false)
+const isHovered = ref(false)
+const hasFocus = ref(false)
+let compactTimer = null
+
+const canCompact = computed(() => session.saveState !== 'error' && !isHovered.value && !hasFocus.value && !isDragging.value)
+
+function scheduleCompact(delay = COMPACT_AFTER_MS) {
+  clearTimeout(compactTimer)
+  if (!canCompact.value) return
+  compactTimer = setTimeout(() => { if (canCompact.value) isCompact.value = true }, delay)
+}
+
+function expand() {
+  clearTimeout(compactTimer)
+  isCompact.value = false
+}
+
+function onPointerEnter(event) {
+  if (event.pointerType === 'touch') return // no toque, abre só quando toca
+  isHovered.value = true
+  expand()
+}
+function onPointerLeave(event) {
+  if (event.pointerType === 'touch') return
+  isHovered.value = false
+  scheduleCompact(COMPACT_AFTER_LEAVE_MS)
+}
+// Foco segura o estado atual (não compacta enquanto houver foco dentro). Na pílula,
+// Enter ou espaço abrem o cartão e o foco vai para o puxador.
+function onFocusIn() { hasFocus.value = true; clearTimeout(compactTimer) }
+async function onPillKeydown(event) {
+  if (event.key === 'Enter' || event.key === ' ') {
+    event.preventDefault()
+    expand()
+    await nextTick()
+    // espera a troca (out-in) para focar o puxador do cartão
+    setTimeout(() => cardRef.value?.querySelector('.widget-handle')?.focus(), 140)
+    return
+  }
+  onHandleKeydown(event)
+}
+function onFocusOut(event) {
+  if (cardRef.value?.contains(event.relatedTarget)) return
+  hasFocus.value = false
+  scheduleCompact(COMPACT_AFTER_LEAVE_MS)
+}
+
+watch(() => session.saveState, (state) => { if (state === 'error') expand(); else scheduleCompact() })
+watch(isCompact, async () => { await nextTick(); emit('layout') })
+onMounted(() => scheduleCompact())
+onBeforeUnmount(() => clearTimeout(compactTimer))
+
 const initial = computed(() => (session.summary.patientName || 'P').trim().charAt(0).toUpperCase())
 
 const cardStyle = computed(() => ({
@@ -56,6 +118,7 @@ async function onPointerUp() {
   const moved = start.moved
   start = null
   isDragging.value = false
+  if (!moved && isCompact.value) { expand(); scheduleCompact(); return } // toque na pílula abre
   if (!moved || !cardRef.value) return
   const before = cardRef.value.getBoundingClientRect()
   const centerX = before.left + before.width / 2
@@ -63,6 +126,7 @@ async function onPointerUp() {
   const vertical = centerY < window.innerHeight / 2 ? 'top' : 'bottom'
   const horizontal = centerX < window.innerWidth / 2 ? 'left' : 'right'
   await snapTo(`${vertical}-${horizontal}`, before)
+  scheduleCompact(COMPACT_AFTER_LEAVE_MS)
 }
 
 // FLIP: troca o canto, mede a nova posição e anima só o transform.
@@ -101,16 +165,48 @@ defineExpose({ getRect: () => anchorRef.value?.getBoundingClientRect() ?? null }
 </script>
 
 <template>
-  <div ref="anchorRef" class="attendance-widget-anchor" :class="`corner-${session.corner}`">
+  <div ref="anchorRef" class="attendance-widget-anchor" :class="[`corner-${session.corner}`, { 'is-compact': isCompact }]">
     <section
       ref="cardRef"
       class="attendance-widget"
-      :class="{ 'is-dragging': isDragging, 'is-snapping': isSnapping }"
+      :class="{ 'is-dragging': isDragging, 'is-snapping': isSnapping, 'is-compact': isCompact }"
       :style="cardStyle"
       role="region"
       aria-label="Atendimento minimizado"
-      @transitionend="isSnapping = false"
+      @transitionend.self="isSnapping = false"
+      @pointerenter="onPointerEnter"
+      @pointerleave="onPointerLeave"
+      @focusin="onFocusIn"
+      @focusout="onFocusOut"
     >
+      <Transition name="widget-morph" mode="out-in">
+      <div
+        v-if="isCompact"
+        key="compact"
+        class="widget-pill"
+        tabindex="0"
+        role="button"
+        :aria-label="`Atendimento de ${firstName}, ${elapsedLabel}. Enter abre os detalhes; setas trocam o canto.`"
+        @keydown.self="onPillKeydown"
+        @pointerdown="onPointerDown"
+        @pointermove="onPointerMove"
+        @pointerup="onPointerUp"
+        @pointercancel="onPointerUp"
+      >
+        <span class="pill-avatar" :class="{ 'is-overtime': isOvertime, 'is-near-end': isNearEnd }" :style="{ '--progress': progressDeg }" aria-hidden="true">
+          <span>{{ initial }}</span>
+        </span>
+        <span class="pill-text">
+          <strong>{{ firstName }}</strong>
+          <span v-if="session.saveState === 'offline'" class="pill-status is-offline"><WifiOff :size="11" aria-hidden="true" />Sem internet</span>
+          <span v-else class="pill-status is-ok"><span class="pulse-dot is-small" aria-hidden="true"></span>Em atendimento</span>
+        </span>
+        <span class="pill-timer" :class="{ 'is-overtime': isOvertime, 'is-near-end': isNearEnd }">{{ elapsedLabel }}</span>
+        <button type="button" class="pill-restore" title="Voltar ao atendimento" aria-label="Voltar ao atendimento" @pointerdown.stop @click="emit('restore')">
+          <Maximize2 :size="15" aria-hidden="true" />
+        </button>
+      </div>
+      <div v-else key="full" class="widget-full">
       <div
         class="widget-handle"
         tabindex="0"
@@ -164,6 +260,8 @@ defineExpose({ getRect: () => anchorRef.value?.getBoundingClientRect() ?? null }
           <FileText :size="16" aria-hidden="true" />
         </button>
       </div>
+      </div>
+      </Transition>
     </section>
   </div>
 </template>
@@ -178,6 +276,7 @@ defineExpose({ getRect: () => anchorRef.value?.getBoundingClientRect() ?? null }
 .corner-bottom-left { left: 1.5rem; bottom: 1.5rem; }
 .corner-top-right { right: 1.5rem; top: 1.5rem; }
 .corner-top-left { left: 1.5rem; top: 1.5rem; }
+.attendance-widget-anchor.is-compact { width: auto; }
 
 .attendance-widget {
   background: #fff;
@@ -278,6 +377,53 @@ defineExpose({ getRect: () => anchorRef.value?.getBoundingClientRect() ?? null }
 .widget-icon-btn:hover { background: #f0f2f5; }
 .widget-restore:focus-visible, .widget-icon-btn:focus-visible { outline: 2px solid #0057ff; outline-offset: 2px; }
 
+/* Pílula compacta */
+.attendance-widget.is-compact { border-radius: 999px; }
+.widget-pill {
+  display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 6px;
+  cursor: grab; user-select: none; min-width: 0; border-radius: 999px;
+}
+.widget-pill:focus-visible { outline: 2px solid #0057ff; outline-offset: 2px; }
+.pill-avatar {
+  --progress: 0deg;
+  width: 36px; height: 36px; border-radius: 999px; flex-shrink: 0; padding: 3px;
+  background: conic-gradient(#0057ff var(--progress), #e6eaf0 0);
+}
+.pill-avatar.is-near-end { background: conic-gradient(#f59e0b var(--progress), #e6eaf0 0); }
+.pill-avatar.is-overtime { background: #ef4444; }
+.pill-avatar > span {
+  width: 100%; height: 100%; border-radius: 999px; background: #eef2ff; color: #0057ff;
+  font-weight: 700; font-size: 13px; display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 0 0 2px #fff;
+}
+.pill-text { display: flex; flex-direction: column; min-width: 0; max-width: 128px; line-height: 1.2; }
+.pill-text strong { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pill-status { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.pill-status.is-ok { color: #047857; }
+.pill-status.is-offline { color: #92400e; }
+.pulse-dot.is-small { width: 6px; height: 6px; }
+.pill-timer { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; color: #0f172a; padding: 0 2px; }
+.pill-timer.is-near-end { color: #b45309; }
+.pill-timer.is-overtime { color: #b91c1c; }
+.pill-restore {
+  width: 32px; height: 32px; border-radius: 999px; border: none; flex-shrink: 0; cursor: pointer;
+  background: linear-gradient(180deg, #5b8bf7 0%, #0057ff 100%); color: #fff;
+  display: flex; align-items: center; justify-content: center;
+  transition: filter 150ms ease, transform 150ms ease;
+}
+.pill-restore:hover { filter: brightness(1.05); }
+.pill-restore:active { transform: scale(0.94); }
+.pill-restore:focus-visible { outline: 2px solid #0057ff; outline-offset: 2px; }
+
+/* Troca entre cartão e pílula: some e aparece encolhendo a partir do canto. */
+.widget-morph-enter-active { transition: opacity 180ms cubic-bezier(0.16, 1, 0.3, 1), transform 220ms cubic-bezier(0.16, 1, 0.3, 1); }
+.widget-morph-leave-active { transition: opacity 120ms linear, transform 120ms cubic-bezier(0.4, 0, 1, 1); }
+.widget-morph-enter-from, .widget-morph-leave-to { opacity: 0; transform: scale(0.94); }
+.corner-bottom-right .widget-pill, .corner-bottom-right .widget-full { transform-origin: 100% 100%; }
+.corner-bottom-left .widget-pill, .corner-bottom-left .widget-full { transform-origin: 0% 100%; }
+.corner-top-right .widget-pill, .corner-top-right .widget-full { transform-origin: 100% 0%; }
+.corner-top-left .widget-pill, .corner-top-left .widget-full { transform-origin: 0% 0%; }
+
 @media (max-width: 640px) {
   .corner-bottom-right, .corner-bottom-left { bottom: calc(0.75rem + 64px); }
   .corner-bottom-right, .corner-top-right { right: 0.75rem; }
@@ -288,5 +434,7 @@ defineExpose({ getRect: () => anchorRef.value?.getBoundingClientRect() ?? null }
 @media (prefers-reduced-motion: reduce) {
   .pulse-dot::after { animation: none; }
   .attendance-widget.is-snapping, .widget-bar-fill { transition: none; }
+  .widget-morph-enter-active, .widget-morph-leave-active { transition: opacity 150ms linear; }
+  .widget-morph-enter-from, .widget-morph-leave-to { transform: none; }
 }
 </style>

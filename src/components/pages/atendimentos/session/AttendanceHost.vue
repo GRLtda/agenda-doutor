@@ -77,7 +77,7 @@ function restore(tab = null) {
   </div>
 
   <Transition name="attendance-widget">
-    <AttendanceMiniWidget v-if="session.isOpen && session.isMinimized" ref="widgetRef" @restore="restore" />
+    <AttendanceMiniWidget v-if="session.isOpen && session.isMinimized" ref="widgetRef" @restore="restore" @layout="updateTarget" />
   </Transition>
 </template>
 

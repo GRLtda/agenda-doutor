@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
@@ -49,6 +49,70 @@ describe('widget do atendimento minimizado', () => {
     await flushPromises()
     expect(session.corner).toBe('top-left')
     expect(localStorage.getItem('attendance-widget-corner')).toBe('top-left')
+    wrapper.unmount()
+  })
+})
+
+describe('widget compacto', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    setActivePinia(createPinia())
+    vi.useFakeTimers()
+  })
+  afterEach(() => vi.useRealTimers())
+
+  function openSession() {
+    const session = useAttendanceSessionStore()
+    session.open({ appointmentId: 'a1', patientId: 'p1' })
+    session.summary = { patientName: 'Mariana Couto', subtitle: 'Retorno · 14:00 – 14:30', scheduledMinutes: 30 }
+    session.isMinimized = true
+    return session
+  }
+
+  it('vira pílula depois de 8s parado e abre de novo ao passar o mouse', async () => {
+    openSession()
+    const wrapper = mount(AttendanceMiniWidget, { attachTo: document.body })
+    vi.advanceTimersByTime(7900)
+    await flushPromises()
+    expect(wrapper.find('.widget-pill').exists()).toBe(false)
+    vi.advanceTimersByTime(200)
+    await flushPromises()
+    expect(wrapper.find('.widget-pill').exists()).toBe(true)
+    expect(wrapper.text()).toContain('Mariana')
+    expect(wrapper.emitted('layout')).toBeTruthy()
+
+    await wrapper.get('.attendance-widget').trigger('pointerenter', { pointerType: 'mouse' })
+    vi.advanceTimersByTime(300)
+    await flushPromises()
+    expect(wrapper.find('.widget-pill').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('o botão da pílula volta ao atendimento', async () => {
+    openSession()
+    const wrapper = mount(AttendanceMiniWidget, { attachTo: document.body })
+    vi.advanceTimersByTime(8100)
+    await flushPromises()
+    await wrapper.get('.pill-restore').trigger('click')
+    expect(wrapper.emitted('restore')).toEqual([[]])
+    wrapper.unmount()
+  })
+
+  it('erro de salvamento não compacta e abre a pílula', async () => {
+    const session = openSession()
+    const wrapper = mount(AttendanceMiniWidget, { attachTo: document.body })
+    vi.advanceTimersByTime(8100)
+    await flushPromises()
+    expect(wrapper.find('.widget-pill').exists()).toBe(true)
+    session.saveState = 'error'
+    await flushPromises()
+    vi.advanceTimersByTime(300)
+    await flushPromises()
+    expect(wrapper.find('.widget-pill').exists()).toBe(false)
+    vi.advanceTimersByTime(20000)
+    await flushPromises()
+    expect(wrapper.find('.widget-pill').exists()).toBe(false)
+    expect(wrapper.text()).toContain('Prontuário não salvo')
     wrapper.unmount()
   })
 })
