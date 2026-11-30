@@ -30,7 +30,7 @@ async function load() {
   try {
     const result = await listGalleryFolders(props.patientId)
     if (current === revision) {
-      folders.value = result
+      folders.value = Array.isArray(result) ? result : []
       error.value = ''
     }
   } catch (cause) {

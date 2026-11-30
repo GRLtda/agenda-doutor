@@ -56,6 +56,10 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   LoaderCircle,
+  ChevronDown,
+  ExternalLink,
+  CalendarDays,
+  Stethoscope,
 } from 'lucide-vue-next'
 import { useToast } from 'vue-toastification'
 
@@ -219,6 +223,35 @@ const remainingShort = computed(() => {
   if (diff === 0) return 'no horário'
   return `+${Math.abs(diff)} min`
 })
+const remainingLong = computed(() => {
+  if (!scheduledMinutes.value) return 'Sem duração prevista no agendamento'
+  const diff = Math.round((scheduledMinutes.value * 60 - elapsedSeconds.value) / 60)
+  if (diff > 0) return `Faltam ${diff} min dos ${scheduledMinutes.value} agendados`
+  if (diff === 0) return 'No horário previsto de término'
+  return `${Math.abs(diff)} min além dos ${scheduledMinutes.value} agendados`
+})
+
+// Painel do relógio: tocar no cronômetro abre os detalhes do atendimento
+// (horários, salvamento, minimizar). No celular é onde ficam as informações que
+// não cabem no topo. Fecha ao tocar fora, no relógio de novo ou com Esc.
+const isSessionSheetOpen = ref(false)
+function toggleSessionSheet() { isSessionSheetOpen.value = !isSessionSheetOpen.value }
+function closeSessionSheet() { isSessionSheetOpen.value = false }
+const sheetSaveLabel = computed(() => {
+  if (saveStatus.value === 'error') return { tone: 'error', text: 'Não salvo' }
+  if (saveStatus.value === 'offline') return { tone: 'offline', text: 'Neste aparelho' }
+  if (saveStatus.value === 'saving') return { tone: 'muted', text: 'Salvando…' }
+  if (lastSaved.value) return { tone: 'ok', text: `Salvo às ${timeFmt(lastSaved.value)}` }
+  return { tone: 'muted', text: 'Sem alterações' }
+})
+function onGlobalKeydown(event) {
+  if (event.key !== 'Escape') return
+  if (isSessionSheetOpen.value) { closeSessionSheet(); return }
+  if (isSidebarOpen.value) isSidebarOpen.value = false
+}
+onMounted(() => window.addEventListener('keydown', onGlobalKeydown))
+onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
+
 const finishedDuration = computed(() => {
   const a = appointment.value
   if (!a?.startedAt || !a?.finishedAt) return ''
@@ -235,6 +268,21 @@ function patientAgeYears(birthDate) {
   if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) age--
   return age
 }
+// Card da paciente na sidebar
+const patientLine = computed(() => {
+  const parts = []
+  const age = patientAgeYears(patient.value?.birthDate)
+  if (age !== null) parts.push(`${age} anos`)
+  if (appointment.value?.isReturn) parts.push('Retorno')
+  return parts.join(' · ')
+})
+const appointmentDayLabel = computed(() => {
+  if (!appointment.value?.startTime) return 'Agendado'
+  const day = new Date(appointment.value.startTime)
+  if (day.toDateString() === new Date().toDateString()) return 'Hoje'
+  return day.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
+})
+const appointmentTypeLabel = computed(() => appointment.value?.type || '')
 const topbarSubtitle = computed(() => {
   const parts = []
   const age = patientAgeYears(patient.value?.birthDate)
@@ -616,6 +664,8 @@ async function saveAndFinish() {
 }
 
 function minimizeAttendance() {
+  isSessionSheetOpen.value = false
+  isSidebarOpen.value = false
   session.minimize()
   router.push(session.returnRoute || '/atendimentos')
 }
@@ -734,12 +784,43 @@ function openPatientProfile() {
 
     <!-- Sidebar no mesmo estilo da sidebar padrão da plataforma -->
     <nav class="att-sidebar" :class="{ 'is-mobile-open': isSidebarOpen }" aria-label="Seções do atendimento">
-      <div class="att-brand">
-        <div class="att-brand-mark" aria-hidden="true">{{ clinicName.charAt(0) }}</div>
-        <span v-if="!isCollapsed" class="att-brand-name">{{ clinicName }}</span>
+      <!-- Paciente e agendamento no lugar do nome da clínica -->
+      <div class="att-patient-card" :class="{ 'is-collapsed': isCollapsed }">
         <button type="button" class="att-icon-btn att-mobile-close" aria-label="Fechar menu do atendimento" @click="isSidebarOpen = false">
-          <X :size="20" />
+          <X :size="18" />
         </button>
+        <template v-if="isLoadingData">
+          <div class="att-pc-row" aria-hidden="true">
+            <AppSkeleton width="40px" height="40px" />
+            <div v-if="!isCollapsed" class="att-topbar-skeleton"><AppSkeleton width="120px" height="14px" /><AppSkeleton width="80px" height="12px" /></div>
+          </div>
+        </template>
+        <template v-else-if="patient">
+          <button
+            type="button"
+            class="att-pc-row att-pc-patient"
+            :title="isCollapsed ? `${patient.name} · abrir perfil` : 'Abrir perfil em nova aba'"
+            @click="openPatientProfile"
+          >
+            <span class="att-pc-avatar" aria-hidden="true">{{ patient.name?.charAt(0) }}</span>
+            <span v-if="!isCollapsed" class="att-pc-names">
+              <strong>{{ patient.name }}</strong>
+              <span>{{ patientLine }}</span>
+            </span>
+          </button>
+          <template v-if="!isCollapsed && appointment">
+            <div class="att-pc-divider" aria-hidden="true"></div>
+            <dl class="att-pc-appt">
+              <div><dt><CalendarDays :size="14" aria-hidden="true" />{{ appointmentDayLabel }}</dt><dd>{{ scheduledLabel }}</dd></div>
+              <div v-if="appointmentTypeLabel"><dt><Stethoscope :size="14" aria-hidden="true" />Tipo</dt><dd :title="appointmentTypeLabel">{{ appointmentTypeLabel }}</dd></div>
+              <div><dt><Clock :size="14" aria-hidden="true" />Início</dt><dd>{{ startedLabel }}</dd></div>
+            </dl>
+          </template>
+        </template>
+        <div v-else class="att-pc-row">
+          <span class="att-pc-avatar" aria-hidden="true">{{ clinicName.charAt(0) }}</span>
+          <span v-if="!isCollapsed" class="att-pc-names"><strong>Atendimento</strong></span>
+        </div>
       </div>
 
       <div v-for="(group, groupIndex) in menuGroups" :key="groupIndex" class="att-nav-group">
@@ -762,6 +843,10 @@ function openPatientProfile() {
       </div>
 
       <div class="att-nav-footer">
+        <button v-if="!loadError && !isViewMode" type="button" class="att-nav-link att-nav-minimize" @click="minimizeAttendance">
+          <Minimize2 :size="20" aria-hidden="true" />
+          <span>Minimizar atendimento</span>
+        </button>
         <button type="button" class="att-nav-link" :title="isCollapsed ? 'Voltar aos atendimentos' : undefined" @click="leaveAttendance">
           <ArrowLeft :size="20" aria-hidden="true" />
           <span v-if="!isCollapsed">Voltar aos atendimentos</span>
@@ -787,37 +872,25 @@ function openPatientProfile() {
         <div class="att-topbar-divider att-collapse-btn" aria-hidden="true"></div>
 
         <div v-if="isLoadingData" class="att-topbar-patient" aria-hidden="true">
-          <AppSkeleton width="36px" height="36px" />
-          <div class="att-topbar-skeleton"><AppSkeleton width="180px" height="14px" /><AppSkeleton width="120px" height="12px" /></div>
+          <AppSkeleton width="150px" height="44px" />
         </div>
         <span v-else-if="loadError" class="att-topbar-title">Atendimento</span>
-        <div v-else-if="patient" class="att-topbar-patient">
-          <div class="att-avatar" aria-hidden="true">{{ patient.name?.charAt(0) }}</div>
-          <div class="att-topbar-names">
-            <button type="button" class="att-patient-link" title="Abrir perfil em nova aba" @click="openPatientProfile">{{ patient.name }}</button>
-            <span>{{ topbarSubtitle }}</span>
-          </div>
-        </div>
 
         <template v-if="!isLoadingData && !loadError && appointment">
           <div class="att-times">
-            <div class="att-time-col att-hide-md">
-              <span>Agendado</span>
-              <strong>{{ scheduledLabel }}</strong>
-            </div>
-            <div class="att-time-col att-hide-md">
-              <span>Início</span>
-              <strong>{{ startedLabel }}</strong>
-            </div>
             <div v-if="isViewMode" class="att-time-col">
               <span>Finalizado</span>
               <strong>{{ appointment.finishedAt ? timeFmt(appointment.finishedAt) : 'Realizado' }}{{ finishedDuration ? ` · ${finishedDuration}` : '' }}</strong>
             </div>
-            <div
-              v-else
+            <div v-else class="att-timer-wrap">
+            <button
+              type="button"
               class="att-timer"
-              :class="{ 'is-overtime': isOvertime, 'is-near-end': isNearEnd }"
-              :title="scheduledMinutes ? `Tempo de atendimento sobre os ${scheduledMinutes} minutos agendados` : 'Tempo de atendimento'"
+              :class="{ 'is-overtime': isOvertime, 'is-near-end': isNearEnd, 'is-open': isSessionSheetOpen }"
+              :aria-expanded="isSessionSheetOpen ? 'true' : 'false'"
+              aria-controls="att-session-sheet"
+              :aria-label="`Tempo de atendimento ${elapsedLabel}, ${remainingShort}. Abrir detalhes do atendimento`"
+              @click="toggleSessionSheet"
             >
               <svg width="28" height="28" viewBox="0 0 36 36" aria-hidden="true" class="att-ring">
                 <circle cx="18" cy="18" r="15" fill="none" stroke="#e6eaf0" stroke-width="3" />
@@ -827,10 +900,50 @@ function openPatientProfile() {
                 <strong role="timer" aria-live="off">{{ elapsedLabel }}</strong>
                 <span>{{ remainingShort }}</span>
               </div>
+              <ChevronDown :size="16" class="att-timer-chevron" aria-hidden="true" />
+            </button>
+            <Transition name="att-sheet">
+              <section
+                v-if="isSessionSheetOpen && !isViewMode && patient && appointment"
+                id="att-session-sheet"
+                class="att-sheet"
+                :class="{ 'is-overtime': isOvertime, 'is-near-end': isNearEnd }"
+                aria-label="Detalhes do atendimento"
+              >
+                <div class="att-sheet-head att-sheet-item">
+                  <div class="att-avatar" aria-hidden="true">{{ patient.name?.charAt(0) }}</div>
+                  <div class="att-sheet-names">
+                    <strong>{{ patient.name }}</strong>
+                    <span>{{ topbarSubtitle }}</span>
+                  </div>
+                </div>
+                <div class="att-sheet-clock att-sheet-item">
+                  <strong>{{ elapsedLabel }}</strong>
+                  <span>{{ remainingLong }}</span>
+                  <div class="att-sheet-bar" aria-hidden="true"><div :style="{ transform: `scaleX(${timerProgress})` }"></div></div>
+                </div>
+                <dl class="att-sheet-grid att-sheet-item">
+                  <div><dt>Agendado</dt><dd>{{ scheduledLabel }}</dd></div>
+                  <div><dt>Início</dt><dd>{{ startedLabel }}</dd></div>
+                  <div><dt>Prontuário</dt><dd :class="`is-${sheetSaveLabel.tone}`">{{ sheetSaveLabel.text }}</dd></div>
+                </dl>
+                <button v-if="saveStatus === 'error'" type="button" class="att-sheet-retry att-sheet-item" @click="retrySaveNow">
+                  <RotateCcw :size="15" aria-hidden="true" />Tentar salvar de novo
+                </button>
+                <div class="att-sheet-actions att-sheet-item">
+                  <button type="button" class="att-sheet-btn is-primary" @click="minimizeAttendance">
+                    <Minimize2 :size="16" aria-hidden="true" />Minimizar atendimento
+                  </button>
+                  <button type="button" class="att-sheet-btn" @click="closeSessionSheet(); openPatientProfile()">
+                    <ExternalLink :size="16" aria-hidden="true" />Ver perfil
+                  </button>
+                </div>
+              </section>
+            </Transition>
             </div>
           </div>
 
-          <div class="att-topbar-divider att-hide-sm" aria-hidden="true"></div>
+          <div class="att-topbar-spacer" aria-hidden="true"></div>
 
           <div class="att-actions">
             <template v-if="!isViewMode">
@@ -852,6 +965,9 @@ function openPatientProfile() {
           </div>
         </template>
       </header>
+      <Transition name="att-fade">
+        <div v-if="isSessionSheetOpen" class="att-sheet-scrim" @click="closeSessionSheet"></div>
+      </Transition>
 
       <main
         class="att-content"
@@ -1013,13 +1129,33 @@ function openPatientProfile() {
   overflow-y: auto;
   transition: width 250ms cubic-bezier(0.4, 0, 0.2, 1);
 }
-.att-brand { display: flex; align-items: center; gap: 12px; padding: 8px; margin-bottom: 20px; }
-.is-collapsed .att-brand { justify-content: center; }
-.att-brand-mark {
-  width: 32px; height: 32px; flex-shrink: 0; border-radius: 6px; background: #eef2ff; color: #0057ff;
-  border: 1px solid #e5e7eb; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 17px; box-sizing: border-box;
+.att-topbar-spacer { flex: 1; min-width: 0; }
+.att-patient-card {
+  position: relative; margin-bottom: 12px; padding: 12px; border: 1px solid #e6eaf0; border-radius: 14px; background: #f9fafc;
+  display: flex; flex-direction: column; gap: 10px;
 }
-.att-brand-name { flex: 1; font-size: 16px; font-weight: 600; color: #111827; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.att-patient-card.is-collapsed { padding: 6px; align-items: center; background: transparent; border-color: transparent; }
+.att-pc-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.att-pc-patient {
+  border: none; background: none; padding: 0; margin: 0; font-family: inherit; text-align: left; cursor: pointer; width: 100%;
+  border-radius: 10px;
+}
+.att-pc-patient:hover .att-pc-names strong { color: #0057ff; }
+.att-pc-patient:focus-visible { outline: 2px solid #0057ff; outline-offset: 3px; }
+.att-pc-avatar {
+  width: 40px; height: 40px; border-radius: 999px; background: #e0ebff; color: #0046cc; font-weight: 700; font-size: 16px;
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.att-pc-names { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
+.att-pc-names strong { font-size: 14px; font-weight: 600; color: #0f172a; line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; transition: color 150ms ease; }
+.att-pc-names span { font-size: 12px; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.att-pc-divider { height: 1px; background: #e6eaf0; margin: 0 -12px; }
+.att-pc-appt { margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.att-pc-appt > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.att-pc-appt dt { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #64748b; flex-shrink: 0; }
+.att-pc-appt dt svg { color: #94a3b8; }
+.att-pc-appt dd { margin: 0; font-size: 13px; font-weight: 600; color: #0f172a; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.att-patient-card .att-mobile-close { position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; }
 .att-nav-group { display: flex; flex-direction: column; gap: 4px; }
 .att-nav-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: #6b7280; padding: 8px 12px 6px; margin-top: 8px; }
 .att-nav-divider { height: 1px; background: #e5e7eb; margin: 8px; }
@@ -1057,6 +1193,8 @@ function openPatientProfile() {
 .att-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 
 .att-topbar {
+  position: relative;
+  z-index: 30;
   height: 60px;
   flex-shrink: 0;
   display: flex;
@@ -1080,22 +1218,82 @@ function openPatientProfile() {
   width: 36px; height: 36px; border-radius: 999px; background: #eef2ff; color: #0057ff; font-weight: 600; font-size: 15px;
   display: flex; align-items: center; justify-content: center; flex-shrink: 0;
 }
-.att-topbar-names { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-.att-patient-link {
-  border: none; background: none; padding: 0; text-align: left; cursor: pointer; font-family: inherit;
-  font-weight: 600; font-size: 15px; color: #0f172a; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.att-patient-link:hover { color: #0057ff; }
-.att-topbar-names > span { font-size: 13px; color: #64748b; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .att-times { display: flex; align-items: center; gap: 20px; flex-shrink: 0; }
-.att-time-col { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; }
+.att-time-col { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; }
 .att-time-col span { font-size: 12px; color: #64748b; line-height: 1.3; }
 .att-time-col strong { font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; line-height: 1.3; white-space: nowrap; }
 .att-timer {
-  display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 14px 0 8px; border: 1px solid #e6eaf0;
-  border-radius: 12px; background: #f9fafc; box-sizing: border-box;
+  display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 10px 0 8px; border: 1px solid #e6eaf0;
+  border-radius: 12px; background: #f9fafc; box-sizing: border-box; font-family: inherit; color: #0f172a; text-align: left;
+  cursor: pointer; transition: background-color 150ms ease, border-color 150ms ease, transform 150ms ease;
 }
+.att-timer:hover { background: #f0f4ff; border-color: #c7d7fe; }
+.att-timer:active { transform: scale(0.97); }
+.att-timer:focus-visible { outline: 2px solid #0057ff; outline-offset: 2px; }
+.att-timer.is-open { background: #eef2ff; border-color: #c7d7fe; }
+.att-timer-chevron { color: #64748b; transition: transform 300ms cubic-bezier(0.16, 1, 0.3, 1); }
+.att-timer.is-open .att-timer-chevron { transform: rotate(180deg); color: #0057ff; }
+
+/* Painel do relógio */
+.att-timer-wrap { position: relative; }
+.att-sheet {
+  position: absolute; top: calc(100% + 8px); left: 0; z-index: 31; width: 380px; box-sizing: border-box;
+  background: #fff; border: 1px solid #e6eaf0; border-radius: 16px; padding: 16px;
+  box-shadow: 0 24px 48px -12px rgb(16 24 40 / 0.22), 0 4px 8px -2px rgb(16 24 40 / 0.06);
+  display: flex; flex-direction: column; gap: 14px; transform-origin: 24px 0;
+}
+.att-sheet-head { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.att-sheet-names { display: flex; flex-direction: column; min-width: 0; }
+.att-sheet-names strong { font-size: 15px; font-weight: 600; color: #0f172a; }
+.att-sheet-names span { font-size: 13px; color: #64748b; }
+.att-sheet-clock { display: flex; flex-direction: column; gap: 4px; padding: 14px; border-radius: 12px; background: #f9fafc; border: 1px solid #eef1f5; }
+.att-sheet-clock strong { font-size: 34px; font-weight: 600; line-height: 1.05; font-variant-numeric: tabular-nums; color: #0f172a; letter-spacing: -0.01em; }
+.att-sheet-clock span { font-size: 13px; color: #64748b; }
+.att-sheet.is-near-end .att-sheet-clock strong, .att-sheet.is-near-end .att-sheet-clock span { color: #b45309; }
+.att-sheet.is-overtime .att-sheet-clock strong, .att-sheet.is-overtime .att-sheet-clock span { color: #b91c1c; }
+.att-sheet-bar { height: 6px; border-radius: 999px; background: #e6eaf0; overflow: hidden; margin-top: 6px; }
+.att-sheet-bar > div { height: 100%; width: 100%; background: #0057ff; transform-origin: left center; transition: transform 1s linear; }
+.att-sheet.is-near-end .att-sheet-bar > div { background: #f59e0b; }
+.att-sheet.is-overtime .att-sheet-bar > div { background: #ef4444; }
+.att-sheet-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.att-sheet-grid > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.att-sheet-grid dt { font-size: 12px; color: #64748b; }
+.att-sheet-grid dd { margin: 0; font-size: 14px; font-weight: 600; color: #0f172a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.att-sheet-grid dd.is-ok { color: #047857; }
+.att-sheet-grid dd.is-error { color: #b91c1c; }
+.att-sheet-grid dd.is-offline { color: #92400e; }
+.att-sheet-grid dd.is-muted { color: #64748b; font-weight: 500; }
+.att-sheet-retry {
+  height: 38px; border: 1px solid #fecaca; border-radius: 10px; background: #fef2f2; color: #b91c1c; font: 600 14px/1 inherit;
+  display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer;
+}
+.att-sheet-actions { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.att-sheet-btn {
+  height: 42px; padding: 0 14px; border: 1px solid #e5e7eb; border-radius: 10px; background: #fff; color: #334155;
+  font: 600 14px/1 inherit; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; white-space: nowrap;
+  transition: background-color 150ms ease, transform 150ms ease;
+}
+.att-sheet-btn:hover { background: #f5f7fa; }
+.att-sheet-btn:active { transform: scale(0.98); }
+.att-sheet-btn.is-primary { border: none; background: linear-gradient(180deg, #5b8bf7 0%, #0057ff 100%); color: #fff; }
+.att-sheet-btn.is-primary:hover { filter: brightness(1.05); }
+.att-sheet-btn:focus-visible, .att-sheet-retry:focus-visible { outline: 2px solid #0057ff; outline-offset: 2px; }
+.att-sheet-scrim { position: fixed; inset: 0; z-index: 29; background: rgba(15, 23, 42, 0.18); }
+
+/* Abre "saindo" do relógio: recorte de cima para baixo + leve escala; o conteúdo
+   entra em cascata. Fecha mais rápido, sem cascata. */
+.att-sheet-enter-active { transition: clip-path 420ms cubic-bezier(0.16, 1, 0.3, 1), transform 420ms cubic-bezier(0.16, 1, 0.3, 1), opacity 200ms linear; }
+.att-sheet-leave-active { transition: clip-path 200ms cubic-bezier(0.4, 0, 1, 1), transform 200ms cubic-bezier(0.4, 0, 1, 1), opacity 160ms linear; }
+.att-sheet-enter-from, .att-sheet-leave-to { clip-path: inset(0 0 100% 0 round 16px); transform: scale(0.96) translate3d(0, -6px, 0); opacity: 0; }
+.att-sheet-enter-to, .att-sheet-leave-from { clip-path: inset(0 0 0 0 round 16px); }
+.att-sheet-enter-active .att-sheet-item { animation: att-sheet-item 360ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.att-sheet-enter-active .att-sheet-item:nth-child(2) { animation-delay: 50ms; }
+.att-sheet-enter-active .att-sheet-item:nth-child(3) { animation-delay: 100ms; }
+.att-sheet-enter-active .att-sheet-item:nth-child(4) { animation-delay: 150ms; }
+.att-sheet-enter-active .att-sheet-item:nth-child(5) { animation-delay: 190ms; }
+@keyframes att-sheet-item { from { opacity: 0; transform: translate3d(0, -6px, 0); } to { opacity: 1; transform: none; } }
+.att-nav-minimize { display: none; }
 .att-ring { transform: rotate(-90deg); flex-shrink: 0; }
 .att-ring-value { stroke: #0057ff; transition: stroke-dashoffset 1s linear, stroke 300ms ease; }
 .att-timer.is-near-end .att-ring-value { stroke: #f59e0b; }
@@ -1386,7 +1584,8 @@ function openPatientProfile() {
     box-shadow: 0 28px 60px rgba(15, 23, 42, 0.2);
     transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0s;
   }
-  .att-mobile-close { display: flex; margin-left: auto; }
+  .att-mobile-close { display: flex; }
+  .att-patient-card .att-pc-names { padding-right: 28px; }
   .att-menu-btn { display: flex; }
   .att-collapse-btn { display: none; }
   .att-content { border-radius: 0; border-left: none; }
@@ -1396,10 +1595,26 @@ function openPatientProfile() {
 
 @media (max-width: 768px) {
   .att-topbar { gap: 10px; padding: 0 12px 0 8px; height: 56px; }
-  .att-topbar-names > span, .att-avatar { display: none; }
   .att-hide-sm { display: none; }
-  .att-timer { height: 40px; padding: 0 10px 0 6px; gap: 8px; }
+  .att-timer { height: 40px; padding: 0 8px 0 6px; gap: 6px; }
   .att-timer-text span { display: none; }
+  .att-timer-chevron { width: 14px; height: 14px; }
+  .att-timer-wrap { position: static; }
+  .att-sheet { position: fixed; top: 62px; left: 8px; right: 8px; width: auto; transform-origin: 30% 0; }
+  .att-sheet-clock strong { font-size: 40px; }
+  .att-sheet-actions { grid-template-columns: 1fr; }
+  .att-sheet-btn { height: 46px; }
+  /* No celular, minimizar fica no painel do relógio e no menu, não flutuando. */
+  .att-minimize { display: none !important; }
+  .att-nav-minimize { display: flex; }
+  /* Barra do editor rola na horizontal; o degradê mostra que há mais botões. */
+  .editor-wrapper > :deep(.editor-toolbar) {
+    scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent);
+    mask-image: linear-gradient(90deg, #000 85%, transparent);
+    padding-right: 32px;
+  }
+  .editor-wrapper > :deep(.editor-toolbar)::-webkit-scrollbar { display: none; }
   .att-content { padding: 16px 12px; }
   .att-content.is-flush, .att-content.is-plain { padding: 0; }
   .att-skeleton-grid { grid-template-columns: 1fr; }
@@ -1411,6 +1626,10 @@ function openPatientProfile() {
 
 @media (prefers-reduced-motion: reduce) {
   .att-sidebar, .att-nav-link, .att-minimize, .att-ring-value, .att-fade-enter-active, .att-fade-leave-active { transition: none; }
+  .att-sheet-enter-active, .att-sheet-leave-active { transition: opacity 150ms linear; }
+  .att-sheet-enter-from, .att-sheet-leave-to { clip-path: none; transform: none; }
+  .att-sheet-enter-active .att-sheet-item { animation: none; }
+  .att-timer-chevron { transition: none; }
   .att-banner, .att-spin { animation: none; }
 }
 </style>

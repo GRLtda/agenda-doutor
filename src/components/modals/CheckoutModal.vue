@@ -726,10 +726,10 @@ watch(
         </div>
         <div class="co-footer-row">
           <button type="button" class="co-btn co-btn-muted" :disabled="isLoading" @click="activeStep > 1 ? previousStep() : $emit('close')">
-            <ArrowLeft :size="16" aria-hidden="true" />Voltar
+            <ArrowLeft :size="16" aria-hidden="true" /><span class="co-btn-label">Voltar</span>
           </button>
-          <button type="button" class="co-btn co-btn-outline" :disabled="isLoading" @click="emit('schedule-return')">
-            <Calendar :size="16" aria-hidden="true" />Agendar retorno
+          <button type="button" class="co-btn co-btn-outline" :disabled="isLoading" aria-label="Agendar retorno" @click="emit('schedule-return')">
+            <Calendar :size="16" aria-hidden="true" /><span class="co-label-long">Agendar retorno</span><span class="co-label-short" aria-hidden="true">Retorno</span>
           </button>
           <span class="co-spacer"></span>
           <button v-if="activeStep < 3" type="button" class="co-btn co-btn-primary" :disabled="isLoading" @click="nextStep">
@@ -916,6 +916,7 @@ watch(
 .co-alert strong { font-weight: 600; }
 .co-footer-row { display: flex; align-items: center; gap: 8px; }
 .co-spacer { flex: 1; }
+.co-label-short { display: none; }
 .co-btn {
   height: 40px; padding: 0 14px; border-radius: 8px; font-weight: 500; font-size: 14px; font-family: inherit;
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; white-space: nowrap;
@@ -943,8 +944,16 @@ watch(
   .co-metrics { grid-template-columns: 1fr; }
   .co-metrics > div + div { border-left: none; border-top: 1px solid #eef1f5; }
   .co-heading-row { flex-direction: column; align-items: flex-start; }
-  .co-footer-row { flex-wrap: wrap; }
-  .co-btn-outline span, .co-step-desc { display: none; }
+  /* Os 3 botões numa linha: Voltar só com ícone, "Retorno" curto e o principal ocupa o resto. */
+  .co-step-label { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .co-footer { padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
+  .co-footer-row { flex-wrap: nowrap; }
+  .co-footer-row .co-btn { height: 44px; }
+  .co-footer-row .co-btn-muted { width: 44px; padding: 0; flex-shrink: 0; }
+  .co-btn-label, .co-label-long, .co-step-desc { display: none; }
+  .co-label-short { display: inline; }
+  .co-spacer { display: none; }
+  .co-footer-row .co-btn-primary { flex: 1; min-width: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .co-section, .co-alert, .co-spin { animation: none; }

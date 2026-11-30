@@ -28,22 +28,36 @@ Mesmo padrão do `DefaultLayout`: sidebar e topbar brancas e contínuas; a borda
 raio de 16px ficam no container do conteúdo (`.att-content`, fundo `#fafbfc`).
 
 - **Sidebar** no estilo da sidebar padrão (240px, recolhe para 72px junto com a
-  preferência `layoutStore.isSidebarCollapsed`): nome da clínica, Visão geral e
-  Prontuário; seções Clínico (Procedimentos, Planejamento facial) e Documentos
-  (Termos, Fotos e anexos); “Voltar aos atendimentos” no rodapé. Item ativo com
-  fundo `#eef2ff`, texto azul e indicador de 3px. O nome do médico não aparece.
-- **Topbar**: paciente (nome abre o perfil em nova aba; idade, retorno e tipo),
-  horário agendado, início real, cronômetro com anel de progresso sobre a duração
-  agendada (âmbar nos últimos 5 minutos, vermelho além do previsto), estado do
-  salvamento e Finalizar (verde). Em realizados, Reabrir.
+  preferência `layoutStore.isSidebarCollapsed`). No topo, no lugar do nome da
+  clínica, o card da paciente: avatar, nome (abre o perfil em nova aba), idade e
+  retorno; uma divisória e os dados do agendamento (dia e horário, tipo, início
+  real). Recolhida, fica só o avatar. Depois vêm Visão geral e Prontuário; seções
+  Clínico (Procedimentos, Planejamento facial) e Documentos (Termos, Fotos e
+  anexos); “Voltar aos atendimentos” no rodapé. Item ativo com fundo `#eef2ff`,
+  texto azul e indicador de 3px.
+- **Topbar**: o tempo do atendimento (cronômetro com anel de progresso sobre a
+  duração agendada, âmbar nos últimos 5 minutos, vermelho além do previsto), o
+  estado do salvamento e Finalizar (verde). Em realizados, “Finalizado” e Reabrir.
+- **Painel do relógio**: tocar no cronômetro abre, logo abaixo dele, os detalhes:
+  paciente, tempo grande com “Faltam X min dos Y agendados” e barra, Agendado,
+  Início, estado do prontuário (com “Tentar salvar de novo” se falhou),
+  “Minimizar atendimento” e “Ver perfil”. Abre com recorte de cima para baixo e o
+  conteúdo em cascata (420ms); fecha ao tocar fora, no relógio ou com Esc.
 - **Minimizar atendimento**: botão fixo no canto inferior direito. Com a Lia
   disponível, fica logo antes do botão dela, alinhado ao centro: a tela mede o
   `.lia-launcher-area` (largura muda com o texto) com `ResizeObserver` e recalcula
   ao redimensionar ou quando a Lia abre/fecha. Usa a mesma altura do botão da
   Lia (54px por padrão). Sem a Lia, ocupa o canto. Veja [Minimizar o atendimento](#minimizar-o-atendimento).
-- **Celular** (até 1024px): a sidebar vira gaveta (botão de menu na topbar), o
-  minimizar continua disponível (só o ícone, no canto inferior esquerdo) e as
-  colunas da visão geral empilham.
+- **Tablet** (até 1024px): a sidebar vira gaveta (botão de menu na topbar, fecha
+  com Esc, no X ou tocando fora) e as colunas da visão geral empilham.
+- **Celular** (até 768px): a topbar fica com menu, relógio e Finalizar. O botão
+  flutuante de minimizar some (não cobre mais o conteúdo); minimizar fica no painel
+  do relógio e no rodapé do menu. A barra do editor rola na horizontal com degradê
+  na borda. Nos painéis, os botões do rodapé ficam numa linha: Adicionar
+  procedimento (total em cima, Cancelar e “Adicionar”), Aplicar termo (Cancelar e a
+  ação; depois “Outro termo” e “Voltar ao atendimento”) e Checkout (Voltar só com
+  ícone, “Retorno” e Continuar/Finalizar ocupando o resto). O rodapé respeita a
+  área segura do iPhone.
 
 Prontuário, Procedimentos, Planejamento facial e Termos mantêm o conteúdo de antes;
 só ganharam a nova casca. As abas “Exames”, “Prescrições” e “Documentos”, que nunca

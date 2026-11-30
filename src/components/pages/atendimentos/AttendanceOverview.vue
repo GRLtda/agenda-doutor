@@ -209,7 +209,7 @@ function runStep(step) {
             <span class="block-label">Procedimentos realizados</span>
             <div v-for="(procedure, index) in last.procedures" :key="index" class="procedure-row">
               <span>{{ procedure.name }}</span>
-              <span class="tabular">{{ procedure.quantity }}{{ procedure.unitType ? ` ${procedure.unitType}` : '' }}</span>
+              <span class="tabular procedure-qty">{{ procedure.quantity }}{{ procedure.unitType ? ` ${procedure.unitType}` : '' }}</span>
             </div>
           </div>
           <div class="last-block ov-grow">
@@ -422,4 +422,5 @@ button.status-pill:hover { background: #fef3c7; }
   .ov-grid > .ov-card { grid-column: auto; grid-row: auto; }
   .last-facts > div { padding: 10px 12px; }
 }
+.procedure-qty { white-space: nowrap; flex-shrink: 0; }
 </style>

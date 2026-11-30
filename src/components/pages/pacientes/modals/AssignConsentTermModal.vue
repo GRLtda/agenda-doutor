@@ -487,7 +487,7 @@ onBeforeUnmount(() => {
             </button>
           </template>
           <template v-else>
-            <button type="button" class="at-btn at-btn-outline" @click="applyAnother"><Plus :size="16" />Aplicar outro termo</button>
+            <button type="button" class="at-btn at-btn-outline" @click="applyAnother"><Plus :size="16" /><span class="at-label-long">Aplicar outro termo</span><span class="at-label-short">Outro termo</span></button>
             <span class="at-spacer"></span>
             <button type="button" class="at-btn at-btn-primary" @click="close">{{ appointmentId ? 'Voltar ao atendimento' : 'Concluir' }}</button>
           </template>
@@ -618,6 +618,7 @@ onBeforeUnmount(() => {
 .at-footer { width: 100%; border-top: 1px solid #eef1f5; padding: 16px 24px; display: flex; flex-direction: column; gap: 12px; background: #fff; }
 .at-footer-row { display: flex; align-items: center; gap: 8px; }
 .at-spacer { flex: 1; }
+.at-label-short { display: none; }
 .at-alert { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: 12px; font-size: 13px; line-height: 1.45; animation: at-in 200ms ease-out; }
 .at-alert > svg { flex-shrink: 0; margin-top: 1px; }
 .at-alert > span { flex: 1; }
@@ -650,6 +651,11 @@ onBeforeUnmount(() => {
   .at-channel-hint { margin-left: auto; text-align: right; }
   .at-device { grid-template-columns: 1fr; }
   .at-section-head { flex-direction: column; align-items: flex-start; }
+  .at-footer { padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); }
+  .at-spacer { display: none; }
+  .at-footer-row .at-btn-primary { flex: 1; min-width: 0; }
+  .at-label-long { display: none; }
+  .at-label-short { display: inline; }
 }
 @media (prefers-reduced-motion: reduce) {
   .at-in, .at-done-check, .at-done-head h3, .at-done-head p, .at-alert, .at-track-row.is-ok .at-track-dot { animation: none; }

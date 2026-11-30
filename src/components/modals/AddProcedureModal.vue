@@ -494,7 +494,9 @@ function openStock() {
           >
             <LoaderCircle v-if="isLoading" :size="16" class="ap-spin" />
             <Check v-else :size="16" :stroke-width="2.5" />
-            {{ isLoading ? 'Adicionando…' : submitError?.message ? 'Tentar de novo' : 'Adicionar ao atendimento' }}
+            <template v-if="isLoading">Adicionando…</template>
+            <template v-else-if="submitError?.message">Tentar de novo</template>
+            <template v-else><span class="ap-label-long">Adicionar ao atendimento</span><span class="ap-label-short">Adicionar</span></template>
           </button>
         </div>
       </footer>
@@ -632,6 +634,7 @@ function openStock() {
 .ap-footer { width: 100%; border-top: 1px solid #eef1f5; padding: 16px 24px; display: flex; flex-direction: column; gap: 12px; background: #fff; }
 .ap-footer-row { display: flex; align-items: center; gap: 8px; }
 .ap-spacer { flex: 1; }
+.ap-label-short { display: none; }
 .ap-total { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .ap-total span { font-size: 12px; color: #64748b; }
 .ap-total span.is-warn { color: #b45309; }
@@ -653,10 +656,20 @@ function openStock() {
 @media (max-width: 640px) {
   .ap-grid { grid-template-columns: 1fr; }
   .ap-step-aside { display: none; }
-  .ap-stock-main { flex-wrap: wrap; }
+  /* Nome e lote ocupam a linha toda; quantidade e "Trocar lote" vão para baixo. */
+  .ap-stock-main { flex-wrap: wrap; row-gap: 8px; }
+  .ap-stock-text { flex: 1 1 calc(100% - 44px); }
+  .ap-stock-use { margin-left: 44px; }
+  .ap-stock-main > .ap-swap { margin-left: auto; }
   .ap-lots { margin-left: 0; }
+  /* Total numa linha, Cancelar e Adicionar lado a lado embaixo. */
+  .ap-footer { padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); }
   .ap-footer-row { flex-wrap: wrap; }
-  .ap-total { width: 100%; }
+  .ap-total { width: 100%; flex-direction: row; align-items: baseline; justify-content: space-between; }
+  .ap-spacer { display: none; }
+  .ap-footer-row .ap-btn-primary { flex: 1; min-width: 0; }
+  .ap-label-long { display: none; }
+  .ap-label-short { display: inline; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ap-in, .ap-alert, .ap-spin, .ap-skeleton { animation: none; }
