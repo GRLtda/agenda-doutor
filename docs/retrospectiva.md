@@ -43,6 +43,8 @@ em volta do gráfico de pacientes), `grid` e `blur` mudam display e filtro. Use 
   Ver os stories também tira o banner (`bannerHidden` = "Agora não" ou `viewed`), inclusive depois de
   recarregar, porque `viewed` vem do back-end. "Ver agora" tem um contorno branco com respiro e um
   brilho que percorre o contorno (parado com `prefers-reduced-motion`).
+  O brilho azul do canto do card é um `radial-gradient`, não `filter: blur()`: no iOS o blur grande era
+  desenhado tarde e, até lá, o bloco de texto aparecia como um retângulo escuro.
 - **Atalho na barra superior** (`RetrospectiveShortcut` no `TopBar`, ao lado do sino): só para o dono,
   quando o banner sai ("Agora não" ou stories já vistos). Celular (≤ 768 px): só o ícone (calendário com anel de story);
   computador: ícone + "Retrospectiva <ano>". Abre a retrospectiva na página em que a pessoa está.
