@@ -48,8 +48,11 @@ const name = computed(() => props.retrospective.clinic?.name || 'sua clínica')
 
 <style scoped>
 .banner { position: relative; min-height: 300px; border-radius: 18px; overflow: hidden; background: linear-gradient(120deg, #0A1230 0%, #0B1D5C 50%, #0057FF 120%); color: #FFFFFF; display: flex; align-items: center; padding: 28px 44px; box-sizing: border-box; box-shadow: 0 18px 40px rgba(0, 87, 255, 0.22); gap: 24px; }
-.glow-blob { position: absolute; right: -80px; top: -120px; width: 420px; height: 420px; border-radius: 999px; background: rgba(27, 105, 255, 0.35); filter: blur(60px); }
-.copy { position: relative; flex: 1; display: flex; flex-direction: column; gap: 14px; max-width: 520px; }
+/* Brilho azul do canto como gradiente radial, sem filter: blur(). No iOS (WebKit) o blur de 60px é rasterizado
+   tarde e, até lá, a camada do texto (promovida pela animação do botão) aparecia como um retângulo escuro.
+   O gradiente pinta certo no primeiro quadro e não custa nada na GPU. Mesma área e queda do blur antigo. */
+.glow-blob { position: absolute; right: -200px; top: -240px; width: 660px; height: 660px; pointer-events: none; background: radial-gradient(circle closest-side, rgba(27, 105, 255, 0.35) 0%, rgba(27, 105, 255, 0.32) 34%, rgba(27, 105, 255, 0.16) 56%, rgba(27, 105, 255, 0.05) 74%, rgba(27, 105, 255, 0) 92%); }
+.copy { position: relative; z-index: 1; flex: 1; display: flex; flex-direction: column; gap: 14px; max-width: 520px; }
 .tag { align-self: flex-start; font-size: 12px; letter-spacing: 0.12em; padding: 5px 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); color: #CFE0FF; }
 h2 { margin: 0; font-size: 40px; line-height: 1.08; font-weight: 700; letter-spacing: -0.03em; color: #FFFFFF; }
 .copy p { font-size: 16px; line-height: 1.5; color: rgba(255, 255, 255, 0.82); }
