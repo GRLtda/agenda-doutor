@@ -58,6 +58,9 @@ defineProps({
     <circle cx="12" cy="12" r="3" />
   </svg>
 
+  <!-- Tutorial videos -->
+  <svg v-else-if="name === 'video'" :width="size" :height="size" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m10 8 6 4-6 4Z"/></svg>
+
   <!-- Support -->
   <svg v-else-if="name === 'support'" :width="size" :height="size" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
     <circle cx="12" cy="12" r="10" />

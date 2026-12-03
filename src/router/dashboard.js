@@ -11,7 +11,6 @@ import CreatePatientView from '../views/pages/pacientes/CreatePatientView.vue'
 import PatientDetailView from '../views/pages/pacientes/PatientDetailView.vue'
 import AppointmentsView from '../views/pages/atendimentos/AppointmentsView.vue'
 import InProgressAppointmentView from '../views/pages/atendimentos/InProgressAppointmentView.vue'
-import AjudaView from '../views/pages/ajuda/AjudaView.vue'
 import AnamnesesListView from '../views/pages/anamneses/AnamnesesListView.vue'
 import BirthdayPatientsView from '../views/pages/resumo/BirthdayPatientsView.vue'
 
@@ -145,7 +144,8 @@ const dashboardRoutes = [
       {
         path: 'ajuda',
         name: 'ajuda',
-        component: AjudaView,
+        component: () => import('../views/pages/ajuda/AjudaView.vue'),
+        meta: { title: 'Tutoriais e ajuda' },
       },
       {
         path: 'atendimentos',

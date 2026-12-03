@@ -286,7 +286,11 @@ const sidebarSections = computed(() => {
     ]
   }
 
-  return [principalSection, gestaoSection, marketingSection, estoqueSection]
+  const learningSection = {
+    title: 'Aprender',
+    links: [{ icon: 'video', text: 'Tutoriais', to: '/ajuda' }],
+  }
+  return [principalSection, gestaoSection, marketingSection, estoqueSection, learningSection]
 })
 
 </script>

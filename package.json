@@ -3,6 +3,8 @@
   "version": "1.9.4",
   "type": "module",
   "scripts": {
+    "test:tutorials": "vitest run --config vitest.tutorials.config.js",
+    "dev:tutorials": "vite --config vite.tutorials-preview.config.js",
     "test:financeiro": "vitest run --config vitest.financeiro.config.js",
     "test:auth": "vitest run --config vitest.auth.config.js",
     "test:oauth": "vitest run --config vitest.oauth.config.js",

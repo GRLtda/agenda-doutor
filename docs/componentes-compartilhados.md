@@ -7,6 +7,12 @@ As fundações de bordas, cores, fontes e skeleton ficam no
 
 ## Contratos de reutilização
 
+- A [Central de Ajuda e tutoriais](tutoriais.md) compõe `TutorialLibrary`,
+  `TutorialModuleCard`, `TutorialVideoPlayer` e `HelpFaq` em `features/tutorials`.
+  O player recebe `video` (ID/link YouTube) e `title`; valida o destino e só
+  incorpora após clique, com skeleton e saída para erros. Reutilizar essa camada
+  para aulas, sem espalhar iframes ou catálogos duplicados pelas telas.
+
 - `VerificationCodeInput`: código numérico de seis casas, composto por `FormInput`.
   Usa `v-model` de string, colagem/autofill, avanço e navegação por teclado, com
   `label`, `name`, `error`, `required` e `disabled`. Compartilhado entre login e

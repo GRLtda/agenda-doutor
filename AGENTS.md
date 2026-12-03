@@ -1,5 +1,12 @@
 # Instrucoes para agentes
 
+## Tutoriais e Central de Ajuda
+
+Antes de alterar a biblioteca, catálogo de aulas, links YouTube, player ou progresso,
+leia [docs/tutoriais.md](docs/tutoriais.md). Aulas ficam em `/ajuda`, dentro das
+guardas existentes; não crie player próprio nem iframe de URL arbitrária.
+Atualize a documentação e rode `npm run test:tutorials` e `npm run build`.
+
 ## E-mail e recuperação de senha
 
 Consulte [Recuperação por e-mail](docs/recuperacao-senha.md) e
