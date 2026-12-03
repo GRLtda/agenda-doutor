@@ -7,6 +7,10 @@ import TutorialVideoPlayer from '@/features/tutorials/components/TutorialVideoPl
 import AjudaView from '@/views/pages/ajuda/AjudaView.vue'
 
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ user: { _id: 'synthetic-user' } }) }))
+vi.mock('@/api/tutorials', () => ({
+  getTutorialCatalog: vi.fn(async () => ({ lessons: [] })),
+  getTutorialPlayback: vi.fn(),
+}))
 const wrappers = []
 const stubs = {
   FormInput: {

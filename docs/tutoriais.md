@@ -1,23 +1,16 @@
 # Tutoriais e Central de Ajuda
 
-## Onde fica
+## Acesso e catálogo
 
-A biblioteca está em **Aprender → Tutoriais**, na navegação lateral, e continua
-acessível pelo menu do perfil em **Central de Ajuda**. Ambos abrem `/ajuda`.
-A rota permanece dentro do `DefaultLayout` autenticado e mantém as guardas de
-conta, clínica e assinatura existentes. Ver um tutorial não libera permissões
-para usar a funcionalidade demonstrada.
+**Aprender → Tutoriais** na sidebar e **Central de Ajuda** no menu do perfil abrem
+`/ajuda`. Mantém o DefaultLayout e as guardas de conta, clínica e assinatura;
+assistir não libera funcionalidades de outros planos. As abas são **Vídeos**
+e **Perguntas frequentes**, preservando as seis perguntas anteriores com busca
+e o contato de suporte existente, aberto apenas por clique.
 
-A Central de Ajuda tem duas abas: **Vídeos** e **Perguntas frequentes**.
-As perguntas anteriores foram mantidas em componente próprio, com busca; o
-contato de suporte usa o WhatsApp já utilizado no sistema, em vez do antigo
-endereço de e-mail fictício. Contatos só abrem após clique do usuário.
-
-## Catálogo
-
-Nove módulos e **33 aulas** estão em `src/features/tutorials/catalog.js`.
-Os nomes e a ordem seguem a lista fornecida. A numeração vai de 01 a 34,
-**sem a aula 24**, que não veio na lista; não foi criado conteúdo para preenchê-la.
+`src/features/tutorials/catalog.js` mantém nove módulos e **33 aulas** na ordem
+fornecida, de 01 a 34, **sem o 24**. Não inventar aulas, durações, miniaturas
+ou progresso. Publicadas podem ser assistidas; restantes exibem **Em breve**.
 
 | Módulo | Assunto | Aulas |
 | --- | --- | --- |
@@ -31,103 +24,96 @@ Os nomes e a ordem seguem a lista fornecida. A numeração vai de 01 a 34,
 | 8 | Configurações e equipe | 28–32 |
 | 9 | Lia | 33–34 |
 
-Sem links cadastrados, as aulas exibem **Em breve**. É possível explorar os
-assuntos, mas não reproduzir ou marcar uma aula indisponível como assistida.
-Não há durações, miniaturas, vídeos ou contagens de conclusão fictícios.
+## Publicar arquivos próprios
 
-## Como cadastrar os vídeos depois
+O modo principal usa **S3 + CloudFront e player nativo do navegador**, sem
+YouTube obrigatório. Coloque `01.mp4`, `02.mp4` etc. em
+`api-agendadoutor/tutorial-videos/`. Aceita também `01 - Nome.mp4` e subpastas.
+Arquivos não entram no Git nem no pacote do frontend.
 
-1. Envie os vídeos ao YouTube e permita a incorporação. Para não aparecerem na
-   busca/canal público, considere a visibilidade **não listado**, conforme a
-   configuração que fizer sentido para o conteúdo.
-2. Abra `src/features/tutorials/videos.js` e cole o link ao lado do número da aula:
+Na pasta da API:
 
-   ```js
-   export const TUTORIAL_VIDEOS = {
-     '01': 'https://www.youtube.com/watch?v=SEU_VIDEO_ID',
-     '02': '',
-     // demais aulas...
-   }
-   ```
+```powershell
+npm run tutorials:upload
+# Depois de conferir a simulação e o destino:
+npm run tutorials:upload -- --apply --bucket NOME_DO_BUCKET
+```
 
-   Substitua o exemplo pelo link real. Também aceita links `youtu.be`, `shorts`,
-   `live`, `embed` e o ID de 11 caracteres. Use HTTPS; não cole o HTML do iframe.
-3. Rode `npm run test:tutorials` e `npm run build`. Publique a atualização do
-   frontend e confira a reprodução com um usuário autorizado.
+Guia canônico de infraestrutura, segurança, formatos, comandos, IAM, publicação
+parcial e custos: [API — tutoriais](../../api-agendadoutor/docs/TUTORIALS.md).
+Requer MP4 compatível, recomendado H.264/AAC com faststart. Não há conversor
+automático, player comercial, streaming adaptativo/HLS ou upload pelo app.
 
-Não precisa de chave da API do YouTube. Essa versão não tem upload para Drive,
-YouTube ou S3, editor administrativo de links ou player próprio. A publicação
-dos links é feita pelo catálogo versionado; nenhum dado real foi alterado.
+Envio atualiza um manifesto; a API mostra novas aulas em até 60 segundos.
+**Não precisa rebuild do frontend para adicionar os arquivos das aulas já
+catalogadas**. Não colocar URLs assinadas/chaves AWS em VITE_* ou no código.
+Não há upload ou alteração de infraestrutura automática ao abrir a biblioteca.
 
-Vídeo **não listado não é controle de acesso**: qualquer pessoa com o link pode
-compartilhá-lo. Use gravações de demonstração sem dados reais de pacientes ou
-credenciais. Para conteúdo que exige restrição individual, é preciso outro
-modelo de hospedagem/autorização, não esconder o endereço do iframe.
+## Player e integração
+
+`src/api/tutorials.js` usa o cliente autenticado existente:
+
+- `GET /v1/tutorials`: aulas publicadas `{ id, provider: 'native' }`.
+- `GET /v1/tutorials/:id/playback`: URL HTTPS assinada e expiresAt, válida por
+  quatro horas. Somente requisitada após clicar **Assistir aula**.
+
+TutorialLibrary carrega disponibilidade com skeleton. Falha fica visível com
+**Tentar novamente**, sem transformar silenciosamente um erro em lista vazia.
+Trocar usuário/catálogo ou desmontar cancela a requisição; resposta antiga
+não substitui a sessão nova. catalogVideos aceita só IDs conhecidos.
+
+TutorialVideoPlayer recebe title e video: descritor
+`{ provider: 'native', lessonId: '01' }`, ou ID/link YouTube legado.
+Não aceita objeto com URL/chave arbitrária para reprodução nativa.
+Native `<video controls playsinline preload="none">` só é criado após clique
+e resolução da URL. Arquivo sai direto do CDN, sem cookies/Bearer do Agenda,
+sem baixar tudo para um blob JS. Validação da URL exige HTTPS, sem credenciais
+ou porta alternativa. Browser fornece volume, progresso e tela cheia; o desenho
+dos controles varia por navegador. Autoplay após clique pode ser bloqueado
+no celular: controles continuam acessíveis para tocar novamente em reproduzir.
+
+AppSkeleton cobre carga inicial e some ao carregar metadados. Erro da API,
+rede, arquivo/codec ou expiração oferece retry que obtém nova URL; depois
+de 15s de espera, há uma saída visível sem carga infinita. stalled também
+oferece retry. Trocar aula remove o elemento e aborta a resolução anterior.
+Não conclui aula automaticamente. URLs assinadas não são DRM; podem ser
+compartilhadas até expirar. Usar gravações sem dados reais ou credenciais.
+
+### Compatibilidade opcional com YouTube
+
+TUTORIAL_VIDEOS em videos.js continua aceitando IDs/links HTTPS conhecidos
+(youtube.com, youtu.be, shorts, live, embed). Vídeo próprio publicado tem
+prioridade; mapa serve de fallback. HTML, outros hosts, credenciais e portas
+alternativas são rejeitados. Iframe sempre em youtube-nocookie.com, apenas
+após clique, com link **Abrir no YouTube**. load confirma documento, não
+disponibilidade do vídeo: restrições do provedor ficam a cargo dele.
+Vídeo não listado não constitui controle de acesso.
 
 ## Navegação e progresso
 
-- Cards abrem o primeiro assunto do módulo; a lista lateral permite escolher
-  qualquer aula. No celular, o player e a lista são empilhados.
-- A URL `/ajuda?aula=14` abre diretamente a aula de orçamentos. O seletor muda de
-  módulo; anterior/próxima seguem a ordem real do catálogo, pulando o 24 ausente.
-- Busca ignora caixa e acentos, combina termos e pesquisa título, número e módulo.
-- `/ajuda?aba=perguntas` abre as perguntas frequentes. URLs de aula desconhecida
-  voltam ao catálogo com orientação; não viram URL de vídeo.
-- **Marcar como assistida** é manual e reversível. Abrir ou carregar o iframe
-  não conclui a aula. Não há rastreamento de percentual/tempo assistido.
-- Última aula e marcações ficam em `localStorage`, por usuário autenticado,
-  com chave `agenda:tutorials:v1:<userId>`. Só são gravados IDs do catálogo.
-  Trocar a conta limpa o estado em memória antes de carregar o progresso dela.
-- Se o armazenamento falhar, a navegação continua e a interface informa que o
-  progresso fica apenas na sessão. Não há sincronização entre navegadores ou
-  dispositivos, certificado, avaliação, pontuação ou escrita na API.
-
-## Player, privacidade e erros
-
-`TutorialVideoPlayer` recebe `video` (ID/link) e `title`. O parser em `videos.js`
-valida protocolo, host e ID, recusando HTML, credenciais, portas não padrão e
-domínios externos. O iframe é construído sempre em `youtube-nocookie.com`.
-
-O iframe só é inserido depois de **Assistir aula**; navegar no catálogo não
-solicita player nem miniaturas remotas. O clique habilita autoplay daquele vídeo;
-trocar a aula desmonta o player anterior e exige novo clique. O vídeo tem controles
-do YouTube, reprodução em linha no celular e tela cheia. Não interceptamos o
-teclado do player nem tentamos recriar esses controles.
-
-Durante a carga, `AppSkeleton` preserva a área do vídeo. Erros de rede têm nova
-tentativa e link **Abrir no YouTube**. Depois de 15 segundos sem carregar, a tela
-oferece as mesmas saídas, mantendo o iframe disponível para uma carga tardia.
-O `load` do iframe confirma somente carga do documento, não disponibilidade ou
-reprodução: vídeos privados, removidos, restritos ou com incorporação desativada
-podem mostrar erro do próprio YouTube. O link externo continua acessível.
-
-`referrerpolicy="strict-origin-when-cross-origin"` mantém a origem necessária à
-identificação do player, sem enviar a URL completa da tela. Não são enviados
-nomes, IDs de conta/clínica, cookies da aplicação ou tokens na URL do vídeo.
-O modo de privacidade avançada não é uma promessa de ausência de tratamento de
-dados pelo YouTube após o usuário ativar o player.
-
-Se a hospedagem define Content Security Policy, a política de `frame-src` deve
-permitir `https://www.youtube-nocookie.com`. Essa configuração de hospedagem
-não foi alterada nesta entrega.
-
-Referências oficiais: [incorporação e privacidade](https://support.google.com/youtube/answer/171780?hl=pt-BR)
-e [parâmetros e dimensões mínimas](https://developers.google.com/youtube/player_parameters).
-O container tem mínimo de 200px de altura e se ajusta à largura disponível.
+- Cards abrem primeiro assunto; seletor muda módulo e lista lateral abre aulas.
+- `/ajuda?aula=14` abre orçamentos. Anterior/próxima pula o 24 ausente.
+  ID desconhecido volta ao catálogo com orientação; não vira endereço de mídia.
+- Busca ignora caixa/acentos e combina termos em título, número e módulo.
+- `/ajuda?aba=perguntas` abre FAQ. Suporte usa contato existente do produto.
+- **Marcar como assistida** é manual e reversível, só em aulas disponíveis.
+- Progresso e última aula em localStorage, por usuário:
+  `agenda:tutorials:v1:<userId>`. Só IDs conhecidos, com proteção contra JSON
+  inválido/armazenamento bloqueado; neste último caso, aviso de progresso só
+  na sessão. Trocar usuário reinicia estado antes de carregar o dele.
+- Não há sincronização entre dispositivos, certificado ou avaliação.
 
 ## Componentes e visual
 
-`TutorialLibrary` organiza busca, seleção e progresso. `TutorialModuleCard`
-renderiza os módulos; `TutorialVideoPlayer` encapsula reprodução/disponibilidade;
-`HelpFaq` mantém as perguntas. A tela `AjudaView` compõe esses componentes com
-`AppTabs`, `AppButton`, `FormInput`, `StyledSelect`, `AppSkeleton` e `AppEmptyState`.
+TutorialLibrary, TutorialModuleCard, TutorialVideoPlayer e HelpFaq ficam em
+features/tutorials/components. AjudaView compõe com AppTabs, AppButton,
+FormInput, StyledSelect, AppSkeleton e AppEmptyState existentes.
+Tokens do Design System: tipografia DM Sans, superfícies, bordas, raios,
+espaçamento e foco. Três colunas desktop, duas tablet, uma celular; player e
+lista empilhados no celular, sem overflow horizontal. SVG local
+tutorials-empty.svg, hover discreto e respeito a movimento reduzido.
 
-Superfícies, bordas, tipografia DM Sans, raios, foco e espaçamento usam os tokens
-do Design System. São três colunas no desktop, duas no tablet e uma no celular,
-sem rolagem horizontal. Hover/foco são discretos e movimento reduzido é respeitado.
-O SVG local `tutorials-empty.svg` segue a família de estados vazios.
-
-## Verificação e prévia
+## Testar
 
 ```powershell
 npm run test:tutorials
@@ -136,14 +122,14 @@ npm run build
 npm run dev:tutorials
 ```
 
-Na prévia local, abra `/tests/tutorials-preview/index.html`; para uma aula,
-adicione `?aula=01`. Ela usa usuário fictício e não consulta API ou envia dados.
-O frontend de produção continua usando as guardas/conta reais. Não use a
-configuração de prévia para gerar o build de produção.
+Prévia: `/tests/tutorials-preview/index.html`, opcional `?aula=01`, com usuário
+fictício e API simulada. Não usar essa configuração para build de produção.
+O stub da prévia permite ao teste de navegador injetar um MP4 sintético,
+sem consultar API real ou storage. Não há arquivos reais embutidos.
 
-Testes cobrem catálogo/numeração, busca, parser seguro, links diretos, histórico,
-navegação anterior/próxima, disponibilidade, progresso por usuário, armazenamento
-indisponível/corrompido, ativação explícita, skeleton, timeout, erro e perguntas.
-Revisão visual deve incluir 320/390px, tablet, desktop e sidebar recolhida.
-Reprodução com links reais precisa de validação depois do upload ao YouTube;
-não foram enviados vídeos nem feitas chamadas reais ao player nos testes.
+Testes cobrem catálogo/busca, parser YouTube, fontes nativas, URLs inseguras,
+disponibilidade, progresso, rotas/histórico, skeleton, retry e cancelamento.
+Revisão visual: 320/390px, tablet, desktop e sidebar recolhida.
+Teste de navegador usa MP4 sintético local; reprodução real, Safari/iPhone,
+CloudFront privado, expiração e Range devem ser conferidos depois do envio
+autorizado dos arquivos. Nenhuma infraestrutura foi alterada.

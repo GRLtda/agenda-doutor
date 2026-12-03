@@ -24,16 +24,18 @@ import AppButton from '@/components/global/AppButton.vue'
 import FormInput from '@/components/global/FormInput.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
 import AppEmptyState from '@/components/global/AppEmptyState.vue'
+import AppSkeleton from '@/components/global/AppSkeleton.vue'
+import { getTutorialCatalog } from '@/api/tutorials'
 import emptyIllustration from '@/assets/illustrations/tutorials-empty.svg?raw'
 import TutorialModuleCard from './TutorialModuleCard.vue'
 import TutorialVideoPlayer from './TutorialVideoPlayer.vue'
 import { TUTORIAL_MODULES, TUTORIAL_LESSONS, normalizeSearch, searchTutorials } from '../catalog'
-import { TUTORIAL_VIDEOS, lessonVideoId } from '../videos'
+import { TUTORIAL_VIDEOS, lessonVideoSource, catalogVideos } from '../videos'
 import { useTutorialProgress } from '../useTutorialProgress'
 
 const props = defineProps({
   userId: { type: String, default: '' },
-  videos: { type: Object, default: () => TUTORIAL_VIDEOS },
+  videos: { type: Object, default: null },
 })
 const route = useRoute(),
   router = useRouter()
@@ -49,6 +51,34 @@ const icons = {
   Sparkles,
 }
 const query = ref('')
+const remoteVideos = ref({}),
+  catalogLoading = ref(false),
+  catalogError = ref(''),
+  reload = ref(0)
+const videoSources = computed(() => props.videos || { ...TUTORIAL_VIDEOS, ...remoteVideos.value })
+watch(
+  () => [props.userId, props.videos, reload.value],
+  async ([userId, videos], _old, cleanup) => {
+    remoteVideos.value = {}
+    catalogError.value = ''
+    catalogLoading.value = false
+    if (videos || !userId) return
+    const controller = new AbortController()
+    cleanup(() => controller.abort())
+    catalogLoading.value = true
+    try {
+      const data = await getTutorialCatalog(controller.signal)
+      if (!controller.signal.aborted) remoteVideos.value = catalogVideos(data)
+    } catch {
+      if (!controller.signal.aborted)
+        catalogError.value =
+          'Não conseguimos atualizar as aulas disponíveis. Confira sua conexão e tente novamente.'
+    } finally {
+      if (!controller.signal.aborted) catalogLoading.value = false
+    }
+  },
+  { immediate: true },
+)
 const { watched, lastLesson, sessionOnly, remember, toggleWatched } = useTutorialProgress(
   () => props.userId,
 )
@@ -66,9 +96,10 @@ const next = computed(() => TUTORIAL_LESSONS[selectedIndex.value + 1])
 const searching = computed(() => !!normalizeSearch(query.value))
 const results = computed(() => searchTutorials(query.value))
 const available = computed(
-  () => TUTORIAL_LESSONS.filter((lesson) => lessonVideoId(lesson.id, props.videos)).length,
+  () =>
+    TUTORIAL_LESSONS.filter((lesson) => lessonVideoSource(lesson.id, videoSources.value)).length,
 )
-const canWatch = computed(() => !!lessonVideoId(selectedLesson.value?.id, props.videos))
+const canWatch = computed(() => !!lessonVideoSource(selectedLesson.value?.id, videoSources.value))
 const resume = computed(() => TUTORIAL_LESSONS.find((lesson) => lesson.id === lastLesson.value))
 const moduleOptions = TUTORIAL_MODULES.map((module) => ({
   value: module.id,
@@ -97,7 +128,7 @@ function mark() {
   if (canWatch.value) toggleWatched(selectedLesson.value.id)
 }
 function publishedCount(module) {
-  return module.lessons.filter((lesson) => lessonVideoId(lesson.id, props.videos)).length
+  return module.lessons.filter((lesson) => lessonVideoSource(lesson.id, videoSources.value)).length
 }
 </script>
 
@@ -135,7 +166,14 @@ function publishedCount(module) {
       </div>
     </div>
 
-    <div v-if="searching" class="search-results">
+    <div v-if="catalogError" class="availability-note" role="alert">
+      <p>{{ catalogError }}</p>
+      <AppButton variant="outline" size="sm" @click="reload++">Tentar novamente</AppButton>
+    </div>
+    <div v-if="catalogLoading" role="status" aria-label="Carregando aulas">
+      <AppSkeleton height="280px" width="100%" />
+    </div>
+    <div v-else-if="searching" class="search-results">
       <p class="results-count" role="status">
         {{ results.length }} {{ results.length === 1 ? 'aula encontrada' : 'aulas encontradas' }}
       </p>
@@ -161,7 +199,7 @@ function publishedCount(module) {
         ><span class="result-text"
           ><strong>{{ lesson.title }}</strong
           ><small>{{ lesson.moduleTitle }}</small></span
-        ><span v-if="!lessonVideoId(lesson.id, videos)" class="soon">Em breve</span
+        ><span v-if="!lessonVideoSource(lesson.id, videoSources)" class="soon">Em breve</span
         ><ArrowRight :size="16" aria-hidden="true" />
       </button>
     </div>
@@ -184,7 +222,7 @@ function publishedCount(module) {
         <article class="lesson-panel">
           <TutorialVideoPlayer
             :key="selectedLesson.id"
-            :video="videos[selectedLesson.id] || ''"
+            :video="lessonVideoSource(selectedLesson.id, videoSources) || ''"
             :title="selectedLesson.title"
           />
           <div class="lesson-information">
@@ -243,12 +281,12 @@ function publishedCount(module) {
               >
                 <span class="playlist-state"
                   ><CheckCircle2 v-if="watched.includes(lesson.id)" :size="17" /><Play
-                    v-else-if="lessonVideoId(lesson.id, videos)"
+                    v-else-if="lessonVideoSource(lesson.id, videoSources)"
                     :size="16"
                   /><span v-else>{{ lesson.id }}</span></span
                 ><span
                   >{{ lesson.title
-                  }}<small v-if="!lessonVideoId(lesson.id, videos)">Em breve</small></span
+                  }}<small v-if="!lessonVideoSource(lesson.id, videoSources)">Em breve</small></span
                 >
               </button>
             </li>

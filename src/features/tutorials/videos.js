@@ -1,5 +1,7 @@
-// Paste a YouTube URL (or its 11-character video ID) beside the lesson number.
-// Empty entries remain "Em breve". Do not paste iframe HTML or clinical/patient data.
+import { TUTORIAL_LESSONS } from './catalog'
+
+// Optional legacy YouTube fallback. Native availability comes from the authenticated API.
+// Do not put signed URLs, storage credentials or clinical data in this file.
 export const TUTORIAL_VIDEOS = {
   '01': '',
   '02': '',
@@ -66,6 +68,34 @@ export function getYouTubeId(value) {
 
 export function lessonVideoId(id, videos = TUTORIAL_VIDEOS) {
   return getYouTubeId(videos[id])
+}
+export function lessonVideoSource(id, videos = TUTORIAL_VIDEOS) {
+  if (!TUTORIAL_LESSONS.some((lesson) => lesson.id === id)) return null
+  const video = videos[id]
+  if (video?.provider === 'native' && video.lessonId === id) return video
+  return getYouTubeId(video) ? video : null
+}
+
+export function catalogVideos(data) {
+  if (!Array.isArray(data?.lessons)) throw new Error('Invalid tutorial catalog')
+  const result = {}
+  for (const lesson of data.lessons) {
+    if (lesson?.provider === 'native' && TUTORIAL_LESSONS.some((item) => item.id === lesson.id)) {
+      result[lesson.id] = { provider: 'native', lessonId: lesson.id }
+    }
+  }
+  return result
+}
+
+export function safePlaybackUrl(value) {
+  try {
+    const url = new URL(value)
+    return url.protocol === 'https:' && !url.username && !url.password && !url.port
+      ? url.href
+      : null
+  } catch {
+    return null
+  }
 }
 export function youtubeWatchUrl(id) {
   return getYouTubeId(id) ? `https://www.youtube.com/watch?v=${getYouTubeId(id)}` : null

@@ -5,29 +5,49 @@ import AppButton from '@/components/global/AppButton.vue'
 import AppEmptyState from '@/components/global/AppEmptyState.vue'
 import AppSkeleton from '@/components/global/AppSkeleton.vue'
 import illustration from '@/assets/illustrations/tutorials-empty.svg?raw'
-import { getYouTubeId, youtubeEmbedUrl, youtubeWatchUrl } from '../videos'
+import {
+  getYouTubeId,
+  lessonVideoSource,
+  safePlaybackUrl,
+  youtubeEmbedUrl,
+  youtubeWatchUrl,
+} from '../videos'
+import { getTutorialPlayback } from '@/api/tutorials'
 
 const props = defineProps({
-  video: { type: String, default: '' },
+  video: { type: [String, Object], default: '' },
   title: { type: String, required: true },
 })
 const videoId = computed(() => getYouTubeId(props.video))
+const nativeId = computed(() => {
+  const id = props.video?.lessonId
+  return lessonVideoSource(id, { [id]: props.video })?.provider === 'native' ? id : null
+})
+const available = computed(() => !!(videoId.value || nativeId.value))
+const playbackUrl = ref('')
 const activated = ref(false),
   loading = ref(false),
   failed = ref(false),
   slow = ref(false),
   attempt = ref(0)
 let timer
+let controller
 function reset() {
   clearTimeout(timer)
+  controller?.abort()
+  playbackUrl.value = ''
   activated.value = false
   loading.value = false
   failed.value = false
   slow.value = false
 }
 watch(() => [props.video, props.title], reset)
-function play() {
-  if (!videoId.value) return
+async function play() {
+  if (!available.value) return
+  controller?.abort()
+  const request = new AbortController()
+  controller = request
+  playbackUrl.value = ''
   clearTimeout(timer)
   activated.value = true
   loading.value = true
@@ -38,6 +58,17 @@ function play() {
     loading.value = false
     slow.value = true
   }, 15000)
+  if (nativeId.value) {
+    try {
+      const result = await getTutorialPlayback(nativeId.value, request.signal)
+      if (request.signal.aborted) return
+      const url = safePlaybackUrl(result.url)
+      if (!url) throw new Error('Invalid playback URL')
+      playbackUrl.value = url
+    } catch {
+      if (!request.signal.aborted) error()
+    }
+  }
 }
 function loaded() {
   clearTimeout(timer)
@@ -49,14 +80,17 @@ function error() {
   loading.value = false
   failed.value = true
 }
-onBeforeUnmount(() => clearTimeout(timer))
+onBeforeUnmount(() => {
+  clearTimeout(timer)
+  controller?.abort()
+})
 </script>
 
 <template>
   <div class="tutorial-video">
     <div class="video-stage" :class="{ 'has-video': activated && !failed }" :aria-busy="loading">
       <AppEmptyState
-        v-if="!videoId"
+        v-if="!available"
         title="Esta aula está chegando"
         text="O vídeo será disponibilizado aqui em breve. Enquanto isso, explore os outros assuntos do módulo."
       >
@@ -70,7 +104,7 @@ onBeforeUnmount(() => clearTimeout(timer))
         <p>
           {{
             failed
-              ? 'Confira sua conexão e tente novamente, ou abra a aula no YouTube.'
+              ? 'Confira sua conexão e tente novamente. Se continuar, fale com o suporte.'
               : 'Assista à aula sem sair do Agenda Doutor.'
           }}
         </p>
@@ -86,7 +120,25 @@ onBeforeUnmount(() => clearTimeout(timer))
         <div v-if="loading" class="video-skeleton" role="status" aria-label="Carregando vídeo">
           <AppSkeleton width="100%" height="100%" border-radius="0" />
         </div>
+        <video
+          v-if="nativeId && playbackUrl"
+          :key="attempt"
+          :src="playbackUrl"
+          :aria-label="title"
+          controls
+          playsinline
+          preload="none"
+          autoplay
+          referrerpolicy="no-referrer"
+          @loadedmetadata="loaded"
+          @canplay="loaded"
+          @error="error"
+          @stalled="slow = true"
+        >
+          Seu navegador não conseguiu reproduzir esta aula. Tente abrir em um navegador atualizado.
+        </video>
         <iframe
+          v-else-if="videoId"
           :key="`${videoId}-${attempt}`"
           :src="youtubeEmbedUrl(videoId)"
           :title="title"
@@ -98,14 +150,16 @@ onBeforeUnmount(() => clearTimeout(timer))
         />
       </template>
     </div>
-    <div v-if="videoId" class="video-footer">
+    <div v-if="available" class="video-footer">
       <p v-if="slow" role="status">
-        O vídeo está demorando para abrir. Tente novamente ou assista no YouTube.
+        O vídeo está demorando para abrir. Confira sua conexão ou tente novamente.
       </p>
-      <span v-else>Reprodução pelo YouTube.</span>
-      <div>
+      <span v-else>{{
+        nativeId ? 'Assista no seu ritmo. Use os controles do vídeo.' : 'Reprodução pelo YouTube.'
+      }}</span>
+      <div v-if="slow || videoId">
         <AppButton v-if="slow" variant="ghost" size="sm" @click="play">Tentar novamente</AppButton>
-        <a :href="youtubeWatchUrl(videoId)" target="_blank" rel="noopener noreferrer"
+        <a v-if="videoId" :href="youtubeWatchUrl(videoId)" target="_blank" rel="noopener noreferrer"
           >Abrir no YouTube <ExternalLink :size="13" aria-hidden="true"
         /></a>
       </div>
@@ -114,8 +168,14 @@ onBeforeUnmount(() => clearTimeout(timer))
 </template>
 
 <style scoped>
+.tutorial-video {
+  min-width: 0;
+  max-width: 100%;
+}
 .video-stage {
   position: relative;
+  width: 100%;
+  min-width: 0;
   display: grid;
   place-items: center;
   aspect-ratio: 16/9;
@@ -131,13 +191,17 @@ onBeforeUnmount(() => clearTimeout(timer))
   aspect-ratio: auto;
   min-height: 280px;
 }
-iframe {
+iframe,
+video {
   display: block;
   width: 100%;
   height: 100%;
   position: absolute;
   inset: 0;
   border: 0;
+}
+video {
+  object-fit: contain;
 }
 .video-stage :deep(.state-cell) {
   padding: 24px;
