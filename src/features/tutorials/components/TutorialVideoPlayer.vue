@@ -14,6 +14,7 @@ import {
 } from '../videos'
 import { getTutorialPlayback } from '@/api/tutorials'
 
+const emit = defineEmits(['ended'])
 const props = defineProps({
   video: { type: [String, Object], default: '' },
   title: { type: String, required: true },
@@ -134,6 +135,7 @@ onBeforeUnmount(() => {
           @canplay="loaded"
           @error="error"
           @stalled="slow = true"
+          @ended="emit('ended')"
         >
           Seu navegador não conseguiu reproduzir esta aula. Tente abrir em um navegador atualizado.
         </video>
@@ -155,7 +157,7 @@ onBeforeUnmount(() => {
         O vídeo está demorando para abrir. Confira sua conexão ou tente novamente.
       </p>
       <span v-else>{{
-        nativeId ? 'Assista no seu ritmo. Use os controles do vídeo.' : 'Reprodução pelo YouTube.'
+        nativeId ? 'Ao terminar o vídeo, a aula é marcada como assistida.' : 'Reprodução pelo YouTube.'
       }}</span>
       <div v-if="slow || videoId">
         <AppButton v-if="slow" variant="ghost" size="sm" @click="play">Tentar novamente</AppButton>

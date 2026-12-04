@@ -96,7 +96,13 @@ Vídeo não listado não constitui controle de acesso.
   ID desconhecido volta ao catálogo com orientação; não vira endereço de mídia.
 - Busca ignora caixa/acentos e combina termos em título, número e módulo.
 - `/ajuda?aba=perguntas` abre FAQ. Suporte usa contato existente do produto.
-- **Marcar como assistida** é manual e reversível, só em aulas disponíveis.
+- **Marcar como assistida** é reversível e só vale em aulas disponíveis: botão
+  grande na aula e círculo em cada item da lista do módulo. Quando um vídeo
+  nativo termina (`ended`), a aula é **sempre** marcada como assistida, sem
+  opção para desativar, com aviso e **Desfazer**. Abrir ou pausar não conclui.
+  O fallback YouTube (iframe) não informa o fim do vídeo e continua manual.
+- A tela inicial mostra progresso geral (anel e contagem), o cartão em degradê
+  "Continue de onde parou" e barra de progresso por módulo.
 - Progresso e última aula em localStorage, por usuário:
   `agenda:tutorials:v1:<userId>`. Só IDs conhecidos, com proteção contra JSON
   inválido/armazenamento bloqueado; neste último caso, aviso de progresso só

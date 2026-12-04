@@ -20,6 +20,9 @@ defineEmits(['open'])
     <span class="module-eyebrow">Módulo {{ String(module.number).padStart(2, '0') }}</span>
     <h3>{{ module.title }}</h3>
     <p>{{ module.description }}</p>
+    <div class="module-progress" aria-hidden="true">
+      <span :style="{ width: Math.round((watched / module.lessons.length) * 100) + '%' }" />
+    </div>
     <div class="module-card-bottom">
       <span
         >{{ module.lessons.length }} aulas<span v-if="available">
@@ -36,6 +39,20 @@ defineEmits(['open'])
 </template>
 
 <style scoped>
+.module-progress {
+  width: 100%;
+  height: 6px;
+  border-radius: 99px;
+  background: var(--ds-border);
+  overflow: hidden;
+  margin: 0 0 12px;
+}
+.module-progress span {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #5b8bf7, var(--azul-principal));
+}
 .module-card {
   width: 100%;
   min-width: 0;
@@ -46,7 +63,8 @@ defineEmits(['open'])
   text-align: left;
   border: 1px solid var(--ds-border);
   border-radius: var(--ds-radius-xl, 18px);
-  background: var(--ds-surface);
+  background: linear-gradient(160deg, var(--ds-surface) 55%, var(--ds-surface-brand));
+  box-shadow: var(--ds-shadow-xs);
   color: var(--ds-text);
   cursor: pointer;
   transition:

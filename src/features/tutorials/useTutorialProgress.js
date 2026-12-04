@@ -55,5 +55,16 @@ export function useTutorialProgress(userId, storage = () => window.localStorage)
       : [...watched.value, id]
     persist()
   }
-  return { watched, lastLesson, sessionOnly, remember, toggleWatched }
+  function markWatched(id) {
+    if (!knownIds.has(id) || watched.value.includes(id)) return false
+    watched.value = [...watched.value, id]
+    persist()
+    return true
+  }
+  function unmarkWatched(id) {
+    if (!watched.value.includes(id)) return
+    watched.value = watched.value.filter((item) => item !== id)
+    persist()
+  }
+  return { watched, lastLesson, sessionOnly, remember, toggleWatched, markWatched, unmarkWatched }
 }

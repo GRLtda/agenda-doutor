@@ -79,7 +79,7 @@ watch(
   },
   { immediate: true },
 )
-const { watched, lastLesson, sessionOnly, remember, toggleWatched } = useTutorialProgress(
+const { watched, lastLesson, sessionOnly, remember, toggleWatched, markWatched, unmarkWatched } = useTutorialProgress(
   () => props.userId,
 )
 const selectedLesson = computed(
@@ -124,6 +124,30 @@ function selectModule(id) {
   const module = TUTORIAL_MODULES.find((item) => item.id === id)
   if (module) select(module.lessons[0])
 }
+const autoMarked = ref(null)
+let autoTimer
+function onEnded() {
+  const id = selectedLesson.value?.id
+  if (!id || !canWatch.value) return
+  if (markWatched(id)) {
+    autoMarked.value = id
+    clearTimeout(autoTimer)
+    autoTimer = setTimeout(() => (autoMarked.value = null), 8000)
+  }
+}
+function undoAuto() {
+  if (autoMarked.value) unmarkWatched(autoMarked.value)
+  autoMarked.value = null
+}
+watch(selectedLesson, () => (autoMarked.value = null))
+const doneCount = computed(() => watched.value.length)
+const progressPct = computed(() => Math.round((doneCount.value / TUTORIAL_LESSONS.length) * 100))
+const moduleDone = computed(
+  () => selectedModule.value?.lessons.filter((l) => watched.value.includes(l.id)).length || 0,
+)
+const modulePct = computed(() =>
+  selectedModule.value ? Math.round((moduleDone.value / selectedModule.value.lessons.length) * 100) : 0,
+)
 function mark() {
   if (canWatch.value) toggleWatched(selectedLesson.value.id)
 }
@@ -224,6 +248,7 @@ function publishedCount(module) {
             :key="selectedLesson.id"
             :video="lessonVideoSource(selectedLesson.id, videoSources) || ''"
             :title="selectedLesson.title"
+            @ended="onEnded"
           />
           <div class="lesson-information">
             <p class="lesson-kicker">
@@ -235,8 +260,9 @@ function publishedCount(module) {
             <div class="lesson-actions">
               <span class="lesson-number">Aula {{ selectedLesson.id }}</span
               ><AppButton
-                variant="outline"
-                size="sm"
+                class="mark-button"
+                :class="{ done: watched.includes(selectedLesson.id) }"
+                :variant="watched.includes(selectedLesson.id) ? 'outline' : 'primary'"
                 :disabled="!canWatch"
                 :aria-pressed="watched.includes(selectedLesson.id)"
                 @click="mark"
@@ -246,6 +272,10 @@ function publishedCount(module) {
                 }}</AppButton
               >
             </div>
+            <p v-if="autoMarked === selectedLesson.id" class="auto-notice" role="status">
+              Aula marcada como assistida.
+              <button type="button" @click="undoAuto">Desfazer</button>
+            </p>
           </div>
           <div class="adjacent-lessons">
             <AppButton
@@ -254,7 +284,11 @@ function publishedCount(module) {
               :disabled="!previous"
               @click="previous && select(previous)"
               ><ArrowLeft :size="16" aria-hidden="true" /> Aula anterior</AppButton
-            ><AppButton variant="outline" size="sm" :disabled="!next" @click="next && select(next)"
+            ><AppButton
+              :variant="watched.includes(selectedLesson.id) ? 'primary' : 'outline'"
+              size="sm"
+              :disabled="!next"
+              @click="next && select(next)"
               >Próxima aula <ArrowRight :size="16" aria-hidden="true"
             /></AppButton>
           </div>
@@ -269,9 +303,23 @@ function publishedCount(module) {
               <h3>{{ selectedModule.title }}</h3>
             </div>
           </div>
-          <p class="playlist-count">{{ selectedModule.lessons.length }} aulas neste módulo</p>
+          <p class="playlist-count">
+            {{ moduleDone }} de {{ selectedModule.lessons.length }} aulas assistidas
+          </p>
+          <div class="module-bar" aria-hidden="true"><span :style="{ width: modulePct + '%' }" /></div>
           <ol>
-            <li v-for="lesson in selectedModule.lessons" :key="lesson.id">
+            <li v-for="lesson in selectedModule.lessons" :key="lesson.id" class="playlist-item">
+              <button
+                type="button"
+                class="playlist-check"
+                :class="{ on: watched.includes(lesson.id) }"
+                :disabled="!lessonVideoSource(lesson.id, videoSources)"
+                :aria-pressed="watched.includes(lesson.id)"
+                :aria-label="`${watched.includes(lesson.id) ? 'Desmarcar' : 'Marcar como assistida'}: ${lesson.title}`"
+                @click="toggleWatched(lesson.id)"
+              >
+                <Check v-if="watched.includes(lesson.id)" :size="14" :stroke-width="3" />
+              </button>
               <button
                 type="button"
                 class="playlist-lesson"
@@ -280,10 +328,10 @@ function publishedCount(module) {
                 @click="select(lesson)"
               >
                 <span class="playlist-state"
-                  ><CheckCircle2 v-if="watched.includes(lesson.id)" :size="17" /><Play
-                    v-else-if="lessonVideoSource(lesson.id, videoSources)"
-                    :size="16"
-                  /><span v-else>{{ lesson.id }}</span></span
+                  ><Play v-if="lessonVideoSource(lesson.id, videoSources)" :size="15" /><span
+                    v-else
+                    >{{ lesson.id }}</span
+                  ></span
                 ><span
                   >{{ lesson.title
                   }}<small v-if="!lessonVideoSource(lesson.id, videoSources)">Em breve</small></span
@@ -313,11 +361,23 @@ function publishedCount(module) {
           aula.
         </p>
       </div>
+      <div class="overall-progress" role="status">
+        <div
+          class="ring"
+          :style="{ background: `conic-gradient(var(--azul-principal) ${progressPct * 3.6}deg, var(--ds-border) 0)` }"
+        >
+          <span>{{ progressPct }}%</span>
+        </div>
+        <div>
+          <strong>{{ doneCount }} de {{ TUTORIAL_LESSONS.length }} aulas assistidas</strong>
+          <small>{{ available }} {{ available === 1 ? 'aula disponível' : 'aulas disponíveis' }} em vídeo.</small>
+        </div>
+      </div>
       <div v-if="resume" class="resume-strip">
         <div>
           <span>Continue de onde parou</span><strong>{{ resume.title }}</strong>
         </div>
-        <AppButton variant="outline" size="sm" @click="select(resume)"
+        <AppButton variant="outline" size="sm" class="resume-button" @click="select(resume)"
           >Retomar <ArrowRight :size="15" aria-hidden="true"
         /></AppButton>
       </div>
@@ -421,11 +481,135 @@ h2 {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  border: 1px solid var(--ds-border);
-  background: var(--ds-surface);
-  border-radius: var(--ds-radius-lg);
-  padding: 20px;
+  border: 0;
+  background: linear-gradient(135deg, #0046cc 0%, #0057ff 55%, #5b8bf7 100%);
+  box-shadow: 0 12px 16px -4px rgb(0 87 255 / 0.25);
+  color: #fff;
+  border-radius: var(--ds-radius-xl, 18px);
+  padding: 22px 24px;
   margin-bottom: 24px;
+}
+.resume-strip span {
+  color: rgb(255 255 255 / 0.85) !important;
+}
+.resume-strip strong {
+  font-size: 1.125rem !important;
+}
+.resume-strip :deep(.resume-button) {
+  background: #fff;
+  color: #0046cc;
+  border-color: #fff;
+  min-height: 44px;
+  font-weight: 700;
+}
+.overall-progress {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 20px;
+  margin-bottom: 16px;
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-xl, 18px);
+  background: linear-gradient(135deg, var(--ds-surface) 40%, var(--ds-surface-brand));
+  box-shadow: var(--ds-shadow-xs);
+}
+.overall-progress .ring {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.overall-progress .ring span {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--ds-surface);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+.overall-progress strong {
+  display: block;
+  font-size: 1rem;
+}
+.overall-progress small {
+  color: var(--ds-text-muted);
+  font-size: 0.8125rem;
+}
+.mark-button {
+  min-height: 48px;
+}
+.mark-button.done {
+  color: var(--ds-success-text);
+  background: var(--ds-success-bg);
+  border-color: var(--ds-success-border);
+}
+.auto-notice {
+  margin: 16px 0 0;
+  padding: 10px 14px;
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-success-bg);
+  color: var(--ds-success-text);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+.auto-notice button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+  margin-left: 8px;
+}
+.module-bar {
+  height: 6px;
+  margin: -8px 20px 16px;
+  border-radius: 99px;
+  background: var(--ds-border);
+  overflow: hidden;
+}
+.module-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #5b8bf7, var(--azul-principal));
+}
+.playlist-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.playlist-item .playlist-lesson {
+  flex: 1;
+  min-width: 0;
+}
+.playlist-check {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  margin-left: 8px;
+  border-radius: 50%;
+  border: 2px solid var(--ds-text-subtle);
+  background: transparent;
+  color: #fff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  padding: 0;
+}
+.playlist-check.on {
+  background: #10b981;
+  border-color: #10b981;
+}
+.playlist-check:disabled {
+  border-style: dashed;
+  border-color: var(--ds-border);
+  cursor: not-allowed;
 }
 .resume-strip > div {
   display: grid;
