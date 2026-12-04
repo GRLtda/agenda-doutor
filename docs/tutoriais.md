@@ -130,6 +130,11 @@ sem consultar API real ou storage. Não há arquivos reais embutidos.
 Testes cobrem catálogo/busca, parser YouTube, fontes nativas, URLs inseguras,
 disponibilidade, progresso, rotas/histórico, skeleton, retry e cancelamento.
 Revisão visual: 320/390px, tablet, desktop e sidebar recolhida.
-Teste de navegador usa MP4 sintético local; reprodução real, Safari/iPhone,
-CloudFront privado, expiração e Range devem ser conferidos depois do envio
-autorizado dos arquivos. Nenhuma infraestrutura foi alterada.
+Teste sintético local cobre erro e retry. O catálogo inicial de 33 vídeos
+reais (aproximadamente 299 MB) também foi publicado no storage: o teste de
+release usa o player desta biblioteca com URLs reais geradas pelo serviço da
+API, em uma prévia local com identidade fictícia, sem criar contas ou dispensar
+autenticação no produto. Conferir reprodução, áudio, avanço e larguras mobile;
+o ambiente de release verifica Range 206 e rejeição de URLs sem assinatura,
+vencidas e acesso direto ao S3. Safari/iPhone físico ainda exige conferência
+manual. Não foram alteradas configurações de infraestrutura.
