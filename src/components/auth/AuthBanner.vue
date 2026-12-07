@@ -61,8 +61,8 @@ const iconComponent = computed(() => props.icon || defaultIcons[props.tone] || I
 .auth-banner-action {
   margin-top: 0.5rem;
 }
-.is-error { background: var(--ds-danger-bg, #fef2f2); border-color: var(--ds-danger-border, #fecaca); color: var(--ds-danger-text, #b91c1c); }
-.is-warning { background: var(--ds-warning-bg, #fffbeb); border-color: var(--ds-warning-border, #fde68a); color: var(--ds-warning-text, #92400e); }
-.is-success { background: var(--ds-success-bg, #ecfdf5); border-color: var(--ds-success-border, #a7f3d0); color: var(--ds-success-text, #047857); }
-.is-info { background: #eff6ff; border-color: #dbeafe; color: #1d4ed8; }
+.is-error { background: var(--ds-danger-bg); border-color: var(--ds-danger-border); color: var(--ds-danger-text); }
+.is-warning { background: var(--ds-warning-bg); border-color: var(--ds-warning-border); color: var(--ds-warning-text); }
+.is-success { background: var(--ds-success-bg); border-color: var(--ds-success-border); color: var(--ds-success-text); }
+.is-info { background: var(--ds-brand-75); border-color: var(--ds-brand-100); color: var(--ds-brand-700); }
 </style>

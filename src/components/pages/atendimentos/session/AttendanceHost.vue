@@ -86,7 +86,7 @@ function restore(tab = null) {
   position: fixed;
   inset: 0;
   z-index: 2500;
-  background: #fff;
+  background: var(--branco);
   transform: none;
   transform-origin: 0 0;
   opacity: 1;

@@ -303,7 +303,7 @@ async function handleDownloadPdf(budget) {
 .loading-state {
   padding: 2rem;
   text-align: center;
-  color: #6b7280;
+  color: var(--ds-slate-500);
 }
 
 .budgets-list {
@@ -316,8 +316,8 @@ async function handleDownloadPdf(budget) {
 }
 
 .budget-item {
-  background: #fff;
-  border: 1px solid #e5e7eb;
+  background: var(--branco);
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.75rem;
   padding: 1rem 1.25rem;
   display: flex;
@@ -329,7 +329,7 @@ async function handleDownloadPdf(budget) {
 }
 
 .budget-item:hover {
-  border-color: #d1d5db;
+  border-color: var(--ds-slate-300);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
 }
 
@@ -357,7 +357,7 @@ async function handleDownloadPdf(budget) {
 
 .budget-name {
   font-weight: 600;
-  color: #111827;
+  color: var(--ds-slate-900);
   font-size: 0.9375rem;
 }
 
@@ -371,28 +371,28 @@ async function handleDownloadPdf(budget) {
 }
 
 .status-draft {
-  background: #f3f4f6;
-  color: #6b7280;
+  background: var(--ds-slate-100);
+  color: var(--ds-slate-500);
 }
 
 .status-sent {
-  background: #dbeafe;
-  color: #1d4ed8;
+  background: var(--ds-brand-100);
+  color: var(--ds-brand-700);
 }
 
 .status-approved {
-  background: #d1fae5;
-  color: #059669;
+  background: var(--ds-emerald-100);
+  color: var(--ds-emerald-600);
 }
 
 .status-rejected {
-  background: #fee2e2;
-  color: #dc2626;
+  background: var(--ds-red-100);
+  color: var(--ds-red-600);
 }
 
 .status-imported {
-  background: #fef3c7;
-  color: #b45309;
+  background: var(--ds-amber-100);
+  color: var(--ds-amber-700);
 }
 
 .budget-meta {
@@ -400,7 +400,7 @@ async function handleDownloadPdf(budget) {
   align-items: center;
   gap: 1rem;
   font-size: 0.75rem;
-  color: #6b7280;
+  color: var(--ds-slate-500);
 }
 
 .meta-item {
@@ -424,20 +424,20 @@ async function handleDownloadPdf(budget) {
 
 .original-value {
   font-size: 0.75rem;
-  color: #9ca3af;
+  color: var(--ds-slate-400);
   text-decoration: line-through;
 }
 
 .discount-badge {
   font-size: 0.6875rem;
-  color: #dc2626;
+  color: var(--ds-red-600);
   font-weight: 600;
 }
 
 .final-value {
   font-size: 1rem;
   font-weight: 700;
-  color: #111827;
+  color: var(--ds-slate-900);
 }
 
 .budget-actions {
@@ -451,7 +451,7 @@ async function handleDownloadPdf(budget) {
   border: none;
   padding: 0.5rem;
   cursor: pointer;
-  color: #6b7280;
+  color: var(--ds-slate-500);
   border-radius: 0.5rem;
   display: flex;
   align-items: center;
@@ -460,8 +460,8 @@ async function handleDownloadPdf(budget) {
 }
 
 .action-btn:hover:not(:disabled) {
-  background: #f3f4f6;
-  color: #111827;
+  background: var(--ds-slate-100);
+  color: var(--ds-slate-900);
 }
 
 .action-btn:disabled {
@@ -470,8 +470,8 @@ async function handleDownloadPdf(budget) {
 }
 
 .action-btn.send-btn:hover:not(:disabled) {
-  background: #dcfce7;
-  color: #16a34a;
+  background: var(--ds-green-100);
+  color: var(--ds-green-600);
 }
 
 .send-action-tooltip,
@@ -481,12 +481,12 @@ async function handleDownloadPdf(budget) {
 }
 
 .send-action-tooltip-content {
-  background: #ffffff;
-  border: 1px solid #e5e7eb;
+  background: var(--branco);
+  border: 1px solid var(--ds-slate-200);
   border-radius: 6px;
   bottom: calc(100% + 0.5rem);
   box-shadow: 0 10px 25px rgba(15, 23, 42, 0.18);
-  color: #374151;
+  color: var(--ds-slate-700);
   font-size: 0.75rem;
   font-weight: 600;
   line-height: 1.35;
@@ -508,7 +508,7 @@ async function handleDownloadPdf(budget) {
 
 .send-action-tooltip-content::after {
   border: 5px solid transparent;
-  border-top-color: #ffffff;
+  border-top-color: var(--branco);
   content: '';
   position: absolute;
   right: 0.75rem;
@@ -523,13 +523,13 @@ async function handleDownloadPdf(budget) {
 }
 
 .action-btn.delete-btn:hover:not(:disabled) {
-  background: #fef2f2;
-  color: #dc2626;
+  background: var(--ds-red-50);
+  color: var(--ds-red-600);
 }
 
 .empty-state-card {
-  background: #f9fafb;
-  border: 1px dashed #d1d5db;
+  background: var(--ds-slate-50);
+  border: 1px dashed var(--ds-slate-300);
   border-radius: 0.75rem;
   padding: 2rem;
   text-align: center;
@@ -540,20 +540,20 @@ async function handleDownloadPdf(budget) {
 }
 
 .empty-state-icon {
-  color: #9ca3af;
+  color: var(--ds-slate-400);
   margin-bottom: 0.5rem;
 }
 
 .empty-state-title {
   font-size: 1rem;
   font-weight: 600;
-  color: #374151;
+  color: var(--ds-slate-700);
   margin: 0;
 }
 
 .empty-state-text {
   font-size: 0.875rem;
-  color: #6b7280;
+  color: var(--ds-slate-500);
   margin: 0;
   max-width: 280px;
 }
@@ -609,7 +609,7 @@ async function handleDownloadPdf(budget) {
     flex-direction: row;
     justify-content: space-between;
     align-items: center;
-    border-top: 1px solid #f3f4f6;
+    border-top: 1px solid var(--ds-slate-100);
     padding-top: 0.5rem;
     margin-top: 0.25rem;
   }

@@ -2,15 +2,12 @@
 import { ref, computed, watch } from 'vue'
 // Novo visual e erros no lugar certo: docs/atendimento.md#checkout
 import {
-  AlertCircle,
-  ArrowLeft,
   Banknote,
   Calendar,
   Check,
   ChevronRight,
   Clock,
   CreditCard,
-  LoaderCircle,
   Plus,
   Receipt,
   Smartphone,
@@ -20,7 +17,8 @@ import VueDatePicker from '@vuepic/vue-datepicker'
 import '@vuepic/vue-datepicker/dist/main.css'
 import CurrencyInput from '@/components/global/CurrencyInput.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
-import SideDrawer from '@/components/global/SideDrawer.vue'
+import StepDrawer from '@/components/global/StepDrawer.vue'
+import StepDrawerAction from '@/components/global/StepDrawerAction.vue'
 import Switch from '@/components/global/Switch.vue'
 
 const props = defineProps({
@@ -280,23 +278,11 @@ function fillHalfRemainingAmount() {
   }
 }
 
-function goToStep(step) {
-  activeStep.value = Math.min(3, Math.max(1, step))
-}
-
-function nextStep() {
-  goToStep(activeStep.value + 1)
-}
-
-function previousStep() {
-  goToStep(activeStep.value - 1)
-}
-
 function handleSubmit() {
   if (props.isLoading) return
   if (!isValid.value) {
     showValidation.value = true
-    if (validationIssues.value.payments) goToStep(2)
+    if (validationIssues.value.payments) activeStep.value = 2
     return
   }
   showValidation.value = false
@@ -444,37 +430,25 @@ watch(
 </script>
 
 <template>
-  <SideDrawer size="wide" body-class="checkout-body" @close="$emit('close')">
-    <template #header>
-      <header class="co-header">
-        <div class="co-header-text">
-          <h2>Finalizar atendimento</h2>
-          <p>{{ patientName }} · {{ appointmentDate }} às {{ appointmentTime }}</p>
-        </div>
-        <div class="co-header-total">
-          <span>Total</span>
-          <strong>{{ formatCurrency(totalAmount) }}</strong>
-        </div>
-        <button type="button" class="co-close" aria-label="Fechar" @click="$emit('close')"><X :size="18" /></button>
-      </header>
+  <!-- Cabeçalho, etapas e rodapé vêm do padrão: docs/sidebar-etapas.md -->
+  <StepDrawer
+    v-model:step="activeStep"
+    title="Finalizar atendimento"
+    :subtitle="`${patientName} · ${appointmentDate} às ${appointmentTime}`"
+    :steps="checkoutSteps"
+    finish-label="Finalizar"
+    :loading="isLoading"
+    :error="submitError"
+    @finish="handleSubmit"
+    @close="$emit('close')"
+  >
+    <template #aside>
+      <span>Total</span>
+      <strong>{{ formatCurrency(totalAmount) }}</strong>
+    </template>
 
-      <nav class="co-steps" aria-label="Etapas do checkout">
-        <button
-          v-for="step in checkoutSteps"
-          :key="step.id"
-          type="button"
-          class="co-step"
-          :class="{ 'is-current': activeStep === step.id, 'is-done': activeStep > step.id }"
-          :aria-current="activeStep === step.id ? 'step' : undefined"
-          @click="goToStep(step.id)"
-        >
-          <span class="co-step-bar" aria-hidden="true"></span>
-          <span class="co-step-text">
-            <span class="co-step-label">{{ step.id }}. {{ step.label }}</span>
-            <span class="co-step-desc">{{ step.description }}</span>
-          </span>
-        </button>
-      </nav>
+    <template #footer-middle>
+      <StepDrawerAction :icon="Calendar" label="Agendar retorno" short-label="Retorno" :disabled="isLoading" @click="emit('schedule-return')" />
     </template>
 
     <div class="co-body">
@@ -718,105 +692,42 @@ watch(
       </section>
     </div>
 
-    <template #footer>
-      <footer class="co-footer">
-        <div v-if="submitError" class="co-alert" role="alert">
-          <AlertCircle :size="16" aria-hidden="true" />
-          <span><strong>Não foi possível finalizar.</strong> {{ submitError }}</span>
-        </div>
-        <div class="co-footer-row">
-          <button type="button" class="co-btn co-btn-muted" :disabled="isLoading" @click="activeStep > 1 ? previousStep() : $emit('close')">
-            <ArrowLeft :size="16" aria-hidden="true" /><span class="co-btn-label">Voltar</span>
-          </button>
-          <button type="button" class="co-btn co-btn-outline" :disabled="isLoading" aria-label="Agendar retorno" @click="emit('schedule-return')">
-            <Calendar :size="16" aria-hidden="true" /><span class="co-label-long">Agendar retorno</span><span class="co-label-short" aria-hidden="true">Retorno</span>
-          </button>
-          <span class="co-spacer"></span>
-          <button v-if="activeStep < 3" type="button" class="co-btn co-btn-primary" :disabled="isLoading" @click="nextStep">
-            Continuar<ChevronRight :size="16" aria-hidden="true" />
-          </button>
-          <button v-else type="button" class="co-btn co-btn-primary" :disabled="isLoading" :aria-busy="isLoading" @click="handleSubmit">
-            <LoaderCircle v-if="isLoading" :size="16" class="co-spin" aria-hidden="true" />
-            <Check v-else :size="16" aria-hidden="true" />
-            {{ isLoading ? 'Finalizando…' : submitError ? 'Tentar finalizar de novo' : 'Finalizar' }}
-          </button>
-        </div>
-      </footer>
-    </template>
-  </SideDrawer>
+  </StepDrawer>
 </template>
 
 
 <style scoped>
 /* Layout fiel à página Checkout do artefato "Atendimento do médico — Redesenho".
    Documentação: docs/atendimento.md#checkout */
-:global(.drawer-body.checkout-body) { padding: 0; gap: 0; }
-
-.text-red { color: #b91c1c; }
-.text-green { color: #047857; }
+.text-red { color: var(--ds-red-700); }
+.text-green { color: var(--ds-emerald-700); }
 .strong { font-weight: 600; }
-.muted { color: #64748b; }
+.muted { color: var(--ds-slate-500); }
 .co-strong { font-weight: 600; font-variant-numeric: tabular-nums; }
 
-.co-header {
-  padding: 20px 24px 16px;
-  display: flex;
-  align-items: flex-start;
-  gap: 16px;
-  border-bottom: 1px solid #eef1f5;
-  color: #0f172a;
-}
-.co-header-text { flex: 1; min-width: 0; }
-.co-header-text h2 { margin: 0; font-size: 20px; font-weight: 600; }
-.co-header-text p { margin: 4px 0 0; color: #64748b; font-size: 14px; }
-.co-header-total { text-align: right; }
-.co-header-total span { font-size: 12px; color: #64748b; }
-.co-header-total strong { display: block; font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
-.co-close {
-  width: 36px; height: 36px; border: none; border-radius: 8px; background: #f3f4f6; color: #334155;
-  display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0;
-}
-.co-close:hover { background: #e5e7eb; }
-
-.co-steps {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  padding: 16px 24px;
-  border-bottom: 1px solid #eef1f5;
-}
-.co-step { display: flex; flex-direction: column; gap: 8px; border: none; background: none; padding: 0; text-align: left; cursor: pointer; font-family: inherit; min-width: 0; }
-.co-step-bar { display: block; height: 4px; border-radius: 999px; background: #e6eaf0; transition: background-color 250ms ease; }
-.co-step.is-current .co-step-bar { background: #0057ff; }
-.co-step.is-done .co-step-bar { background: #10b981; }
-.co-step-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.co-step-label { font-size: 14px; font-weight: 500; color: #64748b; }
-.co-step.is-current .co-step-label { font-weight: 600; color: #0f172a; }
-.co-step.is-done .co-step-label { color: #047857; }
-.co-step-desc { font-size: 12px; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-.co-body { padding: 20px 24px; display: flex; flex-direction: column; gap: 20px; color: #0f172a; font-size: 14px; }
+/* Cabeçalho, barras de etapas e rodapé: StepDrawer (docs/sidebar-etapas.md). */
+.co-body { display: flex; flex-direction: column; gap: 20px; }
 .co-section { display: flex; flex-direction: column; gap: 12px; animation: co-in 220ms cubic-bezier(0.16, 1, 0.3, 1); }
 .co-gap-16 { gap: 16px; }
 @keyframes co-in { from { opacity: 0; transform: translate3d(0, 4px, 0); } to { opacity: 1; transform: none; } }
 .co-heading h3 { margin: 0; font-size: 15px; font-weight: 600; }
-.co-heading p { margin: 2px 0 0; font-size: 13px; color: #64748b; }
+.co-heading p { margin: 2px 0 0; font-size: 13px; color: var(--ds-slate-500); }
 .co-heading-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 
-.co-card { border: 1px solid #e6eaf0; border-radius: 12px; background: #fff; }
+.co-card { border: 1px solid var(--ds-border); border-radius: 12px; background: var(--branco); }
 .co-pad { padding: 16px; }
 .co-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 16px; }
-.co-row + .co-row { border-top: 1px solid #eef1f5; }
+.co-row + .co-row { border-top: 1px solid var(--ds-border-subtle); }
 .co-row-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .co-row-title { font-weight: 500; }
-.co-row-meta { font-size: 12px; color: #64748b; }
+.co-row-meta { font-size: 12px; color: var(--ds-slate-500); }
 .co-row-values { text-align: right; flex-shrink: 0; }
-.co-strike { font-size: 12px; color: #64748b; text-decoration: line-through; font-variant-numeric: tabular-nums; }
+.co-strike { font-size: 12px; color: var(--ds-slate-500); text-decoration: line-through; font-variant-numeric: tabular-nums; }
 
-.co-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid #e6eaf0; border-radius: 12px; overflow: hidden; }
+.co-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--ds-border); border-radius: 12px; overflow: hidden; }
 .co-metrics > div { padding: 12px 16px; display: flex; flex-direction: column; gap: 2px; }
-.co-metrics > div + div { border-left: 1px solid #eef1f5; }
-.co-metrics span { font-size: 12px; color: #64748b; }
+.co-metrics > div + div { border-left: 1px solid var(--ds-border-subtle); }
+.co-metrics span { font-size: 12px; color: var(--ds-slate-500); }
 .co-metrics strong { font-weight: 600; font-variant-numeric: tabular-nums; }
 
 .co-details summary {
@@ -826,97 +737,88 @@ watch(
 .co-summary-label { display: flex; align-items: center; gap: 8px; }
 .co-summary-chevron { transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1); }
 .co-details[open] .co-summary-chevron { transform: rotate(90deg); }
-.co-summary-value { font-variant-numeric: tabular-nums; color: #334155; }
+.co-summary-value { font-variant-numeric: tabular-nums; color: var(--ds-slate-700); }
 .co-details-body { padding: 0 16px 16px; display: flex; flex-direction: column; gap: 16px; }
 .co-cost-item { display: flex; flex-direction: column; gap: 12px; }
-.co-cost-item + .co-cost-item { border-top: 1px solid #eef1f5; padding-top: 16px; }
+.co-cost-item + .co-cost-item { border-top: 1px solid var(--ds-border-subtle); padding-top: 16px; }
 .co-cost-head { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; }
 
 .co-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .co-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.co-field > label { font-size: 13px; font-weight: 500; color: #334155; }
+.co-field > label { font-size: 13px; font-weight: 500; color: var(--ds-slate-700); }
 .co-input {
-  height: 44px; border: 1px solid #e5e7eb; border-radius: 12px; padding: 0 14px; font-size: 15px; color: #0f172a;
-  font-family: inherit; background: #fff; outline: none; box-sizing: border-box; width: 100%; transition: border-color 150ms ease, box-shadow 150ms ease;
+  height: 44px; border: 1px solid var(--ds-slate-200); border-radius: 12px; padding: 0 14px; font-size: 15px; color: var(--ds-slate-900);
+  font-family: inherit; background: var(--branco); outline: none; box-sizing: border-box; width: 100%; transition: border-color 150ms ease, box-shadow 150ms ease;
 }
-.co-input:focus { border-color: #0057ff; box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.3); }
-.co-input::placeholder { color: #94a3b8; }
+.co-input:focus { border-color: var(--azul-principal); box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.3); }
+.co-input::placeholder { color: var(--ds-slate-400); }
 
-.co-money { border: 1px solid #e6eaf0; border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }
-.co-money span { font-size: 12px; color: #64748b; display: flex; align-items: center; gap: 6px; }
+.co-money { border: 1px solid var(--ds-border); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }
+.co-money span { font-size: 12px; color: var(--ds-slate-500); display: flex; align-items: center; gap: 6px; }
 .co-money strong { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
 
 .co-new-payment { display: flex; flex-direction: column; gap: 14px; }
-.co-small-title { font-size: 13px; font-weight: 600; color: #334155; }
+.co-small-title { font-size: 13px; font-weight: 600; color: var(--ds-slate-700); }
 .co-methods { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
 .co-method {
   height: 44px; border-radius: 10px; font-size: 14px; cursor: pointer; font-family: inherit;
-  border: 1px solid #e5e7eb; background: #fff; color: #334155; font-weight: 500;
+  border: 1px solid var(--ds-slate-200); background: var(--branco); color: var(--ds-slate-700); font-weight: 500;
   transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease;
 }
-.co-method:hover { border-color: #c7d7fe; }
-.co-method.is-on { border-color: #0057ff; background: #eef2ff; color: #0046cc; font-weight: 600; box-shadow: inset 0 0 0 1px #0057ff; }
+.co-method:hover { border-color: var(--ds-brand-200); }
+.co-method.is-on { border-color: var(--azul-principal); background: var(--ds-indigo-50); color: var(--ds-brand-700); font-weight: 600; box-shadow: inset 0 0 0 1px var(--azul-principal); }
 .co-amount-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
 .co-amount-grid.has-credit { grid-template-columns: 1fr 1fr; }
 .co-amount {
-  height: 48px; border: 1px solid #e5e7eb; border-radius: 12px; display: flex; align-items: center; gap: 8px; padding: 0 14px;
+  height: 48px; border: 1px solid var(--ds-slate-200); border-radius: 12px; display: flex; align-items: center; gap: 8px; padding: 0 14px;
   box-sizing: border-box; transition: border-color 150ms ease, box-shadow 150ms ease;
 }
-.co-amount:focus-within { border-color: #0057ff; box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.3); }
-.co-amount span { color: #64748b; font-weight: 500; font-size: 15px; }
-.co-amount input { flex: 1; min-width: 0; border: none; outline: none; background: transparent; font-family: inherit; font-weight: 600; font-size: 17px; color: #0f172a; font-variant-numeric: tabular-nums; }
+.co-amount:focus-within { border-color: var(--azul-principal); box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.3); }
+.co-amount span { color: var(--ds-slate-500); font-weight: 500; font-size: 15px; }
+.co-amount input { flex: 1; min-width: 0; border: none; outline: none; background: transparent; font-family: inherit; font-weight: 600; font-size: 17px; color: var(--ds-slate-900); font-variant-numeric: tabular-nums; }
 .co-quick { display: flex; gap: 8px; flex-wrap: wrap; }
 .co-quick button {
-  height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid #e5e7eb; background: #fff; color: #334155;
+  height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--ds-slate-200); background: var(--branco); color: var(--ds-slate-700);
   font-size: 13px; font-weight: 500; cursor: pointer; font-family: inherit; transition: background-color 150ms ease;
 }
-.co-quick button:hover { background: #f5f7fa; }
-.co-quick button.is-primary { border-color: #c7d7fe; background: #eef2ff; color: #0046cc; }
+.co-quick button:hover { background: var(--ds-slate-100); }
+.co-quick button.is-primary { border-color: var(--ds-brand-200); background: var(--ds-indigo-50); color: var(--ds-brand-700); }
 
 .co-received { display: flex; flex-direction: column; gap: 8px; }
 .co-received-row { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; gap: 12px; }
 .co-received-actions { display: flex; align-items: center; gap: 12px; }
 .co-icon-btn {
-  width: 32px; height: 32px; border: 1px solid #e5e7eb; border-radius: 8px; background: #fff; color: #64748b;
+  width: 32px; height: 32px; border: 1px solid var(--ds-slate-200); border-radius: 8px; background: var(--branco); color: var(--ds-slate-500);
   display: flex; align-items: center; justify-content: center; cursor: pointer;
 }
-.co-icon-btn:hover { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+.co-icon-btn:hover { background: var(--ds-red-50); color: var(--ds-red-700); border-color: var(--ds-red-200); }
 
-.co-dashed { border: 1px dashed #cbd5e1; border-radius: 12px; padding: 28px; text-align: center; display: flex; flex-direction: column; gap: 4px; }
+.co-dashed { border: 1px dashed var(--ds-slate-300); border-radius: 12px; padding: 28px; text-align: center; display: flex; flex-direction: column; gap: 4px; }
 .co-dashed strong { font-weight: 600; }
-.co-dashed span { color: #64748b; }
+.co-dashed span { color: var(--ds-slate-500); }
 
-.co-pending-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; background: #fffbeb; border-bottom: 1px solid #fde68a; border-radius: 12px 12px 0 0; color: #78350f; }
+.co-pending-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; background: var(--ds-amber-50); border-bottom: 1px solid var(--ds-amber-200); border-radius: 12px 12px 0 0; color: var(--ds-amber-900); }
 .co-pending-head span { font-weight: 500; }
 .co-pending-head strong { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .co-pending-body { padding: 16px; display: flex; flex-direction: column; gap: 14px; }
 .co-installments { display: grid; grid-template-columns: 160px 1fr; gap: 12px; align-items: start; }
-.co-installment-list { border: 1px solid #eef1f5; border-radius: 12px; }
+.co-installment-list { border: 1px solid var(--ds-border-subtle); border-radius: 12px; }
 .co-installment-list > div { display: flex; justify-content: space-between; gap: 12px; padding: 10px 14px; }
-.co-installment-list > div + div { border-top: 1px solid #eef1f5; }
+.co-installment-list > div + div { border-top: 1px solid var(--ds-border-subtle); }
 
-.co-date :deep(.dp__input) { height: 44px; border-radius: 12px; border-color: #e5e7eb; font-size: 15px; font-family: inherit; }
-.co-date.has-error :deep(.dp__input) { border-color: #ef4444; box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.2); }
-.co-error { margin: 0; font-size: 13px; font-weight: 400; color: #dc2626; line-height: 1.4; }
+.co-date :deep(.dp__input) { height: 44px; border-radius: 12px; border-color: var(--ds-slate-200); font-size: 15px; font-family: inherit; }
+.co-date.has-error :deep(.dp__input) { border-color: var(--ds-red-500); box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.2); }
+.co-error { margin: 0; font-size: 13px; font-weight: 400; color: var(--ds-red-600); line-height: 1.4; }
 
 /* Switch: rótulo à esquerda em "Receber agora", menor como no desenho. */
-.co-switch { align-self: flex-start; align-items: center !important; font-size: 14px; font-weight: 500; color: #334155; }
+.co-switch { align-self: flex-start; align-items: center !important; font-size: 14px; font-weight: 500; color: var(--ds-slate-700); }
 .co-switch.is-label-first { flex-direction: row-reverse; align-self: auto; }
 .co-switch :deep(.switch-wrapper) { width: 40px; height: 22px; }
-.co-switch :deep(.switch-label) { font-size: 14px; font-weight: 500; color: #334155; padding-top: 0; }
+.co-switch :deep(.switch-label) { font-size: 14px; font-weight: 500; color: var(--ds-slate-700); padding-top: 0; }
 .co-switch :deep(.switch-toggle::before) { width: 16px; height: 16px; left: 3px; bottom: 3px; }
 .co-switch :deep(.switch-input:checked + .switch-toggle::before) { transform: translateX(18px); }
 
-.co-footer { border-top: 1px solid #eef1f5; padding: 14px 24px; display: flex; flex-direction: column; gap: 12px; background: #fff; }
-.co-alert {
-  display: flex; gap: 10px; padding: 10px 12px; border-radius: 10px; background: #fef2f2; border: 1px solid #fecaca;
-  color: #7f1d1d; font-size: 13px; line-height: 1.5; animation: co-in 220ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-.co-alert svg { flex-shrink: 0; margin-top: 2px; }
-.co-alert strong { font-weight: 600; }
-.co-footer-row { display: flex; align-items: center; gap: 8px; }
-.co-spacer { flex: 1; }
-.co-label-short { display: none; }
+/* Só o botão "Adicionar pagamento" do corpo. O rodapé da sidebar é do StepDrawer. */
 .co-btn {
   height: 40px; padding: 0 14px; border-radius: 8px; font-weight: 500; font-size: 14px; font-family: inherit;
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; white-space: nowrap;
@@ -924,40 +826,23 @@ watch(
 }
 .co-btn:disabled { opacity: 0.6; cursor: not-allowed; }
 .co-btn:active:not(:disabled) { transform: scale(0.98); }
-.co-btn-muted { border: 1px solid #e5e7eb; background: #f3f4f6; color: #374151; }
-.co-btn-muted:hover:not(:disabled) { background: #e5e7eb; }
-.co-btn-outline { border: 1px solid #e5e7eb; background: #fff; color: #334155; }
-.co-btn-outline:hover:not(:disabled) { background: #f5f7fa; }
-.co-btn-primary { padding: 0 18px; border: none; background: linear-gradient(180deg, #5b8bf7 0%, #0057ff 100%); color: #fff; font-weight: 600; }
+.co-btn-primary { padding: 0 18px; border: none; background: linear-gradient(180deg, var(--ds-brand-400) 0%, var(--azul-principal) 100%); color: var(--branco); font-weight: 600; }
 .co-btn-primary:hover:not(:disabled) { filter: brightness(1.05); }
 .co-btn-block { width: 100%; }
-.co-spin { animation: co-spin 1s linear infinite; }
-@keyframes co-spin { to { transform: rotate(360deg); } }
 
-.co-step:focus-visible, .co-method:focus-visible, .co-btn:focus-visible, .co-close:focus-visible, .co-quick button:focus-visible,
-.co-icon-btn:focus-visible, .co-details summary:focus-visible { outline: 2px solid #0057ff; outline-offset: 2px; }
+.co-method:focus-visible, .co-btn:focus-visible, .co-quick button:focus-visible,
+.co-icon-btn:focus-visible, .co-details summary:focus-visible { outline: 2px solid var(--azul-principal); outline-offset: 2px; }
 
 @media (max-width: 640px) {
-  .co-header, .co-steps, .co-body, .co-footer { padding-left: 16px; padding-right: 16px; }
   .co-methods { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .co-grid-2, .co-amount-grid.has-credit, .co-installments { grid-template-columns: 1fr; }
   .co-metrics { grid-template-columns: 1fr; }
-  .co-metrics > div + div { border-left: none; border-top: 1px solid #eef1f5; }
+  .co-metrics > div + div { border-left: none; border-top: 1px solid var(--ds-border-subtle); }
   .co-heading-row { flex-direction: column; align-items: flex-start; }
-  /* Os 3 botões numa linha: Voltar só com ícone, "Retorno" curto e o principal ocupa o resto. */
-  .co-step-label { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .co-footer { padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
-  .co-footer-row { flex-wrap: nowrap; }
-  .co-footer-row .co-btn { height: 44px; }
-  .co-footer-row .co-btn-muted { width: 44px; padding: 0; flex-shrink: 0; }
-  .co-btn-label, .co-label-long, .co-step-desc { display: none; }
-  .co-label-short { display: inline; }
-  .co-spacer { display: none; }
-  .co-footer-row .co-btn-primary { flex: 1; min-width: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .co-section, .co-alert, .co-spin { animation: none; }
-  .co-step-bar, .co-method, .co-btn, .co-summary-chevron { transition: none; }
+  .co-section { animation: none; }
+  .co-method, .co-btn, .co-summary-chevron { transition: none; }
 }
 </style>
 

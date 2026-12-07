@@ -134,7 +134,7 @@ onBeforeUnmount(() => {
   width: 32px;
   height: 32px;
   flex-shrink: 0;
-  border: 2px solid #e5e7eb;
+  border: 2px solid var(--ds-slate-200);
   background: var(--branco);
   color: var(--cinza-texto);
   transition: background 0.3s ease, border-color 0.3s ease, color 0.3s ease;
@@ -170,7 +170,7 @@ onBeforeUnmount(() => {
 }
 
 .app-stepper-subtitle {
-  color: #9ca3af;
+  color: var(--ds-slate-400);
   font-size: 0.75rem;
   line-height: 1.2;
   overflow: hidden;
@@ -183,7 +183,7 @@ onBeforeUnmount(() => {
   height: 2px;
   min-width: 1rem;
   margin: 0 0.75rem;
-  background: #e5e7eb;
+  background: var(--ds-slate-200);
   transition: background 0.3s ease;
 }
 

@@ -18,5 +18,5 @@ async function createModel(){if(navigating.value || props.disabled)return;naviga
  </StyledSelect>
 </template>
 <style scoped>
-.message-placeholder-icon{flex-shrink:0;color:#64748b;}.create-message-template{display:flex;align-items:center;justify-content:center;gap:.5rem;width:100%;padding:.75rem 1rem;border:1px solid #cbd5e1;border-radius:.75rem;background:#f8fafc;color:var(--azul-principal);font-size:.8rem;font-weight:600;cursor:pointer;transition:background .2s,border-color .2s;}.create-message-template:hover,.create-message-template:focus-visible{background:#eff6ff;border-color:var(--azul-principal);outline:none;}.create-message-template:disabled{opacity:.5;cursor:default;}
+.message-placeholder-icon{flex-shrink:0;color:var(--ds-slate-500);}.create-message-template{display:flex;align-items:center;justify-content:center;gap:.5rem;width:100%;padding:.75rem 1rem;border:1px solid var(--ds-slate-300);border-radius:.75rem;background:var(--ds-slate-50);color:var(--azul-principal);font-size:.8rem;font-weight:600;cursor:pointer;transition:background .2s,border-color .2s;}.create-message-template:hover,.create-message-template:focus-visible{background:var(--ds-brand-75);border-color:var(--azul-principal);outline:none;}.create-message-template:disabled{opacity:.5;cursor:default;}
 </style>

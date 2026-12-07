@@ -587,7 +587,7 @@ function handleRegistrationComplete() {
   font-weight: 650;
   line-height: 1.1;
   letter-spacing: -0.02em;
-  color: var(--ds-text, #0f172a);
+  color: var(--ds-text);
 }
 .success-accent {
   position: relative;
@@ -604,7 +604,7 @@ function handleRegistrationComplete() {
 }
 .success-squiggle path {
   fill: none;
-  stroke: #059669;
+  stroke: var(--ds-emerald-600);
   stroke-width: 3;
   stroke-linecap: round;
 }
@@ -613,7 +613,7 @@ function handleRegistrationComplete() {
   max-width: 38ch;
   font-size: 1rem;
   line-height: 1.5;
-  color: var(--ds-text-muted, #64748b);
+  color: var(--ds-text-muted);
 }
 .success-progress {
   width: 100%;
@@ -625,14 +625,14 @@ function handleRegistrationComplete() {
   height: 6px;
   overflow: hidden;
   border-radius: 9999px;
-  background: #d1fae5;
+  background: var(--ds-emerald-100);
 }
 .success-bar span {
   display: block;
   height: 100%;
   width: 0;
   border-radius: 9999px;
-  background: linear-gradient(90deg, #34d399, #059669);
+  background: linear-gradient(90deg, var(--ds-emerald-400), var(--ds-emerald-600));
   animation: success-fill 2.2s linear 0.7s forwards;
 }
 @keyframes success-fill {
@@ -646,7 +646,7 @@ function handleRegistrationComplete() {
   justify-content: space-between;
   gap: 0.75rem;
   font-size: 0.875rem;
-  color: var(--ds-text-muted, #64748b);
+  color: var(--ds-text-muted);
 }
 .go-now {
   display: inline-flex;
@@ -656,13 +656,13 @@ function handleRegistrationComplete() {
   padding: 0;
   border: none;
   background: none;
-  color: #059669;
+  color: var(--ds-emerald-600);
   cursor: pointer;
   font: inherit;
   font-weight: 600;
 }
 .go-now:focus-visible {
-  outline: 2px solid #059669;
+  outline: 2px solid var(--ds-emerald-600);
   outline-offset: 2px;
   border-radius: 4px;
 }
@@ -671,7 +671,7 @@ function handleRegistrationComplete() {
   align-items: center;
   gap: 0.375rem;
   margin: -0.5rem 0 1rem;
-  color: var(--ds-success-text, #047857);
+  color: var(--ds-success-text);
   font-size: 0.78125rem;
   font-weight: 500;
 }
@@ -681,7 +681,7 @@ function handleRegistrationComplete() {
   align-items: center;
   gap: 0.375rem;
   margin: 0.25rem 0 0.75rem;
-  color: var(--ds-text-danger, #dc2626);
+  color: var(--ds-text-danger);
   font-size: 0.78125rem;
   font-weight: 500;
   text-align: left;
@@ -732,10 +732,10 @@ function handleRegistrationComplete() {
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  border: 2px solid #d1d5db;
+  border: 2px solid var(--ds-slate-300);
   border-radius: 7px;
-  background-color: #fff;
-  color: #fff;
+  background-color: var(--branco);
+  color: var(--branco);
   transition: all 0.2s ease-in-out;
 }
 .checkbox-container:hover .custom-checkbox {
@@ -750,10 +750,10 @@ function handleRegistrationComplete() {
   border-color: var(--azul-principal);
 }
 .custom-checkbox.has-error {
-  border-color: #ef4444;
+  border-color: var(--ds-red-500);
 }
 .checkbox-label {
-  color: var(--ds-text-muted, #64748b);
+  color: var(--ds-text-muted);
   font-size: 0.875rem;
   line-height: 1.45;
   text-align: left;
@@ -790,7 +790,7 @@ function handleRegistrationComplete() {
   gap: 0.25rem;
   text-align: center;
   font-size: 0.875rem;
-  color: var(--ds-text-muted, #64748b);
+  color: var(--ds-text-muted);
   line-height: 1.5;
 }
 .auth-footer p {
@@ -802,7 +802,7 @@ function handleRegistrationComplete() {
   gap: 0.375rem;
 }
 .link-help {
-  color: #334155;
+  color: var(--ds-slate-700);
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 3px;

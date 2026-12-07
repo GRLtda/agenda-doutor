@@ -402,6 +402,7 @@ watch(() => route.query, () => {
           class="professional-filter"
           :options="professionalOptions"
           placeholder="Profissional"
+          prefix="Profissional:"
           @update:model-value="applyFilters"
         />
         <AppDateRangePicker
@@ -568,7 +569,7 @@ watch(() => route.query, () => {
   min-height: 0;
   height: calc(100vh - 7.5rem);
   overflow: hidden;
-  color: #0f172a;
+  color: var(--ds-slate-900);
 }
 
 .page-header {
@@ -597,13 +598,13 @@ watch(() => route.query, () => {
   font-size: clamp(1.45rem, 1.3vw + 1rem, 2rem);
   font-weight: 650;
   line-height: 1.12;
-  color: #0f172a;
+  color: var(--ds-slate-900);
   letter-spacing: 0;
 }
 
 .subtitle {
   margin: 0.35rem 0 0;
-  color: #64748b;
+  color: var(--ds-slate-500);
   font-size: 0.92rem;
   font-weight: 400;
 }
@@ -725,7 +726,7 @@ watch(() => route.query, () => {
   height: min(100%, calc(100vh - 21.5rem));
   max-height: calc(100vh - 21.5rem);
   background-color: var(--branco);
-  border: 1px solid #e8edf4;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.85rem;
   overflow: hidden;
   position: relative;
@@ -752,7 +753,7 @@ th,
 td {
   padding: 0.72rem 1.1rem;
   text-align: left;
-  border-bottom: 1px solid #edf2f7;
+  border-bottom: 1px solid var(--ds-slate-100);
   vertical-align: middle;
   white-space: nowrap;
   font-size: 0.88rem;
@@ -763,15 +764,15 @@ tbody tr:last-child td {
 }
 
 tbody tr:hover td {
-  background: #fbfdff;
+  background: var(--branco);
 }
 
 th {
   position: sticky;
   top: 0;
   z-index: 1;
-  background-color: #fbfcfe;
-  color: #64748b;
+  background-color: var(--ds-slate-50);
+  color: var(--ds-slate-500);
   font-size: 0.7rem;
   font-weight: 650;
   text-transform: uppercase;
@@ -779,7 +780,7 @@ th {
 }
 
 .account-cell strong {
-  color: #0f172a;
+  color: var(--ds-slate-900);
   font-weight: 650;
 }
 
@@ -789,7 +790,7 @@ th {
 }
 
 .table-date {
-  color: #475569;
+  color: var(--ds-slate-600);
 }
 
 .table-money {
@@ -803,8 +804,8 @@ th {
   min-height: 1.75rem;
   padding: 0 0.58rem;
   border-radius: 999px;
-  background: #f8fafc;
-  color: #64748b;
+  background: var(--ds-slate-50);
+  color: var(--ds-slate-500);
   font-size: 0.72rem;
   font-weight: 700;
   text-transform: uppercase;
@@ -812,18 +813,18 @@ th {
 }
 
 .type-pill--receipt {
-  background: #ecfdf5;
-  color: #059669;
+  background: var(--ds-emerald-50);
+  color: var(--ds-emerald-600);
 }
 
 .type-pill--payment {
-  background: #fef2f2;
-  color: #dc2626;
+  background: var(--ds-red-50);
+  color: var(--ds-red-600);
 }
 
 .type-pill--reversal {
-  background: #f1f5f9;
-  color: #475569;
+  background: var(--ds-slate-100);
+  color: var(--ds-slate-600);
 }
 
 .desktop-only {
@@ -835,7 +836,7 @@ th {
 }
 
 .mobile-card {
-  border: 1px solid #e8edf4;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.85rem;
   padding: 0.9rem;
   display: flex;
@@ -862,7 +863,7 @@ th {
 
 .mobile-card-header strong {
   min-width: 0;
-  color: #0f172a;
+  color: var(--ds-slate-900);
   font-size: 0.94rem;
   font-weight: 650;
   line-height: 1.2;
@@ -871,7 +872,7 @@ th {
 }
 
 .mobile-card-header span:not(.type-pill) {
-  color: #64748b;
+  color: var(--ds-slate-500);
   font-size: 0.84rem;
 }
 
@@ -884,7 +885,7 @@ th {
 .mobile-card-grid span {
   display: flex;
   flex-direction: column;
-  color: #94a3b8;
+  color: var(--ds-slate-400);
   font-size: 0.72rem;
   font-weight: 700;
   gap: 0.18rem;
@@ -893,7 +894,7 @@ th {
 }
 
 .mobile-card-grid strong {
-  color: #0f172a;
+  color: var(--ds-slate-900);
   font-size: 0.9rem;
   font-weight: 650;
   text-transform: none;
@@ -910,9 +911,9 @@ th {
 
 .whitespace-nowrap { white-space: nowrap; }
 .font-medium { font-weight: 500; }
-.text-emerald-600 { color: #059669 !important; }
-.text-red-600 { color: #dc2626 !important; }
-.text-slate-500 { color: #64748b !important; }
+.text-emerald-600 { color: var(--ds-emerald-600) !important; }
+.text-red-600 { color: var(--ds-red-600) !important; }
+.text-slate-500 { color: var(--ds-slate-500) !important; }
 
 @media (max-width: 1100px) {
   .summary-grid {

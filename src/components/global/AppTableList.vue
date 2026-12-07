@@ -19,6 +19,15 @@
     </div>
 
     <div v-else class="list-wrapper">
+      <AppTableSelectionBar
+        v-if="showSelectionBar && selectionPosition === 'top'"
+        v-bind="selectionBarProps"
+        @clear="clearSelection"
+      >
+        <template v-if="$slots['selection-buttons']" #buttons><slot name="selection-buttons" v-bind="selectionSlotProps" /></template>
+        <template v-if="$slots['selection-actions']" #actions="{ close }"><slot name="selection-actions" v-bind="selectionSlotProps" :close="close" /></template>
+      </AppTableSelectionBar>
+
       <div class="list-content">
         <slot
           :selectable="selectable"
@@ -29,6 +38,15 @@
           :some-selected="someSelected"
         ></slot>
       </div>
+
+      <AppTableSelectionBar
+        v-if="showSelectionBar && selectionPosition !== 'top'"
+        v-bind="selectionBarProps"
+        @clear="clearSelection"
+      >
+        <template v-if="$slots['selection-buttons']" #buttons><slot name="selection-buttons" v-bind="selectionSlotProps" /></template>
+        <template v-if="$slots['selection-actions']" #actions="{ close }"><slot name="selection-actions" v-bind="selectionSlotProps" :close="close" /></template>
+      </AppTableSelectionBar>
 
       <AppPagination
         v-if="pagination && pagination.pages > 1"
@@ -44,7 +62,8 @@
 
 <script setup>
 import AppPagination from '@/components/global/AppPagination.vue'
-import { computed } from 'vue'
+import AppTableSelectionBar from '@/components/global/AppTableSelectionBar.vue'
+import { computed, useSlots } from 'vue'
 
 const props = defineProps({
   selectable: { type: Boolean, default: false },
@@ -75,9 +94,34 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  // Barra de seleção: aparece sozinha quando há linhas marcadas e a tabela usa os slots
+  // #selection-actions (itens do menu "Ações") e/ou #selection-buttons (botões soltos).
+  // Posição: 'floating' (padrão, cápsula fixa no centro do rodapé da janela) | 'top' | 'bottom' | 'inline'
+  // (veja AppTableSelectionBar).
+  selectionPosition: { type: String, default: 'floating' },
+  selectionItemSingular: { type: String, default: 'item' },
+  selectionItemPlural: { type: String, default: 'itens' },
+  selectionActionsLabel: { type: String, default: 'Ações' },
+  showSelectionCount: { type: Boolean, default: true },
+  showSelectionClear: { type: Boolean, default: true },
 })
 
 const emit = defineEmits(['page-change', 'update:selectedKeys'])
+const slots = useSlots()
+const showSelectionBar = computed(
+  () => props.selectable && props.selectedKeys.length > 0 && !!(slots['selection-actions'] || slots['selection-buttons']),
+)
+const selectionBarProps = computed(() => ({
+  count: props.selectedKeys.length,
+  position: props.selectionPosition,
+  itemSingular: props.selectionItemSingular,
+  itemPlural: props.selectionItemPlural,
+  actionsLabel: props.selectionActionsLabel,
+  showCount: props.showSelectionCount,
+  showClear: props.showSelectionClear,
+}))
+const selectionSlotProps = computed(() => ({ selectedKeys: props.selectedKeys, clear: clearSelection }))
+function clearSelection() { emit('update:selectedKeys', []) }
 const isSelected = (item) => props.selectedKeys.includes(item[props.itemKey])
 const allSelected = computed(() => props.items.length > 0 && props.items.every(isSelected))
 const someSelected = computed(() => props.items.some(isSelected) && !allSelected.value)
@@ -104,10 +148,11 @@ function selectAll(checked) {
   height: 100%;
   display: flex;
   flex-direction: column;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 1rem;
   overflow: hidden;
   background: white;
+  position: relative;
 }
 
 .filters-header {
@@ -115,8 +160,8 @@ function selectAll(checked) {
   align-items: center;
   gap: 1rem;
   padding: 0.75rem 1.25rem;
-  background-color: #f9fafb;
-  border-bottom: 1px solid #e5e7eb;
+  background-color: var(--ds-slate-50);
+  border-bottom: 1px solid var(--ds-slate-200);
   flex-shrink: 0;
 }
 
@@ -131,8 +176,8 @@ function selectAll(checked) {
 .empty-state {
   text-align: center;
   padding: 4rem 2rem;
-  color: var(--cinza-texto, #6b7280);
-  background-color: var(--branco, #ffffff);
+  color: var(--cinza-texto);
+  background-color: var(--branco);
   flex-grow: 1;
   display: flex;
   flex-direction: column;
@@ -143,7 +188,7 @@ function selectAll(checked) {
 .empty-state h3 {
   font-size: 1.25rem;
   font-weight: 600;
-  color: var(--preto, #1f2937);
+  color: var(--preto);
   margin-bottom: 0.5rem;
 }
 

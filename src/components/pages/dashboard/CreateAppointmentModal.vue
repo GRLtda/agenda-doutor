@@ -9,15 +9,12 @@ import { useAuthStore } from '@/stores/auth'
 import { useToast } from 'vue-toastification'
 // ✨ 1. Importar o LoaderCircle e a nova função da API
 import {
-  User,
   Calendar,
   MapPin,
   Bell,
+  Check,
   Clock,
   Plus,
-  X,
-  ArrowLeft,
-  ArrowRight,
   DoorClosed,
   Info,
   LoaderCircle,
@@ -25,21 +22,17 @@ import {
 import { checkConflict } from '@/api/appointments'
 import {
   isToday,
-  isFuture,
-  parse,
   setHours,
   setMinutes,
   setSeconds,
   setMilliseconds,
 } from 'date-fns'
 
-import Stepper from '@/components/pages/onboarding/Stepper.vue'
 import SearchableSelect from '@/components/global/SearchableSelect.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
 import AppSkeleton from '@/components/global/AppSkeleton.vue'
 import Switch from '@/components/global/Switch.vue'
-import AppButton from '@/components/global/AppButton.vue'
-import SideDrawer from '@/components/global/SideDrawer.vue'
+import StepDrawer from '@/components/global/StepDrawer.vue'
 import Datepicker from '@vuepic/vue-datepicker'
 import '@vuepic/vue-datepicker/dist/main.css'
 
@@ -163,9 +156,9 @@ const clinicWorkingHours = computed(() => {
 })
 
 const steps = [
-  { name: 'Paciente', icon: User, subtitle: 'Identificação' },
-  { name: 'Agendamento', icon: Calendar, subtitle: 'Data, hora e local' },
-  { name: 'Lembretes', icon: Bell, subtitle: 'Notificações' },
+  { label: 'Paciente', description: 'Identificação' },
+  { label: 'Agendamento', description: 'Data, hora e local' },
+  { label: 'Lembretes', description: 'Notificações' },
 ]
 
 const appointmentData = ref({
@@ -658,14 +651,6 @@ function validateStep() {
   return true
 }
 
-function nextStep() {
-  if (validateStep()) {
-    if (currentStep.value < steps.length) {
-      currentStep.value++
-    }
-  }
-}
-
 async function handleSubmit() {
   formError.value = ''
   if (!validateStep()) { await focusFirstError(); return }
@@ -740,44 +725,28 @@ async function handleSubmit() {
 </script>
 
 <template>
-  <SideDrawer size="lg" @close="$emit('close')">
-    <template #header>
-      <header class="drawer-header">
-      <div class="header-top">
-          <div class="header-left-group">
-            <div class="header-texts">
-              <h2 class="header-title">
-                <div class="header-icon-wrapper">
-                  <Calendar :size="24" />
-                </div>
-                {{
-                  isRebookMode
-                    ? 'Reagendar Horário'
-                    : isRescheduleMode
-                      ? 'Agendar Retorno'
-                      : 'Novo Agendamento'
-                }}
-              </h2>
-              <p class="header-subtitle">
-                {{
-                  isRebookMode
-                    ? 'Escolha o novo horário para o agendamento existente.'
-                    : isRescheduleMode
-                      ? 'Escolha uma nova data e horário para o paciente.'
-                      : 'Preencha os dados para criar um novo atendimento.'
-                }}
-              </p>
-            </div>
-          </div>
-
-          <button @click="$emit('close')" class="mobile-close-btn">
-            <X :size="24" />
-          </button>
-        </div>
-        <Stepper :steps="steps" :currentStep="currentStep" class="stepper-component" />
-      </header>
-    </template>
-
+  <!-- Cabeçalho, etapas e rodapé vêm do padrão: docs/sidebar-etapas.md -->
+  <StepDrawer
+    v-model:step="currentStep"
+    size="lg"
+    :first-step="isEditMode ? 2 : 1"
+    :title="isRebookMode ? 'Reagendar horário' : isRescheduleMode ? 'Agendar retorno' : 'Novo agendamento'"
+    :subtitle="
+      isRebookMode
+        ? 'Escolha o novo horário para o agendamento existente.'
+        : isRescheduleMode
+          ? 'Escolha uma nova data e horário para o paciente.'
+          : 'Preencha os dados para criar um novo atendimento.'
+    "
+    :steps="steps"
+    :finish-label="isRebookMode ? 'Confirmar remarcação' : isRescheduleMode ? 'Confirmar reagendamento' : 'Confirmar'"
+    :finish-icon="Check"
+    :loading="appointmentsStore.isLoading"
+    :next-disabled="isCheckingConflict"
+    :before-next="validateStep"
+    @finish="handleSubmit"
+    @close="$emit('close')"
+  >
     <template #default>
       <div ref="appointmentForm" v-auto-animate class="appointment-form">
         <p v-if="formError" class="error-message form-error" role="alert" tabindex="-1">{{ formError }}</p>
@@ -984,131 +953,18 @@ async function handleSubmit() {
       </div>
     </template>
 
-    <template #footer>
-      <footer class="drawer-footer step-navigation-footer">
-        <div class="footer-actions">
-          <AppButton
-            @click="currentStep === 1 || (currentStep === 2 && isEditMode) ? $emit('close') : currentStep--"
-            class="flex-1"
-          >
-            <component :is="currentStep === 1 || (currentStep === 2 && isEditMode) ? X : ArrowLeft" :size="18" />
-            {{ currentStep === 1 || (currentStep === 2 && isEditMode) ? 'Cancelar' : 'Voltar' }}
-          </AppButton>
-          <AppButton
-            v-if="currentStep < steps.length"
-            @click="nextStep"
-            variant="primary"
-            :disabled="isCheckingConflict"
-            class="flex-1"
-          >
-            <ArrowRight :size="18" />
-            Próximo
-          </AppButton>
-          <AppButton
-            v-else
-            @click="handleSubmit"
-            variant="primary"
-            :loading="appointmentsStore.isLoading"
-            :disabled="appointmentsStore.isLoading"
-            class="flex-1"
-          >
-            {{
-              isRebookMode
-                ? 'Confirmar Remarcação'
-                : isRescheduleMode
-                  ? 'Confirmar Reagendamento'
-                  : 'Confirmar'
-            }}
-          </AppButton>
-        </div>
-      </footer>
-    </template>
-  </SideDrawer>
+  </StepDrawer>
 </template>
 
 <style scoped>
 .unit-option-copy { display: flex; align-items: center; gap: .5rem; min-width: 0; width: 100%; text-align: left; overflow: hidden; }
-.unit-option-title { display: flex; align-items: center; flex-shrink: 0; max-width: 50%; overflow: hidden; white-space: nowrap; gap: .5rem; font-size: .875rem; font-weight: 600; color: #374151; }
-.unit-option-address { display: block; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .75rem; font-weight: 400; line-height: 1.5; color: #6b7280; }
-.unit-default-tag { display: inline-flex; padding: .125rem .375rem; border-radius: .375rem; color: var(--azul-principal); background: #eef2ff; font-size: .625rem; font-weight: 500; }
+.unit-option-title { display: flex; align-items: center; flex-shrink: 0; max-width: 50%; overflow: hidden; white-space: nowrap; gap: .5rem; font-size: .875rem; font-weight: 600; color: var(--ds-slate-700); }
+.unit-option-address { display: block; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .75rem; font-weight: 400; line-height: 1.5; color: var(--ds-slate-500); }
+.unit-default-tag { display: inline-flex; padding: .125rem .375rem; border-radius: .375rem; color: var(--azul-principal); background: var(--ds-indigo-50); font-size: .625rem; font-weight: 500; }
 .unit-select-group :deep(.form-group) { margin-bottom: 0; }
-.notes-input.has-error { border-color:#dc2626 }
+.notes-input.has-error { border-color:var(--ds-red-600) }
 
-/* Header */
-.drawer-header {
-  padding: clamp(1rem, 2vw, 1.5rem);
-  border-bottom: 1px solid #e5e7eb; /* Updated color for better visibility */
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-}
-
-.header-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 1rem;
-}
-
-.header-texts {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-
-.header-title {
-  font-size: 1.125rem;
-  font-weight: 700;
-  color: #111827;
-  margin: 0;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  flex-wrap: wrap;
-}
-
-.header-subtitle {
-  font-size: 0.875rem;
-  color: #6b7280;
-  margin: 0;
-  margin-left: 2rem; /* Indent subtitle to align with text start (icon width approx) */
-  max-width: 42rem;
-  line-height: 1.5;
-}
-
-.header-icon-wrapper {
-  color: var(--azul-principal);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-/* Close Button (Right side) */
-.mobile-close-btn {
-  background: transparent;
-  border: none;
-  color: #6b7280;
-  padding: 0.5rem; /* Larger touch target */
-  cursor: pointer;
-  border-radius: 0.375rem;
-  transition: all 0.2s;
-  display: none; /* Hide by default on desktop */
-  align-items: center;
-  justify-content: center;
-}
-
-@media (max-width: 768px) {
-  .mobile-close-btn {
-    display: flex; /* Show on mobile */
-  }
-}
-
-.mobile-close-btn:hover {
-  background-color: #f3f4f6;
-  color: #111827;
-}
-
-/* --- Estilos Internos (Mantidos) --- */
+/* Cabeçalho, etapas e rodapé: StepDrawer (docs/sidebar-etapas.md). */
 .appointment-form {
   flex: 1;
   display: flex;
@@ -1132,21 +988,21 @@ async function handleSubmit() {
   gap: 0.25rem;
   font-weight: 500;
   font-size: 0.875rem;
-  color: #374151;
+  color: var(--ds-slate-700);
   margin: 0;
 }
 .required-asterisk {
-  color: #ef4444;
+  color: var(--ds-red-500);
 }
 
 .notes-input {
   width: 100%;
   min-height: 6.5rem;
   padding: 0.875rem 1rem;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--ds-slate-300);
   border-radius: 0.75rem;
-  background-color: #fff;
-  color: #111827;
+  background-color: var(--branco);
+  color: var(--ds-slate-900);
   font-size: 0.95rem;
   line-height: 1.5;
   resize: none;
@@ -1160,18 +1016,18 @@ async function handleSubmit() {
 }
 
 .notes-input::placeholder {
-  color: #9ca3af;
+  color: var(--ds-slate-400);
 }
 
 .helper-text {
   margin: 0.125rem 0 0;
   font-size: 0.75rem;
-  color: #6b7280;
+  color: var(--ds-slate-500);
   text-align: right;
 }
 
 .error-message {
-  color: #ef4444;
+  color: var(--ds-red-500);
   font-size: 0.875rem;
   margin-top: 0.5rem;
   text-align: left;
@@ -1202,8 +1058,8 @@ async function handleSubmit() {
 }
 
 :deep(.time-select .select-button.has-error) {
-  border-color: #ef4444 !important;
-  background-color: #fef2f2;
+  border-color: var(--ds-red-500) !important;
+  background-color: var(--ds-red-50);
 }
 
 .create-patient-action {
@@ -1213,9 +1069,9 @@ async function handleSubmit() {
   justify-content: center;
   gap: 0.5rem;
   padding: 0.75rem 1rem;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--ds-slate-300);
   border-radius: 0.75rem;
-  background: #f8fafc;
+  background: var(--ds-slate-50);
   color: var(--azul-principal);
   font-weight: 600;
   cursor: pointer;
@@ -1223,7 +1079,7 @@ async function handleSubmit() {
 }
 
 .create-patient-action:hover {
-  background: #eff6ff;
+  background: var(--ds-brand-75);
   border-color: var(--azul-principal);
 }
 
@@ -1232,9 +1088,9 @@ async function handleSubmit() {
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  background-color: #fef2f2;
-  color: #b91c1c;
-  border: 1px solid #fecaca;
+  background-color: var(--ds-red-50);
+  color: var(--ds-red-700);
+  border: 1px solid var(--ds-red-200);
   padding: 0.75rem;
   border-radius: 0.5rem;
   text-align: center;
@@ -1245,9 +1101,9 @@ async function handleSubmit() {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  background-color: #fefce8;
-  color: #a16207;
-  border: 1px solid #fde68a;
+  background-color: var(--ds-yellow-50);
+  color: var(--ds-yellow-700);
+  border: 1px solid var(--ds-amber-200);
   padding: 0.75rem;
   border-radius: 0.5rem;
   text-align: left;
@@ -1256,10 +1112,10 @@ async function handleSubmit() {
 }
 
 .reminders-card {
-  background-color: #f9fafb;
+  background-color: var(--ds-slate-50);
   padding: 1.5rem;
   border-radius: 0.75rem;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
 }
 .reminders-content {
   display: flex;
@@ -1274,7 +1130,7 @@ async function handleSubmit() {
   gap: 0.5rem;
   margin: 0;
   padding-bottom: 1.5rem;
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid var(--ds-slate-200);
   margin-bottom: 1.5rem;
 }
 .reminder-options {
@@ -1290,7 +1146,7 @@ async function handleSubmit() {
   align-items: center;
   gap: 0.75rem;
   font-size: 0.9rem;
-  color: #374151;
+  color: var(--ds-slate-700);
   cursor: pointer;
 }
 
@@ -1299,15 +1155,15 @@ async function handleSubmit() {
 }
 .reminder-options.is-disabled .checkbox-label {
   cursor: not-allowed;
-  color: #9ca3af;
+  color: var(--ds-slate-400);
 }
 
 .checkbox-label input[type='checkbox'] {
   width: 1.5rem;
   height: 1.5rem;
   border-radius: 0.4rem;
-  border: 2px solid #d1d5db;
-  background: #fff;
+  border: 2px solid var(--ds-slate-300);
+  background: var(--branco);
   transition: border-color 0.2s, box-shadow 0.2s;
   cursor: pointer;
   accent-color: var(--azul-principal);
@@ -1326,8 +1182,8 @@ async function handleSubmit() {
 
 .checkbox-label input[type='checkbox']:focus {
   outline: none;
-  border-color: #2563eb;
-  box-shadow: 0 0 0 2px #bfdbfe;
+  border-color: var(--azul-principal);
+  box-shadow: 0 0 0 2px var(--ds-brand-200);
 }
 
 .checkbox-label input[type='checkbox']:checked::after {
@@ -1336,7 +1192,7 @@ async function handleSubmit() {
   left: 0.45rem;
   width: 0.35rem;
   height: 0.7rem;
-  border: solid #fff;
+  border: solid var(--branco);
   border-width: 0 0.18rem 0.18rem 0;
   transform: rotate(45deg);
   display: block;
@@ -1346,14 +1202,14 @@ async function handleSubmit() {
 .suggestions-wrapper {
   margin-top: 1rem;
   padding: 0.75rem;
-  background-color: #f9fafb;
+  background-color: var(--ds-slate-50);
   border-radius: 0.5rem;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
 }
 .suggestions-title {
   font-size: 0.875rem;
   font-weight: 500;
-  color: #374151;
+  color: var(--ds-slate-700);
   margin: 0 0 0.75rem 0;
   text-align: left;
 }
@@ -1367,13 +1223,13 @@ async function handleSubmit() {
   font-size: 0.875rem;
   font-weight: 500;
   background-color: var(--branco);
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--ds-slate-300);
   border-radius: 99px;
   cursor: pointer;
   transition: all 0.2s ease;
 }
 .suggestion-chip:hover {
-  background-color: #eef2ff;
+  background-color: var(--ds-indigo-50);
   border-color: var(--azul-principal);
   color: var(--azul-principal);
 }
@@ -1399,9 +1255,9 @@ async function handleSubmit() {
   min-height: 44px;
   padding: 0 0.875rem;
   border-radius: 0.75rem;
-  border-color: #d1d5db;
+  border-color: var(--ds-slate-300);
   font-size: 0.95rem;
-  color: #111827;
+  color: var(--ds-slate-900);
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
 }
 
@@ -1413,37 +1269,6 @@ async function handleSubmit() {
 /* Footer */
 
 @media (max-width: 768px) {
-  .close-btn-outside {
-    display: none;
-  }
-
-  .mobile-close-btn {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-
-  .drawer-content {
-    max-width: 100%;
-  }
-
-  .drawer-header {
-    padding: 1rem;
-    gap: 1rem;
-  }
-  .drawer-body {
-    padding: 1rem;
-  }
-
-  .header-top {
-    align-items: flex-start;
-  }
-
-  .header-subtitle {
-    margin-left: 0;
-    max-width: none;
-  }
-
   .step-content {
     gap: 1rem;
   }

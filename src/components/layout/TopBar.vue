@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Search, Menu, User, Settings, LoaderCircle, PanelLeftClose, PanelLeftOpen, ChevronDown, ChevronRight, UserPlus, CalendarPlus, CalendarOff, X, Bell, BellOff, CheckCircle, AlertCircle, Info, Share } from 'lucide-vue-next'
+import { Search, Menu, User, Settings, PanelLeftClose, PanelLeftOpen, ChevronDown, ChevronRight, UserPlus, CalendarPlus, CalendarOff, X, Bell, BellOff, CheckCircle, AlertCircle, Info, Share } from 'lucide-vue-next'
 import AppButton from '@/components/global/AppButton.vue'
 import UserDropdown from '@/components/global/UserDropdown.vue'
 import SecurityAlertDot from '@/components/auth/SecurityAlertDot.vue'
@@ -9,12 +9,7 @@ import RetrospectiveShortcut from '@/features/retrospective/components/Retrospec
 import { useAuthStore } from '@/stores/auth'
 import { useLiaStore } from '@/stores/lia'
 
-import { useAppointmentsStore } from '@/stores/appointments'
 import { usePatientsStore } from '@/stores/patients'
-import { useRecordsStore } from '@/stores/records'
-import { useAnamnesisStore } from '@/stores/anamnesis'
-import { useEmployeesStore } from '@/stores/employees'
-import { useDashboardStore } from '@/stores/dashboard'
 
 defineProps({
   isSidebarCollapsed: {
@@ -41,12 +36,7 @@ const openSettingsModal = () => {
 const searchQuery = ref('')
 const isSearchFocused = ref(false)
 
-const appointmentsStore = useAppointmentsStore()
 const patientsStore = usePatientsStore()
-const recordsStore = useRecordsStore()
-const anamnesisStore = useAnamnesisStore()
-const employeesStore = useEmployeesStore()
-const dashboardStore = useDashboardStore()
 const authStore = useAuthStore()
 const liaStore = useLiaStore()
 
@@ -91,15 +81,6 @@ const handleNotificationClick = (notif) => {
     isNotificationsOpen.value = false
   }
 }
-
-const isGlobalLoading = computed(() => {
-  return appointmentsStore.isLoading ||
-         patientsStore.isLoading ||
-         recordsStore.isLoading ||
-         anamnesisStore.isLoading ||
-         employeesStore.isLoading ||
-         dashboardStore.isLoading;
-})
 
 const allShortcuts = ref([
   { name: 'Novo paciente', icon: UserPlus, path: '/pacientes/novo' },
@@ -343,11 +324,6 @@ onUnmounted(() => {
     </Teleport>
 
     <div class="top-bar-right">
-      <Transition name="fade-fast">
-        <div v-if="isGlobalLoading" class="global-loading-indicator" title="Carregando...">
-          <LoaderCircle :size="18" class="animate-spin" />
-        </div>
-      </Transition>
 
 
 
@@ -476,7 +452,7 @@ onUnmounted(() => {
   align-items: center;
   height: 60px;
   padding: 0 1rem;
-  background-color: #FFFEFF;
+  background-color: var(--branco);
   gap: 1rem;
   border-top-right-radius: 1rem;
 }
@@ -493,7 +469,6 @@ onUnmounted(() => {
 .top-bar-right {
   display: flex;
   justify-content: flex-end;
-  /* ✨ Adicionado gap para o loading */
   gap: 1rem;
   align-items: center;
 }
@@ -523,7 +498,7 @@ onUnmounted(() => {
 }
 
 .collapse-button:hover {
-  background-color: #f3f4f6;
+  background-color: var(--ds-slate-100);
   color: var(--preto);
 }
 
@@ -535,17 +510,17 @@ onUnmounted(() => {
   max-width: 450px;
   height: 38px;
   padding: 0 12px;
-  background-color: #FFFEFF;
-  border: 1px solid #e5e7eb;
+  background-color: var(--branco);
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.6rem;
-  color: #6b7280;
+  color: var(--ds-slate-500);
   cursor: text;
   transition: all 0.2s ease;
 }
 
 .search-trigger:hover {
-  background-color: #f3f4f6;
-  border-color: #e5e7eb;
+  background-color: var(--ds-slate-100);
+  border-color: var(--ds-slate-200);
 }
 
 .search-placeholder {
@@ -609,11 +584,11 @@ onUnmounted(() => {
   align-items: center;
   gap: 0.75rem;
   padding: 1rem;
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid var(--ds-slate-100);
 }
 
 .palette-search-icon {
-  color: #9ca3af;
+  color: var(--ds-slate-400);
   flex-shrink: 0;
 }
 
@@ -622,12 +597,12 @@ onUnmounted(() => {
   border: none;
   outline: none;
   font-size: 0.9375rem;
-  color: #1e293b;
+  color: var(--ds-slate-800);
   background: transparent;
 }
 
 .palette-search-input::placeholder {
-  color: #9ca3af;
+  color: var(--ds-slate-400);
 }
 
 .close-btn {
@@ -636,17 +611,17 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.5rem;
   background: white;
-  color: #64748b;
+  color: var(--ds-slate-500);
   cursor: pointer;
   transition: all 0.15s ease;
 }
 
 .close-btn:hover {
-  background: #f1f5f9;
-  color: #1e293b;
+  background: var(--ds-slate-100);
+  color: var(--ds-slate-800);
 }
 
 /* Palette Content */
@@ -662,14 +637,14 @@ onUnmounted(() => {
 }
 
 .palette-section + .palette-section {
-  border-top: 1px solid #f3f4f6;
+  border-top: 1px solid var(--ds-slate-100);
 }
 
 .section-label {
   padding: 0.5rem 0.75rem 0.375rem;
   font-size: 0.75rem;
   font-weight: 500;
-  color: #6b7280;
+  color: var(--ds-slate-500);
 }
 
 .palette-list {
@@ -689,11 +664,11 @@ onUnmounted(() => {
 }
 
 .palette-item:hover {
-  background-color: #f8fafc;
+  background-color: var(--ds-slate-50);
 }
 
 .palette-item.is-selected {
-  background-color: #f1f5f9;
+  background-color: var(--ds-slate-100);
 }
 
 .item-left {
@@ -703,21 +678,21 @@ onUnmounted(() => {
 }
 
 .item-icon {
-  color: #64748b;
+  color: var(--ds-slate-500);
 }
 
 .palette-item.is-selected .item-icon {
-  color: #1e293b;
+  color: var(--ds-slate-800);
 }
 
 .item-label {
   font-size: 0.9375rem;
   font-weight: 400;
-  color: #1e293b;
+  color: var(--ds-slate-800);
 }
 
 .item-arrow {
-  color: #9ca3af;
+  color: var(--ds-slate-400);
 }
 
 /* Contact/Patient Item */
@@ -727,7 +702,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, #3b82f6, #2563eb);
+  background: linear-gradient(135deg, var(--ds-blue-500), var(--azul-principal));
   border-radius: 50%;
   color: white;
 }
@@ -735,7 +710,7 @@ onUnmounted(() => {
 .contact-name {
   font-size: 0.9375rem;
   font-weight: 400;
-  color: #1e293b;
+  color: var(--ds-slate-800);
 }
 
 /* No Results */
@@ -743,7 +718,7 @@ onUnmounted(() => {
   padding: 2rem 1rem;
   text-align: center;
   font-size: 0.875rem;
-  color: #9ca3af;
+  color: var(--ds-slate-400);
 }
 
 /* Palette Footer */
@@ -752,13 +727,13 @@ onUnmounted(() => {
   align-items: center;
   gap: 0.5rem;
   padding: 0.75rem 1rem;
-  background-color: #f8fafc;
-  border-top: 1px solid #f1f5f9;
+  background-color: var(--ds-slate-50);
+  border-top: 1px solid var(--ds-slate-100);
 }
 
 .footer-text {
   font-size: 0.75rem;
-  color: #6b7280;
+  color: var(--ds-slate-500);
   margin-right: 0.75rem;
 }
 
@@ -772,43 +747,17 @@ onUnmounted(() => {
   font-size: 0.6875rem;
   font-weight: 500;
   font-family: inherit;
-  color: #64748b;
+  color: var(--ds-slate-500);
   background-color: white;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--ds-slate-300);
   border-radius: 0.25rem;
 }
-
-/* ✨ 6. Estilos para o Loading Global */
-.global-loading-indicator {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--azul-principal);
-}
-.animate-spin {
-  animation: spin 1s linear infinite;
-}
-@keyframes spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-
-/* Animação para o loading */
-.fade-fast-enter-active,
-.fade-fast-leave-active {
-  transition: opacity 0.2s ease;
-}
-.fade-fast-enter-from,
-.fade-fast-leave-to {
-  opacity: 0;
-}
-/* --- Fim dos Estilos de Loading --- */
 
 /* --- Separator --- */
 .separator {
   width: 1px;
   height: 20px;
-  background-color: #e5e7eb;
+  background-color: var(--ds-slate-200);
   margin: 0 0.5rem;
 }
 
@@ -826,7 +775,7 @@ onUnmounted(() => {
 }
 
 .user-profile:hover {
-  background-color: #f3f4f6;
+  background-color: var(--ds-slate-100);
 }
 
 .avatar-wrap {
@@ -848,14 +797,14 @@ onUnmounted(() => {
   height: 32px;
   flex-shrink: 0;
   border-radius: 50%;
-  background-color: #eef2ff;
+  background-color: var(--ds-indigo-50);
   color: var(--azul-principal);
   display: flex;
   align-items: center;
   justify-content: center;
   font-weight: 600;
   font-size: 0.75rem;
-  border: 1px solid #e0e7ff;
+  border: 1px solid var(--ds-indigo-100);
   overflow: hidden;
 }
 
@@ -882,20 +831,20 @@ onUnmounted(() => {
 .user-name {
   font-weight: 700;
   font-size: 0.8125rem;
-  color: #111827;
+  color: var(--ds-slate-900);
   line-height: 1.2;
 }
 
 .user-email {
   font-size: 0.75rem;
-  color: #9ca3af;
+  color: var(--ds-slate-400);
   line-height: 1.1;
   margin-top: 1px;
 }
 
 .chevron-icon {
   margin-left: 0.25rem;
-  color: #9ca3af;
+  color: var(--ds-slate-400);
   transition: transform 0.2s ease;
 }
 
@@ -933,18 +882,13 @@ onUnmounted(() => {
   .search-input {
     height: 38px;
     font-size: 0.875rem;
-    background-color: #f3f4f6;
-    border-color: #f3f4f6;
+    background-color: var(--ds-slate-100);
+    border-color: var(--ds-slate-100);
   }
   .search-input:focus {
      background-color: var(--branco);
      border-color: var(--azul-principal);
      box-shadow: 0 0 0 2px var(--azul-principal);
-  }
-
-  /* ✨ Garante que o loading não tenha texto no mobile */
-  .global-loading-indicator span {
-    display: none;
   }
 
   /* Oculta a barra de pesquisa no mobile */
@@ -991,9 +935,9 @@ onUnmounted(() => {
   width: 38px; /* Levemente menor e mais minimalista */
   height: 38px;
   border-radius: 0.6rem;
-  background-color: #FFFEFF;
-  border: 1px solid #e5e7eb;
-  color: #6b7280;
+  background-color: var(--branco);
+  border: 1px solid var(--ds-slate-200);
+  color: var(--ds-slate-500);
   cursor: pointer;
   transition: all 0.2s ease;
   position: relative;
@@ -1001,15 +945,15 @@ onUnmounted(() => {
 
 .notification-btn:hover,
 .notification-btn.is-active {
-  background-color: #f3f4f6;
-  border-color: #e5e7eb;
+  background-color: var(--ds-slate-100);
+  border-color: var(--ds-slate-200);
 }
 
 .notification-badge {
   position: absolute;
   top: -4px;
   right: -4px;
-  background-color: #ef4444;
+  background-color: var(--ds-red-500);
   color: white;
   min-width: 18px;
   height: 18px;
@@ -1031,7 +975,7 @@ onUnmounted(() => {
   width: 360px;
   max-width: 90vw; /* Ajuste responsivo */
   background-color: white;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 1rem;
   box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
   z-index: 1000;
@@ -1050,7 +994,7 @@ onUnmounted(() => {
 .notifications-header h3 {
   font-size: 1rem;
   font-weight: 600;
-  color: #1f2937;
+  color: var(--ds-slate-800);
   margin: 0;
 }
 
@@ -1060,7 +1004,7 @@ onUnmounted(() => {
   gap: 4px; /* Substitui margin-right do icone e previne quebra bizarra */
   background: none;
   border: none;
-  color: #3b82f6;
+  color: var(--ds-blue-500);
   font-size: 0.8125rem;
   font-weight: 500;
   cursor: pointer;
@@ -1071,8 +1015,8 @@ onUnmounted(() => {
 }
 
 .mark-read-btn:hover {
-  background-color: #eff6ff;
-  color: #2563eb;
+  background-color: var(--ds-brand-75);
+  color: var(--azul-principal);
 }
 
 .notifications-list {
@@ -1087,13 +1031,13 @@ onUnmounted(() => {
   align-items: flex-start;
   gap: 12px;
   padding: 1rem 1rem 1rem 1.5rem;
-  border-bottom: 1px solid #f3f4f6;
+  border-bottom: 1px solid var(--ds-slate-100);
   transition: background-color 0.2s ease;
   cursor: default;
 }
 
 .notification-item:hover {
-  background-color: #f9fafb;
+  background-color: var(--ds-slate-50);
 }
 
 .notification-item.is-clickable {
@@ -1105,11 +1049,11 @@ onUnmounted(() => {
 }
 
 .notification-item.is-unread {
-  background-color: #f4f8ff;
+  background-color: var(--ds-slate-50);
 }
 
 .notification-item.is-unread:hover {
-  background-color: #eef2ff;
+  background-color: var(--ds-indigo-50);
 }
 
 /* Tipos de Notificação Visual */
@@ -1124,16 +1068,16 @@ onUnmounted(() => {
     transition: background-color 0.2s ease;
 }
 .notification-item.info::before {
-    background-color: #3b82f6;
+    background-color: var(--ds-blue-500);
 }
 .notification-item.success::before {
-    background-color: #10b981;
+    background-color: var(--ds-emerald-500);
 }
 .notification-item.warning::before {
-    background-color: #f59e0b;
+    background-color: var(--ds-amber-500);
 }
 .notification-item.error::before {
-    background-color: #ef4444;
+    background-color: var(--ds-red-500);
 }
 
 .unread-dot {
@@ -1143,7 +1087,7 @@ onUnmounted(() => {
   transform: translateY(-50%);
   width: 8px;
   height: 8px;
-  background-color: #3b82f6;
+  background-color: var(--ds-blue-500);
   border-radius: 50%;
 }
 
@@ -1153,7 +1097,7 @@ onUnmounted(() => {
   height: 36px;
   background-color: white;
   border-radius: 50%;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1183,20 +1127,20 @@ onUnmounted(() => {
 .notif-title {
   font-size: 0.875rem;
   font-weight: 600;
-  color: #111827;
+  color: var(--ds-slate-900);
   line-height: 1.2;
 }
 
 .notif-time {
   font-size: 0.7rem;
   font-weight: 500;
-  color: #6b7280;
+  color: var(--ds-slate-500);
   white-space: nowrap;
 }
 
 .notif-message {
   font-size: 0.8125rem;
-  color: #4b5563;
+  color: var(--ds-slate-600);
   line-height: 1.4;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -1213,46 +1157,46 @@ onUnmounted(() => {
   justify-content: center;
   padding: 3rem 1.5rem;
   text-align: center;
-  color: #9ca3af;
+  color: var(--ds-slate-400);
 }
 
 .empty-icon-wrapper {
   width: 48px;
   height: 48px;
-  background-color: #f3f4f6;
+  background-color: var(--ds-slate-100);
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
   margin-bottom: 1rem;
-  color: #9ca3af;
+  color: var(--ds-slate-400);
 }
 
 .empty-title {
   font-size: 0.9375rem;
   font-weight: 600;
-  color: #374151;
+  color: var(--ds-slate-700);
   margin-bottom: 0.25rem;
 }
 
 .empty-desc {
   font-size: 0.8125rem;
-  color: #6b7280;
+  color: var(--ds-slate-500);
   max-width: 200px;
   line-height: 1.4;
 }
 
 .notifications-footer {
   padding: 0.75rem;
-  background-color: #f9fafb;
+  background-color: var(--ds-slate-50);
   text-align: center;
-  border-top: 1px solid #f3f4f6;
+  border-top: 1px solid var(--ds-slate-100);
 }
 
 .notifications-footer button {
   background: none;
   border: none;
-  color: #4b5563;
+  color: var(--ds-slate-600);
   font-size: 0.8125rem;
   font-weight: 500;
   cursor: pointer;
@@ -1264,8 +1208,8 @@ onUnmounted(() => {
 }
 
 .pwa-notice-content {
-  background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
-  border: 1px solid #bae6fd;
+  background: linear-gradient(135deg, var(--ds-slate-100) 0%, var(--ds-sky-100) 100%);
+  border: 1px solid var(--ds-sky-200);
   border-radius: 0.75rem;
   padding: 0.75rem;
   display: flex;
@@ -1307,12 +1251,12 @@ onUnmounted(() => {
 .pwa-title {
   font-size: 0.8125rem;
   font-weight: 700;
-  color: #0369a1;
+  color: var(--ds-sky-700);
 }
 
 .pwa-desc {
   font-size: 0.75rem;
-  color: #075985;
+  color: var(--ds-sky-800);
   line-height: 1.2;
 }
 
@@ -1322,7 +1266,7 @@ onUnmounted(() => {
   right: 0.5rem;
   background: none;
   border: none;
-  color: #0ea5e9;
+  color: var(--ds-sky-500);
   cursor: pointer;
   padding: 4px;
   border-radius: 4px;
@@ -1337,7 +1281,7 @@ onUnmounted(() => {
 
 .pwa-steps {
   font-size: 0.75rem;
-  color: #0c4a6e;
+  color: var(--ds-sky-900);
   background-color: rgba(255, 255, 255, 0.5);
   padding: 0.5rem;
   border-radius: 0.5rem;

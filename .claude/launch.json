@@ -18,6 +18,24 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev:retrospectiva"],
       "port": 5183
+    },
+    {
+      "name": "controles-preview",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev:controles"],
+      "port": 5185
+    },
+    {
+      "name": "tmp-multi",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["vite", "--config", "vite.tmp-multi.config.js"],
+      "port": 5199
+    },
+    {
+      "name": "equipe-preview",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev:equipe-preview"],
+      "port": 5186
     }
   ]
 }

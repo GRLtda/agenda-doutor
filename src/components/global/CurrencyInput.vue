@@ -57,7 +57,7 @@ watch(
   <input
     ref="inputRef"
     type="text"
-    class="currency-input"
+    class="currency-input ds-control"
     :value="displayValue"
     @input="handleInput"
     :placeholder="placeholder"
@@ -65,26 +65,12 @@ watch(
 </template>
 
 <style scoped>
+/* Borda, fundo, raio, hover, foco e placeholder vêm de .ds-control (controls.css). */
 .currency-input {
-  height: 48px;
+  height: var(--ds-control-height);
   padding: 0 1rem;
-  border: 1px solid #d1d5db;
-  border-radius: 0.75rem;
   font-size: 1rem;
-  transition: all 0.2s ease;
   font-family: inherit;
   width: 100%;
-  color: #111827;
-  background-color: #fff;
-}
-
-.currency-input:focus {
-  outline: none;
-  border-color: var(--azul-principal);
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.3);
-}
-
-.currency-input::placeholder {
-  color: #9ca3af;
 }
 </style>

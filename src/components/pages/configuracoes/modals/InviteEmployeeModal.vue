@@ -5,9 +5,9 @@ import { usePlanAccess } from '@/composables/usePlanAccess'
 import { useToast } from 'vue-toastification'
 import FormInput from '@/components/global/FormInput.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
-import AppButton from '@/components/global/AppButton.vue'
-import { Copy, Check, Share2, CheckCircle, Mail, User, Calendar, Clock, X } from 'lucide-vue-next'
-import SideDrawer from '@/components/global/SideDrawer.vue'
+import { Copy, Share2, Mail, User, Calendar, Clock } from 'lucide-vue-next'
+import StepDrawer from '@/components/global/StepDrawer.vue'
+import StepDrawerAction from '@/components/global/StepDrawerAction.vue'
 
 const emit = defineEmits(['close'])
 const employeesStore = useEmployeesStore()
@@ -135,27 +135,21 @@ async function shareLink() {
 </script>
 
 <template>
-  <SideDrawer @close="$emit('close')" size="lg">
-    <template #header>
-      <div class="drawer-header" :class="{ 'centered-header': generatedLink }">
-        <div v-if="!generatedLink" class="header-content">
-          <div>
-            <h2>Convidar Novo Membro</h2>
-            <p>Envie um convite para um novo funcionário.</p>
-          </div>
-          <button @click="$emit('close')" class="mobile-close-btn">
-            <X :size="24" />
-          </button>
-        </div>
-        <div v-else class="success-header">
-          <div class="icon-circle">
-            <CheckCircle :size="48" class="success-icon" />
-          </div>
-          <h2>Convite Criado!</h2>
-          <p>O link de acesso foi gerado com sucesso.</p>
-        </div>
-      </div>
+  <StepDrawer
+    size="lg"
+    :title="generatedLink ? 'Convite criado' : 'Convidar novo membro'"
+    :subtitle="generatedLink ? 'O link de acesso foi gerado com sucesso.' : 'Envie um convite para um novo funcionário.'"
+    :cancel-label="generatedLink ? 'Fechar' : 'Cancelar'"
+    :finish-label="generatedLink ? 'Copiar link' : 'Gerar convite'"
+    :finish-icon="generatedLink ? Copy : Mail"
+    :loading="employeesStore.isLoading"
+    @finish="generatedLink ? copyLink() : handleInvite()"
+    @close="$emit('close')"
+  >
+    <template v-if="generatedLink && canShare" #footer-middle>
+      <StepDrawerAction :icon="Share2" label="Compartilhar" @click="shareLink" />
     </template>
+
 
     <div class="drawer-body-padded">
       <div v-if="!generatedLink">
@@ -216,97 +210,13 @@ async function shareLink() {
       </div>
     </div>
 
-    <template #footer>
-      <div class="drawer-footer stacked-footer">
-        <!-- Botões de Ação Principal -->
-        <AppButton @click="$emit('close')" variant="default" class="btn-full">
-          {{ generatedLink ? 'Fechar' : 'Cancelar' }}
-        </AppButton>
-        <template v-if="generatedLink">
-          <AppButton @click="copyLink" variant="primary" class="btn-full">
-            <Copy :size="20" /> Copiar Link
-          </AppButton>
-
-          <AppButton
-            v-if="canShare"
-            @click="shareLink"
-            variant="default"
-            class="btn-full"
-          >
-            <Share2 :size="20" /> Compartilhar
-          </AppButton>
-        </template>
-
-        <!-- Botão de Ação Primária (Gerar) -->
-
-        <AppButton
-          v-if="!generatedLink"
-          @click="handleInvite"
-          variant="primary"
-          class="btn-full"
-          :loading="employeesStore.isLoading"
-        >
-          Gerar Convite
-        </AppButton>
-      </div>
-    </template>
-  </SideDrawer>
+  </StepDrawer>
 </template>
 
 <style scoped>
 /* Header Styles */
-.drawer-header {
-  padding: 1.5rem;
-  border-bottom: 1px solid #f3f4f6;
-}
-
-.header-content {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-}
-
-.drawer-header h2 {
-  font-size: 1.25rem;
-  color: #111827;
-  font-weight: 700;
-  margin-bottom: 0.25rem;
-}
-
-.drawer-header p {
-  color: #6b7280;
-  font-size: 0.875rem;
-  margin: 0;
-}
-
-.centered-header {
-  text-align: center;
-  border-bottom: none;
-  padding-bottom: 0;
-}
 
 /* Success Header */
-.success-header {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding-top: 1rem;
-}
-
-.icon-circle {
-  width: 64px;
-  height: 64px;
-  background-color: #dcfce7;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: 1rem;
-}
-
-.success-icon {
-  color: #16a34a;
-}
 
 /* Body Styles */
 .drawer-body-padded {
@@ -324,8 +234,8 @@ async function shareLink() {
 
 /* Card de Detalhes */
 .details-card {
-  background-color: #f9fafb;
-  border: 1px solid #e5e7eb;
+  background-color: var(--ds-slate-50);
+  border: 1px solid var(--ds-slate-200);
   border-radius: 1rem;
   padding: 1.25rem;
   display: flex;
@@ -352,13 +262,13 @@ async function shareLink() {
 .detail-icon {
   width: 36px;
   height: 36px;
-  background: #fff;
-  border: 1px solid #e5e7eb;
+  background: var(--branco);
+  border: 1px solid var(--ds-slate-200);
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #6b7280;
+  color: var(--ds-slate-500);
   flex-shrink: 0;
 }
 
@@ -370,7 +280,7 @@ async function shareLink() {
 
 .detail-text .label {
   font-size: 0.75rem;
-  color: #9ca3af;
+  color: var(--ds-slate-400);
   font-weight: 600;
   text-transform: uppercase;
   margin-bottom: 2px;
@@ -378,7 +288,7 @@ async function shareLink() {
 
 .detail-text .value {
   font-size: 0.95rem;
-  color: #1f2937;
+  color: var(--ds-slate-800);
   font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
@@ -395,7 +305,7 @@ async function shareLink() {
   margin-bottom: 0.5rem;
   font-weight: 600;
   font-size: 0.9rem;
-  color: #374151;
+  color: var(--ds-slate-700);
   text-align: left; /* Label alinhado à esquerda */
 }
 
@@ -407,10 +317,10 @@ async function shareLink() {
   width: 100%;
   padding: 0.875rem 3rem 0.875rem 1rem; /* Padding direito menor pois removemos botões internos */
   border-radius: 0.75rem;
-  border: 1px solid #d1d5db;
-  background-color: #fff;
+  border: 1px solid var(--ds-slate-300);
+  background-color: var(--branco);
   font-size: 0.95rem;
-  color: #4b5563;
+  color: var(--ds-slate-600);
   transition: border-color 0.2s;
   text-align: center;
 }
@@ -426,38 +336,22 @@ async function shareLink() {
   top: 50%;
   right: 1rem;
   transform: translateY(-50%);
-  color: #9ca3af;
+  color: var(--ds-slate-400);
   pointer-events: none;
 }
 
 .info {
   font-size: 0.85rem;
-  color: #9ca3af;
+  color: var(--ds-slate-400);
   margin-top: 0.5rem;
   text-align: center;
 }
 
 .text-green {
-  color: #16a34a;
+  color: var(--ds-green-600);
 }
 
 /* Footer Stacked */
-.drawer-footer {
-  padding: 1.5rem 2rem;
-  border-top: 1px solid #f3f4f6;
-  background-color: #fff;
-  display: flex;
-  gap: 0.75rem;
-}
-
-.stacked-footer {
-  width: 100%;
-}
-
-.btn-full {
-  flex: 1; /* Divide o espaço igualmente */
-  justify-content: center;
-}
 
 /* Responsive adjustments */
 @media (max-width: 640px) {

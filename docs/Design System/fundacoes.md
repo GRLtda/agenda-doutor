@@ -9,8 +9,8 @@ da marca está em [Cores](cores.md).
 | --- | --- | --- |
 | `--ds-canvas` | `#F6F8FB` | Fundo da área de conteúdo, atrás dos cards. A sidebar continua branca. |
 | `--ds-surface` | `#FFFFFF` | Cards, painéis, inputs, menus, modais. |
-| `--ds-surface-subtle` | `#F9FAFC` | Hover de linha em listas novas, rodapé de modal. |
-| `--ds-surface-muted` | `#F1F4F8` | Hover de item de menu, trilhos. |
+| `--ds-surface-subtle` | `#F8FAFC` | Hover de linha em listas novas, rodapé de modal. |
+| `--ds-surface-muted` | `#F1F5F9` | Hover de item de menu, trilhos. |
 | `--ds-surface-brand` | `#EEF2FF` | Ícone de indicador, avatar, item ativo (mesmo tom da sidebar). |
 
 Uma superfície por nível: card branco sobre o canvas. Dentro do card, separe
@@ -20,10 +20,10 @@ com divisória (`--ds-border-subtle`), não com outro card contornado.
 
 | Token | Valor | Uso |
 | --- | --- | --- |
-| `--ds-border-subtle` | `#EEF1F5` | Divisórias internas, linhas de lista. |
-| `--ds-border` | `#E6EAF0` | Contorno de cards, painéis, menus, toasts, sidebar. |
-| `--ds-border-control` | `#E5E7EB` | Borda do `FormInput` e do `AppButton` outline. |
-| `--ds-border-control-hover` | `#D1D5DB` | Hover do `AppButton` outline; borda do `StyledSelect`. |
+| `--ds-border-subtle` | `#F1F5F9` | Divisórias internas, linhas de lista. |
+| `--ds-border` | `#E2E8F0` | Contorno de cards, painéis, menus, toasts, sidebar. |
+| `--ds-border-control` | `#E2E8F0` | Borda de repouso de **todo** controle (`FormInput`, selects, busca, período, `AppButton` outline). |
+| `--ds-border-control-hover` | `#CBD5E1` | Hover de qualquer controle. |
 | `--ds-border-focus` | `var(--azul-principal)` | Controle em foco. |
 | `--ds-border-danger` | `#EF4444` | Campo inválido. |
 
@@ -44,8 +44,9 @@ Bordas sempre com 1px. Hover e foco não mudam a espessura: use outline ou
 | Token | Valor | Uso |
 | --- | --- | --- |
 | `--ds-radius-xs` | 6px | Badge quadrado, tooltip, tag de código. |
-| `--ds-radius-sm` | 8px | `AppButton`, item de menu, chip, botão de ícone, `AppSkeleton`. |
-| `--ds-radius-md` | 12px | `FormInput`, `StyledSelect`, lista de opções, toast, `FinanceSummaryCard`. |
+| `--ds-radius-sm` | 8px | Item de menu, chip, botão de ícone, `AppSkeleton`. |
+| `--ds-radius-control` | 10px | **Todo controle interativo:** `AppButton`, `FormInput`, selects, busca, período. |
+| `--ds-radius-md` | 12px | Lista de opções, dropdown, toast, `FinanceSummaryCard`. |
 | `--ds-radius-lg` | 14px | Card e painel. |
 | `--ds-radius-xl` | 18px | Modal, `SideDrawer` no desktop, bottom sheet. |
 | `--ds-radius-full` | 9999px | Pill de status, avatar, switch, barra de progresso. |
@@ -53,7 +54,7 @@ Bordas sempre com 1px. Hover e foco não mudam a espessura: use outline ou
 Raios já usados por componentes que devem ser preservados: contêiner do
 `AppTableList` com 16px e painéis do Resumo financeiro e do estoque com
 `0.85rem`. No celular, o `SideDrawer` pode remover o raio para ocupar a tela.
-Controles lado a lado devem ter altura e raio compatíveis.
+Controles lado a lado têm o mesmo raio (`--ds-radius-control`) e a mesma altura: veja [Controles](controles.md).
 
 A escala de `components/ui` (`--radius` de 10px em
 [global.css](../../src/assets/css/global.css), com `--radius-sm` a `--radius-xl`)
@@ -106,8 +107,12 @@ A escala tipográfica está em [Tipografia e ícones](tipografia-e-icones.md).
 | Token | Valor |
 | --- | --- |
 | `--ds-control-height-sm` | 32px (`AppButton` sm) |
-| `--ds-control-height-md` | 38px (`AppButton` md) |
-| `--ds-control-height-lg` | 48px (`AppButton` lg) |
+| `--ds-control-height-md` | 40px (`AppButton` md) |
+| `--ds-control-height-lg` | 44px (`AppButton` lg) |
+| `--ds-control-height` | 44px (campos, selects, busca e período) |
+
+Borda, fundo, foco, erro e desabilitado de todos os controles estão em
+[Controles](controles.md).
 
 Durações, curvas e classes de movimento estão em [Animações](animacoes.md).
 Espaçamento e grid estão em [Layout](layout.md).

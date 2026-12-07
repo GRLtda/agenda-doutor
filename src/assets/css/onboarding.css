@@ -7,19 +7,19 @@
  */
 
 .ob-scope {
-  --ob-blue: var(--azul-principal, #0057ff);
-  --ob-blue-soft: #eef2ff;
-  --ob-green: #10b981;
-  --ob-text: #0f172a;
-  --ob-muted: #64748b;
-  --ob-border: #e6eaf0;
+  --ob-blue: var(--azul-principal);
+  --ob-blue-soft: var(--ds-indigo-50);
+  --ob-green: var(--ds-emerald-500);
+  --ob-text: var(--ds-slate-900);
+  --ob-muted: var(--ds-slate-500);
+  --ob-border: var(--ds-border);
   color: var(--ob-text);
   -webkit-font-smoothing: antialiased;
 }
 
 /* Fundo claro com grade suave (estático, sem repaint) */
 .ob-bg {
-  background-color: #fff;
+  background-color: var(--branco);
   background-image:
     radial-gradient(circle at 12% 8%, rgba(0, 87, 255, 0.1) 0, transparent 34%),
     radial-gradient(circle at 92% 92%, rgba(124, 58, 237, 0.06) 0, transparent 30%),
@@ -31,20 +31,20 @@
 /* Barra de rolagem personalizada (Firefox + WebKit) */
 .ob-scroll {
   scrollbar-width: thin;
-  scrollbar-color: #b4c8ff transparent;
+  scrollbar-color: var(--ds-indigo-200) transparent;
   overscroll-behavior: contain;
 }
 .ob-scroll::-webkit-scrollbar { width: 12px; height: 12px; }
 .ob-scroll::-webkit-scrollbar-track { background: transparent; margin: 10px 0; }
 .ob-scroll::-webkit-scrollbar-thumb {
-  background: #c3d3ff;
+  background: var(--ds-indigo-200);
   border-radius: 9999px;
   border: 4px solid transparent;
   background-clip: content-box;
   min-height: 48px;
 }
 .ob-scroll::-webkit-scrollbar-thumb:hover { background: var(--ob-blue); background-clip: content-box; }
-.ob-scroll::-webkit-scrollbar-thumb:active { background: #0046cc; background-clip: content-box; }
+.ob-scroll::-webkit-scrollbar-thumb:active { background: var(--ds-brand-700); background-clip: content-box; }
 .ob-scroll::-webkit-scrollbar-corner { background: transparent; }
 
 /* Entrada em cascata */
@@ -82,19 +82,19 @@
 }
 .ob-sec-h::after { content: ''; flex: 1; height: 1px; background: var(--ob-border); }
 .ob-sec-n {
-  width: 22px; height: 22px; border-radius: 50%; background: var(--ob-blue); color: #fff;
+  width: 22px; height: 22px; border-radius: 50%; background: var(--ob-blue); color: var(--branco);
   display: flex; align-items: center; justify-content: center; font-size: 12px; letter-spacing: 0;
 }
 
 /* Botão principal (CTA) — brilho animado só com transform */
 .ob-cta {
   position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 10px;
-  width: 100%; height: 52px; border: 0; border-radius: 12px; background: var(--ob-blue); color: #fff;
+  width: 100%; height: 52px; border: 0; border-radius: 12px; background: var(--ob-blue); color: var(--branco);
   font: inherit; font-size: 16px; font-weight: 650; cursor: pointer; overflow: hidden; text-decoration: none;
   box-shadow: 0 8px 20px rgba(0, 87, 255, 0.28);
   transition: background-color 0.2s, transform 0.15s;
 }
-.ob-cta:hover:not(:disabled) { background: #1b69ff; }
+.ob-cta:hover:not(:disabled) { background: var(--azul-escuro); }
 .ob-cta:active:not(:disabled) { transform: scale(0.985); }
 .ob-cta:focus-visible { outline: 3px solid rgba(59, 130, 246, 0.5); outline-offset: 2px; }
 .ob-cta:disabled { cursor: not-allowed; opacity: 0.6; }
@@ -120,9 +120,9 @@
 
 /* Avisos (erro/aviso/info) */
 .ob-notice { display: flex; gap: 12px; padding: 14px 16px; border-radius: 14px; border: 1px solid; animation: ob-fade-down 0.3s ease both; }
-.ob-notice.error { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
-.ob-notice.warning { background: #fffbeb; border-color: #fde68a; color: #92400e; }
-.ob-notice.info { background: #eff6ff; border-color: #bfdbfe; color: #1e40af; }
+.ob-notice.error { background: var(--ds-red-50); border-color: var(--ds-red-200); color: var(--ds-red-800); }
+.ob-notice.warning { background: var(--ds-amber-50); border-color: var(--ds-amber-200); color: var(--ds-amber-800); }
+.ob-notice.info { background: var(--ds-brand-75); border-color: var(--ds-brand-200); color: var(--ds-brand-700); }
 .ob-notice-ico { flex: none; width: 36px; height: 36px; border-radius: 10px; background: rgba(255, 255, 255, 0.75); display: flex; align-items: center; justify-content: center; }
 .ob-notice strong { font-size: 15px; line-height: 1.3; }
 .ob-notice p { margin: 3px 0 0; font-size: 14px; line-height: 1.45; }
@@ -137,7 +137,7 @@
 
 /* Esqueleto de carregamento */
 .ob-sk {
-  border-radius: 12px; background: #eef0f4; position: relative; overflow: hidden;
+  border-radius: 12px; background: var(--ds-slate-100); position: relative; overflow: hidden;
 }
 .ob-sk::after {
   content: ''; position: absolute; inset: 0;
@@ -150,7 +150,7 @@
 
 /* Anel de sucesso */
 .ob-ok-ring {
-  position: relative; width: 88px; height: 88px; border-radius: 50%; background: #d1fae5; color: #059669;
+  position: relative; width: 88px; height: 88px; border-radius: 50%; background: var(--ds-emerald-100); color: var(--ds-emerald-600);
   display: flex; align-items: center; justify-content: center;
   animation: ob-pop 0.6s cubic-bezier(0.3, 1.5, 0.5, 1) both;
 }

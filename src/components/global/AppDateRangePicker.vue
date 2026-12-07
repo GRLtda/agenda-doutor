@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, ref, useId } from 'vue'
+import { computed, onMounted, ref, useId } from 'vue'
 import VueDatePicker from '@vuepic/vue-datepicker'
 import '@vuepic/vue-datepicker/dist/main.css'
 import { CalendarDays, X } from 'lucide-vue-next'
@@ -10,6 +10,8 @@ const props = defineProps({
   clearable: { type: Boolean, default: false },
   disabled: { type: Boolean, default: false },
   error: { type: String, default: '' },
+  // Texto quando não há período (lista sem filtro de data). O seletor nunca fica em branco.
+  emptyLabel: { type: String, default: 'Todo o período' },
 })
 const emit = defineEmits(['update:modelValue'])
 const errorId = useId()
@@ -17,11 +19,24 @@ const root = ref(null)
 const dropdownTarget = ref('body')
 onMounted(() => { dropdownTarget.value = root.value?.closest('dialog') || 'body' })
 
-function formatDate(date) {
-  return date instanceof Date && !Number.isNaN(date.getTime())
-    ? date.toLocaleDateString('pt-BR')
-    : ''
+// Aceita Date ou texto/timestamp (ex.: '2026-12-01'): um valor válido nunca pode aparecer vazio.
+function toDate(value) {
+  if (value instanceof Date) return value
+  if (typeof value === 'string' || typeof value === 'number') {
+    const isDateOnly = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
+    return new Date(isDateOnly ? `${value}T00:00:00` : value)
+  }
+  return null
 }
+
+function formatDate(value) {
+  const date = toDate(value)
+  return date && !Number.isNaN(date.getTime()) ? date.toLocaleDateString('pt-BR') : ''
+}
+
+const startText = computed(() => formatDate(props.modelValue?.[0]))
+const endText = computed(() => formatDate(props.modelValue?.[1]))
+const hasPeriod = computed(() => !!(startText.value || endText.value))
 
 function updateRange(value) {
   if (!value) {
@@ -52,7 +67,7 @@ function updateRange(value) {
       >
         <template #trigger>
           <button
-            class="period-trigger"
+            class="period-trigger ds-control"
             :class="{ 'has-error': error }"
             type="button"
             :disabled="disabled"
@@ -61,10 +76,13 @@ function updateRange(value) {
             :aria-describedby="error ? errorId : undefined"
           >
             <CalendarDays :size="15" />
-            <span class="period-trigger__text">
-              <strong>{{ formatDate(modelValue?.[0]) || 'Início' }}</strong>
+            <span v-if="hasPeriod" class="period-trigger__text">
+              <strong>{{ startText || 'Início' }}</strong>
               <span>até</span>
-              <strong>{{ formatDate(modelValue?.[1]) || 'Fim' }}</strong>
+              <strong>{{ endText || 'Fim' }}</strong>
+            </span>
+            <span v-else class="period-trigger__text period-trigger__text--all">
+              <strong>{{ emptyLabel }}</strong>
             </span>
           </button>
         </template>
@@ -93,7 +111,7 @@ function updateRange(value) {
   font-weight: 500;
   font-size: 0.875rem;
   margin-bottom: 0.5rem;
-  color: #374151;
+  color: var(--ds-slate-700);
 }
 .range-controls {
   display: flex;
@@ -108,35 +126,19 @@ function updateRange(value) {
   align-items: center;
   justify-content: flex-start;
   gap: 0.55rem;
-  min-height: 40px;
   min-width: 246px;
-  padding: 0 0.9rem;
-  color: #0f172a;
+  padding: 0 var(--ds-control-padding-x);
   text-align: left;
   font-family: var(--fonte-principal);
   font-size: 0.86rem;
   font-weight: 500;
   cursor: pointer;
-  border: 1px solid #e5eaf1;
-  border-radius: 0.75rem;
-  background: #fff;
-  box-shadow: 0 1px 2px rgb(15 23 42 / 2.5%);
-  transition:
-    border-color 0.18s ease,
-    box-shadow 0.18s ease,
-    transform 0.18s ease;
+  /* Borda, fundo, raio, altura, hover, foco, erro e desabilitado: .ds-control (controls.css). */
 }
-.period-trigger:hover {
-  border-color: #cbd5e1;
-  box-shadow: 0 8px 20px rgb(15 23 42 / 6%);
-  transform: translateY(-1px);
-}
-.period-trigger:focus-visible,
 .clear-period:focus-visible {
   outline: 2px solid var(--azul-principal);
   outline-offset: 2px;
 }
-.period-trigger:disabled,
 .clear-period:disabled {
   opacity: 0.5;
   cursor: not-allowed;
@@ -153,23 +155,20 @@ function updateRange(value) {
   font-weight: 600;
 }
 .period-trigger__text span {
-  color: #94a3b8;
+  color: var(--ds-slate-400);
   font-size: 0.78rem;
   font-weight: 500;
 }
 .clear-period {
   border: none;
   background: transparent;
-  color: #64748b;
+  color: var(--ds-slate-500);
   padding: 0.5rem;
   cursor: pointer;
   display: flex;
 }
-.period-trigger.has-error {
-  border-color: #dc2626;
-}
 .range-error {
-  color: #dc2626;
+  color: var(--ds-text-danger);
   font-size: 0.8rem;
   margin: 0.35rem 0 0;
 }

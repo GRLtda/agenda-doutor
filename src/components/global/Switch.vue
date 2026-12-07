@@ -67,7 +67,7 @@ function toggle(event) {
   left: 0;
   right: 0;
   bottom: 0;
-  background-color: #d1d5db;
+  background-color: var(--ds-slate-300);
   border-radius: 9999px;
   transition: background-color 0.2s ease-in-out;
 }
@@ -91,7 +91,7 @@ function toggle(event) {
 }
 .switch-label {
   font-size: 0.875rem;
-  color: #374151;
+  color: var(--ds-slate-700);
   /* ✨ ADICIONADO: Leve ajuste para alinhar melhor a primeira linha de texto com o centro do switch */
   padding-top: 5px;
 }

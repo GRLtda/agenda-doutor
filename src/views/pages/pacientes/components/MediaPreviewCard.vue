@@ -159,8 +159,8 @@ URL Expira em: ${props.file.expiresIn ? props.file.expiresIn + 's' : '—'}
   aspect-ratio: 1 / 1;
   border-radius: 0.5rem;
   overflow: hidden;
-  background-color: #f3f4f6;
-  border: 1px solid #e5e7eb;
+  background-color: var(--ds-slate-100);
+  border: 1px solid var(--ds-slate-200);
   transition: transform 0.2s ease;
   cursor: default;
 }
@@ -177,7 +177,7 @@ URL Expira em: ${props.file.expiresIn ? props.file.expiresIn + 's' : '—'}
 }
 
 .image-card.selected {
-  border: 2px solid #2563eb;
+  border: 2px solid var(--azul-principal);
 }
 
 /* Error Placeholder */
@@ -189,19 +189,19 @@ URL Expira em: ${props.file.expiresIn ? props.file.expiresIn + 's' : '—'}
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  background-color: #fef2f2;
-  border: 1px dashed #fca5a5;
+  background-color: var(--ds-red-50);
+  border: 1px dashed var(--ds-red-300);
   border-radius: 0.5rem;
 }
 
 .error-icon {
-  color: #ef4444;
+  color: var(--ds-red-500);
 }
 
 .error-text {
   font-size: 0.75rem;
   font-weight: 500;
-  color: #b91c1c;
+  color: var(--ds-red-700);
 }
 
 /* Thumbnail */
@@ -291,7 +291,7 @@ URL Expira em: ${props.file.expiresIn ? props.file.expiresIn + 's' : '—'}
   background-color: rgba(0, 0, 0, 0.1);
   border: none;
   border-radius: 4px;
-  color: #6b7280;
+  color: var(--ds-slate-500);
   cursor: pointer;
   opacity: 0;
   transition: all 0.2s ease;
@@ -303,7 +303,7 @@ URL Expira em: ${props.file.expiresIn ? props.file.expiresIn + 's' : '—'}
 
 .debug-copy-btn:hover {
   background-color: rgba(0, 0, 0, 0.2);
-  color: #374151;
+  color: var(--ds-slate-700);
 }
 
 /* Selection Overlay */
@@ -331,8 +331,8 @@ URL Expira em: ${props.file.expiresIn ? props.file.expiresIn + 's' : '—'}
 }
 
 .checkbox-circle.checked {
-  background-color: #2563eb;
-  border-color: #2563eb;
+  background-color: var(--azul-principal);
+  border-color: var(--azul-principal);
   color: white;
 }
 </style>

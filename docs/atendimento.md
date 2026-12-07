@@ -33,8 +33,10 @@ raio de 16px ficam no container do conteúdo (`.att-content`, fundo `#fafbfc`).
   retorno; uma divisória e os dados do agendamento (dia e horário, tipo, início
   real). Recolhida, fica só o avatar. Depois, numa lista única sem rótulos de seção:
   Visão geral, Prontuário, Procedimentos, Planejamento facial, Termos e Fotos e
-  anexos; “Voltar aos atendimentos” no rodapé. Item ativo com fundo `#eef2ff`,
-  texto azul e indicador de 3px.
+  anexos. No rodapé, dois botões (`AppButton`): **Minimizar atendimento** (acima) e
+  **Sair do atendimento** (abaixo, fecha a sessão e volta para `/atendimentos`). Item ativo com fundo `#eef2ff`,
+  texto azul e barra de 3px como `::before` do item (a mesma da sidebar principal,
+  [Componentes](Design%20System/componentes.md#sidebar)).
 - **Topbar**: o tempo do atendimento (cronômetro com anel de progresso sobre a
   duração agendada, âmbar nos últimos 5 minutos, vermelho além do previsto), o
   estado do salvamento e Finalizar (verde). Em realizados, “Finalizado” e Reabrir.
@@ -42,17 +44,18 @@ raio de 16px ficam no container do conteúdo (`.att-content`, fundo `#fafbfc`).
   paciente, tempo grande com “Faltam X min dos Y agendados” e barra, Agendado,
   Início, estado do prontuário (com “Tentar salvar de novo” se falhou),
   “Minimizar atendimento” e “Ver perfil”. Abre com recorte de cima para baixo e o
-  conteúdo em cascata (420ms); fecha ao tocar fora, no relógio ou com Esc.
-- **Minimizar atendimento**: botão fixo no canto inferior direito. Com a Lia
-  disponível, fica logo antes do botão dela, alinhado ao centro: a tela mede o
-  `.lia-launcher-area` (largura muda com o texto) com `ResizeObserver` e recalcula
-  ao redimensionar ou quando a Lia abre/fecha. Usa a mesma altura do botão da
-  Lia (54px por padrão). Sem a Lia, ocupa o canto. Veja [Minimizar o atendimento](#minimizar-o-atendimento).
+  conteúdo em cascata (420ms); fecha ao tocar fora, no relógio ou com Esc. Aberto, a
+  camada escura cobre a tela inteira, inclusive a barra do topo (só o relógio e o
+  painel ficam acima), para a barra não parecer um bloco branco solto. Ao fechar, a
+  barra continua abaixo da camada escura até ela terminar de sumir (280ms,
+  `isTopbarDimmed` em `InProgressAppointmentView.vue`); assim ela clareia junto com o
+  resto da tela, sem “acender” em branco de uma vez (na web e no celular).
+- **Minimizar atendimento**: botão no rodapé da sidebar, acima de “Sair do atendimento”
+  (não há mais botão flutuante ao lado da Lia). Veja [Minimizar o atendimento](#minimizar-o-atendimento).
 - **Tablet** (até 1024px): a sidebar vira gaveta (botão de menu na topbar, fecha
   com Esc, no X ou tocando fora) e as colunas da visão geral empilham.
 - **Celular** (até 768px): a topbar fica com menu, relógio e Finalizar. O botão
-  flutuante de minimizar some (não cobre mais o conteúdo); minimizar fica no painel
-  do relógio e no rodapé do menu. A barra do editor rola na horizontal com degradê
+  de minimizar fica no painel do relógio e no rodapé do menu, junto de “Sair do atendimento”. A barra do editor rola na horizontal com degradê
   na borda. Nos painéis, os botões do rodapé ficam numa linha: Adicionar
   procedimento (total em cima, Cancelar e “Adicionar”), Aplicar termo (Cancelar e a
   ação; depois “Outro termo” e “Voltar ao atendimento”) e Checkout (Voltar só com
@@ -71,13 +74,18 @@ foi a referência). Abaixo disso as colunas empilham e a página rola.
 - Faixa do paciente: sexo, idade e nascimento, telefone, e-mail, CPF, paciente desde
   (`createdAt`), consultas realizadas, faltas e Ver perfil. Convênio não aparece.
 - Observação do atendimento (`appointment.notes`), quando existir.
-- Notas do paciente, com as fixadas destacadas como “Importante”. “Ver todas” (ou
-  “Nota”, quando não há nenhuma) abre a gaveta com `PatientNotesTab`; ao fechar,
+- Notas do paciente, no mesmo cartão do histórico do paciente (`PatientNoteCard`, só
+  leitura, até 4 linhas): autor, data, texto em markdown e a etiqueta FIXADO nas fixadas.
+  A API devolve o autor (`author.name`/`nickname`) em cada nota do resumo. “Ver todas” (ou
+  “Adicionar nota”, quando não há nenhuma) abre a gaveta com `PatientNotesTab`, onde dá
+  para ver todas, adicionar, fixar e excluir; ao fechar,
   a visão geral usa as notas que a gaveta já buscou, sem nova chamada.
 - Última consulta realizada: data, tipo, duração real (`finishedAt - startedAt`) e
   prevista, procedimentos, trecho do prontuário e até 4 fotos.
 - Esta consulta: prontuário, procedimentos, fotos e anamneses, com atalho para cada.
-- Anamneses pendentes e respondidas, com aplicar, responder e ver respostas.
+- Anamneses pendentes e respondidas, com aplicar, responder e ver respostas. Todas as
+  ações da tela são `AppButton` (Ver perfil, Ver todas, Aplicar, Responder, Ver respostas,
+  Escrever/Adicionar/Ver), sem botões escritos à mão nem contorno ao passar o mouse.
 
 ## Minimizar o atendimento
 
@@ -91,7 +99,7 @@ estiver aberta. A rota (`AttendanceRouteView`) só sincroniza a URL com a sessã
 | Minimizar | A sessão minimiza e o app volta para a tela de origem (ou `/atendimentos`). |
 | Sair da rota por qualquer link ou pelo voltar do navegador | Minimiza (não fecha). |
 | Voltar ao atendimento (widget) | Restaura e volta para a rota; o ícone de prontuário abre direto nessa aba. |
-| Voltar aos atendimentos / finalizar | Fecha a sessão e vai para `/atendimentos`. |
+| Sair do atendimento / finalizar | Fecha a sessão e vai para `/atendimentos`. |
 | Sair da área logada | `DefaultLayout` fecha a sessão. |
 
 Minimizado, a tela continua montada (editor, salvamento automático, cronômetro e
@@ -169,10 +177,13 @@ Os stores `records` (`createRecord`/`updateRecord`) e `patients.checkout` devolv
 ## Checkout
 
 `CheckoutModal` segue a página Checkout do desenho (artefato “Atendimento do médico —
-Redesenho”). Abre num `SideDrawer size="wide"` (680px) sem padding no corpo:
+Redesenho”) e é a referência do padrão [Sidebar com etapas](sidebar-etapas.md). Abre num
+`StepDrawer size="wide"` (680px); cabeçalho, barras e rodapé vêm do componente e só o conteúdo
+das etapas é da tela:
 
-- Cabeçalho: “Finalizar atendimento”, paciente · data às hora, Total à direita e
-  fechar. Abaixo, três etapas em barras de 4px (verde concluída, azul atual) com
+- Cabeçalho: “Finalizar atendimento”, paciente · data às hora e Total à direita (slot `aside`).
+  O botão de fechar é o círculo de fora na web e o X de dentro só no celular. Abaixo, três etapas
+  em barras de 4px (verde concluída, azul atual) com
   resumo vivo: “N procedimentos”, “R$ X recebido”, “R$ X em A receber” ou “Quitado”.
 - Resumo: itens com preço original riscado e desconto, métricas (Desconto, Custo
   estimado, Lucro estimado) e “Ajustar custos deste atendimento” recolhível.
@@ -182,7 +193,8 @@ Redesenho”). Abre num `SideDrawer size="wide"` (680px) sem padding no corpo:
   vem com o que falta. A lista mostra “Recebido às HH:MM” (só exibição).
 - Saldo pendente: cartão “Saldo em A receber”, forma prevista e vencimento, chave
   “Parcelar saldo pendente” com a lista “1/3 · vence dd/mm/aaaa” e o resumo final.
-- Rodapé: Voltar, Agendar retorno, e Continuar ou Finalizar (azul).
+- Rodapé: Voltar (ou Cancelar na etapa 1) na ponta esquerda, **Agendar retorno** centralizado
+  (botão do meio, “Retorno” com ícone no celular) e Continuar ou Finalizar (azul) na ponta direita.
 
 Finalizar não fica desabilitado sem explicação: ao clicar com algo
 faltando, o motivo aparece no campo (vencimento, forma prevista, parcelas) ou abaixo
@@ -194,7 +206,11 @@ Não há toast de erro.
 ## Aplicar termo
 
 `AssignConsentTermModal` segue a página “Aplicar termo” do desenho. Abre num
-`SideDrawer size="lg"` a partir da aba Termos (atendimento e ficha da paciente).
+`StepDrawer size="lg"` a partir da aba Termos (atendimento e ficha da paciente), com o
+cabeçalho e o rodapé do [padrão de sidebar](sidebar-etapas.md) (Cancelar à esquerda, ação final à direita, erro na faixa do rodapé), o conteúdo
+na largura inteira do painel e só `AppButton` nas ações: **Novo modelo**, Criar modelo, Tentar
+de novo, Conectar WhatsApp, Abrir termo em tela cheia, Copiar, Cancelar, Aplicar e Voltar ao
+atendimento. Os cartões de modelo e de forma de assinatura continuam sendo opções de rádio.
 
 - Modelo do termo: busca e lista em rádio. Vêm primeiro os **Sugeridos** (modelos
   ligados a um procedimento do atendimento, em Configurações › Termos › “Procedimentos
@@ -218,30 +234,39 @@ Não há toast de erro.
 ## Adicionar procedimento
 
 `AddProcedureModal` segue a página “Adicionar procedimento” do desenho, num
-`SideDrawer size="wide"`, em três passos:
+`StepDrawer size="wide"` ([Sidebar com etapas](sidebar-etapas.md): barras de etapa, Cancelar/Voltar
+à esquerda, Continuar/Adicionar à direita), em três etapas:
 
-1. Procedimento: busca, chips de categoria (o campo Categoria do cadastro de
-   procedimentos) e lista com “Já neste atendimento”. Escolhido, vira um cartão com
-   “Trocar”.
-2. Quantidade e valor: botões − e + (1 em unidades, 0,1 em mL), atalhos de
-   quantidade, desconto em % ou R$ com o equivalente ao lado e o resumo.
-3. Consumo de estoque (só dentro de um atendimento): os lotes sugeridos pela API
-   (vencem antes, primeiro), com aviso de vencimento próximo. “Trocar lote” lista os
-   outros lotes e pede o motivo (pelo menos 5 letras), que fica no histórico do
-   estoque. Falta de produto mostra o alerta com “Abrir estoque” e bloqueia o envio.
-   A quantidade dos itens de kit é a do cadastro.
+1. **Procedimento**: busca, chips de categoria (o campo Categoria do cadastro de
+   procedimentos) e lista de opções com “Já neste atendimento”. Escolher só marca a opção;
+   Próximo sem escolha mostra “Escolha o procedimento para continuar.”.
+2. **Quantidade e valor**: botões − e + (1 em unidades, 0,1 em mL), campo de quantidade,
+   atalhos, desconto em % ou R$ com o equivalente ao lado e o resumo do valor. Logo abaixo,
+   na mesma etapa, o **consumo de estoque** (só dentro de um atendimento): os lotes sugeridos
+   pela API (vencem antes, primeiro), com aviso de vencimento próximo. “Trocar lote” lista os
+   outros lotes e pede o motivo (pelo menos 5 letras), que fica no histórico do estoque. Falta
+   de produto mostra o alerta com “Abrir estoque”. Com algo pendente (quantidade ou desconto
+   inválidos, estoque ainda carregando, sem verificar ou faltando, motivo da troca), Continuar
+   não avança e mostra o motivo.
+3. **Resumo**: procedimento, quantidade, valor unitário, subtotal, desconto, valor final e os
+   lotes que serão baixados. O botão final é “Adicionar ao atendimento”.
+
+A quantidade dos itens de kit é a do cadastro. Campos e botões usam `FormInput`,
+`AppSearchInput` e `AppButton`.
 
 O envio é uma única chamada (`POST /records/procedures`) com um `clientRequestId`
 gerado ao abrir o painel: a API baixa o estoque e grava o procedimento juntos, e
 desfaz a baixa se a gravação falhar. Repetir depois de perder a conexão não duplica.
-Falhas (`describeProcedureAddError`) aparecem acima dos botões como
-“**Não foi possível adicionar.** <causa>”; conflito de saldo recarrega os lotes.
+Falhas (`describeProcedureAddError`) aparecem na faixa do rodapé do `StepDrawer`, acima dos botões, como
+“**Não foi possível adicionar.** <causa>” (o botão vira “Tentar de novo”); conflito de saldo recarrega os lotes.
 
 ## Aba Procedimentos
 
 `AttendanceProceduresTab` segue a página “Procedimentos e Termos” do desenho. As
 regras de exibição ficam em `src/utils/attendanceTabs.js` (sem Vue).
 
+- A tela usa a largura inteira da área, sem coluna centralizada com margem nas laterais
+  (como a aba Termos).
 - Cabeçalho com “N neste atendimento · total”, **Importar orçamento** e
   **Adicionar procedimento**.
 - Quatro resumos: total, descontos (vermelho, % do valor cheio), custo e lucro
@@ -261,6 +286,11 @@ regras de exibição ficam em `src/utils/attendanceTabs.js` (sem Vue).
 - Vazia: cartão tracejado com os dois botões e, se a paciente tiver orçamento
   aprovado, o aviso azul “Orçamento aprovado em dd/mm com N procedimentos (R$)”
   com **Importar**, que abre o painel com esse orçamento marcado.
+- Todos os botões da aba são `AppButton` (`outline`, `primary`, `dangerous`). O painel
+  **Importar orçamento** (`ImportBudgetModal`) é um `StepDrawer` de etapa única
+  ([Sidebar de etapa única](sidebar-etapas.md#sidebar-de-etapa-única)): título sem ícone,
+  lista de orçamentos, Cancelar e **Importar orçamento** no rodapé. Falha ao listar aparece
+  na lista e falha ao importar na faixa do rodapé (“Não foi possível importar.”), sem toast.
 - Celular (≤ 768 px): resumos em 2 colunas, cartões com valor, etiquetas
   (quantidade, estoque, desconto) e seta; aberto mostra os lotes, o lucro e
   **Remover**. Total num cartão no fim.
@@ -269,7 +299,9 @@ regras de exibição ficam em `src/utils/attendanceTabs.js` (sem Vue).
 
 `AttendanceConsentTermsTab`, mesma página do desenho.
 
-- Subtítulo “X de N assinados · Y aguardando a paciente” e **Aplicar termo**.
+- Subtítulo “X de N assinados · Y aguardando a paciente” e **Aplicar termo**. A tela usa a
+  largura inteira da área (sem coluna centralizada com margem nas laterais) e todas as ações
+  são `AppButton`.
 - Aviso de sugeridos (`buildTermSuggestion`, a partir de
   `GET /patients/:id/consent-terms/options`): verde quando todos os modelos
   sugeridos pelos procedimentos já têm termo válido; azul com **Aplicar** (abre
@@ -310,6 +342,16 @@ rede desligada durante a escrita (aviso amarelo, volta sozinho); 500 no salvamen
 checkout com falha de rede; aplicar termo neste aparelho até assinar e voltar;
 adicionar procedimento com lote trocado e sem estoque; remover procedimento e
 conferir o saldo do lote; gerar novo link de termo expirado; `prefers-reduced-motion`.
+
+### Tela do atendimento não abre no desenvolvimento
+
+O `AttendanceHost` carrega `InProgressAppointmentView` sob demanda. Se o console mostrar
+`Unhandled error during execution of async component loader` e a tela não abrir, o cache de
+dependências do Vite está desatualizado (uma dependência usada só nessa tela foi descoberta
+tarde e o cache foi recriado). Pare o servidor, rode `npm run dev -- --force` e recarregue a
+página com Ctrl+Shift+R. As dependências usadas só nessa tela (`@tiptap/extension-bubble-menu`,
+`html-to-image`) ficam em `optimizeDeps.include` de `vite.config.ts`; ao adicionar uma
+biblioteca nova que só uma tela sob demanda importa, inclua-a ali também.
 
 ## Imagens e anexos sem fotos
 

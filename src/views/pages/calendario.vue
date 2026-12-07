@@ -6,7 +6,7 @@ import { useScheduleBlocksStore } from '@/stores/scheduleBlocks'
 import { useAuthStore } from '@/stores/auth'
 import { useClinicStore } from '@/stores/clinic'
 import { useRoute, useRouter } from 'vue-router'
-import { Clock, ChevronLeft, ChevronRight, LoaderCircle, Plus, ChevronDown, Check, User, Filter, X, CalendarMinus, CalendarPlus } from 'lucide-vue-next'
+import { Clock, ChevronLeft, ChevronRight, LoaderCircle, Plus, ChevronDown, Check, User, Filter, CalendarMinus, CalendarPlus } from 'lucide-vue-next'
 import CreateAppointmentModal from '@/components/pages/dashboard/CreateAppointmentModal.vue'
 import AppointmentDetailsModal from '@/components/pages/dashboard/AppointmentDetailsModal.vue'
 import ScheduleBlockModal from '@/components/pages/calendario/ScheduleBlockModal.vue'
@@ -29,7 +29,7 @@ import {
 } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
 import { useToast } from 'vue-toastification'
-import SideDrawer from '@/components/global/SideDrawer.vue'
+import StepDrawer from '@/components/global/StepDrawer.vue'
 import CalendarFilterPanel from '@/components/pages/calendario/CalendarFilterPanel.vue'
 import { getCalendarCellAppointmentData } from '@/utils/calendarCellClick'
 
@@ -1271,24 +1271,16 @@ const getDayNumber = (heading) => {
         </aside>
 
         <!-- Drawer de Filtros (Mobile) -->
-        <SideDrawer
+        <StepDrawer
             v-if="isFilterDrawerOpen"
             size="lg"
+            title="Filtros e opções"
+            subtitle="Personalize sua visualização do calendário."
+            cancel-label="Fechar"
+            finish-label="Aplicar filtros"
+            @finish="isFilterDrawerOpen = false"
             @close="isFilterDrawerOpen = false"
         >
-            <template #header>
-                <div class="drawer-header-custom">
-                    <div class="drawer-header-info">
-                        <div>
-                            <h2 class="drawer-title">Filtros e Opções</h2>
-                            <p class="drawer-subtitle">Personalize sua visualização do calendário</p>
-                        </div>
-                    </div>
-                    <button @click="isFilterDrawerOpen = false" class="mobile-close-btn">
-                        <X :size="24" />
-                    </button>
-                </div>
-            </template>
 
             <CalendarFilterPanel
                 v-model:calendarView="calendarView"
@@ -1302,14 +1294,7 @@ const getDayNumber = (heading) => {
                 @toggleStatus="toggleStatus"
             />
 
-            <template #footer>
-                <div class="drawer-footer-custom">
-                    <button @click="isFilterDrawerOpen = false" class="apply-filters-btn">
-                        Aplicar Filtros
-                    </button>
-                </div>
-            </template>
-        </SideDrawer>
+        </StepDrawer>
     </div>
   </div>
 </template>
@@ -1358,9 +1343,9 @@ const getDayNumber = (heading) => {
   pointer-events: none;
 }
 .vuecal__event.clinic-closed-event {
-  background-color: #fef2f2; /* Vermelho bem claro */
-  color: #b91c1c79; /* Vermelho escuro */
-  border: 1px solid #fecaca;
+  background-color: var(--ds-red-50); /* Vermelho bem claro */
+  color: color-mix(in srgb, var(--ds-red-700) 47%, transparent); /* Vermelho escuro */
+  border: 1px solid var(--ds-red-200);
   border-radius: 0 !important;
   opacity: 0.8;
   cursor: not-allowed;
@@ -1392,52 +1377,52 @@ const getDayNumber = (heading) => {
   display: none; /* Esconde a barra lateral */
 }
 .vuecal__event.clinic-event {
-  background-color: #eef2ff;
-  color: #3b82f6;
-  border-color: #dbeafe;
+  background-color: var(--ds-indigo-50);
+  color: var(--ds-blue-500);
+  border-color: var(--ds-brand-100);
   clip-path: inset(2px 2px 2px 2px round 8px);
   z-index: 2;
-  --event-status-color: #3b82f6;
-  --event-border-color: #bfdbfe;
+  --event-status-color: var(--ds-blue-500);
+  --event-border-color: var(--ds-brand-200);
 }
 .vuecal__event.status--confirmado {
-  background-color: #fefce8;
-  color: #a16207;
-  border-color: #fde68a;
-  --event-status-color: #eab308;
-  --event-border-color: #fde68a;
+  background-color: var(--ds-yellow-50);
+  color: var(--ds-yellow-700);
+  border-color: var(--ds-amber-200);
+  --event-status-color: var(--ds-yellow-500);
+  --event-border-color: var(--ds-amber-200);
 }
 .vuecal__event.status--realizado {
-  background-color: #f0fdf4;
-  color: #16a34a;
-  border-color: #bbf7d0;
-  --event-status-color: #16a34a;
-  --event-border-color: #86efac;
+  background-color: var(--ds-green-50);
+  color: var(--ds-green-600);
+  border-color: var(--ds-green-200);
+  --event-status-color: var(--ds-green-600);
+  --event-border-color: var(--ds-green-300);
 }
 .vuecal__event.status--iniciado,
 .vuecal__event.status--em-atendimento {
-  background-color: #f5f3ff;
-  color: #7c3aed;
-  border-color: #ddd6fe;
-  --event-status-color: #7c3aed;
-  --event-border-color: #c4b5fd;
+  background-color: var(--ds-slate-100);
+  color: var(--ds-violet-600);
+  border-color: var(--ds-violet-200);
+  --event-status-color: var(--ds-violet-600);
+  --event-border-color: var(--ds-violet-300);
 }
 
 .vuecal__event.status--cancelado,
 .vuecal__event.status--não-compareceu {
-  background-color: #fef2f2;
-  color: #dc2626;
-  border-color: #fecaca;
+  background-color: var(--ds-red-50);
+  color: var(--ds-red-600);
+  border-color: var(--ds-red-200);
   text-decoration: line-through;
   opacity: 0.8;
 }
 .vuecal__event.status--cancelado {
-  --event-status-color: #dc2626;
-  --event-border-color: #fecaca;
+  --event-status-color: var(--ds-red-600);
+  --event-border-color: var(--ds-red-200);
 }
 .vuecal__event[class*="compareceu"] {
-  --event-status-color: #dc2626;
-  --event-border-color: #fecaca;
+  --event-status-color: var(--ds-red-600);
+  --event-border-color: var(--ds-red-200);
 }
 .vuecal--week-view .vuecal__bg .vuecal__time-column {
   width: 70px;
@@ -1484,8 +1469,8 @@ const getDayNumber = (heading) => {
   font-weight: 700 ;
   line-height: 1 !important;
 
-  background-color: var(--azul-principal, #2563eb) !important;
-  color: #fff !important;
+  background-color: var(--azul-principal) !important;
+  color: var(--branco) !important;
 
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15) !important;
 
@@ -1501,7 +1486,7 @@ const getDayNumber = (heading) => {
 .vuecal__heading {
   height: auto;
   padding: 0;
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid var(--ds-slate-200);
 }
 .vuecal--day-view .vuecal__heading {
   display: none;
@@ -1512,7 +1497,7 @@ const getDayNumber = (heading) => {
   transform: translateY(-8px);
 }
 .vuecal__bg .vuecal__time-cell {
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid var(--ds-slate-200);
 }
 .custom-weekday-heading {
   height: auto;
@@ -1526,7 +1511,7 @@ const getDayNumber = (heading) => {
   transition: background-color 0.2s ease;
 }
 .custom-weekday-heading:hover {
-  background-color: #f9fafb;
+  background-color: var(--ds-slate-50);
 }
 .day-name {
   font-size: 0.7rem;
@@ -1612,8 +1597,8 @@ const getDayNumber = (heading) => {
 /* Sidebar */
 .calendar-sidebar-panel {
   width: 320px; /* Largura fixa */
-  background-color: #fff;
-  border-left: 1px solid #e5e7eb;
+  background-color: var(--branco);
+  border-left: 1px solid var(--ds-slate-200);
   padding: 1.5rem;
   display: flex;
   flex-direction: column;
@@ -1635,7 +1620,7 @@ const getDayNumber = (heading) => {
     background-color: rgba(255, 255, 255, 0.85);
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
-    color: #4b5563; /* Gray 600 */
+    color: var(--ds-slate-600); /* Gray 600 */
     border: 1px solid rgba(229, 231, 235, 0.8);
     display: flex;
     align-items: center;
@@ -1646,7 +1631,7 @@ const getDayNumber = (heading) => {
 }
 
 .filter-fab-mobile-minimal:active {
-    background-color: #f9fafb;
+    background-color: var(--ds-slate-50);
     transform: scale(0.95);
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
 }
@@ -1656,59 +1641,6 @@ const getDayNumber = (heading) => {
 }
 
 /* Drawer Customization */
-.drawer-header-custom {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 1.25rem 1.5rem;
-    border-bottom: 1px solid #f3f4f6;
-    background-color: #fff;
-    position: sticky;
-    top: 0;
-    z-index: 50;
-}
-.drawer-header-info {
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-}
-.drawer-title {
-    font-size: 1.125rem;
-    font-weight: 800;
-    color: var(--preto);
-    margin: 0;
-    letter-spacing: -0.01em;
-}
-.drawer-subtitle {
-    font-size: 0.75rem;
-    color: #6b7280;
-    margin: 2px 0 0 0;
-    font-weight: 500;
-}
-.drawer-footer-custom {
-    padding: 1.5rem;
-    border-top: 1px solid #f3f4f6;
-    display: flex;
-    justify-content: center;
-}
-.apply-filters-btn {
-    width: 100%;
-    padding: 0.875rem;
-    background-color: var(--azul-principal);
-    color: #fff;
-    border: none;
-    border-radius: 0.75rem;
-    font-weight: 600;
-    font-size: 1rem;
-    cursor: pointer;
-    transition: all 0.2s;
-}
-.apply-filters-btn:hover {
-    background-color: var(--azul-escuro);
-    transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
-}
-
 
 /* Toolbar Floating */
 .calendar-toolbar-floating {
@@ -1782,17 +1714,17 @@ const getDayNumber = (heading) => {
   align-items: center;
   justify-content: center;
   border: 1px solid rgba(0, 0, 0, 0.07);
-  background-color: #f3f4f6;
+  background-color: var(--ds-slate-100);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
   border-radius: 9999px;
   cursor: pointer;
   transition: all 0.2s ease;
-  color: #374151;
+  color: var(--ds-slate-700);
   flex-shrink: 0;
 }
 .nav-btn:hover,
 .today-btn:hover {
-  background-color: #e5e7eb;
+  background-color: var(--ds-slate-200);
 }
 .nav-btn {
   width: 36px;
@@ -1812,7 +1744,7 @@ const getDayNumber = (heading) => {
 .separator-vertical {
   width: 1px;
   height: 24px;
-  background-color: #e5e7eb;
+  background-color: var(--ds-slate-200);
   margin: 0 0.25rem;
 }
 
@@ -1832,7 +1764,7 @@ const getDayNumber = (heading) => {
   flex-shrink: 0;
 }
 .new-appointment-btn:hover {
-  background-color: #2563eb;
+  background-color: var(--azul-principal);
   transform: scale(1.05);
 }
 
@@ -1845,8 +1777,8 @@ const getDayNumber = (heading) => {
   right: 0;
   bottom: calc(100% + 0.5rem);
   min-width: 236px;
-  background-color: #fff;
-  border: 1px solid #e5e7eb;
+  background-color: var(--branco);
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.9rem;
   box-shadow: 0 16px 32px rgba(15, 23, 42, 0.2);
   padding: 0.45rem;
@@ -1864,7 +1796,7 @@ const getDayNumber = (heading) => {
   padding: 0.7rem 0.8rem;
   font-size: 0.88rem;
   font-weight: 500;
-  color: #1f2937;
+  color: var(--ds-slate-800);
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -1873,8 +1805,8 @@ const getDayNumber = (heading) => {
 }
 
 .quick-action-item:hover {
-  background-color: #eef2ff;
-  color: #1d4ed8;
+  background-color: var(--ds-indigo-50);
+  color: var(--ds-brand-700);
 }
 
 .calendar-container {

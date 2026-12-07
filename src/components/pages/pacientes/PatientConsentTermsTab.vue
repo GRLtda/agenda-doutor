@@ -259,13 +259,13 @@ h3 {
   align-items: center;
   padding: 1rem;
   background: var(--branco);
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.75rem;
   transition: border-color 0.2s;
 }
 
 .term-card.signed {
-  border-left: 3px solid #10b981;
+  border-left: 3px solid var(--ds-emerald-500);
 }
 
 .term-info {
@@ -300,13 +300,13 @@ h3 {
 }
 
 .term-status.pending {
-  color: #d97706;
-  background: #fef3c7;
+  color: var(--ds-amber-600);
+  background: var(--ds-amber-100);
 }
 
 .term-status.signed {
-  color: #059669;
-  background: #d1fae5;
+  color: var(--ds-emerald-600);
+  background: var(--ds-emerald-100);
 }
 
 .term-actions {

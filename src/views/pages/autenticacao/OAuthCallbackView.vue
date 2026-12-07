@@ -597,7 +597,7 @@ onMounted(async () => {
   border: 2px solid var(--ds-border-control-hover);
   border-radius: var(--ds-radius-xs);
   background: var(--ds-surface);
-  color: #fff;
+  color: var(--branco);
   transition: all var(--ds-duration-base) var(--ds-ease);
 }
 .checkbox-container:hover .custom-checkbox {

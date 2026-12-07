@@ -141,7 +141,7 @@ async function handleDelete() {
   width: 80px;
   height: 80px;
   border-radius: 50%;
-  background-color: #eef2ff;
+  background-color: var(--ds-indigo-50);
   color: var(--azul-principal);
   display: flex;
   align-items: center;
@@ -149,7 +149,7 @@ async function handleDelete() {
   font-size: 2rem;
   font-weight: 600;
   overflow: hidden;
-  border: 3px solid #e0e7ff;
+  border: 3px solid var(--ds-indigo-100);
   transition: border-color 0.2s ease;
 }
 
@@ -214,13 +214,13 @@ async function handleDelete() {
 
 .delete-button {
   background-color: transparent;
-  color: #ef4444;
-  border-color: #fecaca;
+  color: var(--ds-red-500);
+  border-color: var(--ds-red-200);
 }
 
 .delete-button:hover:not(:disabled) {
-  background-color: #fef2f2;
-  border-color: #ef4444;
+  background-color: var(--ds-red-50);
+  border-color: var(--ds-red-500);
 }
 
 .hidden-input {
@@ -228,13 +228,13 @@ async function handleDelete() {
 }
 
 .error-message {
-  color: #ef4444;
+  color: var(--ds-red-500);
   font-size: 0.75rem;
   margin: 0;
 }
 
 .help-text {
-  color: #9ca3af;
+  color: var(--ds-slate-400);
   font-size: 0.75rem;
   margin: 0;
 }

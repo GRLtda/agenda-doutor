@@ -17,5 +17,5 @@ const unavailable = computed(() => unsupportedMessageVariables(props.template, p
   </div>
 </template>
 <style scoped>
-.variable-warning{display:flex;align-items:flex-start;gap:10px;margin-top:12px;padding:12px;border:1px solid #fde68a;border-radius:10px;background:#fffbeb;color:#92400e;font-size:.75rem;line-height:1.6;overflow-wrap:anywhere}.variable-warning>svg{flex-shrink:0;margin-top:2px}.variable-warning strong{font-weight:600}.variable-warning p{margin-top:5px}.variable-warning code{font:inherit;font-weight:600}
+.variable-warning{display:flex;align-items:flex-start;gap:10px;margin-top:12px;padding:12px;border:1px solid var(--ds-amber-200);border-radius:10px;background:var(--ds-amber-50);color:var(--ds-amber-800);font-size:.75rem;line-height:1.6;overflow-wrap:anywhere}.variable-warning>svg{flex-shrink:0;margin-top:2px}.variable-warning strong{font-weight:600}.variable-warning p{margin-top:5px}.variable-warning code{font:inherit;font-weight:600}
 </style>

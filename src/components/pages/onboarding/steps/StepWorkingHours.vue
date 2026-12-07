@@ -160,19 +160,19 @@ async function handleSaveHours() {
 .form { display: flex; flex-direction: column; gap: 18px; }
 .chips { display: flex; gap: 8px; flex-wrap: wrap; }
 .chip {
-  min-height: 38px; padding: 0 14px; border: 1px solid #dbe6ff; border-radius: 9999px; background: #f5f8ff; color: #0057ff;
+  min-height: 38px; padding: 0 14px; border: 1px solid var(--ds-brand-100); border-radius: 9999px; background: var(--ds-brand-50); color: var(--azul-principal);
   font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; transition: background-color 0.2s, transform 0.15s;
 }
-.chip:hover { background: #e3ebff; }
+.chip:hover { background: var(--ds-indigo-100); }
 .chip:active { transform: scale(0.96); }
 .chip:focus-visible { outline: 3px solid rgba(59, 130, 246, 0.5); outline-offset: 2px; }
-.copy { align-self: flex-start; padding: 0 4px; color: #0057ff; }
+.copy { align-self: flex-start; padding: 0 4px; color: var(--azul-principal); }
 .copy:disabled { opacity: 0.5; cursor: not-allowed; }
 .summary { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.summary > div { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; border-radius: 16px; background: #eef2ff; border: 1px solid #dbe6ff; }
-.summary span { font-size: 13px; color: #64748b; }
-.summary strong { font-size: 24px; letter-spacing: -0.01em; color: #0057ff; }
-.field-err { display: flex; gap: 6px; align-items: flex-start; color: #dc2626; font-size: 13px; line-height: 1.35; animation: ob-fade-down 0.25s ease both; }
+.summary > div { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; border-radius: 16px; background: var(--ds-indigo-50); border: 1px solid var(--ds-brand-100); }
+.summary span { font-size: 13px; color: var(--ds-slate-500); }
+.summary strong { font-size: 24px; letter-spacing: -0.01em; color: var(--azul-principal); }
+.field-err { display: flex; gap: 6px; align-items: flex-start; color: var(--ds-red-600); font-size: 13px; line-height: 1.35; animation: ob-fade-down 0.25s ease both; }
 .field-err svg { flex: none; margin-top: 1px; }
 .actions { display: flex; flex-direction: column; gap: 6px; }
 @media (max-width: 420px) { .summary { grid-template-columns: 1fr; } }

@@ -355,40 +355,40 @@ const photoLabel = computed(() => (photoUrl.value ? 'Trocar foto' : 'Enviar foto
 .col-12 { grid-column: span 12; } .col-8 { grid-column: span 8; } .col-7 { grid-column: span 7; }
 .col-5 { grid-column: span 5; } .col-4 { grid-column: span 4; }
 .actions { display: flex; flex-direction: column; gap: 14px; }
-.note { margin: 0; text-align: center; font-size: 13px; color: #64748b; }
+.note { margin: 0; text-align: center; font-size: 13px; color: var(--ds-slate-500); }
 
-.photo-card { display: flex; gap: 24px; align-items: center; padding: 18px; border: 1px solid #e6eaf0; border-radius: 18px; background: rgba(255, 255, 255, 0.7); }
+.photo-card { display: flex; gap: 24px; align-items: center; padding: 18px; border: 1px solid var(--ds-border); border-radius: 18px; background: rgba(255, 255, 255, 0.7); }
 .avatar-wrap { position: relative; width: 116px; height: 116px; flex: none; }
 .avatar-file { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; z-index: 3; font-size: 0; }
 .avatar {
-  width: 100%; height: 100%; border-radius: 50%; background: #eef2ff; border: 2px dashed #93b4ff; display: flex;
-  align-items: center; justify-content: center; overflow: hidden; color: #0057ff; transition: transform 0.25s, border-color 0.2s, background-color 0.2s;
+  width: 100%; height: 100%; border-radius: 50%; background: var(--ds-indigo-50); border: 2px dashed var(--ds-brand-200); display: flex;
+  align-items: center; justify-content: center; overflow: hidden; color: var(--azul-principal); transition: transform 0.25s, border-color 0.2s, background-color 0.2s;
 }
 .avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.avatar.has-photo { border: 3px solid #fff; box-shadow: 0 0 0 2px #0057ff, 0 10px 24px rgba(0, 87, 255, 0.22); animation: ob-pop 0.5s cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+.avatar.has-photo { border: 3px solid var(--branco); box-shadow: 0 0 0 2px var(--azul-principal), 0 10px 24px rgba(0, 87, 255, 0.22); animation: ob-pop 0.5s cubic-bezier(0.3, 1.5, 0.5, 1) both; }
 .avatar-ph { display: flex; animation: ob-float 3.2s ease-in-out infinite; }
-.avatar-wrap:hover .avatar { transform: scale(1.04); border-color: #0057ff; background: #e3ebff; }
-.avatar-wrap.is-drag .avatar { transform: scale(1.08); border-color: #0057ff; background: #dbe6ff; }
+.avatar-wrap:hover .avatar { transform: scale(1.04); border-color: var(--azul-principal); background: var(--ds-indigo-100); }
+.avatar-wrap.is-drag .avatar { transform: scale(1.08); border-color: var(--azul-principal); background: var(--ds-brand-100); }
 .avatar-file:focus-visible + .avatar { outline: 3px solid rgba(59, 130, 246, 0.5); outline-offset: 3px; }
 .avatar-cam {
-  position: absolute; right: 2px; bottom: 4px; width: 34px; height: 34px; border-radius: 50%; background: #0057ff; color: #fff;
-  display: flex; align-items: center; justify-content: center; border: 3px solid #fff; pointer-events: none; transition: transform 0.2s;
+  position: absolute; right: 2px; bottom: 4px; width: 34px; height: 34px; border-radius: 50%; background: var(--azul-principal); color: var(--branco);
+  display: flex; align-items: center; justify-content: center; border: 3px solid var(--branco); pointer-events: none; transition: transform 0.2s;
 }
 .avatar-wrap:hover .avatar-cam { transform: scale(1.12) rotate(-8deg); }
 .photo-text { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .photo-title { font-size: 15px; font-weight: 650; }
-.photo-hint { font-size: 13px; line-height: 1.45; color: #64748b; max-width: 36ch; }
+.photo-hint { font-size: 13px; line-height: 1.45; color: var(--ds-slate-500); max-width: 36ch; }
 .photo-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
 .btn-sm {
-  display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 1px solid #e5e7eb; border-radius: 10px;
-  background: #fff; color: #0f172a; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; transition: border-color 0.2s, background-color 0.2s, color 0.2s;
+  display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 1px solid var(--ds-slate-200); border-radius: 10px;
+  background: var(--branco); color: var(--ds-slate-900); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; transition: border-color 0.2s, background-color 0.2s, color 0.2s;
 }
-.btn-sm:hover { border-color: #0057ff; color: #0057ff; background: #f5f8ff; }
-.btn-sm.is-danger:hover { border-color: #ef4444; color: #dc2626; background: #fff5f5; }
+.btn-sm:hover { border-color: var(--azul-principal); color: var(--azul-principal); background: var(--ds-brand-50); }
+.btn-sm.is-danger:hover { border-color: var(--ds-red-500); color: var(--ds-red-600); background: var(--ds-red-50); }
 .btn-sm:disabled { opacity: 0.6; cursor: not-allowed; }
-.field-err { display: flex; gap: 6px; align-items: flex-start; color: #dc2626; font-size: 13px; line-height: 1.35; animation: ob-fade-down 0.25s ease both; }
+.field-err { display: flex; gap: 6px; align-items: flex-start; color: var(--ds-red-600); font-size: 13px; line-height: 1.35; animation: ob-fade-down 0.25s ease both; }
 .field-err svg { flex: none; margin-top: 1px; }
-.skip { align-self: flex-start; min-height: 36px; padding: 0; color: #0057ff; }
+.skip { align-self: flex-start; min-height: 36px; padding: 0; color: var(--azul-principal); }
 
 @media (max-width: 640px) {
   .photo-card { flex-direction: column; text-align: center; padding: 16px; }

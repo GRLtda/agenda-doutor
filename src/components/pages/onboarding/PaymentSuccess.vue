@@ -201,7 +201,7 @@ onBeforeUnmount(stopPolling)
 <style scoped>
 .success-page {
   align-items: center;
-  background: linear-gradient(180deg, #ffffff 0%, #f8faff 100%);
+  background: linear-gradient(180deg, var(--branco) 0%, var(--ds-slate-50) 100%);
   display: flex;
   justify-content: center;
   min-height: 100vh;
@@ -217,8 +217,8 @@ onBeforeUnmount(stopPolling)
     linear-gradient(to bottom, rgba(148, 163, 184, 0.14) 1px, transparent 1px);
   background-size: 40px 40px;
   inset: 0;
-  mask-image: linear-gradient(180deg, transparent 0%, #000 25%, #000 75%, transparent 100%);
-  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 25%, #000 75%, transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0%, var(--ds-black) 25%, var(--ds-black) 75%, transparent 100%);
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, var(--ds-black) 25%, var(--ds-black) 75%, transparent 100%);
   pointer-events: none;
   position: absolute;
 }
@@ -243,7 +243,7 @@ onBeforeUnmount(stopPolling)
 
 .pending-orbit {
   animation: spin 1.1s linear infinite;
-  border: 3px solid #e5e7eb;
+  border: 3px solid var(--ds-slate-200);
   border-radius: 50%;
   border-top-color: var(--azul-principal);
   height: 40px;
@@ -263,14 +263,14 @@ onBeforeUnmount(stopPolling)
 
 .pending-steps li {
   align-items: center;
-  color: #94a3b8;
+  color: var(--ds-slate-400);
   display: flex;
   font-size: 0.95rem;
   gap: 0.6rem;
 }
 
 .pending-steps li::before {
-  border: 2px solid #cbd5e1;
+  border: 2px solid var(--ds-slate-300);
   border-radius: 50%;
   content: '';
   flex-shrink: 0;
@@ -278,8 +278,8 @@ onBeforeUnmount(stopPolling)
   width: 12px;
 }
 
-.pending-steps li.is-done { color: #16a34a; }
-.pending-steps li.is-done::before { background: #16a34a; border-color: #16a34a; }
+.pending-steps li.is-done { color: var(--ds-green-600); }
+.pending-steps li.is-done::before { background: var(--ds-green-600); border-color: var(--ds-green-600); }
 .pending-steps li.is-active { color: var(--preto); font-weight: 600; }
 .pending-steps li.is-active::before { animation: pulse 1.2s ease-in-out infinite; border-color: var(--azul-principal); }
 
@@ -307,7 +307,7 @@ onBeforeUnmount(stopPolling)
 .check-mark {
   animation: draw-mark 0.4s ease-out 0.55s both;
   fill: none;
-  stroke: #ffffff;
+  stroke: var(--branco);
   stroke-dasharray: 48;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -325,8 +325,8 @@ onBeforeUnmount(stopPolling)
 .kicker {
   align-items: center;
   animation: rise 0.5s ease 0.65s both;
-  background: #eef4ff;
-  border: 1px solid #d6e3ff;
+  background: var(--ds-slate-100);
+  border: 1px solid var(--ds-brand-100);
   border-radius: 999px;
   color: var(--azul-principal);
   display: inline-flex;
@@ -359,10 +359,10 @@ onBeforeUnmount(stopPolling)
 .pass {
   align-items: center;
   animation: rise 0.55s ease 0.95s both;
-  background: linear-gradient(120deg, #0057ff 0%, #1b69ff 100%);
+  background: linear-gradient(120deg, var(--azul-principal) 0%, var(--azul-escuro) 100%);
   border-radius: 14px;
   box-shadow: 0 16px 30px -18px rgba(0, 87, 255, 0.8);
-  color: #ffffff;
+  color: var(--branco);
   display: inline-flex;
   font-size: 0.9rem;
   gap: 0.6rem;
@@ -371,11 +371,11 @@ onBeforeUnmount(stopPolling)
 }
 
 .pass b { background: rgba(255, 255, 255, 0.18); border-radius: 999px; font-size: 0.8rem; padding: 0.15rem 0.55rem; }
-.pass-dot { animation: pulse 1.6s ease-in-out infinite; background: #ffffff; border-radius: 50%; height: 8px; width: 8px; }
+.pass-dot { animation: pulse 1.6s ease-in-out infinite; background: var(--branco); border-radius: 50%; height: 8px; width: 8px; }
 
 .next-title {
   animation: rise 0.5s ease 1.05s both;
-  color: #64748b;
+  color: var(--ds-slate-500);
   font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -400,8 +400,8 @@ onBeforeUnmount(stopPolling)
 .action {
   box-sizing: border-box;
   align-items: center;
-  background: #ffffff;
-  border: 1px solid #e5e7eb;
+  background: var(--branco);
+  border: 1px solid var(--ds-slate-200);
   border-radius: 14px;
   cursor: pointer;
   display: flex;
@@ -413,7 +413,7 @@ onBeforeUnmount(stopPolling)
 }
 
 .action:hover {
-  border-color: #bfd3ff;
+  border-color: var(--ds-indigo-200);
   box-shadow: 0 12px 26px -18px rgba(0, 87, 255, 0.6);
   transform: translateY(-1px);
 }
@@ -422,7 +422,7 @@ onBeforeUnmount(stopPolling)
 
 .action-icon {
   align-items: center;
-  background: #eef4ff;
+  background: var(--ds-slate-100);
   border-radius: 12px;
   color: var(--azul-principal);
   display: flex;
@@ -435,26 +435,26 @@ onBeforeUnmount(stopPolling)
 .action-copy { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
 .action-copy strong { color: var(--preto); font-size: 0.95rem; }
 .action-copy small { color: var(--cinza-texto); font-size: 0.82rem; }
-.action-arrow { color: #94a3b8; flex-shrink: 0; transition: transform 0.2s, color 0.2s; }
+.action-arrow { color: var(--ds-slate-400); flex-shrink: 0; transition: transform 0.2s, color 0.2s; }
 .action:hover .action-arrow { color: var(--azul-principal); transform: translateX(3px); }
 
 .steps-head { align-items: center; animation: rise 0.5s ease 1.05s both; display: flex; justify-content: space-between; margin: 2rem 0 0.75rem; width: 100%; }
 .steps-head strong { color: var(--preto); font-size: 1rem; }
-.steps-progress { color: #64748b; font-size: 0.82rem; font-weight: 600; }
-.done-item { align-items: center; animation: rise 0.5s ease 1.1s both; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 14px; color: #14532d; display: flex; font-size: 0.92rem; font-weight: 500; gap: 0.7rem; margin-bottom: 0.6rem; padding: 0.7rem 1rem; text-align: left; width: 100%; }
-.done-item i { align-items: center; background: #d1fae5; border-radius: 50%; color: #059669; display: flex; flex: none; height: 24px; justify-content: center; width: 24px; }
-.action.wa { animation: slide-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) 1.15s both; background: linear-gradient(135deg, #f0fdf4, #ffffff 70%); border-color: #bbf7d0; margin-bottom: 0.6rem; }
-.action.wa:hover { border-color: #4ade80; }
-.wa-icon { background: #dcfce7; color: #15803d; }
-.wa-go { align-items: center; background: #16a34a; border-radius: 999px; color: #fff; display: inline-flex; flex: none; font-size: 0.82rem; font-weight: 700; gap: 0.3rem; padding: 0.4rem 0.8rem; }
-.later { animation: rise 0.5s ease 1.6s both; color: #64748b; font-size: 0.82rem; margin-top: 0.6rem; }
+.steps-progress { color: var(--ds-slate-500); font-size: 0.82rem; font-weight: 600; }
+.done-item { align-items: center; animation: rise 0.5s ease 1.1s both; background: var(--ds-green-50); border: 1px solid var(--ds-green-200); border-radius: 14px; color: var(--ds-green-900); display: flex; font-size: 0.92rem; font-weight: 500; gap: 0.7rem; margin-bottom: 0.6rem; padding: 0.7rem 1rem; text-align: left; width: 100%; }
+.done-item i { align-items: center; background: var(--ds-emerald-100); border-radius: 50%; color: var(--ds-emerald-600); display: flex; flex: none; height: 24px; justify-content: center; width: 24px; }
+.action.wa { animation: slide-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) 1.15s both; background: linear-gradient(135deg, var(--ds-green-50), var(--branco) 70%); border-color: var(--ds-green-200); margin-bottom: 0.6rem; }
+.action.wa:hover { border-color: var(--ds-green-400); }
+.wa-icon { background: var(--ds-green-100); color: var(--ds-green-700); }
+.wa-go { align-items: center; background: var(--ds-green-600); border-radius: 999px; color: var(--branco); display: inline-flex; flex: none; font-size: 0.82rem; font-weight: 700; gap: 0.3rem; padding: 0.4rem 0.8rem; }
+.later { animation: rise 0.5s ease 1.6s both; color: var(--ds-slate-500); font-size: 0.82rem; margin-top: 0.6rem; }
 .btn-primary {
   align-items: center;
-  background: linear-gradient(180deg, #1b69ff 0%, #0057ff 100%);
+  background: linear-gradient(180deg, var(--azul-escuro) 0%, var(--azul-principal) 100%);
   border: none;
   border-radius: 999px;
   box-shadow: 0 14px 28px -14px rgba(0, 87, 255, 0.75);
-  color: #ffffff;
+  color: var(--branco);
   cursor: pointer;
   display: inline-flex;
   font-size: 1rem;

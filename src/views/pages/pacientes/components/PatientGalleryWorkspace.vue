@@ -5,7 +5,6 @@ import {
   FolderPlus,
   Images,
   UploadCloud,
-  Search,
   Check,
   X,
   ArrowLeft,
@@ -20,6 +19,7 @@ import AppPagination from '@/components/global/AppPagination.vue'
 import AppDropdownActions from '@/components/global/AppDropdownActions.vue'
 import folderIcon from '@/assets/imgs/folder-icon-macos.webp'
 import AppDateRangePicker from '@/components/global/AppDateRangePicker.vue'
+import AppSearchInput from '@/components/global/AppSearchInput.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
 import StyledMultiSelect from '@/components/global/StyledMultiSelect.vue'
 import GalleryDialog from '@/components/global/GalleryDialog.vue'
@@ -680,18 +680,18 @@ async function renewThumbnail(file) {
     </div>
     <template v-else>
       <div class="gallery-filters">
-        <label class="search-field"
-          ><Search :size="17" /><input
-            v-model="search"
-            type="search"
-            placeholder="Buscar nome, descrição ou tag"
-            aria-label="Buscar arquivos" /></label
-        ><StyledSelect
+        <AppSearchInput
+          v-model="search"
+          class="search-field"
+          placeholder="Buscar nome, descrição ou tag"
+          aria-label="Buscar arquivos"
+        /><StyledSelect
           v-if="!picker"
           v-model="fileType"
           class="type-filter"
           :options="fileTypeOptions"
           placeholder="Tipo de arquivo"
+          prefix="Tipo:"
           :disabled="locked"
         /><StyledMultiSelect
           v-if="tagOptions.length"
@@ -1033,8 +1033,8 @@ async function renewThumbnail(file) {
   padding: 24px;
   min-width: 0;
   min-height: 360px;
-  color: #1e293b;
-  background: #fff;
+  color: var(--ds-slate-800);
+  background: var(--branco);
   border-radius: 12px;
 }
 .gallery-heading,
@@ -1059,7 +1059,7 @@ async function renewThumbnail(file) {
 .eyebrow {
   font-size: 10px;
   font-weight: 700;
-  color: #94a3b8;
+  color: var(--ds-slate-400);
   letter-spacing: 0.1em;
   margin-bottom: 4px;
 }
@@ -1071,14 +1071,14 @@ h2 {
 .gallery-heading p {
   margin: 5px 0 0;
   font-size: 13px;
-  color: #64748b;
+  color: var(--ds-slate-500);
 }
 h3 {
   margin: 0;
   font-size: 16px;
 }
 .file-count {
-  color: #94a3b8;
+  color: var(--ds-slate-400);
   font-size: 12px;
 }
 .btn,
@@ -1087,11 +1087,11 @@ h3 {
   align-items: center;
   justify-content: center;
   gap: 7px;
-  background: #fff;
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
+  background: var(--branco);
+  border: 1px solid var(--ds-border-control);
+  border-radius: var(--ds-radius-control);
   padding: 9px 12px;
-  color: #475569;
+  color: var(--ds-slate-600);
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
@@ -1101,22 +1101,22 @@ h3 {
 }
 .btn:hover,
 .icon-btn:hover {
-  background: #f8fafc;
-  border-color: #cbd5e1;
+  background: var(--ds-slate-50);
+  border-color: var(--ds-border-control-hover);
 }
 .btn.primary {
-  background: var(--azul-principal, #2563eb);
-  border-color: var(--azul-principal, #2563eb);
-  color: #fff;
+  background: var(--azul-principal);
+  border-color: var(--azul-principal);
+  color: var(--branco);
 }
 .btn.danger,
 .icon-btn.danger {
-  color: #b91c1c;
+  color: var(--ds-red-700);
 }
 .btn.selected {
-  background: #eff6ff;
-  border-color: #bfdbfe;
-  color: #1d4ed8;
+  background: var(--ds-brand-75);
+  border-color: var(--ds-brand-200);
+  color: var(--ds-brand-700);
 }
 .icon-btn {
   padding: 8px;
@@ -1128,14 +1128,14 @@ button:disabled {
 button:focus-visible,
 input:focus-visible,
 select:focus-visible {
-  outline: 2px solid var(--azul-principal, #2563eb);
+  outline: 2px solid var(--azul-principal);
   outline-offset: 2px;
 }
 .gallery-tabs {
   display: flex;
   gap: 5px;
   overflow-x: auto;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--ds-slate-200);
   padding-bottom: 12px;
 }
 .gallery-tabs button {
@@ -1147,18 +1147,18 @@ select:focus-visible {
   border: 0;
   border-radius: 7px;
   background: transparent;
-  color: #64748b;
+  color: var(--ds-slate-500);
   font-size: 12px;
   cursor: pointer;
 }
 .gallery-tabs button.active {
-  background: #eff6ff;
-  color: #1d4ed8;
+  background: var(--ds-brand-75);
+  color: var(--ds-brand-700);
   font-weight: 600;
 }
 .gallery-tabs span {
-  background: #e2e8f0;
-  color: #64748b;
+  background: var(--ds-slate-200);
+  color: var(--ds-slate-500);
   border-radius: 4px;
   padding: 0 5px;
   font-size: 10px;
@@ -1170,52 +1170,23 @@ select:focus-visible {
   flex-wrap: wrap;
 }
 .search-field {
-  display: flex;
-  align-items: center;
-  gap: 8px;
   flex: 1;
   min-width: 180px;
-  height: 40px;
-  box-sizing: border-box;
-  border: 1px solid #d1d5db;
-  border-radius: 0.75rem;
-  padding: 0 0.875rem;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-  color: #94a3b8;
+  width: auto;
 }
-.search-field input {
-  width: 100%;
-  min-width: 0;
-  border: 0;
-  height: 100%;
-  padding: 0;
-  font-size: 12px;
-  background: transparent;
-}
-.search-field input:focus-visible {
-  outline: none;
-}
-.search-field:focus-within {
-  border-color: var(--azul-principal);
-  box-shadow: 0 0 0 3px rgba(59, 131, 246, 0.1);
-}
+/* Botão da mesma linha dos campos: mesma altura, raio, borda e sombra (tokens --ds-control-*). */
 .select-btn {
-  height: 40px;
+  height: var(--ds-control-height);
   box-sizing: border-box;
-  border-radius: 0.75rem;
-  border-color: #d1d5db;
-  padding: 0 0.875rem;
+  border-radius: var(--ds-radius-control);
+  border-color: var(--ds-border-control);
+  padding: 0 var(--ds-control-padding-x);
   font-weight: 500;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  box-shadow: var(--ds-control-shadow);
 }
 .type-filter {
   width: 150px;
   margin: 0;
-}
-.type-filter :deep(.select-button),
-.tags-filter :deep(.select-button) {
-  min-height: 40px;
-  font-size: 12px;
 }
 .period-picker {
   flex-shrink: 0;
@@ -1231,10 +1202,10 @@ select:focus-visible {
 }
 .folder-card {
   position: relative;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 11px;
   overflow: hidden;
-  background: #fff;
+  background: var(--branco);
 }
 .folder-open {
   display: grid;
@@ -1251,7 +1222,7 @@ select:focus-visible {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #60a5fa;
+  color: var(--ds-blue-400);
   margin-bottom: 4px;
   overflow: hidden;
 }
@@ -1268,7 +1239,7 @@ select:focus-visible {
 .folder-open > span,
 .appointment-card > span {
   font-size: 11px;
-  color: #94a3b8;
+  color: var(--ds-slate-400);
 }
 .folder-actions {
   display: block;
@@ -1280,14 +1251,14 @@ select:focus-visible {
   align-items: flex-start;
   gap: 9px;
   padding: 18px;
-  border: 1px solid #e2e8f0;
-  background: #fff;
+  border: 1px solid var(--ds-slate-200);
+  background: var(--branco);
   border-radius: 10px;
   text-align: left;
   cursor: pointer;
 }
 .appointment-card svg {
-  color: #60a5fa;
+  color: var(--ds-blue-400);
 }
 .appointment-card strong {
   font-size: 13px;
@@ -1301,13 +1272,13 @@ select:focus-visible {
 .media-card {
   position: relative;
   overflow: hidden;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 10px;
-  background: #fff;
+  background: var(--branco);
 }
 .media-card.chosen {
-  border-color: #2563eb;
-  box-shadow: 0 0 0 1px #2563eb;
+  border-color: var(--azul-principal);
+  box-shadow: 0 0 0 1px var(--azul-principal);
 }
 .media-card.excluded {
   opacity: 0.6;
@@ -1327,9 +1298,9 @@ select:focus-visible {
   align-items: center;
   justify-content: center;
   aspect-ratio: 1.15;
-  background: #f1f5f9;
+  background: var(--ds-slate-100);
   overflow: hidden;
-  color: #94a3b8;
+  color: var(--ds-slate-400);
 }
 .media-image img {
   width: 100%;
@@ -1348,13 +1319,13 @@ select:focus-visible {
 .media-info > strong {
   font-size: 12px;
   font-weight: 500;
-  color: #334155;
+  color: var(--ds-slate-700);
   white-space: nowrap;
   text-overflow: ellipsis;
   overflow: hidden;
 }
 .media-info > span {
-  color: #94a3b8;
+  color: var(--ds-slate-400);
   font-size: 11px;
 }
 .origin-chip {
@@ -1363,9 +1334,9 @@ select:focus-visible {
   left: 8px;
   max-width: calc(100% - 16px);
   padding: 4px 7px;
-  background: #fffffff0;
+  background: color-mix(in srgb, var(--branco) 94%, transparent);
   border-radius: 4px;
-  color: #475569;
+  color: var(--ds-slate-600);
   font-size: 9px;
 }
 .check-circle {
@@ -1374,7 +1345,7 @@ select:focus-visible {
   left: 9px;
   width: 21px;
   height: 21px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--ds-slate-300);
   border-radius: 50%;
   background: white;
   display: grid;
@@ -1382,8 +1353,8 @@ select:focus-visible {
   z-index: 1;
 }
 .chosen .check-circle {
-  border-color: #2563eb;
-  background: #2563eb;
+  border-color: var(--azul-principal);
+  background: var(--azul-principal);
   color: white;
 }
 .file-tags {
@@ -1393,8 +1364,8 @@ select:focus-visible {
 }
 .file-tags span {
   font-size: 9px;
-  color: #64748b;
-  background: #f1f5f9;
+  color: var(--ds-slate-500);
+  background: var(--ds-slate-100);
   padding: 2px 5px;
   border-radius: 3px;
   white-space: nowrap;
@@ -1406,9 +1377,9 @@ select:focus-visible {
   display: block;
   width: 100%;
   border: 0;
-  background: #eff6ff;
+  background: var(--ds-brand-75);
   padding: 7px;
-  color: #1d4ed8;
+  color: var(--ds-brand-700);
   font-size: 11px;
   cursor: pointer;
 }
@@ -1420,16 +1391,16 @@ select:focus-visible {
   justify-content: center;
   min-height: 230px;
   padding: 24px;
-  color: #93b4dd;
+  color: var(--ds-brand-200);
   text-align: center;
 }
 .empty-gallery h4 {
   margin: 16px 0 6px;
-  color: #475569;
+  color: var(--ds-slate-600);
   font-size: 15px;
 }
 .empty-gallery p {
-  color: #94a3b8;
+  color: var(--ds-slate-400);
   font-size: 12px;
   margin: 0 0 16px;
   max-width: 330px;
@@ -1440,16 +1411,16 @@ select:focus-visible {
   justify-content: center;
   gap: 12px;
   min-height: 230px;
-  color: #64748b;
+  color: var(--ds-slate-500);
   font-size: 13px;
 }
 .selection-bar {
   padding: 12px;
-  background: #eff6ff;
-  border: 1px solid #dbeafe;
+  background: var(--ds-brand-75);
+  border: 1px solid var(--ds-brand-100);
   border-radius: 8px;
   font-size: 12px;
-  color: #1e40af;
+  color: var(--ds-brand-700);
 }
 .feedback {
   display: flex;
@@ -1457,9 +1428,9 @@ select:focus-visible {
   gap: 12px;
   flex-wrap: wrap;
   padding: 12px;
-  background: #fff7ed;
-  color: #9a3412;
-  border: 1px solid #fed7aa;
+  background: var(--ds-orange-50);
+  color: var(--ds-orange-800);
+  border: 1px solid var(--ds-orange-200);
   border-radius: 8px;
   font-size: 12px;
 }
@@ -1485,8 +1456,8 @@ select:focus-visible {
   bottom: 0;
   margin: auto -24px 0;
   padding: 14px 24px;
-  background: #fff;
-  border-top: 1px solid #eef1f5;
+  background: var(--branco);
+  border-top: 1px solid var(--ds-border-subtle);
   flex-wrap: nowrap;
   justify-content: flex-start;
   z-index: 3;
@@ -1497,21 +1468,21 @@ select:focus-visible {
   border-radius: 10px;
   font-size: 14px;
   font-weight: 500;
-  color: #334155;
-  border-color: #e5e7eb;
+  color: var(--ds-slate-700);
+  border-color: var(--ds-slate-200);
   flex-shrink: 0;
 }
 .picker-footer .btn.primary {
   padding: 0 18px;
   font-weight: 600;
-  color: #fff;
+  color: var(--branco);
   border: none;
-  background: linear-gradient(180deg, #1a6bff, #0057ff);
+  background: linear-gradient(180deg, var(--azul-escuro), var(--azul-principal));
 }
 .picker-footer .btn.ghost {
   border-color: transparent;
   background: transparent;
-  color: #64748b;
+  color: var(--ds-slate-500);
 }
 .picker-tray {
   display: flex;
@@ -1524,10 +1495,10 @@ select:focus-visible {
   width: 40px;
   height: 40px;
   padding: 0;
-  border: 2px solid #0057ff;
+  border: 2px solid var(--azul-principal);
   border-radius: 9px;
   overflow: hidden;
-  background: #f1f5f9;
+  background: var(--ds-slate-100);
   cursor: pointer;
 }
 .tray-thumb img {
@@ -1543,8 +1514,8 @@ select:focus-visible {
   min-width: 15px;
   height: 15px;
   border-radius: 999px;
-  background: #0057ff;
-  color: #fff;
+  background: var(--azul-principal);
+  color: var(--branco);
   font-size: 9px;
   font-weight: 700;
   display: grid;
@@ -1556,8 +1527,8 @@ select:focus-visible {
   margin: auto;
   padding: 4px;
   border-radius: 999px;
-  background: #dc2626;
-  color: #fff;
+  background: var(--ds-red-600);
+  color: var(--branco);
   opacity: 0;
   transition: opacity 0.15s;
 }
@@ -1568,19 +1539,19 @@ select:focus-visible {
 .tray-more {
   font-size: 12px;
   font-weight: 600;
-  color: #475569;
+  color: var(--ds-slate-600);
 }
 .picker-status {
   margin: 0;
   min-width: 0;
   font-size: 13px;
-  color: #64748b;
+  color: var(--ds-slate-500);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .picker-status.warn {
-  color: #92400e;
+  color: var(--ds-amber-800);
 }
 .picker-spacer {
   flex: 1;
@@ -1590,18 +1561,18 @@ select:focus-visible {
   gap: 12px;
 }
 .picker .media-card {
-  border-color: #eef1f5;
+  border-color: var(--ds-border-subtle);
   border-radius: 14px;
   transition:
     border-color 0.15s,
     box-shadow 0.15s;
 }
 .picker .media-card:hover:not(.excluded) {
-  border-color: #c7d7fe;
+  border-color: var(--ds-brand-200);
 }
 .picker .media-card.chosen {
-  border-color: #0057ff;
-  box-shadow: 0 0 0 3px #dbe6ff;
+  border-color: var(--azul-principal);
+  box-shadow: 0 0 0 3px var(--ds-brand-100);
 }
 .picker .media-image {
   aspect-ratio: 1;
@@ -1609,19 +1580,19 @@ select:focus-visible {
 .picker .check-circle {
   width: 24px;
   height: 24px;
-  border: 2px solid #fff;
+  border: 2px solid var(--branco);
   background: rgba(15, 23, 42, 0.25);
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
-  color: #fff;
+  color: var(--branco);
   font-size: 12px;
   font-weight: 700;
 }
 .picker .chosen .check-circle {
-  border-color: #fff;
-  background: #0057ff;
+  border-color: var(--branco);
+  background: var(--azul-principal);
 }
 .picker .excluded .check-circle {
-  background: #94a3b8;
+  background: var(--ds-slate-400);
 }
 .picker .media-card.excluded {
   opacity: 1;
@@ -1639,8 +1610,8 @@ select:focus-visible {
 .picker .file-tags span {
   font-size: 11px;
   text-decoration: none;
-  background: #eef2ff;
-  color: #0046cc;
+  background: var(--ds-indigo-50);
+  color: var(--ds-brand-700);
   border-radius: 999px;
   padding: 1px 7px;
   cursor: default;
@@ -1654,7 +1625,7 @@ select:focus-visible {
   border: none;
   border-radius: 9px;
   background: rgba(255, 255, 255, 0.94);
-  color: #334155;
+  color: var(--ds-slate-700);
   display: grid;
   place-items: center;
   cursor: pointer;
@@ -1671,15 +1642,15 @@ select:focus-visible {
   position: absolute;
   inset: 0;
   z-index: 20;
-  background: #eff6fff5;
-  border: 2px dashed #60a5fa;
+  background: color-mix(in srgb, var(--ds-brand-75) 96%, transparent);
+  border: 2px dashed var(--ds-blue-400);
   border-radius: 12px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 12px;
-  color: #2563eb;
+  color: var(--azul-principal);
   pointer-events: none;
 }
 .drop-zone span {
@@ -1689,7 +1660,7 @@ select:focus-visible {
   display: grid;
   gap: 18px;
   font-size: 14px;
-  color: #475569;
+  color: var(--ds-slate-600);
 }
 .gallery-form p {
   margin: 0;
@@ -1702,7 +1673,7 @@ select:focus-visible {
 }
 .gallery-form input {
   padding: 10px 12px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--ds-slate-300);
   border-radius: 8px;
   font: inherit;
 }
@@ -1712,7 +1683,7 @@ select:focus-visible {
   gap: 8px;
 }
 .form-error {
-  color: #b91c1c;
+  color: var(--ds-red-700);
   font-size: 13px;
 }
 .spin {

@@ -35,7 +35,7 @@ async function handleSubscribe() {
 
 <style scoped>
 .subscribe-btn {
-  background-color: var(--primary-color, #007bff);
+  background-color: var(--primary-color, var(--azul-principal));
   color: white;
   border: none;
   padding: 0.75rem 1.5rem;
@@ -46,7 +46,7 @@ async function handleSubscribe() {
 }
 
 .subscribe-btn:hover {
-  background-color: var(--primary-color-dark, #0056b3);
+  background-color: var(--primary-color-dark, var(--ds-brand-700));
 }
 
 .subscribe-btn:disabled {

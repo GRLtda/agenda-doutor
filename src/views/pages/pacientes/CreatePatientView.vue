@@ -292,7 +292,7 @@ watch(
 .back-button {
   align-items: center;
   background-color: var(--branco);
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 50%;
   cursor: pointer;
   display: flex;
@@ -302,7 +302,7 @@ watch(
   width: 40px;
 }
 .back-button:hover {
-  background-color: #f9fafb;
+  background-color: var(--ds-slate-50);
 }
 .title {
   font-size: 1.75rem;
@@ -314,13 +314,13 @@ watch(
   margin-top: 0.25rem;
 }
 .separator {
-  background-color: #e5e7eb;
+  background-color: var(--ds-slate-200);
   height: 1px;
   margin-bottom: 2rem;
 }
 .form-content {
   background-color: var(--branco);
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 1rem;
   padding: 2rem;
 }

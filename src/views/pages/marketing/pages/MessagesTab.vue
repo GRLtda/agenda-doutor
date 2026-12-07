@@ -257,7 +257,7 @@ function getDescription(type) {
   flex-direction: column;
   align-items: center;
   padding: 0.75rem 1.25rem;
-  background: linear-gradient(135deg, var(--azul-principal) 0%, #4f84e5 100%);
+  background: linear-gradient(135deg, var(--azul-principal) 0%, var(--ds-brand-400) 100%);
   border-radius: 1rem;
   color: white;
 }
@@ -301,9 +301,9 @@ function getDescription(type) {
   padding: 4rem 2rem;
   text-align: center;
   color: var(--cinza-texto);
-  background-color: #f9fafb;
+  background-color: var(--ds-slate-50);
   border-radius: 1rem;
-  border: 1px dashed #e5e7eb;
+  border: 1px dashed var(--ds-slate-200);
 }
 
 /* Cards Grid */
@@ -319,19 +319,19 @@ function getDescription(type) {
   flex-direction: column;
   padding: 0.7rem;
   background: var(--branco);
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.75rem;
   transition: all 0.2s ease;
 }
 
 .trigger-card:hover {
-  border-color: #d1d5db;
+  border-color: var(--ds-slate-300);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
 }
 
 .trigger-card.is-active {
   border-color: var(--azul-principal);
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+  box-shadow: 0 0 0 3px rgba(0, 87, 255, 0.1);
 }
 
 /* Card Header */
@@ -348,14 +348,14 @@ function getDescription(type) {
   justify-content: center;
   width: 36px;
   height: 36px;
-  background: #f3f4f6;
+  background: var(--ds-slate-100);
   border-radius: 0.5rem;
   color: var(--cinza-texto);
   transition: all 0.2s ease;
 }
 
 .icon-wrapper.active {
-  background: linear-gradient(135deg, var(--azul-principal) 0%, #4f84e5 100%);
+  background: linear-gradient(135deg, var(--azul-principal) 0%, var(--ds-brand-400) 100%);
   color: white;
 }
 
@@ -416,13 +416,13 @@ function getDescription(type) {
   text-transform: uppercase;
   letter-spacing: 0.3px;
   border-radius: 2rem;
-  background: #f3f4f6;
+  background: var(--ds-slate-100);
   color: var(--cinza-texto);
 }
 
 .status-badge.active {
-  background: #dcfce7;
-  color: #166534;
+  background: var(--ds-green-100);
+  color: var(--ds-green-800);
 }
 
 /* Save Bar */
@@ -432,7 +432,7 @@ function getDescription(type) {
   left: 0;
   right: 0;
   background: white;
-  border-top: 1px solid #e5e7eb;
+  border-top: 1px solid var(--ds-slate-200);
   box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.1);
   padding: 1rem 2rem;
   z-index: 100;
@@ -457,7 +457,7 @@ function getDescription(type) {
   align-items: center;
   gap: 0.5rem;
   padding: 0.75rem 1.5rem;
-  background: linear-gradient(135deg, var(--azul-principal) 0%, #4f84e5 100%);
+  background: linear-gradient(135deg, var(--azul-principal) 0%, var(--ds-brand-400) 100%);
   color: white;
   border: none;
   border-radius: 0.5rem;
@@ -469,7 +469,7 @@ function getDescription(type) {
 
 .save-button:hover:not(:disabled) {
   transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+  box-shadow: 0 4px 12px rgba(0, 87, 255, 0.3);
 }
 
 .save-button:disabled {

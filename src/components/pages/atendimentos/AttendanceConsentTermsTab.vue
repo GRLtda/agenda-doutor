@@ -6,6 +6,7 @@ import { buildTermRow, buildTermSuggestion } from '@/utils/attendanceTabs'
 import { parseApiError } from '@/utils/apiError'
 import { useToast } from 'vue-toastification'
 import { FileSignature, Plus, Copy, Eye, Download, RefreshCw, Tablet, MessageCircle, Link2, CheckCircle2, Sparkles } from 'lucide-vue-next'
+import AppButton from '@/components/global/AppButton.vue'
 import AssignConsentTermModal from '@/components/pages/pacientes/modals/AssignConsentTermModal.vue'
 import ViewConsentTermModal from '@/components/pages/pacientes/modals/ViewConsentTermModal.vue'
 import ConsentSignOverlay from '@/components/pages/pacientes/modals/ConsentSignOverlay.vue'
@@ -55,13 +56,14 @@ const subtitle = computed(() => {
   return `${signed} de ${rows.value.length} ${rows.value.length === 1 ? 'assinado' : 'assinados'} · ${waiting} aguardando a paciente`
 })
 
-const STEP_COLOR = { expired: '#cbd5e1' }
+// Cores das etapas do andamento (tokens do Design System; vencido fica cinza).
+const doneColor = (row) => (row.state === 'expired' ? 'var(--ds-slate-300)' : 'var(--ds-emerald-500)')
 function lineColor(row, index) {
   const next = row.steps[index + 1]
-  return next?.done ? (STEP_COLOR[row.state] || '#10b981') : '#e6eaf0'
+  return next?.done ? doneColor(row) : 'var(--ds-slate-200)'
 }
 function dotStyle(row, step) {
-  return step.done ? { background: STEP_COLOR[row.state] || '#10b981' } : null
+  return step.done ? { background: doneColor(row) } : null
 }
 
 // ─── Ações ─────────────────────────────────────────────────────────────────────
@@ -137,7 +139,7 @@ function downloadPdf(row) {
         <p>{{ subtitle }}</p>
       </div>
       <div v-if="!disabled" class="ct-actions">
-        <button type="button" class="ct-btn ct-btn-primary" @click="openAssign()"><Plus :size="16" />Aplicar termo</button>
+        <AppButton variant="primary" @click="openAssign()"><Plus :size="16" />Aplicar termo</AppButton>
       </div>
     </div>
 
@@ -149,7 +151,7 @@ function downloadPdf(row) {
       <template v-else>
         <Sparkles :size="18" class="ct-suggest-icon" />
         <span class="ct-suggest-text"><strong>{{ suggestion.title }}</strong> {{ suggestion.text }}</span>
-        <button v-if="!disabled" type="button" class="ct-suggest-btn" @click="openAssign(suggestion.templateId)">Aplicar</button>
+        <AppButton v-if="!disabled" variant="outline" size="sm" @click="openAssign(suggestion.templateId)">Aplicar</AppButton>
       </template>
     </div>
 
@@ -184,16 +186,16 @@ function downloadPdf(row) {
           <span class="ct-valid" :class="{ 'is-expired': t.state === 'expired' }">{{ t.valid }}</span>
           <span class="ct-row-actions">
             <template v-if="t.state === 'opened' || t.state === 'waiting'">
-              <button type="button" class="ct-mini ct-mini-outline" :disabled="!t.token" @click="copyLink(t)"><Copy :size="14" />Copiar link</button>
-              <button v-if="!disabled" type="button" class="ct-mini ct-mini-soft" :disabled="!t.token" @click="signingToken = t.token"><Tablet :size="14" />Assinar aqui</button>
+              <AppButton variant="outline" size="sm" :disabled="!t.token" @click="copyLink(t)"><Copy :size="14" />Copiar link</AppButton>
+              <AppButton v-if="!disabled" variant="secondary" size="sm" :disabled="!t.token" @click="signingToken = t.token"><Tablet :size="14" />Assinar aqui</AppButton>
             </template>
             <template v-else-if="t.state === 'signed'">
-              <button type="button" class="ct-mini ct-mini-outline" @click="viewingTermId = t.id"><Eye :size="14" />Ver assinado</button>
-              <button type="button" class="ct-mini ct-mini-outline ct-mini-icon" aria-label="Baixar PDF" title="Baixar PDF" @click="downloadPdf(t)"><Download :size="14" /></button>
+              <AppButton variant="outline" size="sm" @click="viewingTermId = t.id"><Eye :size="14" />Ver assinado</AppButton>
+              <AppButton variant="outline" size="sm" aria-label="Baixar PDF" title="Baixar PDF" @click="downloadPdf(t)"><Download :size="14" /></AppButton>
             </template>
-            <button v-else-if="!disabled" type="button" class="ct-mini ct-mini-soft" :disabled="renewingId === t.id" @click="renewLink(t)">
+            <AppButton v-else-if="!disabled" variant="secondary" size="sm" :disabled="renewingId === t.id" @click="renewLink(t)">
               <RefreshCw :size="14" :class="{ 'ct-spin': renewingId === t.id }" />{{ renewingId === t.id ? 'Gerando…' : 'Gerar novo link' }}
-            </button>
+            </AppButton>
           </span>
         </div>
       </div>
@@ -216,16 +218,16 @@ function downloadPdf(row) {
             </span>
           </div>
           <div v-if="t.state === 'opened' || t.state === 'waiting'" class="ct-card-actions" :class="{ 'is-single': disabled }">
-            <button type="button" class="ct-btn ct-btn-outline" :disabled="!t.token" @click="copyLink(t)"><Copy :size="15" />Copiar link</button>
-            <button v-if="!disabled" type="button" class="ct-btn ct-btn-soft" :disabled="!t.token" @click="signingToken = t.token"><Tablet :size="15" />Assinar aqui</button>
+            <AppButton class="ct-block" variant="outline" :disabled="!t.token" @click="copyLink(t)"><Copy :size="15" />Copiar link</AppButton>
+            <AppButton v-if="!disabled" class="ct-block" variant="secondary" :disabled="!t.token" @click="signingToken = t.token"><Tablet :size="15" />Assinar aqui</AppButton>
           </div>
           <div v-else-if="t.state === 'signed'" class="ct-card-actions">
-            <button type="button" class="ct-btn ct-btn-outline" @click="viewingTermId = t.id"><Eye :size="15" />Ver termo assinado</button>
-            <button type="button" class="ct-btn ct-btn-outline" @click="downloadPdf(t)"><Download :size="15" />Baixar PDF</button>
+            <AppButton class="ct-block" variant="outline" @click="viewingTermId = t.id"><Eye :size="15" />Ver termo assinado</AppButton>
+            <AppButton class="ct-block" variant="outline" @click="downloadPdf(t)"><Download :size="15" />Baixar PDF</AppButton>
           </div>
-          <button v-else-if="!disabled" type="button" class="ct-btn ct-btn-soft" :disabled="renewingId === t.id" @click="renewLink(t)">
+          <AppButton v-else-if="!disabled" class="ct-block" variant="secondary" :disabled="renewingId === t.id" @click="renewLink(t)">
             <RefreshCw :size="15" :class="{ 'ct-spin': renewingId === t.id }" />{{ renewingId === t.id ? 'Gerando…' : 'Gerar novo link' }}
-          </button>
+          </AppButton>
         </div>
       </div>
     </template>
@@ -234,7 +236,7 @@ function downloadPdf(row) {
       <span class="ct-empty-icon"><FileSignature :size="26" /></span>
       <strong>Nenhum termo neste atendimento</strong>
       <p>Aplique o termo antes do procedimento. A paciente pode assinar neste aparelho, pelo WhatsApp ou por um link.</p>
-      <button v-if="!disabled" type="button" class="ct-btn ct-btn-primary" @click="openAssign()"><Plus :size="16" />Aplicar termo</button>
+      <AppButton v-if="!disabled" variant="primary" @click="openAssign()"><Plus :size="16" />Aplicar termo</AppButton>
     </div>
 
     <AssignConsentTermModal
@@ -250,93 +252,80 @@ function downloadPdf(row) {
 </template>
 
 <style scoped>
-.ct { display: flex; flex-direction: column; gap: 16px; max-width: 1120px; width: 100%; margin: 0 auto; color: #0f172a; font-size: 14px; animation: ct-in 240ms ease-out both; }
+.ct { display: flex; flex-direction: column; gap: 16px; width: 100%; color: var(--ds-slate-900); font-size: 14px; animation: ct-in 240ms ease-out both; }
 @keyframes ct-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 
 .ct-head { display: flex; gap: 12px; align-items: flex-end; justify-content: space-between; }
 .ct-head-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.ct-head h1 { margin: 0; font-size: 20px; font-weight: 600; color: #0f172a; }
-.ct-head p { margin: 0; color: #64748b; }
+.ct-head h1 { margin: 0; font-size: 20px; font-weight: 600; color: var(--ds-slate-900); }
+.ct-head p { margin: 0; color: var(--ds-slate-500); }
 .ct-actions { display: flex; gap: 8px; }
 
-.ct-btn { height: 40px; padding: 0 14px; border-radius: 10px; font: inherit; font-size: 14px; display: flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; white-space: nowrap; }
-.ct-btn:disabled, .ct-mini:disabled { opacity: 0.6; cursor: default; }
-.ct-btn-primary { padding: 0 16px; gap: 8px; border: none; background: linear-gradient(180deg, #1a6bff, #0057ff); color: #fff; font-weight: 600; }
-.ct-btn-outline { border: 1px solid #e5e7eb; background: #fff; color: #334155; font-weight: 500; }
-.ct-btn-soft { border: none; background: #eef2ff; color: #0046cc; font-weight: 600; }
-.ct-btn-outline:hover:not(:disabled), .ct-mini-outline:hover:not(:disabled) { background: #f3f5f8; }
-.ct-btn-soft:hover:not(:disabled), .ct-mini-soft:hover:not(:disabled) { background: #e0e7ff; }
-button:focus-visible { outline: 2px solid #0057ff; outline-offset: 2px; }
 
 .ct-suggest { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; }
-.ct-suggest.is-covered { background: #f0fdf4; border: 1px solid #bbf7d0; color: #14532d; }
-.ct-suggest.is-missing { background: #f5f8ff; border: 1px solid #dbe6ff; color: #1e3a8a; }
+.ct-suggest.is-covered { background: var(--ds-green-50); border: 1px solid var(--ds-green-200); color: var(--ds-green-900); }
+.ct-suggest.is-missing { background: var(--ds-brand-50); border: 1px solid var(--ds-brand-100); color: var(--ds-blue-900); }
 .ct-suggest-icon { flex-shrink: 0; }
-.is-covered .ct-suggest-icon { color: #047857; }
-.is-missing .ct-suggest-icon { color: #0057ff; }
+.is-covered .ct-suggest-icon { color: var(--ds-emerald-700); }
+.is-missing .ct-suggest-icon { color: var(--azul-principal); }
 .ct-suggest-text { flex: 1; min-width: 0; line-height: 1.45; }
 .ct-suggest-text strong { font-weight: 600; }
-.ct-suggest-btn { height: 32px; padding: 0 12px; border: 1px solid #c7d7fe; border-radius: 8px; background: #fff; color: #0046cc; font: inherit; font-weight: 600; font-size: 13px; cursor: pointer; white-space: nowrap; }
-.ct-suggest-btn:hover { background: #f3f5f8; }
 
 .ct-loading { display: flex; justify-content: center; padding: 48px 0; }
-.ct-spinner { width: 28px; height: 28px; border: 3px solid #0057ff; border-bottom-color: transparent; border-radius: 50%; animation: ct-rot 1s linear infinite; }
+.ct-spinner { width: 28px; height: 28px; border: 3px solid var(--azul-principal); border-bottom-color: transparent; border-radius: 50%; animation: ct-rot 1s linear infinite; }
 .ct-spin { animation: ct-rot 1s linear infinite; }
 @keyframes ct-rot { to { transform: rotate(360deg); } }
 
-.ct-table { border: 1px solid #e6eaf0; border-radius: 14px; background: #fff; overflow: hidden; }
+.ct-table { border: 1px solid var(--ds-border); border-radius: 14px; background: var(--branco); overflow: hidden; }
 .ct-grid { display: grid; grid-template-columns: minmax(0, 2fr) 140px minmax(0, 1.8fr) 130px 250px; gap: 12px; }
-.ct-thead { padding: 10px 16px; background: #f9fafc; border-bottom: 1px solid #eef1f5; font-size: 12px; font-weight: 600; color: #64748b; }
+.ct-thead { padding: 10px 16px; background: var(--ds-surface-subtle); border-bottom: 1px solid var(--ds-border-subtle); font-size: 12px; font-weight: 600; color: var(--ds-slate-500); }
 .ta-right { text-align: right; }
-.ct-row { align-items: center; padding: 14px 16px; border-top: 1px solid #eef1f5; }
+.ct-row { align-items: center; padding: 14px 16px; border-top: 1px solid var(--ds-border-subtle); }
 .ct-name-cell { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .ct-icon { width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .ct-name-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .ct-name-text strong { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ct-pill { align-self: flex-start; font-size: 12px; font-weight: 600; border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
-.is-signed.ct-pill, .is-signed.ct-icon { background: #ecfdf5; color: #047857; }
-.is-opened.ct-pill, .is-opened.ct-icon { background: #eef2ff; color: #0046cc; }
-.is-waiting.ct-pill, .is-waiting.ct-icon { background: #fffbeb; color: #b45309; }
-.is-expired.ct-pill, .is-expired.ct-icon { background: #f1f5f9; color: #64748b; }
-.ct-channel { display: flex; align-items: center; gap: 6px; color: #334155; font-size: 13px; }
-.ct-channel svg { color: #64748b; flex-shrink: 0; }
+.is-signed.ct-pill, .is-signed.ct-icon { background: var(--ds-emerald-50); color: var(--ds-emerald-700); }
+.is-opened.ct-pill, .is-opened.ct-icon { background: var(--ds-indigo-50); color: var(--ds-brand-700); }
+.is-waiting.ct-pill, .is-waiting.ct-icon { background: var(--ds-amber-50); color: var(--ds-amber-700); }
+.is-expired.ct-pill, .is-expired.ct-icon { background: var(--ds-slate-100); color: var(--ds-slate-500); }
+.ct-channel { display: flex; align-items: center; gap: 6px; color: var(--ds-slate-700); font-size: 13px; }
+.ct-channel svg { color: var(--ds-slate-500); flex-shrink: 0; }
 
 .ct-steps { display: flex; align-items: center; min-width: 0; }
 .ct-step { display: flex; align-items: center; flex: 1; min-width: 0; }
 .ct-step:last-child { flex: 0 0 auto; }
 .ct-step-body { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; }
 .ct-step-head { display: flex; align-items: center; gap: 6px; }
-.ct-dot { width: 10px; height: 10px; border-radius: 999px; flex-shrink: 0; box-sizing: border-box; border: 2px solid #cbd5e1; background: #fff; }
+.ct-dot { width: 10px; height: 10px; border-radius: 999px; flex-shrink: 0; box-sizing: border-box; border: 2px solid var(--ds-slate-300); background: var(--branco); }
 .ct-dot.is-done { border: none; }
-.ct-step-label { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #94a3b8; }
-.ct-step-label.is-done { color: #0f172a; font-weight: 500; }
-.ct-step-time { font-size: 12px; color: #94a3b8; padding-left: 16px; font-variant-numeric: tabular-nums; }
+.ct-step-label { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ds-slate-400); }
+.ct-step-label.is-done { color: var(--ds-slate-900); font-weight: 500; }
+.ct-step-time { font-size: 12px; color: var(--ds-slate-400); padding-left: 16px; font-variant-numeric: tabular-nums; }
 .ct-line { flex: 1; height: 2px; min-width: 12px; margin: 0 8px 14px; border-radius: 2px; }
-.ct-valid { font-size: 13px; color: #64748b; }
-.ct-valid.is-expired { color: #b91c1c; }
+.ct-valid { font-size: 13px; color: var(--ds-slate-500); }
+.ct-valid.is-expired { color: var(--ds-red-700); }
 
 .ct-row-actions { display: flex; justify-content: flex-end; gap: 6px; }
-.ct-mini { height: 34px; padding: 0 10px; border-radius: 8px; font: inherit; font-size: 13px; display: flex; align-items: center; gap: 6px; cursor: pointer; white-space: nowrap; }
-.ct-mini-outline { border: 1px solid #e5e7eb; background: #fff; color: #334155; font-weight: 500; }
-.ct-mini-soft { border: none; background: #eef2ff; color: #0046cc; font-weight: 600; }
-.ct-mini-icon { width: 34px; padding: 0; justify-content: center; }
 
 .ct-cards { display: none; flex-direction: column; gap: 10px; }
-.ct-card { border: 1px solid #e6eaf0; border-radius: 14px; background: #fff; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.ct-card { border: 1px solid var(--ds-border); border-radius: 14px; background: var(--branco); padding: 14px; display: flex; flex-direction: column; gap: 12px; }
 .ct-card-top { display: flex; align-items: flex-start; gap: 10px; }
 .ct-card-name { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .ct-card-name strong { font-weight: 600; }
-.ct-card-name span { font-size: 12px; color: #64748b; }
+.ct-card-name span { font-size: 12px; color: var(--ds-slate-500); }
 .ct-steps.is-compact .ct-step-body { gap: 2px; }
 .ct-steps.is-compact .ct-step-head { gap: 5px; }
 .ct-steps.is-compact .ct-step-time { font-size: 11px; padding-left: 15px; }
+.ct-block { width: 100%; }
 .ct-card-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .ct-card-actions.is-single { grid-template-columns: 1fr; }
 
-.ct-empty { border: 1px dashed #d8dee8; border-radius: 16px; background: #fff; padding: 48px 24px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px; }
-.ct-empty-icon { width: 56px; height: 56px; border-radius: 16px; background: #eef2ff; color: #0057ff; display: flex; align-items: center; justify-content: center; }
+.ct-empty { border: 1px dashed var(--ds-slate-200); border-radius: 16px; background: var(--branco); padding: 48px 24px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px; }
+.ct-empty-icon { width: 56px; height: 56px; border-radius: 16px; background: var(--ds-indigo-50); color: var(--azul-principal); display: flex; align-items: center; justify-content: center; }
 .ct-empty strong { font-size: 16px; font-weight: 600; }
-.ct-empty p { margin: 0; max-width: 420px; color: #64748b; line-height: 1.55; }
+.ct-empty p { margin: 0; max-width: 420px; color: var(--ds-slate-500); line-height: 1.55; }
 
 @media (max-width: 1180px) {
   .ct-grid { grid-template-columns: minmax(0, 1.6fr) 120px minmax(0, 1.8fr) 120px 240px; gap: 10px; }

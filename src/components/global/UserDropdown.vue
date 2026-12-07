@@ -128,7 +128,7 @@ async function handleLogout() {
   background-color: var(--branco);
   border-radius: 0.75rem;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   width: min(280px, calc(100vw - 24px));
   z-index: 100;
   animation: fade-in 0.2s ease-out;
@@ -171,12 +171,12 @@ ul {
   text-align: left;
   font-size: 0.875rem;
   font-weight: 500;
-  color: #374151;
+  color: var(--ds-slate-700);
   transition: background-color 0.2s ease;
 }
 
 .dropdown-item:hover {
-  background-color: #f3f4f6;
+  background-color: var(--ds-slate-100);
 }
 
 /* Bolinha de pendência alinhada à direita do item Perfil. */
@@ -187,18 +187,18 @@ ul {
 
 .separator {
   height: 1px;
-  background-color: #e5e7eb;
+  background-color: var(--ds-slate-200);
   margin: 0.5rem 0;
 }
-.storage-section { border-top: 1px solid #e5e7eb; margin-top: .35rem; }
+.storage-section { border-top: 1px solid var(--ds-slate-200); margin-top: .35rem; }
 
 .text-red {
-  color: #ef4444;
+  color: var(--ds-red-500);
 }
 
 .text-red:hover {
-  background-color: #fef2f2;
-  color: #dc2626;
+  background-color: var(--ds-red-50);
+  color: var(--ds-red-600);
 }
 .onboarding-account {
   display: flex;
@@ -215,8 +215,8 @@ ul {
   text-overflow: ellipsis;
 }
 .onboarding-clinic {
-  background: #ecfdf5;
-  border: 1px solid #d1fae5;
+  background: var(--ds-emerald-50);
+  border: 1px solid var(--ds-emerald-100);
   border-radius: 10px;
   display: flex;
   flex-direction: column;
@@ -224,11 +224,11 @@ ul {
   padding: 8px 10px;
 }
 .onboarding-clinic small {
-  color: #047857;
+  color: var(--ds-emerald-700);
   font-size: 0.68rem;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
-.onboarding-clinic strong { color: #064e3b; font-size: 0.85rem; }
+.onboarding-clinic strong { color: var(--ds-emerald-900); font-size: 0.85rem; }
 </style>

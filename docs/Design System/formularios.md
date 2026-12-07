@@ -1,7 +1,8 @@
 # Formulários
 
-Os campos seguem o visual atual dos componentes compartilhados. Este documento registra esse visual
-como padrão do Design System e define as regras de uso. Exemplo na seção
+Todos os campos compartilham a mesma aparência definida em [Controles](controles.md)
+(classe `.ds-control`): mesma altura, raio, borda, hover, foco e erro. Este documento
+registra as regras de uso de cada campo. Exemplo na seção
 Formulários da [vitrine](vitrine.html#formularios).
 
 A regra de exibição de erros por campo do [AGENTS.md](../../AGENTS.md)
@@ -36,10 +37,10 @@ estilo local.
 | Propriedade | Valor |
 | --- | --- |
 | Rótulo | 14px (`0.875rem`), peso 500, 8px acima do campo |
-| Padding | `0.75rem 1rem` (altura de cerca de 50px) |
+| Altura | 44px (`--ds-control-height`), padding horizontal `1rem` |
 | Fonte do valor | 16px (`1rem`), o que também evita o zoom do iOS |
-| Raio | 12px (`0.75rem`) = `--ds-radius-md` |
-| Borda | `1px solid #E5E7EB` = `--ds-border-control` |
+| Raio | 10px = `--ds-radius-control` |
+| Borda | `1px solid #E2E8F0` = `--ds-border-control` (hover `--ds-border-control-hover`) |
 | Fundo | branco |
 | Espaço abaixo do grupo | 20px (`1.25rem`) |
 
@@ -47,9 +48,9 @@ estilo local.
 
 | Estado | Tratamento |
 | --- | --- |
-| Default / preenchido | Borda `#E5E7EB`, fundo branco. |
+| Default / preenchido | Borda `#E2E8F0`, fundo branco. |
 | Focus | Borda `--azul-principal` + halo `0 0 0 3px rgba(59, 130, 246, 0.3)` (`--ds-ring`). |
-| Disabled | Fundo `#F3F4F6`, texto `#9CA3AF`, `cursor: not-allowed`; `disabledHelp` explica o motivo. |
+| Disabled | Fundo `#F1F5F9`, texto `#94A3B8`, `cursor: not-allowed`; `disabledHelp` explica o motivo. |
 | Error | Borda `#EF4444`; em foco, halo `rgba(239, 68, 68, 0.2)` (`--ds-ring-danger`); mensagem 12px peso 500 em `#EF4444`, 6px abaixo. |
 | Obrigatório | Asterisco `#EF4444` após o rótulo (`required`). |
 
@@ -76,11 +77,13 @@ já fazem o crescimento automático localmente. Algumas telas ainda têm
 
 ## Select (StyledSelect)
 
-Botão com padding horizontal de 14px, borda `#D1D5DB`, raio 12px e sombra
-`0 1px 2px rgba(15, 23, 42, 0.04)`. Em foco, borda azul com halo
-`rgba(59, 131, 246, 0.1)`; em erro, borda `#EF4444`. A lista abre com borda
-`#E5E7EB`, raio 12px, sombra `0 10px 24px rgba(15, 23, 42, 0.12)` e itens com
-raio 8px.
+O botão do select é um `.ds-control` (44px, borda `--ds-border-control`, raio 10px,
+foco com `--ds-ring`, erro com `--ds-border-danger`), igual ao `FormInput`. A lista
+abre com borda `#E2E8F0`, raio 12px, sombra `0 10px 24px rgba(15, 23, 42, 0.12)` e
+itens com raio 8px. `SearchableSelect`, `StyledMultiSelect` e `AppDateRangePicker`
+usam o mesmo visual. As listas de `StyledSelect` e `StyledMultiSelect` usam
+`z-index: 50000` para abrir acima do `SideDrawer` (7000) e dos modais; uma lista com
+`z-index` menor abre escondida atrás do painel.
 
 A prop `error` aceita texto (mostra a mensagem sob o campo e a borda vermelha) ou
 `true` (só a borda). Vazio (`''`) ou `false` não mostra erro. O tipo da prop é
@@ -89,13 +92,13 @@ e o campo ficava vermelho sem erro (`tests/consent-styled-select-error.spec.js`)
 
 ## Checkbox (FormInput)
 
-Caixa de 20px (`1.25rem`), borda 2px `#E5E7EB`, raio 6px. No hover, a borda
+Caixa de 20px (`1.25rem`), borda 2px `#E2E8F0`, raio 6px. No hover, a borda
 fica azul. Marcado: fundo e borda `--azul-principal`, e o check entra com
-`scale-in` em mola (200ms). Desabilitado: fundo `#F3F4F6`. Texto 14px peso
-500 `#374151`.
+`scale-in` em mola (200ms). Desabilitado: fundo `#F1F5F9`. Texto 14px peso
+500 `#334155`.
 
 ## Switch
 
-Trilho de 56×32px, `#D1D5DB` desligado e `--azul-principal` ligado.
+Trilho de 56×32px, `#CBD5E1` desligado e `--azul-principal` ligado.
 Polegar branco de 24px com sombra leve, deslizando 24px em 200ms. Rótulo 14px
-`#374151`, alinhado ao topo em textos de várias linhas.
+`#334155`, alinhado ao topo em textos de várias linhas.

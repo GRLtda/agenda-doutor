@@ -1200,8 +1200,8 @@ async function deleteAppointment(appointment) {
 
 /*
   Cores Laranja (Aviso):
-  - #f59e0b (Amber-500) para o ícone.
-  - #fffbe6 (Amber-50) para o background.
+  - var(--ds-amber-500) (Amber-500) para o ícone.
+  - var(--ds-yellow-50) (Amber-50) para o background.
 */
 
 /* ESTILO DO TOOLTIP/AVISO */
@@ -1213,8 +1213,8 @@ async function deleteAppointment(appointment) {
 .missing-info-badge {
   position: relative;
   cursor: help;
-  color: #f59e0b; /* Laranja Icone */
-  background-color: #fffbe6; /* Laranja Background Claro */
+  color: var(--ds-amber-500); /* Laranja Icone */
+  background-color: var(--ds-yellow-50); /* Laranja Background Claro */
   padding: 0.25rem;
   border-radius: 50%;
   display: flex;
@@ -1227,9 +1227,9 @@ async function deleteAppointment(appointment) {
   opacity: 0;
   width: 250px;
   /* ALTERAÇÕES PARA FUNDO CLARO (ESTILO DROPDOWN) */
-  background-color: var(--branco, #ffffff);
-  color: #374151; /* Texto escuro */
-  border: 1px solid #e5e7eb; /* Borda leve */
+  background-color: var(--branco);
+  color: var(--ds-slate-700); /* Texto escuro */
+  border: 1px solid var(--ds-slate-200); /* Borda leve */
 
   text-align: left;
   border-radius: 0.5rem;
@@ -1263,7 +1263,7 @@ async function deleteAppointment(appointment) {
   right: auto;
   border-width: 5px;
   border-style: solid;
-  border-color: transparent transparent var(--branco, #ffffff) transparent; /* Cor do triângulo branca */
+  border-color: transparent transparent var(--branco) transparent; /* Cor do triângulo branca */
 }
 .missing-info-badge:hover .missing-info-tooltip {
   visibility: visible;
@@ -1274,11 +1274,11 @@ async function deleteAppointment(appointment) {
     display: inline-flex;
     align-items: center;
     gap: 0.25rem;
-    background-color: #fef2f2;
-    color: #ef4444;
+    background-color: var(--ds-red-50);
+    color: var(--ds-red-500);
     padding: 2px 6px;
     border-radius: 4px;
-    border: 1px solid #fca5a5;
+    border: 1px solid var(--ds-red-300);
     font-size: 0.75rem;
     font-weight: 500;
 }
@@ -1286,17 +1286,17 @@ async function deleteAppointment(appointment) {
     font-weight: 700;
     display: block;
     margin-bottom: 0.5rem;
-    color: #1f2937; /* Cor do título mais escura */
+    color: var(--ds-slate-800); /* Cor do título mais escura */
 }
 
 /* Delete Button Style */
 .delete-btn {
-  color: #ef4444; /* Vermelho */
+  color: var(--ds-red-500); /* Vermelho */
   opacity: 0.7;
 }
 .delete-btn:hover {
-  background-color: #fef2f2;
-  color: #dc2626;
+  background-color: var(--ds-red-50);
+  color: var(--ds-red-600);
   opacity: 1;
 }
 
@@ -1318,7 +1318,7 @@ async function deleteAppointment(appointment) {
     align-items: center;
     height: 300px;
     font-size: 1.2rem;
-    color: var(--cinza-texto, #6b7280);
+    color: var(--cinza-texto);
 }
 
 .patient-loading-info {
@@ -1357,9 +1357,9 @@ async function deleteAppointment(appointment) {
   align-items: center;
   margin-bottom: 0.5rem;
   padding: 0.9rem 1rem;
-  border: 1px solid #e3e9f2;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 1rem;
-  background: #ffffff;
+  background: var(--branco);
   box-shadow: 0 1px 2px rgba(25, 45, 84, 0.04);
   flex-wrap: wrap;
   gap: 1rem;
@@ -1380,7 +1380,7 @@ async function deleteAppointment(appointment) {
   height: 64px;
   flex-shrink: 0;
   border-radius: 50%;
-  background-color: #eef2ff;
+  background-color: var(--ds-indigo-50);
   color: var(--azul-principal);
   display: flex;
   align-items: center;
@@ -1432,7 +1432,7 @@ async function deleteAppointment(appointment) {
 }
 .tabs-nav {
   display: flex;
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid var(--ds-slate-200);
   margin-bottom: 2rem;
   overflow-x: auto; /* Permitir scroll em telas pequenas */
 }
@@ -1482,7 +1482,7 @@ async function deleteAppointment(appointment) {
   align-items: center;
   padding: 1rem;
   background-color: var(--branco);
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.75rem;
   transition: box-shadow 0.2s;
   min-width: 0;
@@ -1509,7 +1509,7 @@ async function deleteAppointment(appointment) {
 
 .proc-name {
   font-weight: 600;
-  color: #111827;
+  color: var(--ds-slate-900);
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1518,7 +1518,7 @@ async function deleteAppointment(appointment) {
 
 .proc-alias-badge {
   font-size: 0.75rem;
-  background-color: #eef2ff;
+  background-color: var(--ds-indigo-50);
   color: var(--azul-principal);
   padding: 0.125rem 0.5rem;
   border-radius: 999px;
@@ -1539,8 +1539,8 @@ async function deleteAppointment(appointment) {
 
 .discount-tag {
   font-size: 0.75rem;
-  color: #ef4444;
-  background-color: #fef2f2;
+  color: var(--ds-red-500);
+  background-color: var(--ds-red-50);
   padding: 0.125rem 0.5rem;
   border-radius: 0.25rem;
   font-weight: 600;
@@ -1560,7 +1560,7 @@ async function deleteAppointment(appointment) {
 
 .final-price {
   font-weight: 600;
-  color: #059669;
+  color: var(--ds-emerald-600);
   font-size: 1rem;
 }
 
@@ -1585,7 +1585,7 @@ async function deleteAppointment(appointment) {
   gap: 0.25rem;
   padding: 0.5rem;
   background-color: var(--branco);
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 1rem;
 }
 
@@ -1599,7 +1599,7 @@ async function deleteAppointment(appointment) {
   border: 1px solid transparent;
   border-radius: 0.625rem;
   background: transparent;
-  color: #475569;
+  color: var(--ds-slate-600);
   font-size: 0.875rem;
   font-weight: 600;
   text-align: left;
@@ -1612,19 +1612,19 @@ async function deleteAppointment(appointment) {
 }
 
 .patient-tab-button:hover {
-  background-color: #f8fafc;
-  color: #0f172a;
+  background-color: var(--ds-slate-50);
+  color: var(--ds-slate-900);
 }
 
 .patient-tab-button.active {
-  background-color: #eef4ff;
-  border-color: #dbeafe;
+  background-color: var(--ds-slate-100);
+  border-color: var(--ds-brand-100);
   color: var(--azul-principal);
 }
 
 .unified-card {
   background-color: var(--branco);
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 1rem;
   height: calc(100vh - 220px);
   min-height: 620px;
@@ -1665,7 +1665,7 @@ async function deleteAppointment(appointment) {
 }
 .divider {
   height: 1px;
-  background-color: #f3f4f6;
+  background-color: var(--ds-slate-100);
 }
 .section-content.grid-2-cols {
   display: grid;
@@ -1692,8 +1692,8 @@ async function deleteAppointment(appointment) {
   justify-content: flex-end;
   gap: 1rem;
   padding: 1.5rem 2rem;
-  border-top: 1px solid #f3f4f6;
-  background-color: #f9fafb;
+  border-top: 1px solid var(--ds-slate-100);
+  background-color: var(--ds-slate-50);
 }
 .btn-primary,
 .btn-secondary {
@@ -1714,9 +1714,9 @@ async function deleteAppointment(appointment) {
   color: var(--branco);
 }
 .btn-secondary {
-  background-color: #f3f4f6;
-  color: #374151;
-  border: 1px solid #e5e7eb;
+  background-color: var(--ds-slate-100);
+  color: var(--ds-slate-700);
+  border: 1px solid var(--ds-slate-200);
 }
 
 /* ESTILO ADICIONADO PARA MENSAGENS DE LISTA VAZIA */
@@ -1758,7 +1758,7 @@ async function deleteAppointment(appointment) {
 
 .history-card {
   background-color: var(--branco);
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.75rem;
   cursor: pointer;
   transition: all 0.2s ease;
@@ -1770,7 +1770,7 @@ async function deleteAppointment(appointment) {
 .history-card:hover {
   transform: translateY(-3px);
   box-shadow: 0 12px 24px -8px rgba(0, 0, 0, 0.12);
-  border-color: #d1d5db;
+  border-color: var(--ds-slate-300);
 }
 
 
@@ -1780,7 +1780,7 @@ async function deleteAppointment(appointment) {
   justify-content: space-between;
   align-items: flex-start;
   padding: 0.875rem 1rem;
-  border-bottom: 1px solid #f3f4f6;
+  border-bottom: 1px solid var(--ds-slate-100);
 }
 
 .card-header-content {
@@ -1800,7 +1800,7 @@ async function deleteAppointment(appointment) {
   align-items: center;
   gap: 0.25rem;
   font-size: 0.8125rem;
-  color: #6b7280;
+  color: var(--ds-slate-500);
 }
 
 .card-header-left {
@@ -1835,32 +1835,32 @@ async function deleteAppointment(appointment) {
   align-items: center;
   gap: 0.25rem;
   font-size: 0.6875rem;
-  color: #9ca3af;
+  color: var(--ds-slate-400);
   text-transform: uppercase;
   letter-spacing: 0.02em;
 }
 
 .card-type {
   font-size: 0.875rem;
-  color: #374151;
+  color: var(--ds-slate-700);
 }
 
 .card-date {
   font-size: 0.875rem;
-  color: #6b7280;
+  color: var(--ds-slate-500);
   margin-bottom: 0.5rem;
 }
 
 .card-revenue {
   font-size: 1.5rem;
   font-weight: 700;
-  color: #111827;
+  color: var(--ds-slate-900);
 }
 
 .card-no-revenue {
   font-size: 1.5rem;
   font-weight: 700;
-  color: #d1d5db;
+  color: var(--ds-slate-300);
 }
 
 /* Card Header Date */
@@ -1869,7 +1869,7 @@ async function deleteAppointment(appointment) {
   align-items: center;
   gap: 0.5rem;
   font-weight: 600;
-  color: #111827;
+  color: var(--ds-slate-900);
   font-size: 0.9375rem;
 }
 
@@ -1879,8 +1879,8 @@ async function deleteAppointment(appointment) {
   justify-content: space-between;
   align-items: center;
   padding: 0.75rem 1rem;
-  border-top: 1px solid #f3f4f6;
-  background-color: #fafafa;
+  border-top: 1px solid var(--ds-slate-100);
+  background-color: var(--ds-slate-50);
 }
 
 .card-footer-actions {
@@ -1896,18 +1896,18 @@ async function deleteAppointment(appointment) {
   padding: 0.375rem 0.75rem;
   font-size: 0.75rem;
   font-weight: 500;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.375rem;
   background: white;
-  color: #4b5563;
+  color: var(--ds-slate-600);
   cursor: pointer;
   text-decoration: none;
   transition: all 0.15s;
 }
 
 .btn-footer-action:hover {
-  background: #f9fafb;
-  border-color: #d1d5db;
+  background: var(--ds-slate-50);
+  border-color: var(--ds-slate-300);
 }
 
 .btn-footer-action.primary {
@@ -1951,15 +1951,15 @@ async function deleteAppointment(appointment) {
 .card-revenue-inline {
   font-size: 0.875rem;
   font-weight: 700;
-  color: #059669;
+  color: var(--ds-emerald-600);
 }
 
 .card-revenue-inline.zero {
-  color: #9ca3af;
+  color: var(--ds-slate-400);
 }
 
 .card-divider {
-  color: #d1d5db;
+  color: var(--ds-slate-300);
   font-size: 0.75rem;
 }
 
@@ -1968,7 +1968,7 @@ async function deleteAppointment(appointment) {
   align-items: center;
   gap: 0.375rem;
   font-size: 0.8125rem;
-  color: #6b7280;
+  color: var(--ds-slate-500);
 }
 
 .card-view-btn {
@@ -1994,26 +1994,26 @@ async function deleteAppointment(appointment) {
   width: 32px;
   height: 32px;
   border-radius: 0.375rem;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   background: white;
   cursor: pointer;
   transition: all 0.15s;
 }
 
 .btn-icon-action.delete {
-  color: #9ca3af;
+  color: var(--ds-slate-400);
 }
 
 .btn-icon-action.delete:hover {
-  background-color: #fef2f2;
-  border-color: #fecaca;
-  color: #ef4444;
+  background-color: var(--ds-red-50);
+  border-color: var(--ds-red-200);
+  color: var(--ds-red-500);
 }
 
 /* Legacy styles */
 .history-item-new {
   background-color: var(--branco);
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.75rem;
   overflow: hidden;
   position: relative;
@@ -2025,12 +2025,12 @@ async function deleteAppointment(appointment) {
   box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
 }
 
-.history-item-new.realizado { border-left-color: #94a3b8; }
-.history-item-new.agendado { border-left-color: #3b82f6; }
-.history-item-new.confirmado { border-left-color: #eab308; }
-.history-item-new.cancelado { border-left-color: #ef4444; }
-.history-item-new.em-atendimento { border-left-color: #a855f7; }
-.history-item-new.iniciado { border-left-color: #22c55e; }
+.history-item-new.realizado { border-left-color: var(--ds-slate-400); }
+.history-item-new.agendado { border-left-color: var(--ds-blue-500); }
+.history-item-new.confirmado { border-left-color: var(--ds-yellow-500); }
+.history-item-new.cancelado { border-left-color: var(--ds-red-500); }
+.history-item-new.em-atendimento { border-left-color: var(--ds-purple-500); }
+.history-item-new.iniciado { border-left-color: var(--ds-green-500); }
 
 .history-item-content {
   display: flex;
@@ -2049,7 +2049,7 @@ async function deleteAppointment(appointment) {
 
 .history-date-new {
   font-weight: 500;
-  color: #1f2937;
+  color: var(--ds-slate-800);
   font-size: 0.9375rem;
 }
 
@@ -2065,7 +2065,7 @@ async function deleteAppointment(appointment) {
 }
 
 .history-item-header:hover {
-  background-color: #fafafa;
+  background-color: var(--ds-slate-50);
 }
 
 .history-header-left {
@@ -2083,8 +2083,8 @@ async function deleteAppointment(appointment) {
 
 .appointment-id {
   font-size: 0.75rem;
-  color: #6b7280;
-  background: #f3f4f6;
+  color: var(--ds-slate-500);
+  background: var(--ds-slate-100);
   padding: 0.125rem 0.5rem;
   border-radius: 4px;
   font-weight: 500;
@@ -2095,8 +2095,8 @@ async function deleteAppointment(appointment) {
   justify-content: space-between;
   align-items: center;
   padding: 0.75rem 1.25rem;
-  border-top: 1px solid #f3f4f6;
-  background-color: #fafafa;
+  border-top: 1px solid var(--ds-slate-100);
+  background-color: var(--ds-slate-50);
 }
 
 .history-footer-left {
@@ -2110,13 +2110,13 @@ async function deleteAppointment(appointment) {
   align-items: center;
   gap: 0.375rem;
   font-size: 0.8125rem;
-  color: #059669;
+  color: var(--ds-emerald-600);
   font-weight: 500;
 }
 
 .no-procedures {
   font-size: 0.8125rem;
-  color: #9ca3af;
+  color: var(--ds-slate-400);
 }
 
 .procedures-info {
@@ -2126,14 +2126,14 @@ async function deleteAppointment(appointment) {
 }
 
 .procedures-divider {
-  color: #d1d5db;
+  color: var(--ds-slate-300);
   font-size: 0.75rem;
 }
 
 .procedures-revenue {
   font-size: 0.8125rem;
   font-weight: 600;
-  color: #059669;
+  color: var(--ds-emerald-600);
 }
 
 .history-footer-actions {
@@ -2156,20 +2156,20 @@ async function deleteAppointment(appointment) {
 }
 
 .btn-icon-action.reopen {
-  color: #2563eb;
+  color: var(--azul-principal);
 }
 
 .btn-icon-action.reopen:hover {
-  background-color: #eff6ff;
+  background-color: var(--ds-brand-75);
 }
 
 .btn-icon-action.delete {
-  color: #9ca3af;
+  color: var(--ds-slate-400);
 }
 
 .btn-icon-action.delete:hover {
-  background-color: #fef2f2;
-  color: #ef4444;
+  background-color: var(--ds-red-50);
+  color: var(--ds-red-500);
 }
 
 .history-action-btn {
@@ -2178,8 +2178,8 @@ async function deleteAppointment(appointment) {
   gap: 0.5rem;
   padding: 0.5rem 0.875rem;
   border-radius: 0.5rem;
-  background-color: #f8fafc;
-  color: #64748b;
+  background-color: var(--ds-slate-50);
+  color: var(--ds-slate-500);
   font-size: 0.8125rem;
   font-weight: 600;
   text-decoration: none;
@@ -2188,14 +2188,14 @@ async function deleteAppointment(appointment) {
 }
 
 .history-action-btn:hover {
-  background-color: #f1f5f9;
-  color: #1e293b;
-  border-color: #cbd5e1;
+  background-color: var(--ds-slate-100);
+  color: var(--ds-slate-800);
+  border-color: var(--ds-slate-300);
 }
 
 .history-date {
   font-weight: 600;
-  color: #374151;
+  color: var(--ds-slate-700);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2217,7 +2217,7 @@ async function deleteAppointment(appointment) {
   transition: all 0.2s ease;
 }
 .btn-icon:hover {
-  background-color: #f3f4f6;
+  background-color: var(--ds-slate-100);
   color: var(--preto);
 }
 
@@ -2227,7 +2227,7 @@ async function deleteAppointment(appointment) {
   align-items: center;
   padding: 1rem;
   background-color: var(--branco);
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.75rem;
   transition: all 0.2s ease;
 }
@@ -2250,7 +2250,7 @@ async function deleteAppointment(appointment) {
 
 .anamnesis-name {
   font-weight: 600;
-  color: #111827;
+  color: var(--ds-slate-900);
   font-size: 1rem;
 }
 
@@ -2263,19 +2263,19 @@ async function deleteAppointment(appointment) {
   white-space: nowrap;
 }
 .status-badge.realizado {
-  background-color: #f0fdf4;
-  color: #16a34a;
+  background-color: var(--ds-green-50);
+  color: var(--ds-green-600);
 }
 .status-badge.agendado {
-  background-color: #eff6ff;
-  color: #2563eb;
+  background-color: var(--ds-brand-75);
+  color: var(--azul-principal);
 }
 .empty-state-card {
   display: flex;
   flex-direction: column;
   align-items: center;
   padding: 2.5rem;
-  border: 2px dashed #d1d5db;
+  border: 2px dashed var(--ds-slate-300);
   border-radius: 1rem;
 }
 .empty-state-icon {
@@ -2285,7 +2285,7 @@ async function deleteAppointment(appointment) {
 .empty-state-title {
   font-size: 1.125rem;
   font-weight: 600;
-  color: #1f2937;
+  color: var(--ds-slate-800);
   margin-bottom: 0.5rem;
 }
 .empty-state-text {
@@ -2346,8 +2346,8 @@ async function deleteAppointment(appointment) {
   .patient-edit-form .card-section {
     padding: 1.25rem;
     margin-bottom: 0.75rem;
-    background: #ffffff;
-    border: 1px solid #e5e7eb;
+    background: var(--branco);
+    border: 1px solid var(--ds-slate-200);
     border-radius: 0.875rem;
   }
   .patient-details-readonly .divider,
@@ -2374,9 +2374,9 @@ async function deleteAppointment(appointment) {
     gap: 0.75rem;
     padding: 1rem;
     margin-bottom: 0.75rem;
-    border: 1px solid #e5e7eb;
+    border: 1px solid var(--ds-slate-200);
     border-radius: 0.875rem;
-    background: #ffffff;
+    background: var(--branco);
   }
   .patient-details-readonly .detail-item,
   .patient-details-readonly .last-appointment-item {
@@ -2466,13 +2466,13 @@ async function deleteAppointment(appointment) {
   margin-bottom: 0.5rem;
   font-weight: 500;
   font-size: 0.875rem;
-  color: #374151;
+  color: var(--ds-slate-700);
 }
 .custom-date-trigger {
   width: 100%;
   padding: 0.75rem 1rem;
   border-radius: 0.75rem;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   background-color: var(--branco);
   font-size: 1rem;
   transition:
@@ -2487,7 +2487,7 @@ async function deleteAppointment(appointment) {
   border-color: var(--azul-principal);
 }
 .placeholder-text {
-  color: #9ca3af;
+  color: var(--ds-slate-400);
 }
 
 /* Loading spinner para botão de PDF */

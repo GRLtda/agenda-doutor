@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed } from 'vue'
-import { Search, ChevronDown, Mail, LifeBuoy } from 'lucide-vue-next'
+import AppSearchInput from '@/components/global/AppSearchInput.vue'
+import { ChevronDown, Mail, LifeBuoy } from 'lucide-vue-next'
 
 const searchQuery = ref('')
 const openQuestionId = ref(null)
@@ -92,10 +93,7 @@ function toggleQuestion(id) {
         </div>
         <h1 class="title">Central de Ajuda</h1>
         <p class="subtitle">Encontre respostas para as suas dúvidas mais comuns.</p>
-        <div class="search-bar">
-          <Search :size="18" class="search-icon" />
-          <input type="text" v-model="searchQuery" placeholder="Pesquisar..." />
-        </div>
+        <AppSearchInput v-model="searchQuery" class="search-bar" placeholder="Pesquisar..." />
       </div>
     </aside>
 
@@ -141,7 +139,7 @@ function toggleQuestion(id) {
 .help-sidebar {
   width: 320px;
   flex-shrink: 0;
-  border-right: 1px solid #e5e7eb;
+  border-right: 1px solid var(--ds-slate-200);
   padding-right: 3rem;
 }
 .sidebar-content {
@@ -157,7 +155,7 @@ function toggleQuestion(id) {
   width: 64px;
   height: 64px;
   border-radius: 1rem;
-  background-color: #eef2ff;
+  background-color: var(--ds-indigo-50);
   color: var(--azul-principal);
   margin-bottom: 1.5rem;
 }
@@ -172,31 +170,8 @@ function toggleQuestion(id) {
   margin: 0 0 2rem 0;
 }
 .search-bar {
-  position: relative;
   width: 100%;
   margin: 0;
-}
-.search-icon {
-  position: absolute;
-  top: 50%;
-  left: 1rem;
-  transform: translateY(-50%);
-  color: var(--cinza-texto);
-}
-.search-bar input {
-  width: 100%;
-  padding: 0.875rem 1rem 0.875rem 3rem;
-  border-radius: 0.75rem;
-  border: 1px solid #e5e7eb;
-  background-color: #f9fafb;
-  font-size: 1rem;
-  transition: all 0.2s ease;
-}
-.search-bar input:focus {
-  outline: none;
-  background-color: var(--branco);
-  border-color: var(--azul-principal);
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.3);
 }
 
 .main-content {
@@ -217,7 +192,7 @@ function toggleQuestion(id) {
   font-weight: 600;
   margin-bottom: 1.5rem;
   padding-bottom: 0.5rem;
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid var(--ds-slate-200);
 }
 .faq-list {
   display: flex;
@@ -225,7 +200,7 @@ function toggleQuestion(id) {
   gap: 0.75rem;
 }
 .faq-item {
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.75rem;
   background-color: var(--branco);
   overflow: hidden;
@@ -246,7 +221,7 @@ function toggleQuestion(id) {
   text-align: left;
   font-size: 1rem;
   font-weight: 600;
-  color: #1f2937;
+  color: var(--ds-slate-800);
 }
 .chevron-icon {
   transition: transform 0.3s ease;
@@ -268,18 +243,18 @@ function toggleQuestion(id) {
 .no-results {
   text-align: center;
   padding: 4rem 2rem;
-  background-color: #f9fafb;
+  background-color: var(--ds-slate-50);
   border-radius: 1rem;
   color: var(--cinza-texto);
 }
 .no-results h3 {
   margin-bottom: 0.5rem;
   font-size: 1.125rem;
-  color: #374151;
+  color: var(--ds-slate-700);
 }
 
 .support-card {
-  background-color: #f3f4f6;
+  background-color: var(--ds-slate-100);
   border-radius: 1rem;
   padding: 1.5rem;
   display: flex;
@@ -330,7 +305,7 @@ function toggleQuestion(id) {
     border-right: none;
     padding-right: 0;
     margin-bottom: 2rem;
-    border-bottom: 1px solid #e5e7eb;
+    border-bottom: 1px solid var(--ds-slate-200);
   }
   .sidebar-content {
     position: static;

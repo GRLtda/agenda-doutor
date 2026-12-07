@@ -3,8 +3,10 @@
 // em telas desktop. Dados vêm de GET /appointments/:id/attendance (campo summary).
 // Documentação: docs/atendimento.md#visão-geral
 import { computed } from 'vue'
-import { AlertCircle, Calendar, Check, ExternalLink, Plus, Send } from 'lucide-vue-next'
+import { Calendar, Check, ExternalLink, Plus, Send } from 'lucide-vue-next'
 import PatientPhoneDisplay from '@/components/global/PatientPhoneDisplay.vue'
+import AppButton from '@/components/global/AppButton.vue'
+import PatientNoteCard from '@/components/pages/pacientes/PatientNoteCard.vue'
 import { galleryImageCandidates } from '@/utils/galleryImage'
 
 const props = defineProps({
@@ -58,7 +60,7 @@ const identityLine = computed(() => {
 })
 
 const stats = computed(() => props.summary?.stats || { completedCount: 0, noShowCount: 0 })
-const notes = computed(() => (props.summary?.notes || []).map((note) => ({ ...note, text: plainText(note.content) })).filter((note) => note.text))
+const notes = computed(() => (props.summary?.notes || []).filter((note) => plainText(note.content)))
 const last = computed(() => props.summary?.lastAppointment || null)
 
 const lastDaysAgo = computed(() => {
@@ -161,7 +163,7 @@ function runStep(step) {
         <div><dt>Consultas</dt><dd class="tabular">{{ stats.completedCount }} realizada{{ stats.completedCount === 1 ? '' : 's' }}</dd></div>
         <div><dt>Faltas</dt><dd class="tabular" :class="{ 'is-warn': stats.noShowCount > 0 }">{{ stats.noShowCount }}</dd></div>
       </dl>
-      <button type="button" class="ov-outline-btn" @click="emit('open-profile')">Ver perfil<ExternalLink :size="14" aria-hidden="true" /></button>
+      <AppButton variant="outline" size="sm" class="ov-profile-btn" @click="emit('open-profile')">Ver perfil<ExternalLink :size="14" aria-hidden="true" /></AppButton>
     </section>
 
     <div class="ov-grid">
@@ -175,16 +177,12 @@ function runStep(step) {
         <section class="ov-card ov-fill">
           <header class="ov-card-header">
             <h2>Notas do paciente<span v-if="notes.length" class="count-pill">{{ summary?.hasMoreNotes ? `${notes.length}+` : notes.length }}</span></h2>
-            <button type="button" class="ov-outline-btn is-small" @click="emit('open-notes')">
-              <Plus v-if="!notes.length" :size="14" aria-hidden="true" />{{ notes.length ? 'Ver todas' : 'Nota' }}
-            </button>
+            <AppButton variant="outline" size="sm" @click="emit('open-notes')">
+              <Plus v-if="!notes.length" :size="14" aria-hidden="true" />{{ notes.length ? 'Ver todas' : 'Adicionar nota' }}
+            </AppButton>
           </header>
           <div class="ov-scroll notes-list">
-            <article v-for="note in notes" :key="note._id" class="note">
-              <span v-if="note.isPinned" class="note-flag"><AlertCircle :size="13" aria-hidden="true" />Importante</span>
-              <p :class="{ 'is-pinned': note.isPinned }">{{ note.text }}</p>
-              <span class="note-date">{{ dateFmt(note.createdAt) }}</span>
-            </article>
+            <PatientNoteCard v-for="note in notes" :key="note._id" :note="note" readonly :max-lines="4" />
             <p v-if="!notes.length" class="ov-empty">Nenhuma nota sobre este paciente. Use as notas para lembretes que valem para todas as consultas.</p>
           </div>
         </section>
@@ -193,7 +191,7 @@ function runStep(step) {
       <section class="ov-card ov-fill">
         <header class="ov-card-header">
           <h2>Última consulta</h2>
-          <button v-if="last" type="button" class="ov-link" @click="emit('open-profile')">Ver histórico completo</button>
+          <AppButton v-if="last" variant="ghost" size="sm" @click="emit('open-profile')">Ver histórico completo</AppButton>
         </header>
         <template v-if="last">
           <div class="last-facts">
@@ -220,7 +218,7 @@ function runStep(step) {
           <div v-if="lastPhotos.length" class="last-block">
             <div class="block-head">
               <span class="block-label">Fotos da última consulta · {{ last.photoCount }}</span>
-              <button type="button" class="ov-link" @click="emit('navigate', 'images')">Fotos de hoje</button>
+              <AppButton variant="ghost" size="sm" @click="emit('navigate', 'images')">Fotos de hoje</AppButton>
             </div>
             <div class="photo-row">
               <img v-for="photo in lastPhotos" :key="photo._id" :src="photo.src" :alt="photo.tag" loading="lazy" decoding="async" />
@@ -241,7 +239,7 @@ function runStep(step) {
               <span v-if="step.done" class="step-dot is-done" aria-label="Concluída"><Check :size="11" stroke-width="3" /></span>
               <span v-else class="step-dot is-pending" aria-label="Pendente"></span>
               <div class="step-text"><strong>{{ step.label }}</strong><span>{{ step.detail }}</span></div>
-              <button v-if="step.action" type="button" class="ov-link" @click="runStep(step)">{{ step.action }}</button>
+              <AppButton v-if="step.action" variant="ghost" size="sm" @click="runStep(step)">{{ step.action }}</AppButton>
             </li>
           </ul>
         </section>
@@ -249,7 +247,7 @@ function runStep(step) {
         <section class="ov-card ov-fill">
           <header class="ov-card-header">
             <h2>Anamneses</h2>
-            <button v-if="!disabled" type="button" class="ov-link with-icon" @click="emit('apply-anamnesis')"><Send :size="13" aria-hidden="true" />Aplicar</button>
+            <AppButton v-if="!disabled" variant="outline" size="sm" @click="emit('apply-anamnesis')"><Send :size="14" aria-hidden="true" />Aplicar</AppButton>
           </header>
           <ul class="ov-scroll anamnesis-list">
             <li v-for="entry in anamneses" :key="entry.item._id">
@@ -257,9 +255,9 @@ function runStep(step) {
                 <strong>{{ anamnesisName(entry.item) }}</strong>
                 <span>{{ entry.pending ? 'Enviada' : 'Respondida' }} em {{ dateFmt(entry.date) }}</span>
               </div>
-              <button v-if="entry.pending && !disabled" type="button" class="status-pill" @click="emit('open-anamnesis', entry.item, true)">Pendente · responder</button>
+              <AppButton v-if="entry.pending && !disabled" variant="warning" size="sm" @click="emit('open-anamnesis', entry.item, true)">Responder</AppButton>
               <span v-else-if="entry.pending" class="status-pill">Pendente</span>
-              <button v-else type="button" class="ov-link" @click="emit('open-anamnesis', entry.item, false)">Ver respostas</button>
+              <AppButton v-else variant="ghost" size="sm" @click="emit('open-anamnesis', entry.item, false)">Ver respostas</AppButton>
             </li>
             <li v-if="!anamneses.length" class="ov-empty">Nenhuma anamnese aplicada a este paciente.</li>
           </ul>
@@ -276,16 +274,16 @@ function runStep(step) {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  color: #0f172a;
+  color: var(--ds-slate-900);
   font-size: 14px;
 }
 .tabular { font-variant-numeric: tabular-nums; }
 .truncate { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.muted { font-size: 13px; color: #64748b; }
+.muted { font-size: 13px; color: var(--ds-slate-500); }
 
 .ov-card {
-  background: #fff;
-  border: 1px solid #e6eaf0;
+  background: var(--branco);
+  border: 1px solid var(--ds-border);
   border-radius: 12px;
   display: flex;
   flex-direction: column;
@@ -302,48 +300,34 @@ function runStep(step) {
   justify-content: space-between;
   gap: 12px;
   padding: 14px 18px;
-  border-bottom: 1px solid #eef1f5;
+  border-bottom: 1px solid var(--ds-border-subtle);
   flex-shrink: 0;
 }
 .ov-card-header h2 { margin: 0; font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
-.ov-empty { margin: 0; color: #64748b; font-size: 13px; line-height: 1.5; }
+.ov-empty { margin: 0; color: var(--ds-slate-500); font-size: 13px; line-height: 1.5; }
 
-.ov-link {
-  border: none; background: none; padding: 0; cursor: pointer; flex-shrink: 0;
-  color: #0057ff; font-size: 13px; font-weight: 500; font-family: inherit;
-}
-.ov-link:hover { color: #0046cc; text-decoration: underline; }
-.ov-link.with-icon { display: inline-flex; align-items: center; gap: 6px; }
-.ov-outline-btn {
-  flex-shrink: 0; height: 36px; padding: 0 12px; border: 1px solid #e5e7eb; border-radius: 8px; background: #fff;
-  color: #334155; font-weight: 500; font-size: 13px; display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
-  font-family: inherit; transition: background-color 150ms ease;
-}
-.ov-outline-btn:hover { background: #f0f2f5; }
-.ov-outline-btn.is-small { height: 30px; padding: 0 10px; }
-.ov-link:focus-visible, .ov-outline-btn:focus-visible, .status-pill:focus-visible { outline: 2px solid #0057ff; outline-offset: 2px; }
 
 /* Faixa do paciente */
 .patient-strip { flex-direction: row; align-items: center; gap: 20px; padding: 16px 20px; flex-shrink: 0; }
 .strip-identity { display: flex; align-items: center; gap: 14px; min-width: 0; flex: 0 0 auto; max-width: 340px; }
 .strip-avatar {
-  width: 52px; height: 52px; border-radius: 999px; background: #eef2ff; color: #0057ff; font-weight: 600; font-size: 20px;
+  width: 52px; height: 52px; border-radius: 999px; background: var(--ds-indigo-50); color: var(--azul-principal); font-weight: 600; font-size: 20px;
   display: flex; align-items: center; justify-content: center; flex-shrink: 0;
 }
 .strip-name { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .strip-name strong { font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.strip-name span { font-size: 13px; color: #64748b; white-space: nowrap; }
-.strip-divider { width: 1px; align-self: stretch; background: #eef1f5; }
+.strip-name span { font-size: 13px; color: var(--ds-slate-500); white-space: nowrap; }
+.strip-divider { width: 1px; align-self: stretch; background: var(--ds-border-subtle); }
 .strip-contacts, .strip-stats { margin: 0; display: flex; gap: 28px; min-width: 0; }
 .strip-contacts { flex: 1 1 auto; min-width: 280px; display: grid; grid-template-columns: auto minmax(60px, 1fr) auto; gap: 20px; }
 .strip-contacts dd, .strip-contacts dt { white-space: nowrap; }
 .strip-stats { gap: 20px; }
 .strip-contacts > div, .strip-stats > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .strip-stats { flex-shrink: 0; }
-dt { font-size: 12px; color: #64748b; }
+dt { font-size: 12px; color: var(--ds-slate-500); }
 dd { margin: 0; font-weight: 500; }
 .strip-stats dd { font-weight: 600; }
-dd.is-warn { color: #b45309; }
+dd.is-warn { color: var(--ds-amber-700); }
 
 /* Grade de 3 colunas */
 .ov-grid {
@@ -355,52 +339,39 @@ dd.is-warn { color: #b45309; }
 }
 .ov-column { display: flex; flex-direction: column; gap: 16px; min-height: 0; }
 
-.observation { background: #eef2ff; border-color: #c7d7fe; padding: 16px 18px; gap: 8px; flex-shrink: 0; }
-.observation h2 { margin: 0; font-size: 14px; font-weight: 600; color: #0b3aa8; display: flex; align-items: center; gap: 8px; }
+.observation { background: var(--ds-indigo-50); border-color: var(--ds-brand-200); padding: 16px 18px; gap: 8px; flex-shrink: 0; }
+.observation h2 { margin: 0; font-size: 14px; font-weight: 600; color: var(--ds-brand-700); display: flex; align-items: center; gap: 8px; }
 .observation p { margin: 0; line-height: 1.55; white-space: pre-line; }
-.observation span { font-size: 12px; color: #3451a8; }
+.observation span { font-size: 12px; color: var(--ds-brand-400); }
 
-.count-pill { font-size: 12px; font-weight: 600; color: #92400e; background: #fef3c7; border-radius: 999px; padding: 1px 8px; }
+.count-pill { font-size: 12px; font-weight: 600; color: var(--ds-amber-800); background: var(--ds-amber-100); border-radius: 999px; padding: 1px 8px; }
 .notes-list { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
-.note {
-  background: #fffbeb; border: 1px solid #fde68a; border-radius: 10px; padding: 12px 14px;
-  display: flex; flex-direction: column; gap: 6px; flex-shrink: 0;
-}
-.note p { margin: 0; color: #422006; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
-.note p.is-pinned { font-weight: 500; }
-.note-flag { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #92400e; }
-.note-date { font-size: 12px; color: #92400e; }
 
-.last-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-bottom: 1px solid #eef1f5; flex-shrink: 0; }
+.last-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-bottom: 1px solid var(--ds-border-subtle); flex-shrink: 0; }
 .last-facts > div { padding: 12px 18px; display: flex; flex-direction: column; gap: 2px; }
-.last-facts > div + div { border-left: 1px solid #eef1f5; }
-.last-facts span { font-size: 12px; color: #64748b; }
+.last-facts > div + div { border-left: 1px solid var(--ds-border-subtle); }
+.last-facts span { font-size: 12px; color: var(--ds-slate-500); }
 .last-facts strong { font-weight: 600; }
-.last-block { padding: 14px 18px; display: flex; flex-direction: column; gap: 8px; border-bottom: 1px solid #eef1f5; }
+.last-block { padding: 14px 18px; display: flex; flex-direction: column; gap: 8px; border-bottom: 1px solid var(--ds-border-subtle); }
 .last-block:last-child { border-bottom: none; }
-.block-label { font-size: 12px; font-weight: 600; color: #64748b; }
+.block-label { font-size: 12px; font-weight: 600; color: var(--ds-slate-500); }
 .block-head { display: flex; justify-content: space-between; align-items: center; }
-.procedure-row { display: flex; justify-content: space-between; gap: 12px; color: #334155; font-weight: 500; }
-.excerpt { margin: 0; color: #334155; line-height: 1.55; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; }
+.procedure-row { display: flex; justify-content: space-between; gap: 12px; color: var(--ds-slate-700); font-weight: 500; }
+.excerpt { margin: 0; color: var(--ds-slate-700); line-height: 1.55; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; }
 .photo-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-.photo-row img { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; border-radius: 8px; background: #f1f4f8; }
+.photo-row img { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; border-radius: 8px; background: var(--ds-surface-muted); }
 
 .steps, .anamnesis-list { list-style: none; margin: 0; padding: 0 18px; }
-.steps li, .anamnesis-list li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #f1f4f8; }
+.steps li, .anamnesis-list li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--ds-surface-muted); }
 .steps li:last-child, .anamnesis-list li:last-child { border-bottom: none; }
 .anamnesis-list li.ov-empty { display: block; padding: 14px 0; }
 .step-dot { width: 18px; height: 18px; border-radius: 999px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
-.step-dot.is-done { background: #10b981; color: #fff; }
-.step-dot.is-pending { border: 2px solid #f59e0b; }
+.step-dot.is-done { background: var(--ds-emerald-500); color: var(--branco); }
+.step-dot.is-pending { border: 2px solid var(--ds-amber-500); }
 .step-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.step-text strong { font-weight: 500; color: #0f172a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.step-text span { font-size: 12px; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.status-pill {
-  font-size: 12px; font-weight: 600; color: #b45309; background: #fffbeb; padding: 3px 10px; border-radius: 999px;
-  flex-shrink: 0; border: none; font-family: inherit; cursor: default;
-}
-button.status-pill { cursor: pointer; }
-button.status-pill:hover { background: #fef3c7; }
+.step-text strong { font-weight: 500; color: var(--ds-slate-900); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.step-text span { font-size: 12px; color: var(--ds-slate-500); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.status-pill { font-size: 12px; font-weight: 600; color: var(--ds-amber-700); background: var(--ds-amber-50); padding: 3px 10px; border-radius: 999px; flex-shrink: 0; }
 
 /* Telas menores: as colunas empilham e a página rola. */
 @media (max-width: 1279px) {
@@ -417,7 +388,7 @@ button.status-pill:hover { background: #fef3c7; }
   .patient-strip { gap: 14px; padding: 14px 16px; }
   .strip-contacts, .strip-stats { gap: 18px; }
   .strip-contacts { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .ov-outline-btn:not(.is-small) { order: 5; width: 100%; justify-content: center; }
+  .ov-profile-btn { order: 5; width: 100%; }
   .ov-grid { grid-template-columns: minmax(0, 1fr); }
   .ov-grid > .ov-card { grid-column: auto; grid-row: auto; }
   .last-facts > div { padding: 10px 12px; }

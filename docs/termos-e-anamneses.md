@@ -62,6 +62,28 @@ O painel de aplicar termo (modelos sugeridos, canais, QR code e linha do tempo)
 está em [Aplicar termo](atendimento.md#aplicar-termo). A sugestão depende de ligar
 o modelo a procedimentos em Configurações › Termos.
 
+## Modelos em tabela
+
+Em Configurações › Termos e Configurações › Anamneses, os modelos aparecem em tabela
+([TemplatesTable](../src/components/pages/configuracoes/TemplatesTable.vue)), no mesmo
+padrão de [Pacientes](listagem-pacientes.md): caixa de seleção por linha e no cabeçalho,
+linha clicável (abre a edição) e menu de três pontos com Editar, Duplicar e Excluir.
+
+- **Colunas:** Nome e Ações em ambas. Termos: Status, Criado em e Atualizado em (as datas
+  somem no celular). Anamneses: Perguntas.
+- **Seleção em lote:** ao marcar linhas, a barra de seleção do `AppTableList` mostra
+  uma cápsula que flutua sobre a tela, centralizada no rodapé da janela (não fica presa à tabela
+  nem ao modal), com "N modelos selecionados", "Limpar seleção" e o botão azul "Ações ▾" com
+  "Excluir modelos". A barra vem de [AppTableSelectionBar](componentes-compartilhados.md#apptableselectionbar)
+  e flutua por padrão (também aceita `top`, `bottom` e `inline` em `selection-position`).
+- **Exclusão:** sempre pede confirmação ([AppConfirmDialog](componentes-compartilhados.md)),
+  apaga um a um pelas rotas já existentes e avisa o resultado ("2 modelos excluídos."; se
+  algum falhar, quantos não puderam ser excluídos). Nenhuma rota nova na API.
+- **Estados:** carregamento com linhas de esqueleto e lista vazia com botão "Criar novo modelo".
+
+Para verificar: marque dois modelos, abra "Ações" e exclua; confira a confirmação, o aviso e
+que a seleção some. Para ver a tabela sem login, use `npm run dev:controles`.
+
 ## Listagens
 
 As rotas `/termos` e `/anamneses` usam o espaçamento e a rolagem padrão do `DefaultLayout`, como as outras páginas de listagem. O cabeçalho, os cartões e a paginação seguem as mesmas margens no desktop e no celular.

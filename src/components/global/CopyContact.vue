@@ -29,9 +29,9 @@ onUnmounted(() => { active = false; clearTimeout(timer) })
 </template>
 <style scoped>
 .copy-contact { display: inline-flex; align-items: center; max-width: 100%; text-align: left; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: default; }
-.copy-contact:hover { color: var(--azul-principal, #0057ff); }
-.copy-contact:focus-visible { outline: 2px solid var(--azul-principal, #0057ff); outline-offset: 3px; border-radius: 3px; }
-.copy-feedback { position: relative; z-index: 50010; padding: .45rem .6rem; border: 1px solid #e5e7eb; border-radius: 6px; background: #fff; color: #374151; font-size: .75rem; font-weight: 600; line-height: 1.35; white-space: nowrap; box-shadow: 0 10px 25px rgba(15, 23, 42, .18); }
-.copy-feedback::after { content: ''; position: absolute; left: 50%; top: 100%; transform: translateX(-50%); border: 5px solid transparent; border-top-color: #fff; }
-.copy-feedback[data-side='bottom']::after { top: auto; bottom: 100%; border-top-color: transparent; border-bottom-color: #fff; }
+.copy-contact:hover { color: var(--azul-principal); }
+.copy-contact:focus-visible { outline: 2px solid var(--azul-principal); outline-offset: 3px; border-radius: 3px; }
+.copy-feedback { position: relative; z-index: 50010; padding: .45rem .6rem; border: 1px solid var(--ds-slate-200); border-radius: 6px; background: var(--branco); color: var(--ds-slate-700); font-size: .75rem; font-weight: 600; line-height: 1.35; white-space: nowrap; box-shadow: 0 10px 25px rgba(15, 23, 42, .18); }
+.copy-feedback::after { content: ''; position: absolute; left: 50%; top: 100%; transform: translateX(-50%); border: 5px solid transparent; border-top-color: var(--branco); }
+.copy-feedback[data-side='bottom']::after { top: auto; bottom: 100%; border-top-color: transparent; border-bottom-color: var(--branco); }
 </style>

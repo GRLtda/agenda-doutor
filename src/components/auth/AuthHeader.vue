@@ -40,7 +40,7 @@ h1 {
   font-weight: 650;
   line-height: 1.1;
   letter-spacing: -0.02em;
-  color: var(--ds-text, #0f172a);
+  color: var(--ds-text);
 }
 .auth-accent {
   position: relative;
@@ -57,7 +57,7 @@ h1 {
 }
 .auth-squiggle path {
   fill: none;
-  stroke: var(--azul-principal, #0057ff);
+  stroke: var(--azul-principal);
   stroke-width: 3;
   stroke-linecap: round;
   opacity: 0.9;
@@ -67,7 +67,7 @@ p {
   max-width: 42ch;
   font-size: 1rem;
   line-height: 1.5;
-  color: var(--ds-text-muted, #64748b);
+  color: var(--ds-text-muted);
 }
 @media (min-width: 901px) and (max-height: 1080px) {
   h1 {

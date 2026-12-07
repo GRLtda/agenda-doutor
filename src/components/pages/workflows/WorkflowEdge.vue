@@ -18,5 +18,5 @@ onUnmounted(()=>clearTimeout(timer))
  </g>
 </template>
 <style scoped>
-.workflow-edge-tools {position:absolute;pointer-events:all;}.workflow-edge-label {display:block;background:#fff;padding:2px 5px;border-radius:4px;color:#526176;font-size:10px;}.insert-edge-button {display:flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:#fff;color:#0057ff;border:1px solid #0057ff;box-shadow:0 2px 8px #0f172a12;cursor:pointer;}.insert-edge-button:hover,.insert-edge-button:focus-visible {background:#eff6ff;outline:2px solid #bfdbfe;}
+.workflow-edge-tools {position:absolute;pointer-events:all;}.workflow-edge-label {display:block;background:var(--branco);padding:2px 5px;border-radius:4px;color:var(--ds-slate-600);font-size:10px;}.insert-edge-button {display:flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:var(--branco);color:var(--azul-principal);border:1px solid var(--azul-principal);box-shadow:0 2px 8px color-mix(in srgb, var(--ds-slate-900) 7%, transparent);cursor:pointer;}.insert-edge-button:hover,.insert-edge-button:focus-visible {background:var(--ds-brand-75);outline:2px solid var(--ds-brand-200);}
 </style>

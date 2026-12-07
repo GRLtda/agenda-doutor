@@ -402,14 +402,14 @@ async function handleSubmit() {
   justify-items: center;
   flex-direction: column;
   align-items: center;
-  background-color: #f9fafb;
+  background-color: var(--ds-slate-50);
   min-height: 100vh;
 }
 .page-header {
   padding: 1rem 2rem;
   width: 100%;
   background-color: var(--branco);
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid var(--ds-slate-200);
   display: flex;
   justify-content: center;
 }
@@ -425,7 +425,7 @@ async function handleSubmit() {
   background: var(--branco);
   border-radius: 1rem;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.07);
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   max-width: 800px;
   width: 100%;
   margin: 0 auto;
@@ -446,7 +446,7 @@ async function handleSubmit() {
 .clinic-logo-placeholder {
   width: 40px;
   height: 40px;
-  background-color: #eef2ff;
+  background-color: var(--ds-indigo-50);
   color: var(--azul-principal);
   border-radius: 0.5rem;
   display: flex;
@@ -456,7 +456,7 @@ async function handleSubmit() {
 .clinic-name {
   font-weight: 600;
   font-size: 1.125rem;
-  color: #374151;
+  color: var(--ds-slate-700);
 }
 .patient-info-header {
   display: flex;
@@ -464,13 +464,13 @@ async function handleSubmit() {
   gap: 1rem;
   margin-bottom: 2rem;
   padding-bottom: 1.5rem;
-  border-bottom: 1px solid #f3f4f6;
+  border-bottom: 1px solid var(--ds-slate-100);
 }
 .patient-avatar {
   width: 56px;
   height: 56px;
   border-radius: 50%;
-  background-color: #eef2ff;
+  background-color: var(--ds-indigo-50);
   color: var(--azul-principal);
   display: flex;
   align-items: center;
@@ -520,7 +520,7 @@ p {
   font-size: 1.125rem;
   font-weight: 600;
   margin-bottom: 1rem;
-  color: #111827;
+  color: var(--ds-slate-900);
   border-left: 3px solid var(--azul-principal);
   padding-left: 1rem;
   text-align: left;
@@ -553,26 +553,26 @@ p {
 /* --- ESTILOS DE ERRO (Sem alteração) --- */
 .error-text {
   font-size: 0.875rem;
-  color: #ef4444;
+  color: var(--ds-red-500);
   margin-top: 0.5rem;
   display: block;
 }
 .question-block.has-error .question-title {
-  color: #ef4444;
-  border-left-color: #ef4444;
+  color: var(--ds-red-500);
+  border-left-color: var(--ds-red-500);
 }
 .question-block.has-error .question-title span,
 .question-block.has-error .question-title .sub-q-icon,
 .question-block.has-error .question-title .sub-q-number {
   /* ✨ Adiciona sub-q-number ao seletor de erro */
-  color: #ef4444;
+  color: var(--ds-red-500);
 }
 
 /* --- ✨ ESTILOS CONDICIONAIS ATUALIZADOS --- */
 .conditional-group {
   margin-top: 1.5rem;
   padding-left: 1.5rem;
-  border-left: 3px solid #e5e7eb;
+  border-left: 3px solid var(--ds-slate-200);
 }
 .sub-question-wrapper {
   /* ✨ Wrapper para a animação */
@@ -588,10 +588,10 @@ p {
   border-left: none;
   padding-left: 0;
   font-weight: 500;
-  color: #374151;
+  color: var(--ds-slate-700);
 }
 .sub-q-icon {
-  color: #9ca3af;
+  color: var(--ds-slate-400);
   margin-right: 0.25rem;
   flex-shrink: 0;
   margin-top: 4px; /* ✨ Ajusta alinhamento do ícone */
@@ -708,11 +708,11 @@ p {
 }
 
 .success-icon-bg {
-  background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
+  background: linear-gradient(135deg, var(--ds-emerald-50) 0%, var(--ds-emerald-100) 100%);
 }
 
 .error-icon-bg {
-  background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+  background: linear-gradient(135deg, var(--ds-amber-50) 0%, var(--ds-amber-100) 100%);
 }
 
 .icon-glow {
@@ -734,11 +734,11 @@ p {
 }
 
 .success-icon {
-  color: #10b981;
+  color: var(--ds-emerald-500);
 }
 
 .error-icon {
-  color: #f59e0b;
+  color: var(--ds-amber-500);
 }
 
 /* Conteúdo */
@@ -758,16 +758,16 @@ p {
 }
 
 .success-title {
-  color: #065f46;
+  color: var(--ds-emerald-800);
 }
 
 .error-title {
-  color: #92400e;
+  color: var(--ds-amber-800);
 }
 
 .status-subtitle {
   font-size: 1rem;
-  color: #64748b;
+  color: var(--ds-slate-500);
   margin: 0 0 1rem;
   line-height: 1.5;
 }
@@ -778,25 +778,25 @@ p {
   align-items: center;
   gap: 0.5rem;
   padding: 0.5rem 1rem;
-  background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%);
-  border: 1px solid #bbf7d0;
+  background: linear-gradient(135deg, var(--ds-green-50) 0%, var(--ds-green-100) 100%);
+  border: 1px solid var(--ds-green-200);
   border-radius: 2rem;
   font-size: 0.875rem;
   font-weight: 500;
-  color: #166534;
+  color: var(--ds-green-800);
 }
 
 .clinic-badge svg {
-  color: #22c55e;
+  color: var(--ds-green-500);
 }
 
 /* Box de agradecimento */
 .thank-you-box {
-  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+  background: linear-gradient(135deg, var(--ds-slate-50) 0%, var(--ds-slate-100) 100%);
   border-radius: 1rem;
   padding: 1.25rem;
   margin-bottom: 1.5rem;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--ds-slate-200);
   animation: slide-up 0.6s ease-out forwards;
   animation-delay: 0.25s;
   opacity: 0;
@@ -804,18 +804,18 @@ p {
 
 .thank-you-box p {
   font-size: 0.875rem;
-  color: #475569;
+  color: var(--ds-slate-600);
   line-height: 1.6;
   margin: 0;
 }
 
 /* Box de instruções */
 .instruction-box {
-  background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+  background: linear-gradient(135deg, var(--ds-amber-50) 0%, var(--ds-amber-100) 100%);
   border-radius: 1rem;
   padding: 1.25rem;
   margin-bottom: 1.5rem;
-  border: 1px solid #fde68a;
+  border: 1px solid var(--ds-amber-200);
   text-align: left;
   animation: slide-up 0.6s ease-out forwards;
   animation-delay: 0.25s;
@@ -835,7 +835,7 @@ p {
 
 .instruction-label {
   font-weight: 600;
-  color: #92400e;
+  color: var(--ds-amber-800);
   font-size: 0.9rem;
 }
 
@@ -853,7 +853,7 @@ p {
   align-items: flex-start;
   gap: 0.75rem;
   font-size: 0.875rem;
-  color: #78350f;
+  color: var(--ds-amber-900);
   line-height: 1.5;
 }
 
@@ -861,8 +861,8 @@ p {
   flex-shrink: 0;
   width: 22px;
   height: 22px;
-  background: #fbbf24;
-  color: #78350f;
+  background: var(--ds-amber-400);
+  color: var(--ds-amber-900);
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -881,13 +881,13 @@ p {
 .footer-divider {
   width: 60px;
   height: 3px;
-  background: linear-gradient(90deg, #10b981 0%, #34d399 100%);
+  background: linear-gradient(90deg, var(--ds-emerald-500) 0%, var(--ds-emerald-400) 100%);
   border-radius: 2px;
   margin: 0 auto 1rem;
 }
 
 .error-divider {
-  background: linear-gradient(90deg, #f59e0b 0%, #fbbf24 100%);
+  background: linear-gradient(90deg, var(--ds-amber-500) 0%, var(--ds-amber-400) 100%);
 }
 
 .footer-text {
@@ -896,13 +896,13 @@ p {
   justify-content: center;
   gap: 0.5rem;
   font-size: 0.875rem;
-  color: #64748b;
+  color: var(--ds-slate-500);
   margin: 0;
 }
 
 .error-footer-text {
   font-size: 0.8rem;
-  color: #78716c;
+  color: var(--ds-slate-500);
 }
 
 @keyframes pop-in {
@@ -1035,7 +1035,7 @@ p {
   .status-wrapper {
     padding: 1rem;
     min-height: 100vh;
-    background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%)
+    background: linear-gradient(135deg, var(--ds-slate-50) 0%, var(--ds-slate-200) 100%)
   }
 
   .status-card {

@@ -122,10 +122,11 @@ function toggleExpand(log) {
         <div class="filter-group">
           <StyledSelect
             v-model="selectedUserId"
+            prefix="Usuário:"
             :options="userOptions"
             :loading="employeesStore.isLoading"
           />
-          <StyledSelect v-model="selectedEntity" :options="entityOptions" />
+          <StyledSelect v-model="selectedEntity" prefix="Ação:" :options="entityOptions" />
         </div>
       </template>
 
@@ -227,11 +228,7 @@ function toggleExpand(log) {
   margin-bottom: 0;
 }
 .filter-group :deep(.select-button) {
-  background-color: var(--branco);
-  border-radius: 0.5rem;
-  font-size: 0.875rem;
-  min-width: 180px;
-  padding: 0.5rem 0.75rem;
+  min-width: 180px; /* visual, altura e raio vêm de .ds-control */
 }
 
 .audit-list {
@@ -245,13 +242,13 @@ function toggleExpand(log) {
 
 .audit-item-wrapper {
   background-color: var(--branco);
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 1rem;
   flex-shrink: 0;
   transition: box-shadow 0.2s ease;
 }
 .audit-item-wrapper:has(.is-expanded) {
-  border-color: #d1d5db;
+  border-color: var(--ds-slate-300);
   box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.05);
 }
 
@@ -265,11 +262,11 @@ function toggleExpand(log) {
   cursor: pointer;
 }
 .audit-item.is-expanded {
-  border-bottom: 1px solid #f3f4f6;
+  border-bottom: 1px solid var(--ds-slate-100);
 }
 .log-icon-wrapper {
   align-items: center;
-  background-color: #eef2ff;
+  background-color: var(--ds-indigo-50);
   border-radius: 50%;
   color: var(--azul-principal);
   display: flex;
@@ -320,7 +317,7 @@ function toggleExpand(log) {
   white-space: nowrap;
 }
 .expand-icon {
-  color: #9ca3af;
+  color: var(--ds-slate-400);
   transition: transform 0.3s ease;
 }
 .audit-item.is-expanded .expand-icon {
@@ -340,7 +337,7 @@ function toggleExpand(log) {
   text-transform: uppercase;
 }
 .changes-list {
-  border-left: 2px solid #0d924d;
+  border-left: 2px solid var(--ds-green-700);
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
@@ -359,7 +356,7 @@ function toggleExpand(log) {
 }
 .change-content {
   align-items: center;
-  color: #374151;
+  color: var(--ds-slate-700);
   display: flex;
   flex-wrap: wrap;
   font-size: 0.8rem;
@@ -376,16 +373,16 @@ function toggleExpand(log) {
   font-weight: 700;
 }
 .change-old {
-  background-color: #fef2f2;
+  background-color: var(--ds-red-50);
   border-radius: 0.25rem;
-  color: #c81e1e;
+  color: var(--ds-red-700);
   padding: 0.1rem 0.3rem;
   text-decoration: line-through;
 }
 .change-new {
-  background-color: #f0fdf4;
+  background-color: var(--ds-green-50);
   border-radius: 0.25rem;
-  color: #0d924d;
+  color: var(--ds-green-700);
   padding: 0.1rem 0.3rem;
 }
 .change-content.is-long-text .change-old,
@@ -400,7 +397,7 @@ function toggleExpand(log) {
   width: 100%;
 }
 .change-description {
-  color: #6b7280;
+  color: var(--ds-slate-500);
   flex-basis: 100%;
 }
 
@@ -425,9 +422,9 @@ function toggleExpand(log) {
 
 .retention-info {
   align-items: center;
-  background-color: #f3f4f6;
+  background-color: var(--ds-slate-100);
   border-radius: 99px;
-  color: #9ca3af;
+  color: var(--ds-slate-400);
   cursor: help;
   display: flex;
   font-size: 0.75rem;
@@ -436,8 +433,8 @@ function toggleExpand(log) {
   padding: 0.35rem 0.75rem;
 }
 .retention-info:hover {
-  background-color: #e5e7eb;
-  color: #4b5563;
+  background-color: var(--ds-slate-200);
+  color: var(--ds-slate-600);
 }
 
 @media (max-width: 768px) {
@@ -458,7 +455,7 @@ function toggleExpand(log) {
     border-top: none;
   }
   .audit-item-wrapper:first-child {
-    border-top: 1px solid #e5e7eb;
+    border-top: 1px solid var(--ds-slate-200);
   }
   .audit-item {
     align-items: center;
@@ -478,7 +475,7 @@ function toggleExpand(log) {
   }
   .user-avatar-mobile {
     align-items: center;
-    background-color: #eef2ff;
+    background-color: var(--ds-indigo-50);
     border-radius: 50%;
     color: var(--azul-principal);
     display: flex;

@@ -1,0 +1,81 @@
+# Membros da Equipe
+
+Aba de Configurações → **Membros da Equipe**. Abre pelo menu da clínica ou direto por
+`/configuracoes?tab=funcionarios`, que redireciona para a Visão Geral com o modal de
+Configurações (`?settings=1&tab=funcionarios`).
+Componente: `src/views/pages/configuracoes/tabs/EmployeesSettings.vue`. Dados:
+`src/stores/employees.js` e `src/api/employees.js`. API:
+`api-clinic/src/api/employees/` (rotas em `employees.routes.js`).
+
+## O que a tela faz
+
+Uma única área em tabela (`AppTableList`, mesmo padrão de Pacientes e Modelos) com
+dois modos, alternados pelo botão à direita do título:
+
+| Modo | Botão para chegar | Colunas |
+| --- | --- | --- |
+| **Equipe ativa** (padrão) | "Equipe ativa" (com a contagem), visível nos convites | Membro (foto, nome e e-mail), Cargo, Telefone, Ações |
+| **Convites pendentes** | "Convites pendentes" (com a contagem), visível na equipe | Convidado (e-mail), Cargo, Enviado em, Válido até, Situação, Ações |
+
+- **Foto:** quem tem foto de perfil aparece com ela (`profilePhotoUrl`, URL assinada
+  devolvida pela API). Sem foto, ou se a imagem não carregar, mostra a inicial do nome
+  sobre fundo azul claro, como na lista de pacientes.
+- **Quem aparece:** o proprietário e os funcionários da clínica, **exceto o usuário
+  logado**. O proprietário não tem menu de ações.
+- **Cargo:** selo colorido. "Alterar cargo" (menu da linha) troca o selo por um seletor
+  na própria célula; escolher o cargo salva na hora. Escape ou clique fora cancela.
+  No plano básico a opção Médico(a) não existe.
+- **Demitir:** pede confirmação (`AppConfirmDialog`) antes de remover. A pessoa perde o
+  acesso à clínica e só volta com um novo convite.
+- **Situação do convite:** "Aguardando aceite" ou "Expirado" (passou de `tokenExpires`,
+  7 dias após o envio). Um convite expirado continua pendente no banco e **bloqueia um
+  novo convite para o mesmo e-mail** até ser cancelado; por isso ele continua listado
+  e pode ser cancelado.
+- **Menu do convite:** "Copiar link" (só em convites válidos e só para quem gerencia) e
+  "Cancelar convite" (confirmação; botão "Manter convite" desiste). Cancelar libera o
+  e-mail para um novo convite.
+- **Convidar Funcionário** continua como ação principal do cabeçalho (`#tab-actions`),
+  abrindo `InviteEmployeeModal`.
+- **Permissões:** só `owner` e `gerente` veem "Convidar Funcionário" e os menus de ação.
+  Os demais cargos veem as tabelas somente para leitura.
+- **Estados:** esqueleto no primeiro carregamento (as ações seguintes recarregam a lista
+  sem piscar), vazio da equipe, vazio de convites (com atalho "Ver equipe ativa") e
+  falha de carregamento com mensagem e "Tentar novamente".
+- **Celular:** a tabela rola na horizontal e a coluna **Ações fica fixa** na direita.
+
+## Erros e mensagens
+
+Falhas de ação aparecem em toast (não há campo de formulário associado) com o motivo
+devolvido pela API, por exemplo "Limite de médicos atingido para o plano Premium…" ou
+"Convite pendente não encontrado.". Sem resposta da API, o store usa um texto de apoio
+("Não foi possível cancelar o convite. Verifique sua conexão e tente novamente."),
+sem termos técnicos. O erro de e-mail no convite continua no campo, em
+`InviteEmployeeModal`.
+
+## API
+
+| Rota | Quem | Observação |
+| --- | --- | --- |
+| `GET /api/employees` | qualquer usuário da clínica | `activeEmployees` (`_id`, `name`, `email`, `phone`, `role`, `profilePhotoUrl`) e `pendingInvitations` (`_id`, `email`, `role`, `status`, `createdAt`, `tokenExpires`, `token`), do mais novo ao mais antigo |
+| `POST /api/employees/invite` | `owner`, `gerente` | valida e-mail, cargo, conta existente, convite duplicado e limite de médicos |
+| `DELETE /api/employees/invite/:id/cancel` | `owner`, `gerente` | muda o convite para `cancelled` e registra auditoria |
+| `PUT /api/employees/:id/role` | `owner`, `gerente` | valida cargo e limite de médicos do plano |
+| `DELETE /api/employees/:id/remove` | `owner`, `gerente` | remove do `staff` e desvincula a clínica |
+
+**Segurança:** o `token` do convite é a chave do link de cadastro. `GET /api/employees`
+**só devolve o `token` para `owner` e `gerente`**; os demais cargos recebem os convites
+sem ele (e a tela não oferece "Copiar link").
+
+## Como testar
+
+```powershell
+npm run test:team            # CRM: tela (tabelas, alternância, cancelar, demitir, cargos, permissões) e store
+npm run dev:equipe-preview   # prévia isolada em http://127.0.0.1:5186/ (API simulada, sem login)
+```
+
+Na prévia: `?erro=1` faz as ações falharem com o motivo da API; `?papel=recepcionista`
+mostra a visão somente leitura. Na API (`api-clinic`): `npm run test:employees`.
+
+Conferir manualmente em desktop e celular: foto e inicial, alternar Equipe ativa e
+Convites pendentes, copiar link, cancelar convite (e reenviar para o mesmo e-mail),
+alterar cargo, demitir e a visão de um usuário sem permissão de gerenciar.

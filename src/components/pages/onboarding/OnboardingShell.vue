@@ -97,16 +97,16 @@ const confetti = [
 .ob-brand :deep(.clinic-logo) { justify-content: flex-start; }
 .ob-body {
   flex: 1; min-height: 0; display: flex; padding: 8px clamp(20px, 4vw, 56px) 40px; overflow-y: auto; position: relative; z-index: 1;
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 22px); mask-image: linear-gradient(to bottom, transparent 0, #000 22px);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, var(--ds-black) 22px); mask-image: linear-gradient(to bottom, transparent 0, var(--ds-black) 22px);
 }
 .ob-main { width: 100%; max-width: 620px; margin: auto; display: flex; flex-direction: column; gap: 28px; }
 
 .ob-aside { flex: none; width: 46%; max-width: 720px; padding: 12px; display: flex; }
-.ob-aside-card { position: relative; flex: 1; border-radius: 20px; overflow: hidden; box-shadow: 0 8px 28px rgba(15, 23, 42, 0.14); background: #0b1d4a; contain: paint; }
+.ob-aside-card { position: relative; flex: 1; border-radius: 20px; overflow: hidden; box-shadow: 0 8px 28px rgba(15, 23, 42, 0.14); background: var(--ds-slate-900); contain: paint; }
 .ob-slide { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .ob-slide--b { opacity: 0; animation: ob-xfade 12s infinite; }
 .ob-aside-shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(8, 15, 36, 0.18) 0%, rgba(8, 15, 36, 0.1) 40%, rgba(8, 15, 36, 0.72) 100%); }
-.ob-aside-content { position: absolute; left: 36px; right: 36px; bottom: 36px; display: flex; flex-direction: column; gap: 12px; color: #fff; }
+.ob-aside-content { position: absolute; left: 36px; right: 36px; bottom: 36px; display: flex; flex-direction: column; gap: 12px; color: var(--branco); }
 .ob-aside-kicker { font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; opacity: 0.85; }
 .ob-prev { display: flex; align-items: center; gap: 16px; padding: 20px; border-radius: 20px; background: rgba(15, 23, 42, 0.38); border: 1px solid rgba(255, 255, 255, 0.28); }
 .ob-prev-av { width: 72px; height: 72px; border-radius: 50%; background: rgba(255, 255, 255, 0.2); display: flex; align-items: center; justify-content: center; overflow: hidden; flex: none; border: 2px solid rgba(255, 255, 255, 0.55); }

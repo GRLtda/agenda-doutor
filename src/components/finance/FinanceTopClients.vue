@@ -3,14 +3,14 @@ import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useFinanceStore } from '@/stores/finance'
 import AppPagination from '@/components/global/AppPagination.vue'
+import AppSearchInput from '@/components/global/AppSearchInput.vue'
 import AppSkeleton from '@/components/global/AppSkeleton.vue'
 import AppEmptyState from '@/components/global/AppEmptyState.vue'
 import {
   Users,
   Activity,
   DollarSign,
-  CheckCircle,
-  Search
+  CheckCircle
 } from 'lucide-vue-next'
 
 const props = defineProps({
@@ -46,8 +46,7 @@ const navigateToPatient = (patientId) => {
   }
 }
 
-const handleSearch = (event) => {
-    const query = event.target.value
+const handleSearch = (query) => {
     clientSearch.value = query
 
     clearTimeout(searchTimeout)
@@ -95,16 +94,12 @@ const handlePageChange = async (page) => {
           </div>
         </div>
 
-        <div class="search-box table-search-container">
-          <Search :size="14" />
-          <input
-              type="text"
-              placeholder="Buscar..."
-              v-model="clientSearch"
-              @input="handleSearch"
-              class="table-search-input"
-          />
-        </div>
+        <AppSearchInput
+          v-model="clientSearch"
+          class="table-search-container"
+          placeholder="Buscar..."
+          @update:model-value="handleSearch"
+        />
 
         <!-- Mobile Cards View -->
         <div class="mobile-cards-list">
@@ -204,7 +199,7 @@ const handlePageChange = async (page) => {
 <style scoped>
 .table-card {
   background-color: var(--branco);
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 1rem;
   padding: 1.5rem;
   height: 550px;
@@ -233,7 +228,7 @@ const handlePageChange = async (page) => {
 }
 
 .ubc-icon-wrapper {
-  background-color: #eff6ff;
+  background-color: var(--ds-brand-75);
   padding: 0.6rem;
   border-radius: 0.75rem;
   display: flex;
@@ -245,25 +240,6 @@ const handlePageChange = async (page) => {
   width: 100%;
   margin-bottom: 1rem;
   margin-top: -0.5rem;
-}
-
-.search-box {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  background-color: #f8fafc;
-  padding: 0.5rem 1rem;
-  border-radius: 0.5rem;
-  border: 1px solid #e5e7eb;
-}
-
-.table-search-input {
-  width: 100%;
-  background-color: transparent;
-  outline: none;
-  border: none;
-  font-size: 0.875rem;
-  color: #334155;
 }
 
 .table-responsive {
@@ -289,12 +265,12 @@ const handlePageChange = async (page) => {
   text-align: left;
   padding: 0.75rem 1rem;
   background: var(--branco);
-  color: #64748b;
+  color: var(--ds-slate-500);
   font-weight: 600;
   font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  border-bottom: 2px solid #f1f5f9;
+  border-bottom: 2px solid var(--ds-slate-100);
 }
 
 .premium-table td {
@@ -319,8 +295,8 @@ const handlePageChange = async (page) => {
 }
 
 .premium-table tr.modern-row:hover td {
-    background-color: #f8fafc;
-    border-color: #f1f5f9;
+    background-color: var(--ds-slate-50);
+    border-color: var(--ds-slate-100);
 }
 
 .client-info {
@@ -334,7 +310,7 @@ const handlePageChange = async (page) => {
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #eff6ff 0%, #e0e7ff 100%);
+  background: linear-gradient(135deg, var(--ds-brand-75) 0%, var(--ds-indigo-100) 100%);
   color: var(--azul-principal);
   display: flex;
   align-items: center;
@@ -352,7 +328,7 @@ const handlePageChange = async (page) => {
 }
 
 .clickable-row:hover td {
-  background-color: #f8fafc !important;
+  background-color: var(--ds-slate-50) !important;
 }
 
 .client-name {
@@ -371,17 +347,17 @@ const handlePageChange = async (page) => {
 .status-badge.modern-badge {
   background-color: transparent;
   border: 1px solid rgba(16, 185, 129, 0.3);
-  color: #059669;
+  color: var(--ds-emerald-600);
   letter-spacing: 0.02em;
 }
 
 .text-center { text-align: center; }
 .text-right { text-align: right; }
 .font-semibold { font-weight: 600; }
-.text-emerald-600 { color: #059669; }
+.text-emerald-600 { color: var(--ds-emerald-600); }
 
 .card-footer {
-  border-top: 1px solid #f1f5f9;
+  border-top: 1px solid var(--ds-slate-100);
 }
 
 .mobile-cards-list {
@@ -397,13 +373,13 @@ const handlePageChange = async (page) => {
   align-items: center;
   justify-content: space-between;
   padding: 0.875rem;
-  background-color: #f8fafc;
+  background-color: var(--ds-slate-50);
   border-radius: 0.75rem;
   transition: background-color 0.15s ease;
 }
 
 .mobile-card:hover {
-  background-color: #f1f5f9;
+  background-color: var(--ds-slate-100);
 }
 
 .mobile-card-header {
@@ -480,14 +456,6 @@ const handlePageChange = async (page) => {
   }
   .card-title {
     font-size: 1rem;
-  }
-  .search-box {
-    width: 100%;
-    padding: 0.5rem 0.875rem;
-  }
-  .search-box input {
-    width: 100%;
-    font-size: 0.875rem;
   }
   .card-footer {
     padding: 0.875rem;

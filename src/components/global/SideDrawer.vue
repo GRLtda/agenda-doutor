@@ -171,7 +171,7 @@ function handleOverlayPointerUp(event) {
 </template>
 
 <style scoped>
-.drawer-group{display:contents}.drawer-group.with-secondary{display:flex;gap:0;padding:0;margin:0;height:100%;max-width:calc(100vw - 16px);isolation:isolate;position:relative}.with-secondary.size-md{width:1120px}.with-secondary.size-sm{width:1040px}.with-secondary.size-lg{width:1240px}.with-secondary.size-xl{width:1440px}.with-secondary .drawer-content{flex:0 0 480px;border-radius:0 18px 18px 0}.with-secondary.size-sm .drawer-content{flex-basis:400px}.with-secondary.size-lg .drawer-content{flex-basis:600px}.with-secondary.size-xl .drawer-content{flex-basis:800px}.drawer-secondary{width:640px;min-width:0;height:100%;display:flex;flex-direction:column;overflow:hidden;background:#f3f4f6;border:1.3px solid #abb0b8;border-right:0;border-radius:18px 0 0 18px;position:relative;z-index:-1}.secondary-slide-enter-active,.secondary-slide-leave-active{transition:transform 280ms ease,opacity 280ms ease}.secondary-slide-enter-from,.secondary-slide-leave-to{transform:translateX(100%);opacity:0}.drawer-overlay.is-leaving .drawer-group.with-secondary{animation:slide-out .28s cubic-bezier(.4,0,1,1) both}.drawer-overlay.is-leaving .with-secondary .drawer-content{animation:none}.with-secondary .drawer-content{animation:none}@media(max-width:1099px){.drawer-group.with-secondary{width:100%;max-width:640px}.with-secondary .drawer-content{display:none}.drawer-secondary{width:100%;border-right:1.3px solid #abb0b8;border-radius:18px}}@media(max-width:768px){.drawer-group.with-secondary{max-width:100%}.drawer-secondary{border-radius:0}}@media(prefers-reduced-motion:reduce){.secondary-slide-enter-active,.secondary-slide-leave-active{transition:none}.drawer-overlay,.drawer-content,.drawer-group{animation:none!important}}
+.drawer-group{display:contents}.drawer-group.with-secondary{display:flex;gap:0;padding:0;margin:0;height:100%;max-width:calc(100vw - 16px);isolation:isolate;position:relative}.with-secondary.size-md{width:1120px}.with-secondary.size-sm{width:1040px}.with-secondary.size-lg{width:1240px}.with-secondary.size-xl{width:1440px}.with-secondary .drawer-content{flex:0 0 480px;border-radius:0 18px 18px 0}.with-secondary.size-sm .drawer-content{flex-basis:400px}.with-secondary.size-lg .drawer-content{flex-basis:600px}.with-secondary.size-xl .drawer-content{flex-basis:800px}.drawer-secondary{width:640px;min-width:0;height:100%;display:flex;flex-direction:column;overflow:hidden;background:var(--ds-slate-100);border:1.3px solid var(--ds-slate-400);border-right:0;border-radius:18px 0 0 18px;position:relative;z-index:-1}.secondary-slide-enter-active,.secondary-slide-leave-active{transition:transform 280ms ease,opacity 280ms ease}.secondary-slide-enter-from,.secondary-slide-leave-to{transform:translateX(100%);opacity:0}.drawer-overlay.is-leaving .drawer-group.with-secondary{animation:slide-out .28s cubic-bezier(.4,0,1,1) both}.drawer-overlay.is-leaving .with-secondary .drawer-content{animation:none}.with-secondary .drawer-content{animation:none}@media(max-width:1099px){.drawer-group.with-secondary{width:100%;max-width:640px}.with-secondary .drawer-content{display:none}.drawer-secondary{width:100%;border-right:1.3px solid var(--ds-slate-400);border-radius:18px}}@media(max-width:768px){.drawer-group.with-secondary{max-width:100%}.drawer-secondary{border-radius:0}}@media(prefers-reduced-motion:reduce){.secondary-slide-enter-active,.secondary-slide-leave-active{transition:none}.drawer-overlay,.drawer-content,.drawer-group{animation:none!important}}
 .drawer-overlay {
   position: fixed;
   top: 0;
@@ -206,16 +206,16 @@ function handleOverlayPointerUp(event) {
 .close-btn-outside {
   position: absolute;
   top: 1rem;
-  background: #ffffff;
+  background: var(--branco);
   border: none;
-  color: #6b7280;
+  color: var(--ds-slate-500);
   cursor: pointer;
   padding: 0.5rem;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   opacity: 0;
   pointer-events: none;
   transform: translateX(18px) scale(0.86);
@@ -233,7 +233,7 @@ function handleOverlayPointerUp(event) {
 }
 
 .close-btn-outside.is-visible:hover {
-  color: #111827;
+  color: var(--ds-slate-900);
   transform: scale(1.1);
 }
 
@@ -247,8 +247,8 @@ function handleOverlayPointerUp(event) {
 .drawer-content {
   width: 100%;
   height: 100%;
-  background: #fff;
-  border: 1.3px solid #abb0b8;
+  background: var(--branco);
+  border: 1.3px solid var(--ds-slate-400);
   border-radius: 18px;
   display: flex;
   flex-direction: column;
@@ -321,44 +321,6 @@ function handleOverlayPointerUp(event) {
   gap: 1rem;
 }
 
-/* Mobile Responsiveness for Close Button */
-.drawer-content :deep(.step-navigation-footer) {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  padding: 1.5rem;
-  border-top: 1px solid #f3f4f6;
-  background: #fff;
-}
-
-.drawer-content :deep(.step-navigation-footer .footer-actions),
-.drawer-content :deep(.step-navigation-footer .footer-actions-right) {
-  display: contents;
-}
-
-.drawer-content :deep(.step-navigation-footer .app-button) {
-  flex: 0 1 auto;
-  min-width: 0;
-}
-
-.drawer-content :deep(.step-navigation-footer .footer-btn-return),
-.drawer-content :deep(.step-navigation-footer .variant-primary) {
-  margin-left: auto;
-}
-
-.drawer-content :deep(.step-navigation-footer .variant-primary .lucide-arrow-right) {
-  color: #fff;
-  stroke: currentColor;
-}
-
-@media (max-width: 768px) {
-  .drawer-content :deep(.step-navigation-footer) {
-    padding: 1rem;
-    flex-wrap: wrap;
-  }
-}
-
 @media (max-width: 768px) {
   .close-btn-outside {
     display: none;
@@ -376,36 +338,9 @@ function handleOverlayPointerUp(event) {
   }
 }
 
-/* Styles for close buttons inside slots (Header) */
-:deep(.mobile-close-btn),
-:deep(.close-btn-header) {
-  display: none;
-}
-
 @media (max-width: 768px) {
-  :deep(.mobile-close-btn),
-  :deep(.close-btn-header) {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: transparent;
-    border: none;
-    color: #6b7280;
-    padding: 0.5rem;
-    cursor: pointer;
-    border-radius: 50%;
-    transition: all 0.2s;
-  }
-
   .drawer-overlay {
     padding: 0rem !important;
-  }
-
-
-  :deep(.mobile-close-btn:hover),
-  :deep(.close-btn-header:hover) {
-    background-color: #f3f4f6;
-    color: #111827;
   }
 }
 </style>

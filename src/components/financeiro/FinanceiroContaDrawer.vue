@@ -4,10 +4,7 @@ import {
   Calendar,
   CreditCard,
   DollarSign,
-  FileSignature,
   FileText,
-  ArrowLeft,
-  ArrowRight,
   Plus,
   Repeat,
   Save,
@@ -15,15 +12,12 @@ import {
   Tag,
   Trash2,
   User,
-  X,
 } from 'lucide-vue-next'
 import VueDatePicker from '@vuepic/vue-datepicker'
 import '@vuepic/vue-datepicker/dist/main.css'
-import SideDrawer from '@/components/global/SideDrawer.vue'
-import AppButton from '@/components/global/AppButton.vue'
+import StepDrawer from '@/components/global/StepDrawer.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
 import SearchableSelect from '@/components/global/SearchableSelect.vue'
-import Stepper from '@/components/pages/onboarding/Stepper.vue'
 import { useFinanceiroStore } from '@/stores/financeiro'
 import { usePatientsStore } from '@/stores/patients'
 import { localDateForApi } from '@/utils/financialDate'
@@ -82,9 +76,9 @@ const newCategory = reactive({
 })
 
 const steps = [
-  { name: 'Identificação', icon: User, subtitle: 'Dados básicos' },
-  { name: 'Valores', icon: DollarSign, subtitle: 'Datas e pagamento' },
-  { name: 'Detalhes', icon: StickyNote, subtitle: 'Recorrência e notas' },
+  { label: 'Identificação', description: 'Dados básicos' },
+  { label: 'Valores', description: 'Datas e pagamento' },
+  { label: 'Detalhes', description: 'Recorrência e notas' },
 ]
 
 const isEditing = computed(() => Boolean(props.conta?._id))
@@ -310,26 +304,22 @@ function selectedPatientName() {
   return patientOptions.value.find((option) => option.value === form.patientId)?.label || form.partyName
 }
 
-function canAdvanceStep() {
-  if (currentStep.value === 1) {
+function canAdvanceStep(step) {
+  if (step === 1) {
     return !fieldErrors.value.title && !fieldErrors.value.patientId && !fieldErrors.value.partyName
   }
 
-  if (currentStep.value === 2) {
+  if (step === 2) {
     return !fieldErrors.value.amount && !fieldErrors.value.dueDate
   }
 
   return true
 }
 
-function nextStep() {
-  attemptedSteps[currentStep.value] = true
-  if (!canAdvanceStep()) return
-  if (currentStep.value < steps.length) currentStep.value += 1
-}
-
-function prevStep() {
-  if (currentStep.value > 1) currentStep.value -= 1
+// Bloqueia o Continuar da etapa (StepDrawer :before-next) e mostra os erros nos campos.
+function validateStep(step) {
+  attemptedSteps[step] = true
+  return canAdvanceStep(step)
 }
 
 function submit() {
@@ -390,32 +380,22 @@ onMounted(() => {
 </script>
 
 <template>
-  <SideDrawer size="xl" @close="$emit('close')">
-    <template #header>
-      <div class="drawer-header">
-        <div class="header-content">
-          <h2 class="drawer-title">
-            <div class="header-icon">
-              <FileSignature :size="22" />
-            </div>
-            {{ title }}
-          </h2>
-          <p class="drawer-description">
-            {{ tipo === 'RECEIVABLE' ? 'Receita prevista ou em aberto.' : 'Despesa prevista ou em aberto.' }}
-          </p>
-        </div>
-        <button type="button" class="close-btn-header" @click="$emit('close')">
-          <X :size="22" />
-        </button>
-      </div>
-    </template>
-
+  <!-- Cabeçalho, etapas e rodapé vêm do padrão: docs/sidebar-etapas.md -->
+  <StepDrawer
+    v-model:step="currentStep"
+    size="xl"
+    :title="title"
+    :subtitle="tipo === 'RECEIVABLE' ? 'Receita prevista ou em aberto.' : 'Despesa prevista ou em aberto.'"
+    :steps="steps"
+    :finish-label="isEditing ? 'Salvar alterações' : 'Adicionar'"
+    :finish-icon="Save"
+    :loading="loading"
+    :before-next="validateStep"
+    @finish="submit"
+    @close="$emit('close')"
+  >
     <form class="finance-form" @submit.prevent="submit">
       <div class="drawer-body-content">
-        <div class="stepper-wrapper">
-          <Stepper :steps="steps" :currentStep="currentStep" />
-        </div>
-
         <div v-show="currentStep === 1" class="step-content">
           <section class="form-section">
           <div class="form-group">
@@ -659,78 +639,14 @@ onMounted(() => {
       </div>
     </form>
 
-    <template #footer>
-      <div class="drawer-footer space-between step-navigation-footer">
-        <AppButton variant="default" @click="currentStep === 1 ? $emit('close') : prevStep()">
-          <component :is="currentStep === 1 ? X : ArrowLeft" :size="17" />
-          {{ currentStep === 1 ? 'Cancelar' : 'Voltar' }}
-        </AppButton>
-        <AppButton
-          variant="primary"
-          :loading="loading"
-          @click="currentStep === steps.length ? submit() : nextStep()"
-        >
-          <component :is="currentStep === steps.length ? Save : ArrowRight" :size="17" />
-          {{ currentStep === steps.length ? (isEditing ? 'Salvar alterações' : 'Adicionar') : 'Próximo' }}
-        </AppButton>
-      </div>
-    </template>
-  </SideDrawer>
+  </StepDrawer>
 </template>
 
 <style scoped>
-.drawer-header {
-  padding: 1.5rem;
-  border-bottom: 1px solid #f3f4f6;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.header-content {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  min-width: 0;
-}
-
-.drawer-title {
-  margin: 0;
-  display: flex;
-  align-items: center;
-  gap: 0.55rem;
-  font-family: var(--fonte-titulo);
-  font-size: 1.125rem;
-  font-weight: 700;
-  color: #111827;
-}
-
-.header-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--azul-principal);
-}
-
-.drawer-description {
-  margin: 0 0 0 2rem;
-  color: #6b7280;
-  font-size: 0.875rem;
-}
-
-.close-btn-header {
-  display: none;
-}
-
 .drawer-body-content,
 .finance-form {
   display: flex;
   flex-direction: column;
-}
-
-.stepper-wrapper {
-  margin-bottom: 1rem;
-  padding: 0.5rem 0;
 }
 
 .step-content {
@@ -768,19 +684,19 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 0.375rem;
-  color: #374151;
+  color: var(--ds-slate-700);
   font-size: 0.8125rem;
   font-weight: 600;
 }
 
 .inline-error {
-  color: #dc2626;
+  color: var(--ds-red-600);
   font-size: 0.78rem;
   font-weight: 600;
 }
 
 .field-error {
-  color: #dc2626;
+  color: var(--ds-red-600);
   font-size: 0.78rem;
   font-weight: 600;
   line-height: 1.25;
@@ -799,8 +715,8 @@ onMounted(() => {
   gap: 0.45rem;
   border: 0;
   border-radius: 0.55rem;
-  background: #f8fafc;
-  color: var(--azul-principal, #2563eb);
+  background: var(--ds-slate-50);
+  color: var(--azul-principal);
   cursor: pointer;
   font-size: 0.84rem;
   font-weight: 700;
@@ -809,7 +725,7 @@ onMounted(() => {
 }
 
 .category-footer-action:hover {
-  background: #eff6ff;
+  background: var(--ds-brand-75);
 }
 
 .category-footer-form {
@@ -821,17 +737,17 @@ onMounted(() => {
 .category-footer-input {
   width: 100%;
   height: 38px;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--ds-slate-300);
   border-radius: 0.55rem;
-  color: #111827;
+  color: var(--ds-slate-900);
   font: inherit;
   padding: 0 0.75rem;
 }
 
 .category-footer-input:focus {
   outline: none;
-  border-color: var(--azul-principal, #2563eb);
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+  border-color: var(--azul-principal);
+  box-shadow: 0 0 0 3px rgba(0, 87, 255, 0.1);
 }
 
 .category-footer-actions {
@@ -852,8 +768,8 @@ onMounted(() => {
 }
 
 .category-footer-save {
-  background: var(--azul-principal, #2563eb);
-  color: #fff;
+  background: var(--azul-principal);
+  color: var(--branco);
 }
 
 .category-footer-save:disabled {
@@ -863,12 +779,12 @@ onMounted(() => {
 
 .category-footer-cancel {
   background: transparent;
-  color: #64748b;
+  color: var(--ds-slate-500);
 }
 
 .category-footer-cancel:hover {
-  background: #f1f5f9;
-  color: #0f172a;
+  background: var(--ds-slate-100);
+  color: var(--ds-slate-900);
 }
 
 .category-option-delete {
@@ -880,15 +796,15 @@ onMounted(() => {
   border: 0;
   border-radius: 0.45rem;
   background: transparent;
-  color: #94a3b8;
+  color: var(--ds-slate-400);
   cursor: pointer;
   flex-shrink: 0;
   opacity: 0.76;
 }
 
 .category-option-delete:hover {
-  background: #fee2e2;
-  color: #dc2626;
+  background: var(--ds-red-100);
+  color: var(--ds-red-600);
   opacity: 1;
 }
 
@@ -897,14 +813,14 @@ onMounted(() => {
   flex-direction: column;
   gap: 0.85rem;
   padding: 0.85rem 1rem;
-  border: 1px solid #eef2f7;
+  border: 1px solid var(--ds-slate-100);
   border-radius: 0.75rem;
-  background: #f9fafb;
+  background: var(--ds-slate-50);
 }
 
 .recurrence-inline.is-active {
-  border-color: rgba(37, 99, 235, 0.28);
-  background: #f8fbff;
+  border-color: rgba(0, 87, 255, 0.28);
+  background: var(--ds-slate-50);
 }
 
 .recurrence-head {
@@ -922,7 +838,7 @@ onMounted(() => {
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: #64748b;
+  color: var(--ds-slate-500);
   cursor: pointer;
   font: inherit;
   font-size: 0.84rem;
@@ -932,14 +848,14 @@ onMounted(() => {
 
 .recurrence-toggle:hover,
 .recurrence-inline.is-active .recurrence-toggle {
-  color: #0f172a;
+  color: var(--ds-slate-900);
 }
 
 .mini-switch {
   width: 30px;
   height: 18px;
   border-radius: 999px;
-  background: #cbd5e1;
+  background: var(--ds-slate-300);
   position: relative;
   transition: background 0.18s ease;
 }
@@ -952,12 +868,12 @@ onMounted(() => {
   width: 12px;
   height: 12px;
   border-radius: 999px;
-  background: #fff;
+  background: var(--branco);
   transition: transform 0.18s ease;
 }
 
 .mini-switch.is-on {
-  background: var(--azul-principal, #2563eb);
+  background: var(--azul-principal);
 }
 
 .mini-switch.is-on::after {
@@ -971,7 +887,7 @@ onMounted(() => {
 }
 
 .recurrence-helper {
-  color: #6b7280;
+  color: var(--ds-slate-500);
   font-size: 0.8125rem;
   line-height: 1.35;
   text-align: right;
@@ -988,24 +904,23 @@ onMounted(() => {
   margin: 0;
 }
 
-.recurrence-options :deep(.select-button),
 .recurrence-date :deep(.dp__input) {
-  min-height: 38px;
-  border-radius: 0.65rem;
+  min-height: var(--ds-control-height);
+  border-radius: var(--ds-radius-control);
   font-size: 0.86rem;
 }
 
 .required-asterisk {
-  color: #dc2626;
+  color: var(--ds-red-600);
 }
 
 .form-input,
 .form-textarea {
   width: 100%;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--ds-slate-300);
   border-radius: 0.75rem;
-  background: #fff;
-  color: #111827;
+  background: var(--branco);
+  color: var(--ds-slate-900);
   font-family: inherit;
   font-size: 0.9375rem;
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
@@ -1025,29 +940,16 @@ onMounted(() => {
 .form-input:focus,
 .form-textarea:focus {
   outline: none;
-  border-color: var(--azul-principal, #3b82f6);
+  border-color: var(--azul-principal);
   box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
 }
 
 .form-input.has-error,
 .form-textarea.has-error {
-  border-color: #dc2626;
+  border-color: var(--ds-red-600);
   box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.08);
 }
 
-.form-group :deep(.select-button) {
-  min-height: 44px;
-  border-color: #d1d5db;
-  border-radius: 0.75rem;
-  box-shadow: none;
-  font-size: 0.9375rem;
-}
-
-.form-group :deep(.select-button:focus),
-.form-group :deep(.select-button:focus-visible) {
-  border-color: var(--azul-principal, #3b82f6);
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
-}
 
 .date-picker-field :deep(.dp__main) {
   width: 100%;
@@ -1059,9 +961,9 @@ onMounted(() => {
 
 .date-picker-field :deep(.dp__input) {
   min-height: 44px;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--ds-slate-300);
   border-radius: 0.75rem;
-  color: #111827;
+  color: var(--ds-slate-900);
   font-family: inherit;
   font-size: 0.9375rem;
   padding-left: 1rem;
@@ -1072,16 +974,16 @@ onMounted(() => {
 }
 
 .date-picker-field :deep(.dp__input:hover) {
-  border-color: #9ca3af;
+  border-color: var(--ds-slate-400);
 }
 
 .date-picker-field :deep(.dp__input_focus) {
-  border-color: var(--azul-principal, #3b82f6);
+  border-color: var(--azul-principal);
   box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
 }
 
 .date-picker-field.has-error :deep(.dp__input) {
-  border-color: #dc2626;
+  border-color: var(--ds-red-600);
   box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.08);
 }
 
@@ -1101,26 +1003,6 @@ input[type=number] {
 }
 
 @media (max-width: 768px) {
-  .drawer-header {
-    padding: 1.15rem 1rem;
-  }
-
-  .drawer-description {
-    margin-left: 0;
-  }
-
-  .close-btn-header {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border: 0;
-    border-radius: 999px;
-    background: transparent;
-    color: #6b7280;
-    padding: 0.45rem;
-    cursor: pointer;
-  }
-
   .form-row {
     flex-direction: column;
   }

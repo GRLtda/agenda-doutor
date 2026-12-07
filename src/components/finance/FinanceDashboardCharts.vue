@@ -375,7 +375,7 @@ const doughnutOptions = {
 
 .chart-card {
   background-color: var(--branco);
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 1.25rem;
   padding: 1.5rem;
   display: flex;
@@ -407,7 +407,7 @@ const doughnutOptions = {
 }
 
 .ubc-icon-wrapper {
-  background-color: #eff6ff;
+  background-color: var(--ds-brand-75);
   padding: 0.6rem;
   border-radius: 0.75rem;
   display: flex;

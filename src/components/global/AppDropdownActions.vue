@@ -7,12 +7,17 @@ const activeMenu = shallowRef(null)
 
 <script setup>
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
-import { MoreHorizontal } from 'lucide-vue-next'
+import { ChevronDown, MoreHorizontal } from 'lucide-vue-next'
 
 const props = defineProps({
   disabled: { type: Boolean, default: false },
   menuWidth: { type: String, default: '180px' },
   contextMenu: { type: Boolean, default: false },
+  // Com texto, o gatilho vira um botão "Ações ▾" (usado na barra de seleção das tabelas);
+  // sem texto, continua o botão de três pontos das linhas.
+  label: { type: String, default: '' },
+  // Visual do gatilho com texto: 'outline' (branco com borda) ou 'primary' (gradiente azul do AppButton).
+  labelVariant: { type: String, default: 'outline', validator: (v) => ['outline', 'primary'].includes(v) },
 })
 const menuId = Symbol('actions-menu')
 const isOpen = computed(() => activeMenu.value === menuId)
@@ -20,6 +25,7 @@ const trigger = ref(null)
 const panel = ref(null)
 const panelStyle = ref({})
 const contextPoint = ref(null)
+const isUpward = ref(false)
 let contextTrigger = null
 
 function close() {
@@ -66,6 +72,7 @@ async function updatePosition() {
   const { width, height } = panel.value.getBoundingClientRect()
   const openUp =
     window.innerHeight - rect.bottom < height + 8 && rect.top > window.innerHeight - rect.bottom
+  isUpward.value = openUp
   panelStyle.value = {
     left: `${Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8))}px`,
     top: `${Math.max(8, Math.min(openUp ? rect.top - height - 4 : rect.bottom + 4, window.innerHeight - height - 8))}px`,
@@ -147,20 +154,23 @@ onUnmounted(() => {
         ref="trigger"
         type="button"
         class="btn-icon"
-        aria-label="Abrir ações"
+        :class="{ 'has-label': label, 'is-primary': label && labelVariant === 'primary' }"
+        :aria-label="label || 'Abrir ações'"
         :aria-expanded="isOpen"
         :disabled="disabled"
         @click.stop="toggle"
       >
-        <MoreHorizontal :size="20" />
+        <template v-if="label">{{ label }}<ChevronDown :size="16" aria-hidden="true" /></template>
+        <MoreHorizontal v-else :size="20" />
       </button>
     </slot>
     <Teleport to="body">
-      <Transition name="fade">
+      <Transition name="ds-menu">
         <div
           v-if="isOpen"
           ref="panel"
-          class="actions-dropdown"
+          class="actions-dropdown ds-scroll"
+          :class="{ 'opens-upward': isUpward }"
           :role="contextMenu ? 'menu' : undefined"
           :style="{ width: menuWidth, ...panelStyle }"
           @click.stop
@@ -185,10 +195,41 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--cinza-texto, #6b7280);
+  color: var(--cinza-texto);
 }
 .btn-icon:hover {
-  background-color: #f3f4f6;
+  background-color: var(--ds-slate-100);
+}
+.btn-icon.has-label {
+  height: var(--ds-control-height-sm);
+  gap: 0.375rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--ds-border-control);
+  border-radius: var(--ds-radius-control);
+  background-color: var(--ds-control-bg);
+  box-shadow: var(--ds-control-shadow);
+  color: var(--ds-slate-700);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.btn-icon.has-label.is-primary {
+  border-color: transparent;
+  background: linear-gradient(180deg, var(--ds-brand-400) 0%, var(--azul-principal) 100%);
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05), 0 0 0 1px color-mix(in srgb, var(--azul-principal) 10%, transparent), inset 0 1px 0 0 rgba(255, 255, 255, 0.1);
+  color: var(--branco);
+  transition: transform var(--ds-duration-fast) ease, box-shadow var(--ds-duration-fast) ease;
+}
+.btn-icon.has-label.is-primary:hover {
+  background: linear-gradient(180deg, var(--ds-brand-400) 0%, var(--ds-brand-400) 100%);
+  border-color: transparent;
+  color: var(--branco);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+}
+.btn-icon.has-label:hover {
+  background-color: var(--ds-slate-50);
+  border-color: var(--ds-border-control-hover);
+  color: var(--ds-slate-900);
 }
 .btn-icon:disabled {
   opacity: 0.5;
@@ -196,23 +237,17 @@ onUnmounted(() => {
 }
 .actions-dropdown {
   position: fixed;
-  background-color: var(--branco, #fff);
-  border: 1px solid #e5e7eb;
+  background-color: var(--branco);
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.75rem;
   box-shadow: 0 4px 10px rgb(0 0 0 / 10%);
   z-index: 10000;
   max-width: calc(100vw - 16px);
   max-height: calc(100vh - 16px);
-  overflow-y: auto;
   padding: 0.5rem;
 }
-.fade-enter-active,
-.fade-leave-active {
-  transition: opacity 0.2s ease;
-}
-.fade-enter-from,
-.fade-leave-to {
-  opacity: 0;
+.actions-dropdown.opens-upward {
+  --ds-menu-shift: 8px;
 }
 .actions-dropdown :deep(.dropdown-item) {
   display: flex;
@@ -226,12 +261,12 @@ onUnmounted(() => {
   cursor: pointer;
   text-decoration: none;
   text-align: left;
-  color: #374151;
+  color: var(--ds-slate-700);
   font-size: 0.875rem;
   font-weight: 500;
 }
 .actions-dropdown :deep(.dropdown-item:hover:not(:disabled)) {
-  background-color: #f3f4f6;
+  background-color: var(--ds-slate-100);
 }
 .actions-dropdown :deep(.dropdown-item:disabled) {
   opacity: 0.5;
@@ -239,14 +274,14 @@ onUnmounted(() => {
 }
 .actions-dropdown :deep(.dropdown-item.delete),
 .actions-dropdown :deep(.dropdown-item.delete-item) {
-  color: #ef4444;
+  color: var(--ds-red-500);
 }
 .actions-dropdown :deep(.dropdown-item.delete:hover:not(:disabled)),
 .actions-dropdown :deep(.dropdown-item.delete-item:hover:not(:disabled)) {
-  background-color: #fee2e2;
+  background-color: var(--ds-red-100);
 }
 .actions-dropdown :deep(.dropdown-item.success) {
-  color: #16a34a;
+  color: var(--ds-green-600);
 }
 .actions-dropdown :deep(.dropdown-item.primary) {
   color: var(--azul-principal);

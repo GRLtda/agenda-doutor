@@ -138,19 +138,15 @@ async function create() {
   font-size: 12px;
   margin-bottom: 6px;
 }
-.folder-control :deep(.select-button) {
-  min-height: 40px;
-  font-size: 13px;
-}
 .create-folder {
-  height: 40px;
+  height: var(--ds-control-height);
   display: grid;
   place-items: center;
 }
 .dark .create-folder {
-  background: #202124;
-  border-color: #414349;
-  color: #e2e8f0;
+  background: var(--ds-slate-800);
+  border-color: var(--ds-slate-700);
+  color: var(--ds-slate-200);
 }
 label {
   display: grid;
@@ -158,24 +154,24 @@ label {
   flex: 1;
   min-width: 0;
   font-size: 13px;
-  color: #64748b;
+  color: var(--ds-slate-500);
 }
 input {
   width: 100%;
   min-width: 0;
   padding: 9px 12px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--ds-slate-300);
   border-radius: 8px;
-  background: #fff;
-  color: #1e293b;
+  background: var(--branco);
+  color: var(--ds-slate-800);
   font: inherit;
 }
 button {
   padding: 10px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--ds-slate-300);
   border-radius: 8px;
-  background: #f8fafc;
-  color: #1e293b;
+  background: var(--ds-slate-50);
+  color: var(--ds-slate-800);
   cursor: pointer;
 }
 button:disabled {
@@ -185,7 +181,7 @@ button:disabled {
 p {
   width: 100%;
   margin: 4px 0;
-  color: #b91c1c;
+  color: var(--ds-red-700);
   font-size: 13px;
 }
 form {
@@ -194,7 +190,7 @@ form {
 }
 form button {
   justify-self: end;
-  background: var(--azul-principal, #2563eb);
+  background: var(--azul-principal);
   color: white;
   border: 0;
 }

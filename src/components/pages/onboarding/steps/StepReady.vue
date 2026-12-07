@@ -66,15 +66,15 @@ const hoursLine = computed(() => {
 .ready { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 20px; }
 .copy { display: flex; flex-direction: column; gap: 12px; align-items: center; }
 .center { text-align: center; }
-.card { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border: 1px solid #e6eaf0; border-radius: 18px; background: #fff; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08); width: 100%; text-align: left; }
-.card-av { width: 56px; height: 56px; border-radius: 50%; background: #eef2ff; color: #0057ff; display: flex; align-items: center; justify-content: center; overflow: hidden; flex: none; }
+.card { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border: 1px solid var(--ds-border); border-radius: 18px; background: var(--branco); box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08); width: 100%; text-align: left; }
+.card-av { width: 56px; height: 56px; border-radius: 50%; background: var(--ds-indigo-50); color: var(--azul-principal); display: flex; align-items: center; justify-content: center; overflow: hidden; flex: none; }
 .card-av img { width: 100%; height: 100%; object-fit: cover; }
 .card-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .card-t strong { font-size: 17px; overflow-wrap: anywhere; }
-.card-t span { font-size: 13px; color: #64748b; }
-.card-t .hours { color: #0057ff; font-weight: 600; }
+.card-t span { font-size: 13px; color: var(--ds-slate-500); }
+.card-t .hours { color: var(--azul-principal); font-weight: 600; }
 .checks { list-style: none; margin: 0; padding: 0 6px; display: flex; flex-direction: column; gap: 12px; width: 100%; text-align: left; }
 .chk { display: flex; align-items: center; gap: 12px; font-size: 15px; font-weight: 500; opacity: 0; animation: ob-rise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
-.chk i { width: 26px; height: 26px; border-radius: 50%; background: #d1fae5; color: #059669; display: flex; align-items: center; justify-content: center; flex: none; }
+.chk i { width: 26px; height: 26px; border-radius: 50%; background: var(--ds-emerald-100); color: var(--ds-emerald-600); display: flex; align-items: center; justify-content: center; flex: none; }
 .actions { display: flex; flex-direction: column; gap: 8px; width: 100%; margin-top: 6px; }
 </style>

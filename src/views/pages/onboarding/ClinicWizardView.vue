@@ -237,11 +237,11 @@ const secondImageUrl = new URL('@/assets/clinic1.webp', import.meta.url).href
 
 <style scoped>
 .ob-skeleton { display: flex; flex-direction: column; gap: 16px; }
-.ob-fail { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px; padding: 44px 24px; border: 1px dashed #cbd5e1; border-radius: 20px; background: rgba(255, 255, 255, 0.8); }
-.ob-fail-ico { width: 56px; height: 56px; border-radius: 16px; background: #fef2f2; color: #dc2626; display: flex; align-items: center; justify-content: center; }
+.ob-fail { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px; padding: 44px 24px; border: 1px dashed var(--ds-slate-300); border-radius: 20px; background: rgba(255, 255, 255, 0.8); }
+.ob-fail-ico { width: 56px; height: 56px; border-radius: 16px; background: var(--ds-red-50); color: var(--ds-red-600); display: flex; align-items: center; justify-content: center; }
 .ob-fail strong { font-size: 20px; }
-.ob-fail p { margin: 0; max-width: 44ch; color: #64748b; font-size: 15px; line-height: 1.5; }
-.ob-fail-act { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 6px; color: #0057ff; }
+.ob-fail p { margin: 0; max-width: 44ch; color: var(--ds-slate-500); font-size: 15px; line-height: 1.5; }
+.ob-fail-act { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 6px; color: var(--azul-principal); }
 
 /* Troca de etapa: só opacity/transform */
 .step-slide-enter-active,

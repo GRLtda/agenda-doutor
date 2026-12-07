@@ -125,7 +125,7 @@ function handleBlur(event) {
       v-cpf-mask="cpfMask"
       v-cnpj-mask="cnpjMask"
       v-cep-mask="cepMask"
-      class="form-input"
+      class="form-input ds-control"
       :class="{ 'has-error': !!error }"
       :disabled="disabled"
       :aria-invalid="error ? 'true' : undefined"
@@ -154,21 +154,12 @@ function handleBlur(event) {
   text-overflow: ellipsis;
   width: 100%;
 }
+/* Borda, fundo, raio, hover, foco, erro e desabilitado vêm de .ds-control (controls.css). */
 .form-input {
   width: 100%;
-  padding: 0.75rem 1rem;
-  border-radius: 0.75rem;
-  border: 1px solid #e5e7eb;
-  background-color: var(--branco);
-  font-size: 1rem;
-  transition:
-    border-color 0.2s ease,
-    box-shadow 0.2s ease;
-}
-.form-input:focus {
-  outline: none;
-  border-color: var(--azul-principal);
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.3);
+  height: var(--ds-control-height);
+  padding: 0 1rem;
+  font-size: 1rem; /* 16px evita o zoom do iOS */
 }
 /* Contêiner do campo: invisível para o layout, só vira posicionado quando há ícone. */
 .fi-control {
@@ -183,7 +174,7 @@ function handleBlur(event) {
   left: 0.875rem;
   top: 50%;
   transform: translateY(-50%);
-  color: #94a3b8;
+  color: var(--ds-control-icon);
   pointer-events: none;
   transition: color 0.2s ease;
 }
@@ -193,26 +184,15 @@ function handleBlur(event) {
 .fi-control.has-icon:focus-within .fi-icon {
   color: var(--azul-principal);
 }
-.form-input:disabled {
-  background-color: #f3f4f6;
-  color: #9ca3af;
-  cursor: not-allowed;
-}
-.form-input.has-error {
-  border-color: #ef4444;
-}
-.form-input.has-error:focus {
-  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.2);
-}
 .error-message {
   display: block;
-  color: #ef4444;
+  color: var(--ds-border-danger);
   font-size: 0.75rem;
   margin-top: 0.375rem;
   font-weight: 500;
 }
 .required-asterisk {
-  color: #ef4444;
+  color: var(--ds-border-danger);
   margin-left: 0.25rem;
 }
 
@@ -250,9 +230,9 @@ function handleBlur(event) {
 .custom-checkbox-box {
   width: 1.25rem;
   height: 1.25rem;
-  border: 2px solid #e5e7eb;
-  border-radius: 6px;
-  background-color: var(--branco);
+  border: 2px solid var(--ds-border-control);
+  border-radius: var(--ds-radius-xs);
+  background-color: var(--ds-control-bg);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -269,8 +249,8 @@ function handleBlur(event) {
 
 /* Estado Disabled */
 .hidden-native-checkbox:disabled + .custom-checkbox-box {
-  background-color: #f3f4f6;
-  border-color: #d1d5db;
+  background-color: var(--ds-slate-100);
+  border-color: var(--ds-slate-300);
   cursor: not-allowed;
 }
 
@@ -285,7 +265,7 @@ function handleBlur(event) {
 }
 
 .checkbox-disabled-mark {
-  color: #9ca3af;
+  color: var(--ds-slate-400);
   font-size: 0.75rem;
   font-weight: 800;
   line-height: 1;
@@ -303,24 +283,24 @@ function handleBlur(event) {
 
 .checkbox-text {
   font-size: 0.875rem;
-  color: #374151; /* --cinza-texto levemente mais escuro para contraste */
+  color: var(--ds-slate-700); /* --cinza-texto levemente mais escuro para contraste */
   font-weight: 500;
   transition: color 0.2s;
 }
 
 .custom-checkbox-label:not(.is-disabled):hover .checkbox-text {
-  color: #111827; /* Preto ao hover */
+  color: var(--ds-slate-900); /* Preto ao hover */
 }
 
 .custom-checkbox-label.is-disabled .checkbox-text {
-  color: #9ca3af;
+  color: var(--ds-slate-400);
 }
 
 .checkbox-help {
   align-items: center;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--ds-slate-300);
   border-radius: 999px;
-  color: #9ca3af;
+  color: var(--ds-slate-400);
   cursor: help;
   display: inline-flex;
   font-size: 0.68rem;
@@ -335,12 +315,12 @@ function handleBlur(event) {
 }
 
 .checkbox-help-tooltip {
-  background: #ffffff;
-  border: 1px solid #e5e7eb;
+  background: var(--branco);
+  border: 1px solid var(--ds-slate-200);
   border-radius: 6px;
   bottom: calc(100% + 0.5rem);
   box-shadow: 0 10px 25px rgba(15, 23, 42, 0.18);
-  color: #374151;
+  color: var(--ds-slate-700);
   font-size: 0.75rem;
   font-weight: 600;
   left: 50%;
@@ -361,7 +341,7 @@ function handleBlur(event) {
 
 .checkbox-help-tooltip::after {
   border: 5px solid transparent;
-  border-top-color: #ffffff;
+  border-top-color: var(--branco);
   content: '';
   left: 50%;
   position: absolute;

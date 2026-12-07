@@ -212,20 +212,20 @@ const opcoesProdutos = computed(() =>
 .label {
   font-size: 0.875rem;
   font-weight: 600;
-  color: #374151;
+  color: var(--ds-slate-700);
 }
 
 .required {
-  color: #ef4444;
+  color: var(--ds-red-500);
 }
 
 .input {
   padding: 0.625rem 0.875rem;
-  border: 1.5px solid #e5e7eb;
+  border: 1.5px solid var(--ds-slate-200);
   border-radius: 0.75rem;
   font-size: 0.9rem;
-  color: #111827;
-  background-color: #fff;
+  color: var(--ds-slate-900);
+  background-color: var(--branco);
   transition: border-color 0.2s;
   outline: none;
   width: 100%;
@@ -241,16 +241,16 @@ const opcoesProdutos = computed(() =>
   align-items: flex-start;
   gap: 0.5rem;
   padding: 0.75rem 1rem;
-  background: #eff6ff;
-  border: 1px solid #bfdbfe;
+  background: var(--ds-brand-75);
+  border: 1px solid var(--ds-brand-200);
   border-radius: 0.75rem;
   font-size: 0.82rem;
-  color: #1d4ed8;
+  color: var(--ds-brand-700);
   line-height: 1.5;
 }
 
 .input--error {
-  border-color: #ef4444 !important;
+  border-color: var(--ds-red-500) !important;
 }
 
 .input--error:focus {
@@ -258,7 +258,7 @@ const opcoesProdutos = computed(() =>
 }
 
 .error-msg {
-  color: #ef4444;
+  color: var(--ds-red-500);
   font-size: 0.75rem;
   font-weight: 500;
   margin-top: -0.2rem;

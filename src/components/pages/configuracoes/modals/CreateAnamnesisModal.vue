@@ -7,14 +7,13 @@ import {
   ChevronRight,
   ChevronDown,
   CornerDownRight,
-  X,
   Split,
 } from 'lucide-vue-next'
 import FormInput from '@/components/global/FormInput.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
 import AppButton from '@/components/global/AppButton.vue'
 import { useToast } from 'vue-toastification'
-import SideDrawer from '@/components/global/SideDrawer.vue'
+import StepDrawer from '@/components/global/StepDrawer.vue'
 import AppSkeleton from '@/components/global/AppSkeleton.vue'
 
 const props = defineProps({
@@ -26,6 +25,12 @@ const anamnesisStore = useAnamnesisStore()
 const toast = useToast()
 
 const isLoading = ref(true)
+const submitError = ref('')
+const drawerTitle = computed(() => {
+  if (isEditMode.value) return 'Editar modelo de anamnese'
+  if (props.templateToDuplicate) return 'Duplicar modelo de anamnese'
+  return 'Criar novo modelo de anamnese'
+})
 const templateName = ref('')
 const questions = ref([])
 const openConditionalGroups = ref({})
@@ -280,6 +285,7 @@ function cleanPayload(questionArray) {
 }
 
 async function handleSubmit() {
+  submitError.value = ''
   validationErrors.value.clear()
   let isFormValid = true
 
@@ -322,36 +328,23 @@ async function handleSubmit() {
     emit('close')
   } catch (error) {
     console.error('Erro ao salvar o modelo:', error)
-    toast.error(
-      error.response?.data?.message || 'Não foi possível salvar o modelo.'
-    )
+    submitError.value =
+      error.response?.data?.message || 'O modelo não foi salvo porque a conexão caiu. Suas perguntas continuam aqui; tente de novo.'
   }
 }
 </script>
 
 <template>
-  <SideDrawer @close="emit('close')" size="xl">
-    <template #header>
-      <div class="drawer-header">
-        <div class="header-left">
-          <div class="title-row">
-            <h3 v-if="isEditMode" class="modal-title">Editar Modelo de Anamnese</h3>
-            <h3 v-else-if="props.templateToDuplicate" class="modal-title">
-              Duplicar Modelo de Anamnese
-            </h3>
-            <h3 v-else class="modal-title">Criar Novo Modelo de Anamnese</h3>
-          </div>
-          <p class="description-text">
-            Configure as perguntas, opções e regras do seu modelo de anamnese.
-          </p>
-        </div>
-        <div class="header-right">
-          <button @click="emit('close')" class="mobile-close-btn">
-            <X :size="24" />
-          </button>
-        </div>
-      </div>
-    </template>
+  <StepDrawer
+    size="xl"
+    :title="drawerTitle"
+    subtitle="Configure as perguntas, opções e regras do seu modelo de anamnese."
+    :finish-label="isEditMode ? 'Salvar alterações' : 'Criar modelo'"
+    error-title="Não foi possível salvar."
+    :error="submitError"
+    @finish="handleSubmit"
+    @close="emit('close')"
+  >
 
       <div class="drawer-body-padded">
         <div v-if="isLoading" class="skeleton-wrapper">
@@ -633,73 +626,14 @@ async function handleSubmit() {
         </AppButton>
       </div>
 
-    <template #footer>
-      <div class="drawer-footer">
-        <AppButton variant="default" @click="emit('close')">
-          Cancelar
-        </AppButton>
-        <AppButton variant="primary" @click="handleSubmit">
-          <span v-if="isEditMode">Salvar Alterações</span>
-          <span v-else>Criar Modelo</span>
-        </AppButton>
-      </div>
-    </template>
-  </SideDrawer>
+  </StepDrawer>
 </template>
 
 <style scoped>
-.drawer-header {
-  padding: 1.5rem;
-  border-bottom: 1px solid #e5e7eb;
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-}
-
-.header-left {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-
-.title-row {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.description-text {
-  font-size: 0.875rem;
-  color: #6b7280;
-  margin: 0;
-  line-height: 1.4;
-}
-
-.header-right {
-  display: flex;
-  align-items: flex-start;
-}
-
-.modal-title {
-  font-family: var(--fonte-titulo);
-  font-size: 1.25rem;
-  font-weight: 600;
-  color: var(--preto);
-}
-
-.drawer-footer {
-  padding: 1.5rem 2rem;
-  border-top: 1px solid #e5e7eb;
-  display: flex;
-  justify-content: flex-end;
-  gap: 1rem;
-  background: #fff;
-  width: 100%;
-}
 
 .separator {
   border: 0;
-  border-top: 1px solid #e5e7eb;
+  border-top: 1px solid var(--ds-slate-200);
   margin: 1.5rem 0;
 }
 
@@ -710,8 +644,8 @@ async function handleSubmit() {
 }
 
 .question-card {
-  background: #ffffff;
-  border: 1px solid #e5e7eb;
+  background: var(--branco);
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.75rem;
   padding: 1.5rem;
   transition: box-shadow 0.2s ease;
@@ -765,36 +699,36 @@ async function handleSubmit() {
   margin-top: 1.75rem;
 }
 .btn-icon:hover {
-  background-color: #f3f4f6;
+  background-color: var(--ds-slate-100);
   color: var(--preto);
   transform: scale(1.05);
 }
 .btn-icon.btn-delete:hover {
-  background-color: #fee2e2;
-  color: #ef4444;
+  background-color: var(--ds-red-100);
+  color: var(--ds-red-500);
   transform: scale(1.05);
 }
 .btn-icon.btn-delete-option {
-  color: #9ca3af;
+  color: var(--ds-slate-400);
   margin-top: 0;
   padding: 0.25rem;
 }
 .btn-icon.btn-delete-option:hover {
-  background-color: #fee2e2;
-  color: #ef4444;
+  background-color: var(--ds-red-100);
+  color: var(--ds-red-500);
   transform: scale(1.05);
 }
 
 .options-wrapper {
   padding-left: 2.5rem;
   margin-top: 1rem;
-  border-top: 1px solid #f3f4f6;
+  border-top: 1px solid var(--ds-slate-100);
   padding-top: 1rem;
 }
 .options-label {
   display: block;
   font-weight: 500;
-  color: #374151;
+  color: var(--ds-slate-700);
   margin-bottom: 0.75rem;
   font-size: 0.9rem;
 }
@@ -824,7 +758,7 @@ async function handleSubmit() {
   transition: background-color 0.2s ease;
 }
 .add-option-btn:hover {
-  background-color: #eef2ff;
+  background-color: var(--ds-indigo-50);
 }
 
 .btn-add-main {
@@ -850,12 +784,12 @@ async function handleSubmit() {
     color 0.2s ease;
 }
 .btn-toggle-conditional:hover {
-  background-color: #f3f4f6;
+  background-color: var(--ds-slate-100);
   color: var(--preto);
 }
 .badge {
-  background-color: #e0e7ff;
-  color: #4f46e5;
+  background-color: var(--ds-indigo-100);
+  color: var(--ds-indigo-600);
   font-size: 0.75rem;
   font-weight: 600;
   padding: 0.1rem 0.4rem;
@@ -866,17 +800,17 @@ async function handleSubmit() {
 .conditional-groups-wrapper {
   margin-top: 1rem;
   padding-left: 1rem;
-  border-left: 2px solid #e5e7eb;
+  border-left: 2px solid var(--ds-slate-200);
   display: flex;
   flex-direction: column;
   gap: 1.5rem;
 }
 
 .conditional-group {
-  background-color: #f9fafb;
+  background-color: var(--ds-slate-50);
   border-radius: 0.5rem;
   padding: 1rem;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
 }
 
 .group-header {
@@ -899,10 +833,10 @@ async function handleSubmit() {
   gap: 0.5rem;
   font-size: 0.9rem;
   font-weight: 600;
-  color: #374151;
-  background-color: #eef2ff;
+  color: var(--ds-slate-700);
+  background-color: var(--ds-indigo-50);
   border-radius: 6px;
-  border: 1px solid #e0e7ff;
+  border: 1px solid var(--ds-indigo-100);
   height: 38px;
   padding: 0 0.75rem;
 }
@@ -921,13 +855,13 @@ async function handleSubmit() {
 .sub-questions-divider hr {
   flex-grow: 1;
   border: 0;
-  border-top: 1px dashed #d1d5db;
+  border-top: 1px dashed var(--ds-slate-300);
 }
 
 .divider-label {
   font-size: 0.75rem;
   font-weight: 600;
-  color: #6b7280;
+  color: var(--ds-slate-500);
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
@@ -935,13 +869,6 @@ async function handleSubmit() {
 .condition-select {
   width: 180px;
   flex-shrink: 0;
-}
-
-/* Force height match for StyledSelect */
-.condition-select :deep(.select-button) {
-  height: 38px;
-  border-radius: 6px;
-  font-size: 0.9rem;
 }
 
 .ml-auto {
@@ -963,7 +890,7 @@ async function handleSubmit() {
   gap: 0.75rem;
 }
 .sub-q-icon {
-  color: #9ca3af;
+  color: var(--ds-slate-400);
   flex-shrink: 0;
   margin-top: 0.85rem;
 }
@@ -983,19 +910,19 @@ async function handleSubmit() {
 .sub-options-wrapper {
   padding-left: 0;
   margin-top: 0.75rem;
-  border-top: 1px solid #f3f4f6;
+  border-top: 1px solid var(--ds-slate-100);
   padding-top: 0.75rem;
 }
 
 .has-error :deep(input),
 .has-error :deep(textarea) {
-  border-color: #ef4444 !important;
-  background-color: #fee2e2 !important;
+  border-color: var(--ds-red-500) !important;
+  background-color: var(--ds-red-100) !important;
 }
 
 .has-error :deep(input:focus),
 .has-error :deep(textarea:focus) {
-  border-color: #ef4444 !important;
+  border-color: var(--ds-red-500) !important;
   box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.2) !important;
 }
 
@@ -1043,11 +970,6 @@ async function handleSubmit() {
 
   .sub-q-icon {
     margin-top: 0.5rem;
-  }
-  
-  .drawer-footer {
-    flex-direction: column-reverse;
-    gap: 0.75rem;
   }
 }
 </style>

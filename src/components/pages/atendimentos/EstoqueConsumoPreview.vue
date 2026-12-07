@@ -270,8 +270,8 @@ watch(
 
 <style scoped>
 .consumo-item {
-  background: #fff;
-  border: 1px solid #e5e7eb;
+  background: var(--branco);
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.625rem;
   padding: 0.875rem;
   display: flex;
@@ -281,13 +281,13 @@ watch(
 }
 
 .consumo-item.tem-aviso {
-  border-color: #f59e0b;
-  background: #fffbeb;
+  border-color: var(--ds-amber-500);
+  background: var(--ds-amber-50);
 }
 
 .consumo-item.sem-saldo {
-  border-color: #ef4444;
-  background: #fef2f2;
+  border-color: var(--ds-red-500);
+  background: var(--ds-red-50);
 }
 
 .consumo-header {
@@ -307,12 +307,12 @@ watch(
 .produto-nome {
   font-size: 0.875rem;
   font-weight: 600;
-  color: #111827;
+  color: var(--ds-slate-900);
 }
 
 .produto-qtd {
   font-size: 0.75rem;
-  color: #6b7280;
+  color: var(--ds-slate-500);
 }
 
 .badge-aviso,
@@ -327,13 +327,13 @@ watch(
 }
 
 .badge-aviso {
-  background: #fef3c7;
-  color: #b45309;
+  background: var(--ds-amber-100);
+  color: var(--ds-amber-700);
 }
 
 .badge-sem-saldo {
-  background: #fee2e2;
-  color: #dc2626;
+  background: var(--ds-red-100);
+  color: var(--ds-red-600);
 }
 
 /* Lotes */
@@ -348,20 +348,20 @@ watch(
   align-items: flex-start;
   justify-content: space-between;
   gap: 0.5rem;
-  background: #f9fafb;
-  border: 1px solid #f3f4f6;
+  background: var(--ds-slate-50);
+  border: 1px solid var(--ds-slate-100);
   border-radius: 0.5rem;
   padding: 0.625rem;
 }
 
 .lote-card.lote-vencimento-proximo {
-  background: #fffbeb;
-  border-color: #fcd34d;
+  background: var(--ds-amber-50);
+  border-color: var(--ds-amber-300);
 }
 
 .lote-card.lote-trocado {
-  background: #f0fdf4;
-  border-color: #86efac;
+  background: var(--ds-green-50);
+  border-color: var(--ds-green-300);
 }
 
 .lote-info {
@@ -379,43 +379,43 @@ watch(
 }
 
 .lote-label {
-  color: #9ca3af;
+  color: var(--ds-slate-400);
   min-width: 6rem;
   font-size: 0.75rem;
 }
 
 .lote-valor {
-  color: #374151;
+  color: var(--ds-slate-700);
   font-weight: 500;
 }
 
 .lote-numero {
   font-family: monospace;
   font-size: 0.8rem;
-  background: #e5e7eb;
+  background: var(--ds-slate-200);
   padding: 0.1rem 0.35rem;
   border-radius: 0.25rem;
-  color: #1f2937;
+  color: var(--ds-slate-800);
 }
 
 .texto-aviso {
-  color: #b45309;
+  color: var(--ds-amber-700);
 }
 
 .dias-aviso {
   font-size: 0.7rem;
-  color: #92400e;
+  color: var(--ds-amber-800);
   margin-left: 0.25rem;
 }
 
 .lote-row.destaque {
-  border-top: 1px solid #e5e7eb;
+  border-top: 1px solid var(--ds-slate-200);
   margin-top: 0.25rem;
   padding-top: 0.25rem;
 }
 
 .lote-valor.consumir {
-  color: #2563eb;
+  color: var(--azul-principal);
   font-weight: 700;
 }
 
@@ -424,17 +424,17 @@ watch(
   align-items: center;
   gap: 0.25rem;
   font-size: 0.7rem;
-  color: #16a34a;
+  color: var(--ds-green-600);
   margin-top: 0.25rem;
 }
 
 .btn-trocar {
   background: none;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.375rem;
   padding: 0.3rem;
   cursor: pointer;
-  color: #6b7280;
+  color: var(--ds-slate-500);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -444,17 +444,17 @@ watch(
 }
 
 .btn-trocar:hover {
-  color: #2563eb;
-  border-color: #2563eb;
-  background: #eff6ff;
+  color: var(--azul-principal);
+  border-color: var(--azul-principal);
+  background: var(--ds-brand-75);
 }
 
 /* Painel de troca */
 .painel-troca {
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.5rem;
   padding: 0.75rem;
-  background: #fff;
+  background: var(--branco);
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
@@ -466,21 +466,21 @@ watch(
   justify-content: space-between;
   font-size: 0.8rem;
   font-weight: 600;
-  color: #374151;
+  color: var(--ds-slate-700);
 }
 
 .btn-fechar-painel {
   background: none;
   border: none;
   cursor: pointer;
-  color: #9ca3af;
+  color: var(--ds-slate-400);
   padding: 0.125rem;
   display: flex;
   align-items: center;
 }
 
 .btn-fechar-painel:hover {
-  color: #111827;
+  color: var(--ds-slate-900);
 }
 
 .motivo-group {
@@ -492,39 +492,39 @@ watch(
 .motivo-label {
   font-size: 0.75rem;
   font-weight: 600;
-  color: #6b7280;
+  color: var(--ds-slate-500);
 }
 
 .motivo-input {
   padding: 0.5rem 0.75rem;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--ds-slate-300);
   border-radius: 0.5rem;
   font-size: 0.8rem;
   font-family: inherit;
   width: 100%;
-  color: #111827;
+  color: var(--ds-slate-900);
   transition: border-color 0.2s;
 }
 
 .motivo-input:focus {
   outline: none;
-  border-color: #2563eb;
-  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.1);
+  border-color: var(--azul-principal);
+  box-shadow: 0 0 0 2px rgba(0, 87, 255, 0.1);
 }
 
 .motivo-input.erro {
-  border-color: #ef4444;
+  border-color: var(--ds-red-500);
 }
 
 .erro-msg {
   font-size: 0.7rem;
-  color: #ef4444;
+  color: var(--ds-red-500);
 }
 
 .loading-alternativo,
 .sem-alternativo {
   font-size: 0.8rem;
-  color: #9ca3af;
+  color: var(--ds-slate-400);
   text-align: center;
   padding: 0.5rem;
 }
@@ -542,22 +542,22 @@ watch(
   flex-direction: column;
   gap: 0.25rem;
   padding: 0.5rem 0.75rem;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.375rem;
-  background: #f9fafb;
+  background: var(--ds-slate-50);
   cursor: pointer;
   text-align: left;
   transition: all 0.15s;
 }
 
 .lote-alternativo-btn:hover {
-  border-color: #2563eb;
-  background: #eff6ff;
+  border-color: var(--azul-principal);
+  background: var(--ds-brand-75);
 }
 
 .lote-alternativo-btn.venc-proximo {
-  border-color: #fcd34d;
-  background: #fffbeb;
+  border-color: var(--ds-amber-300);
+  background: var(--ds-amber-50);
 }
 
 .alt-lote-cabecalho {
@@ -571,7 +571,7 @@ watch(
   font-size: 0.8rem;
   font-weight: 600;
   font-family: monospace;
-  color: #111827;
+  color: var(--ds-slate-900);
 }
 
 .alt-venc-badge {
@@ -579,8 +579,8 @@ watch(
   align-items: center;
   gap: 0.2rem;
   font-size: 0.65rem;
-  color: #b45309;
-  background: #fef3c7;
+  color: var(--ds-amber-700);
+  background: var(--ds-amber-100);
   padding: 0.1rem 0.4rem;
   border-radius: 9999px;
 }
@@ -589,7 +589,7 @@ watch(
   display: flex;
   gap: 1rem;
   font-size: 0.72rem;
-  color: #6b7280;
+  color: var(--ds-slate-500);
 }
 
 /* Animação do painel de troca */

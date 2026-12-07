@@ -224,7 +224,9 @@ watch(
   display: flex;
   flex: 1;
   overflow: hidden;
-  background-color: #fafbfc;
+  /* Mesma cor da sidebar e da TopBar: o fundo do conteúdo é do .main-content (com o raio dele),
+     para o canto arredondado não mostrar um quadrado de outra cor atrás da curva. */
+  background-color: var(--ds-surface);
 }
 
 .main-panel {
@@ -239,8 +241,9 @@ watch(
   flex: 1;
   /* Folga no fim para o botão flutuante da Lia nunca cobrir o último botão da página. */
   padding: 1.5rem 1.5rem 5.5rem;
-  border-radius: 1rem 0 0 0rem;
-  border: 1px solid #e5e7eb;
+  border-radius: 1rem 0 0 0;
+  border: 1px solid var(--ds-slate-200);
+  background-color: var(--ds-surface-subtle);
   overflow-y: auto;
 }
 

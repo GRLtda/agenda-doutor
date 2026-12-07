@@ -226,19 +226,19 @@ const showPagination = computed(() => pendingPages.value > 1)
   align-items: center;
   gap: 0.5rem;
   background: var(--branco);
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--ds-slate-200);
   padding: 0.5rem 1rem;
   border-radius: 0.5rem;
   font-size: 0.875rem;
   font-weight: 500;
-  color: #475569;
+  color: var(--ds-slate-600);
   cursor: pointer;
   transition: all 0.2s;
   width: fit-content;
 }
 
 .btn-back:hover {
-  background: #f8fafc;
+  background: var(--ds-slate-50);
   color: var(--azul-principal);
   border-color: var(--azul-principal);
 }
@@ -250,19 +250,19 @@ const showPagination = computed(() => pendingPages.value > 1)
   background: var(--branco);
   padding: 1.5rem;
   border-radius: 1rem;
-  border: 1px solid #f1f5f9;
+  border: 1px solid var(--ds-slate-100);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
 }
 
 .header-icon {
   width: 56px;
   height: 56px;
-  background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%);
+  background: linear-gradient(135deg, var(--ds-orange-50) 0%, var(--ds-orange-100) 100%);
   border-radius: 12px;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #f97316;
+  color: var(--ds-orange-500);
   flex-shrink: 0;
 }
 
@@ -273,14 +273,14 @@ const showPagination = computed(() => pendingPages.value > 1)
 .page-title {
   font-size: 1.5rem;
   font-weight: 700;
-  color: #1e293b;
+  color: var(--ds-slate-800);
   margin: 0;
   line-height: 1.2;
 }
 
 .page-subtitle {
   font-size: 0.875rem;
-  color: #64748b;
+  color: var(--ds-slate-500);
   margin: 0.25rem 0 0 0;
 }
 
@@ -294,12 +294,12 @@ const showPagination = computed(() => pendingPages.value > 1)
   padding: 4rem 2rem;
   background: var(--branco);
   border-radius: 1rem;
-  border: 1px solid #f1f5f9;
+  border: 1px solid var(--ds-slate-100);
   gap: 1rem;
 }
 
 .loading-state {
-  color: #94a3b8;
+  color: var(--ds-slate-400);
 }
 
 .animate-spin {
@@ -313,30 +313,30 @@ const showPagination = computed(() => pendingPages.value > 1)
 }
 
 .empty-state {
-  color: #64748b;
+  color: var(--ds-slate-500);
 }
 
 .empty-icon {
   width: 80px;
   height: 80px;
-  background: #f8fafc;
+  background: var(--ds-slate-50);
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #94a3b8;
+  color: var(--ds-slate-400);
 }
 
 .empty-state h3 {
   font-size: 1.25rem;
   font-weight: 600;
-  color: #334155;
+  color: var(--ds-slate-700);
   margin: 0;
 }
 
 .empty-state p {
   font-size: 0.875rem;
-  color: #64748b;
+  color: var(--ds-slate-500);
   margin: 0;
 }
 
@@ -349,7 +349,7 @@ const showPagination = computed(() => pendingPages.value > 1)
 
 .anamnesis-card {
   background: var(--branco);
-  border: 1px solid #f1f5f9;
+  border: 1px solid var(--ds-slate-100);
   border-radius: 1rem;
   overflow: hidden;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
@@ -366,8 +366,8 @@ const showPagination = computed(() => pendingPages.value > 1)
   justify-content: space-between;
   align-items: center;
   padding: 1.25rem;
-  border-bottom: 1px solid #f1f5f9;
-  background: #fafafa;
+  border-bottom: 1px solid var(--ds-slate-100);
+  background: var(--ds-slate-50);
 }
 
 .patient-info {
@@ -391,7 +391,7 @@ const showPagination = computed(() => pendingPages.value > 1)
 .patient-avatar {
   width: 48px;
   height: 48px;
-  background: linear-gradient(135deg, var(--azul-principal) 0%, #2563eb 100%);
+  background: linear-gradient(135deg, var(--azul-principal) 0%, var(--azul-principal) 100%);
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -411,7 +411,7 @@ const showPagination = computed(() => pendingPages.value > 1)
 .patient-name {
   font-size: 1rem;
   font-weight: 600;
-  color: #1e293b;
+  color: var(--ds-slate-800);
   margin: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -424,20 +424,20 @@ const showPagination = computed(() => pendingPages.value > 1)
   align-items: center;
   gap: 0.5rem;
   font-size: 0.875rem;
-  color: #64748b;
+  color: var(--ds-slate-500);
 }
 
 .status-badge {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  background: #fff7ed;
-  color: #d97706;
+  background: var(--ds-orange-50);
+  color: var(--ds-amber-600);
   padding: 0.5rem 1rem;
   border-radius: 99px;
   font-size: 0.875rem;
   font-weight: 600;
-  border: 1px solid #fed7aa;
+  border: 1px solid var(--ds-orange-200);
 }
 
 .card-body {
@@ -456,17 +456,17 @@ const showPagination = computed(() => pendingPages.value > 1)
 
 .info-label {
   font-weight: 600;
-  color: #64748b;
+  color: var(--ds-slate-500);
   min-width: 140px;
 }
 
 .info-value {
-  color: #1e293b;
+  color: var(--ds-slate-800);
   font-weight: 500;
 }
 
 .info-value.expiration {
-  color: #dc2626;
+  color: var(--ds-red-600);
   font-weight: 600;
 }
 
@@ -474,22 +474,22 @@ const showPagination = computed(() => pendingPages.value > 1)
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  color: #1e293b;
+  color: var(--ds-slate-800);
   font-weight: 500;
 }
 
 .icon-success {
-  color: #22c55e;
+  color: var(--ds-green-500);
 }
 
 .icon-error {
-  color: #ef4444;
+  color: var(--ds-red-500);
 }
 
 .card-footer {
   padding: 1rem 1.25rem;
-  background: #f8fafc;
-  border-top: 1px solid #f1f5f9;
+  background: var(--ds-slate-50);
+  border-top: 1px solid var(--ds-slate-100);
 }
 
 .btn-copy-link {
@@ -498,17 +498,17 @@ const showPagination = computed(() => pendingPages.value > 1)
   gap: 0.75rem;
   width: 100%;
   background: var(--branco);
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--ds-slate-200);
   padding: 0.75rem 1rem;
   border-radius: 0.5rem;
   font-size: 0.875rem;
-  color: #475569;
+  color: var(--ds-slate-600);
   cursor: pointer;
   transition: all 0.2s;
 }
 
 .btn-copy-link:hover {
-  background: #f8fafc;
+  background: var(--ds-slate-50);
   border-color: var(--azul-principal);
   color: var(--azul-principal);
 }

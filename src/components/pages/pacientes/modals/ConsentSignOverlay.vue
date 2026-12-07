@@ -66,7 +66,7 @@ onBeforeUnmount(() => {
   position: fixed;
   inset: 0;
   z-index: 8000;
-  background: #fff;
+  background: var(--branco);
   animation: sign-in 240ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 .sign-frame { width: 100%; height: 100%; border: 0; display: block; }
@@ -76,10 +76,10 @@ onBeforeUnmount(() => {
   right: 12px;
   height: 36px;
   padding: 0 12px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.92);
-  color: #334155;
+  color: var(--ds-slate-700);
   font: 500 13px/1 inherit;
   display: flex;
   align-items: center;
@@ -87,7 +87,7 @@ onBeforeUnmount(() => {
   cursor: pointer;
   box-shadow: 0 1px 2px rgb(16 24 40 / 0.08);
 }
-.sign-exit:hover { background: #fff; }
+.sign-exit:hover { background: var(--branco); }
 @keyframes sign-in { from { opacity: 0; transform: scale(0.98); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .sign-overlay { animation: none; } }
 </style>

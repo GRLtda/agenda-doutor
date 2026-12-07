@@ -36,24 +36,24 @@ defineProps({
 .ob-st { display: flex; align-items: center; gap: 10px; }
 .ob-stc {
   width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-  background: #fff; color: #94a3b8; border: 1px solid #e5e7eb; flex: none;
+  background: var(--branco); color: var(--ds-slate-400); border: 1px solid var(--ds-slate-200); flex: none;
   transition: background-color 0.35s, color 0.35s, border-color 0.35s;
 }
 .ob-stt { display: flex; flex-direction: column; line-height: 1.25; }
-.ob-stt strong { font-size: 13px; color: #94a3b8; transition: color 0.3s; }
-.ob-stt span { font-size: 12px; font-weight: 500; color: #94a3b8; }
-.ob-st.is-act .ob-stc { background: var(--azul-principal, #0057ff); color: #fff; border-color: var(--azul-principal, #0057ff); }
+.ob-stt strong { font-size: 13px; color: var(--ds-slate-400); transition: color 0.3s; }
+.ob-stt span { font-size: 12px; font-weight: 500; color: var(--ds-slate-400); }
+.ob-st.is-act .ob-stc { background: var(--azul-principal); color: var(--branco); border-color: var(--azul-principal); }
 /* Halo do passo atual: pseudo-elemento animado por opacity/transform */
 .ob-st.is-act .ob-stc { position: relative; }
 .ob-st.is-act .ob-stc::after {
   content: ''; position: absolute; inset: -5px; border-radius: 50%; background: rgba(0, 87, 255, 0.14);
   z-index: -1; animation: ob-pop 0.4s ease both;
 }
-.ob-st.is-act strong, .ob-st.is-done strong { color: #0f172a; }
-.ob-st.is-done .ob-stc { background: #10b981; border-color: #10b981; color: #fff; animation: ob-pop 0.5s cubic-bezier(0.3, 1.5, 0.5, 1) both; }
-.ob-ln { flex: 1; height: 2px; background: #e6eaf0; border-radius: 2px; min-width: 20px; position: relative; overflow: hidden; }
+.ob-st.is-act strong, .ob-st.is-done strong { color: var(--ds-slate-900); }
+.ob-st.is-done .ob-stc { background: var(--ds-emerald-500); border-color: var(--ds-emerald-500); color: var(--branco); animation: ob-pop 0.5s cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+.ob-ln { flex: 1; height: 2px; background: var(--ds-border); border-radius: 2px; min-width: 20px; position: relative; overflow: hidden; }
 .ob-ln::after {
-  content: ''; position: absolute; inset: 0; background: #10b981; transform: scaleX(0); transform-origin: left;
+  content: ''; position: absolute; inset: 0; background: var(--ds-emerald-500); transform: scaleX(0); transform-origin: left;
   transition: transform 0.6s ease;
 }
 .ob-ln.is-fill::after { transform: scaleX(1); }

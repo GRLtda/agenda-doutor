@@ -60,7 +60,7 @@ watch(
 
 <style scoped>
 .session-recovery { max-width: 620px; margin: 130px auto 32px; padding: 24px; font-family: var(--fonte-principal); }
-.session-recovery h1 { color: #1e293b; font-size: 22px; font-weight: 600; }
-.session-recovery p { color: #64748b; font-size: 14px; line-height: 1.5; }
+.session-recovery h1 { color: var(--ds-slate-800); font-size: 22px; font-weight: 600; }
+.session-recovery p { color: var(--ds-slate-500); font-size: 14px; line-height: 1.5; }
 .session-skeleton { display: flex; flex-direction: column; gap: 16px; margin: 24px 0; }
 </style>

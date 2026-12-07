@@ -2,11 +2,11 @@
 // Tela do atendimento em andamento. Fica montada no AttendanceHost (DefaultLayout)
 // para poder ser minimizada sem perder o editor, o salvamento e o cronômetro.
 // Documentação: docs/atendimento.md
-import { ref, onMounted, onBeforeUnmount, computed, watch, nextTick } from 'vue'
+import { ref, onMounted, onBeforeUnmount, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { getAttendance, updateAppointment } from '@/api/appointments'
 import AppSkeleton from '@/components/global/AppSkeleton.vue'
-import SideDrawer from '@/components/global/SideDrawer.vue'
+import StepDrawer from '@/components/global/StepDrawer.vue'
 import { useAppointmentsStore } from '@/stores/appointments'
 import { useRecordsStore } from '@/stores/records'
 import { usePatientsStore } from '@/stores/patients'
@@ -15,7 +15,6 @@ import { useProceduresStore } from '@/stores/procedures'
 import { usePatientNotesStore } from '@/stores/patientNotes'
 import { useLayoutStore } from '@/stores/layout'
 import { useAuthStore } from '@/stores/auth'
-import { useLiaStore } from '@/stores/lia'
 import { useAttendanceSessionStore, formatElapsed } from '@/stores/attendanceSession'
 import {
   describeAttendanceLoadError,
@@ -40,7 +39,7 @@ import {
   FileText,
   Image,
   ChevronRight,
-  ArrowLeft,
+  LogOut,
   Menu,
   X,
   Check,
@@ -86,7 +85,6 @@ const notesStore = usePatientNotesStore()
 const layoutStore = useLayoutStore()
 const authStore = useAuthStore()
 const session = useAttendanceSessionStore()
-const liaStore = useLiaStore()
 const toast = useToast()
 
 const appointmentId = props.appointmentId
@@ -232,6 +230,17 @@ const remainingLong = computed(() => {
 const isSessionSheetOpen = ref(false)
 function toggleSessionSheet() { isSessionSheetOpen.value = !isSessionSheetOpen.value }
 function closeSessionSheet() { isSessionSheetOpen.value = false }
+// A barra do topo escurece junto com a tela enquanto a camada escura (scrim) existe. Ao fechar, ela
+// só volta a ficar acima do scrim quando ele termina de sumir (250ms); sem isso, a barra "acendia"
+// em branco de uma vez enquanto o resto da tela ainda clareava aos poucos.
+const isTopbarDimmed = ref(false)
+let dimTimer = null
+watch(isSessionSheetOpen, (open) => {
+  clearTimeout(dimTimer)
+  if (open) { isTopbarDimmed.value = true; return }
+  dimTimer = setTimeout(() => { isTopbarDimmed.value = false }, 280)
+})
+onBeforeUnmount(() => clearTimeout(dimTimer))
 const sheetSaveLabel = computed(() => {
   if (saveStatus.value === 'error') return { tone: 'error', text: 'Não salvo' }
   if (saveStatus.value === 'offline') return { tone: 'offline', text: 'Neste aparelho' }
@@ -599,45 +608,6 @@ const focusEditor = () => {
   if (editor.value && !editor.value.isFocused) editor.value.commands.focus()
 }
 
-// ---------- Botão minimizar ao lado da Lia ----------
-// O botão da Lia tem largura variável (texto muda). Medimos o botão e colocamos
-// o minimizar logo antes dele, alinhado ao centro; sem Lia, fica no canto.
-const minimizeStyle = ref({})
-let liaObserver = null
-function placeMinimize() {
-  const lia = document.querySelector('.lia-launcher-area')
-  const rect = lia?.getBoundingClientRect()
-  if (!rect || !rect.width || window.innerWidth <= 768) {
-    minimizeStyle.value = {}
-    return
-  }
-  // Mesma altura do botão da Lia, lado a lado e alinhados pela base.
-  const button = lia.querySelector('.lia-launcher')?.getBoundingClientRect() || rect
-  minimizeStyle.value = {
-    right: `${Math.round(window.innerWidth - rect.left + 12)}px`,
-    bottom: `${Math.round(window.innerHeight - button.bottom)}px`,
-    height: `${Math.round(button.height)}px`,
-  }
-}
-function observeLia() {
-  liaObserver?.disconnect()
-  const lia = document.querySelector('.lia-launcher-area')
-  if (lia && typeof ResizeObserver !== 'undefined') {
-    liaObserver = new ResizeObserver(placeMinimize)
-    liaObserver.observe(lia)
-  }
-  placeMinimize()
-}
-watch(() => [liaStore.isAvailable, liaStore.isOpen], () => nextTick(observeLia))
-onMounted(() => {
-  nextTick(observeLia)
-  window.addEventListener('resize', placeMinimize)
-})
-onBeforeUnmount(() => {
-  liaObserver?.disconnect()
-  window.removeEventListener('resize', placeMinimize)
-})
-
 // ---------- Finalizar, minimizar, sair ----------
 async function saveAndFinish() {
   if (!appointment.value) return
@@ -836,19 +806,32 @@ function openPatientProfile() {
       </div>
 
       <div class="att-nav-footer">
-        <button v-if="!loadError && !isViewMode" type="button" class="att-nav-link att-nav-minimize" @click="minimizeAttendance">
-          <Minimize2 :size="20" aria-hidden="true" />
-          <span>Minimizar atendimento</span>
-        </button>
-        <button type="button" class="att-nav-link" :title="isCollapsed ? 'Voltar aos atendimentos' : undefined" @click="leaveAttendance">
-          <ArrowLeft :size="20" aria-hidden="true" />
-          <span v-if="!isCollapsed">Voltar aos atendimentos</span>
-        </button>
+        <AppButton
+          v-if="!loadError && !isViewMode"
+          variant="outline"
+          class="att-nav-action"
+          :title="isCollapsed ? 'Minimizar atendimento' : undefined"
+          aria-label="Minimizar atendimento e navegar pela plataforma"
+          @click="minimizeAttendance"
+        >
+          <Minimize2 :size="16" aria-hidden="true" />
+          <span v-if="!isCollapsed">Minimizar atendimento</span>
+        </AppButton>
+        <AppButton
+          variant="default"
+          class="att-nav-action"
+          :title="isCollapsed ? 'Sair do atendimento' : undefined"
+          aria-label="Sair do atendimento e voltar à lista de atendimentos"
+          @click="leaveAttendance"
+        >
+          <LogOut :size="16" aria-hidden="true" />
+          <span v-if="!isCollapsed">Sair do atendimento</span>
+        </AppButton>
       </div>
     </nav>
 
     <div class="att-main">
-      <header class="att-topbar">
+      <header class="att-topbar" :class="{ 'is-sheet-open': isTopbarDimmed }">
         <button type="button" class="att-icon-btn att-menu-btn" aria-label="Abrir menu do atendimento" @click="isSidebarOpen = true">
           <Menu :size="20" />
         </button>
@@ -1055,20 +1038,6 @@ function openPatientProfile() {
       </main>
     </div>
 
-    <!-- Minimizar: fixo no canto inferior, ao lado do botão da Lia -->
-    <button
-      v-if="!loadError"
-      type="button"
-      class="att-minimize"
-      :style="minimizeStyle"
-      title="Minimizar atendimento"
-      aria-label="Minimizar atendimento e navegar pela plataforma"
-      @click="minimizeAttendance"
-    >
-      <Minimize2 :size="16" aria-hidden="true" />
-      <span>Minimizar atendimento</span>
-    </button>
-
     <AnamnesisAnswersModal
       v-if="selectedAnamnesis"
       :anamnesis="selectedAnamnesis"
@@ -1085,15 +1054,17 @@ function openPatientProfile() {
       @saved="handleAnamnesisAssigned"
     />
 
-    <SideDrawer v-if="showNotesDrawer" size="md" @close="closeNotesDrawer">
-      <template #header>
-        <div class="att-drawer-header">
-          <h2>Notas do paciente</h2>
-          <p>Lembretes que valem para todas as consultas. Fixe as importantes para aparecerem em destaque na visão geral.</p>
-        </div>
-      </template>
+    <StepDrawer
+      v-if="showNotesDrawer"
+      size="md"
+      title="Notas do paciente"
+      subtitle="Lembretes que valem para todas as consultas. Fixe as importantes para aparecerem em destaque na visão geral."
+      cancel-label="Fechar"
+      hide-finish
+      @close="closeNotesDrawer"
+    >
       <PatientNotesTab :patient-id="patientId" :compact-mode="true" />
-    </SideDrawer>
+    </StepDrawer>
   </div>
 </template>
 
@@ -1104,8 +1075,8 @@ function openPatientProfile() {
   --att-sidebar-w: 240px;
   display: flex;
   height: 100dvh;
-  background: #fff;
-  color: #0f172a;
+  background: var(--branco);
+  color: var(--ds-slate-900);
   overflow: hidden;
 }
 .att-shell.is-collapsed { --att-sidebar-w: 72px; }
@@ -1117,14 +1088,14 @@ function openPatientProfile() {
   flex-direction: column;
   gap: 4px;
   padding: 16px 12px;
-  background: #fff;
+  background: var(--branco);
   box-sizing: border-box;
   overflow-y: auto;
   transition: width 250ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 .att-topbar-spacer { flex: 1; min-width: 0; }
 .att-patient-card {
-  position: relative; margin-bottom: 12px; padding: 12px; border: 1px solid #e6eaf0; border-radius: 14px; background: #f9fafc;
+  position: relative; margin-bottom: 12px; padding: 12px; border: 1px solid var(--ds-border); border-radius: 14px; background: var(--ds-surface-subtle);
   display: flex; flex-direction: column; gap: 10px;
 }
 .att-patient-card.is-collapsed { padding: 6px; align-items: center; background: transparent; border-color: transparent; }
@@ -1133,21 +1104,21 @@ function openPatientProfile() {
   border: none; background: none; padding: 0; margin: 0; font-family: inherit; text-align: left; cursor: pointer; width: 100%;
   border-radius: 10px;
 }
-.att-pc-patient:hover .att-pc-names strong { color: #0057ff; }
-.att-pc-patient:focus-visible { outline: 2px solid #0057ff; outline-offset: 3px; }
+.att-pc-patient:hover .att-pc-names strong { color: var(--azul-principal); }
+.att-pc-patient:focus-visible { outline: 2px solid var(--azul-principal); outline-offset: 3px; }
 .att-pc-avatar {
-  width: 40px; height: 40px; border-radius: 999px; background: #e0ebff; color: #0046cc; font-weight: 700; font-size: 16px;
+  width: 40px; height: 40px; border-radius: 999px; background: var(--ds-indigo-100); color: var(--ds-brand-700); font-weight: 700; font-size: 16px;
   display: flex; align-items: center; justify-content: center; flex-shrink: 0;
 }
 .att-pc-names { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
-.att-pc-names strong { font-size: 14px; font-weight: 600; color: #0f172a; line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; transition: color 150ms ease; }
-.att-pc-names span { font-size: 12px; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.att-pc-divider { height: 1px; background: #e6eaf0; margin: 0 -12px; }
+.att-pc-names strong { font-size: 14px; font-weight: 600; color: var(--ds-slate-900); line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; transition: color 150ms ease; }
+.att-pc-names span { font-size: 12px; color: var(--ds-slate-500); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.att-pc-divider { height: 1px; background: var(--ds-border); margin: 0 -12px; }
 .att-pc-appt { margin: 0; display: flex; flex-direction: column; gap: 6px; }
 .att-pc-appt > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
-.att-pc-appt dt { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #64748b; flex-shrink: 0; }
-.att-pc-appt dt svg { color: #94a3b8; }
-.att-pc-appt dd { margin: 0; font-size: 13px; font-weight: 600; color: #0f172a; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.att-pc-appt dt { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ds-slate-500); flex-shrink: 0; }
+.att-pc-appt dt svg { color: var(--ds-slate-400); }
+.att-pc-appt dd { margin: 0; font-size: 13px; font-weight: 600; color: var(--ds-slate-900); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .att-patient-card .att-mobile-close { position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; }
 .att-nav-group { display: flex; flex-direction: column; gap: 4px; }
 .att-nav-link {
@@ -1161,7 +1132,7 @@ function openPatientProfile() {
   border: none;
   border-radius: 8px;
   background: transparent;
-  color: #525866;
+  color: var(--ds-slate-600);
   font-size: 14px; font-weight: 500; line-height: 1.2;
   font-family: inherit;
   text-align: left;
@@ -1170,16 +1141,18 @@ function openPatientProfile() {
   transition: background-color 250ms cubic-bezier(0.4, 0, 0.2, 1), color 200ms ease, transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .is-collapsed .att-nav-link { justify-content: center; padding: 0; }
-.att-nav-link:hover:not(:disabled) { background: #f0f2f5; color: #0057ff; }
+.is-collapsed .att-nav-action { padding: 0; }
+.att-nav-link:hover:not(:disabled) { background: var(--ds-slate-100); color: var(--azul-principal); }
 .att-nav-link:active:not(:disabled) { transform: scale(0.985); }
 .att-nav-link:disabled { opacity: 0.5; cursor: not-allowed; }
-.att-nav-link.is-active { background: #eef2ff; color: #0057ff; font-weight: 600; }
+.att-nav-link.is-active { background: var(--ds-indigo-50); color: var(--azul-principal); font-weight: 600; }
 .att-nav-link.is-active::before {
-  content: ''; position: absolute; left: 0; top: 20%; height: 60%; width: 3px; background: #0057ff; border-radius: 0 2px 2px 0;
+  content: ''; position: absolute; left: 0; top: 20%; height: 60%; width: 3px; background: var(--azul-principal); border-radius: 0 2px 2px 0;
 }
-.att-nav-link:focus-visible, .att-icon-btn:focus-visible, .att-patient-link:focus-visible, .att-minimize:focus-visible,
-.att-save-retry:focus-visible, .att-banner-btn:focus-visible { outline: 2px solid #0057ff; outline-offset: 2px; }
-.att-nav-footer { margin-top: auto; padding-top: 12px; }
+.att-nav-link:focus-visible, .att-icon-btn:focus-visible, .att-patient-link:focus-visible,
+.att-save-retry:focus-visible, .att-banner-btn:focus-visible { outline: 2px solid var(--azul-principal); outline-offset: 2px; }
+.att-nav-footer { margin-top: auto; padding-top: 12px; display: flex; flex-direction: column; gap: var(--ds-space-2); }
+.att-nav-action { width: 100%; }
 
 .att-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 
@@ -1192,84 +1165,88 @@ function openPatientProfile() {
   align-items: center;
   gap: 16px;
   padding: 0 20px 0 12px;
-  background: #fff;
+  background: var(--branco);
   box-sizing: border-box;
 }
 .att-icon-btn {
-  width: 36px; height: 36px; flex-shrink: 0; border: none; border-radius: 8px; background: transparent; color: #64748b;
+  width: 36px; height: 36px; flex-shrink: 0; border: none; border-radius: 8px; background: transparent; color: var(--ds-slate-500);
   display: flex; align-items: center; justify-content: center; cursor: pointer; transition: background-color 150ms ease;
 }
-.att-icon-btn:hover { background: #f0f2f5; color: #0f172a; }
+.att-icon-btn:hover { background: var(--ds-slate-100); color: var(--ds-slate-900); }
 .att-menu-btn, .att-mobile-close { display: none; }
-.att-topbar-divider { width: 1px; height: 28px; background: #e6eaf0; flex-shrink: 0; }
+.att-topbar-divider { width: 1px; height: 28px; background: var(--ds-border); flex-shrink: 0; }
 .att-topbar-title { flex: 1; font-weight: 600; }
 .att-topbar-patient { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1 1 auto; }
 .att-topbar-skeleton { display: flex; flex-direction: column; gap: 6px; }
 .att-avatar {
-  width: 36px; height: 36px; border-radius: 999px; background: #eef2ff; color: #0057ff; font-weight: 600; font-size: 15px;
+  width: 36px; height: 36px; border-radius: 999px; background: var(--ds-indigo-50); color: var(--azul-principal); font-weight: 600; font-size: 15px;
   display: flex; align-items: center; justify-content: center; flex-shrink: 0;
 }
 
 .att-times { display: flex; align-items: center; gap: 20px; flex-shrink: 0; }
 .att-time-col { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; }
-.att-time-col span { font-size: 12px; color: #64748b; line-height: 1.3; }
+.att-time-col span { font-size: 12px; color: var(--ds-slate-500); line-height: 1.3; }
 .att-time-col strong { font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; line-height: 1.3; white-space: nowrap; }
 .att-timer {
-  display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 10px 0 8px; border: 1px solid #e6eaf0;
-  border-radius: 12px; background: #f9fafc; box-sizing: border-box; font-family: inherit; color: #0f172a; text-align: left;
+  display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 10px 0 8px; border: 1px solid var(--ds-border);
+  border-radius: 12px; background: var(--ds-surface-subtle); box-sizing: border-box; font-family: inherit; color: var(--ds-slate-900); text-align: left;
   cursor: pointer; transition: background-color 150ms ease, border-color 150ms ease, transform 150ms ease;
 }
-.att-timer:hover { background: #f0f4ff; border-color: #c7d7fe; }
+.att-timer:hover { background: var(--ds-slate-100); border-color: var(--ds-brand-200); }
 .att-timer:active { transform: scale(0.97); }
-.att-timer:focus-visible { outline: 2px solid #0057ff; outline-offset: 2px; }
-.att-timer.is-open { background: #eef2ff; border-color: #c7d7fe; }
-.att-timer-chevron { color: #64748b; transition: transform 300ms cubic-bezier(0.16, 1, 0.3, 1); }
-.att-timer.is-open .att-timer-chevron { transform: rotate(180deg); color: #0057ff; }
+.att-timer:focus-visible { outline: 2px solid var(--azul-principal); outline-offset: 2px; }
+.att-timer.is-open { background: var(--ds-indigo-50); border-color: var(--ds-brand-200); }
+.att-timer-chevron { color: var(--ds-slate-500); transition: transform 300ms cubic-bezier(0.16, 1, 0.3, 1); }
+.att-timer.is-open .att-timer-chevron { transform: rotate(180deg); color: var(--azul-principal); }
 
 /* Painel do relógio */
 .att-timer-wrap { position: relative; }
+/* Com o painel do relógio aberto, a barra do topo escurece junto com o resto da tela (a camada
+   escura fica acima dela); só o relógio e o painel continuam acima da camada. */
+.att-topbar.is-sheet-open { z-index: auto; }
+.att-topbar.is-sheet-open .att-timer-wrap { z-index: 30; }
 .att-sheet {
   position: absolute; top: calc(100% + 8px); left: 0; z-index: 31; width: 380px; box-sizing: border-box;
-  background: #fff; border: 1px solid #e6eaf0; border-radius: 16px; padding: 16px;
+  background: var(--branco); border: 1px solid var(--ds-border); border-radius: 16px; padding: 16px;
   box-shadow: 0 24px 48px -12px rgb(16 24 40 / 0.22), 0 4px 8px -2px rgb(16 24 40 / 0.06);
   display: flex; flex-direction: column; gap: 14px; transform-origin: 24px 0;
 }
 .att-sheet-head { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .att-sheet-names { display: flex; flex-direction: column; min-width: 0; }
-.att-sheet-names strong { font-size: 15px; font-weight: 600; color: #0f172a; }
-.att-sheet-names span { font-size: 13px; color: #64748b; }
-.att-sheet-clock { display: flex; flex-direction: column; gap: 4px; padding: 14px; border-radius: 12px; background: #f9fafc; border: 1px solid #eef1f5; }
-.att-sheet-clock strong { font-size: 34px; font-weight: 600; line-height: 1.05; font-variant-numeric: tabular-nums; color: #0f172a; letter-spacing: -0.01em; }
-.att-sheet-clock span { font-size: 13px; color: #64748b; }
-.att-sheet.is-near-end .att-sheet-clock strong, .att-sheet.is-near-end .att-sheet-clock span { color: #b45309; }
-.att-sheet.is-overtime .att-sheet-clock strong, .att-sheet.is-overtime .att-sheet-clock span { color: #b91c1c; }
-.att-sheet-bar { height: 6px; border-radius: 999px; background: #e6eaf0; overflow: hidden; margin-top: 6px; }
-.att-sheet-bar > div { height: 100%; width: 100%; background: #0057ff; transform-origin: left center; transition: transform 1s linear; }
-.att-sheet.is-near-end .att-sheet-bar > div { background: #f59e0b; }
-.att-sheet.is-overtime .att-sheet-bar > div { background: #ef4444; }
+.att-sheet-names strong { font-size: 15px; font-weight: 600; color: var(--ds-slate-900); }
+.att-sheet-names span { font-size: 13px; color: var(--ds-slate-500); }
+.att-sheet-clock { display: flex; flex-direction: column; gap: 4px; padding: 14px; border-radius: 12px; background: var(--ds-surface-subtle); border: 1px solid var(--ds-border-subtle); }
+.att-sheet-clock strong { font-size: 34px; font-weight: 600; line-height: 1.05; font-variant-numeric: tabular-nums; color: var(--ds-slate-900); letter-spacing: -0.01em; }
+.att-sheet-clock span { font-size: 13px; color: var(--ds-slate-500); }
+.att-sheet.is-near-end .att-sheet-clock strong, .att-sheet.is-near-end .att-sheet-clock span { color: var(--ds-amber-700); }
+.att-sheet.is-overtime .att-sheet-clock strong, .att-sheet.is-overtime .att-sheet-clock span { color: var(--ds-red-700); }
+.att-sheet-bar { height: 6px; border-radius: 999px; background: var(--ds-border); overflow: hidden; margin-top: 6px; }
+.att-sheet-bar > div { height: 100%; width: 100%; background: var(--azul-principal); transform-origin: left center; transition: transform 1s linear; }
+.att-sheet.is-near-end .att-sheet-bar > div { background: var(--ds-amber-500); }
+.att-sheet.is-overtime .att-sheet-bar > div { background: var(--ds-red-500); }
 .att-sheet-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
 .att-sheet-grid > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.att-sheet-grid dt { font-size: 12px; color: #64748b; }
-.att-sheet-grid dd { margin: 0; font-size: 14px; font-weight: 600; color: #0f172a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
-.att-sheet-grid dd.is-ok { color: #047857; }
-.att-sheet-grid dd.is-error { color: #b91c1c; }
-.att-sheet-grid dd.is-offline { color: #92400e; }
-.att-sheet-grid dd.is-muted { color: #64748b; font-weight: 500; }
+.att-sheet-grid dt { font-size: 12px; color: var(--ds-slate-500); }
+.att-sheet-grid dd { margin: 0; font-size: 14px; font-weight: 600; color: var(--ds-slate-900); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.att-sheet-grid dd.is-ok { color: var(--ds-emerald-700); }
+.att-sheet-grid dd.is-error { color: var(--ds-red-700); }
+.att-sheet-grid dd.is-offline { color: var(--ds-amber-800); }
+.att-sheet-grid dd.is-muted { color: var(--ds-slate-500); font-weight: 500; }
 .att-sheet-retry {
-  height: 38px; border: 1px solid #fecaca; border-radius: 10px; background: #fef2f2; color: #b91c1c; font: 600 14px/1 inherit;
+  height: 38px; border: 1px solid var(--ds-red-200); border-radius: 10px; background: var(--ds-red-50); color: var(--ds-red-700); font: 600 14px/1 inherit;
   display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer;
 }
 .att-sheet-actions { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
 .att-sheet-btn {
-  height: 42px; padding: 0 14px; border: 1px solid #e5e7eb; border-radius: 10px; background: #fff; color: #334155;
+  height: 42px; padding: 0 14px; border: 1px solid var(--ds-slate-200); border-radius: 10px; background: var(--branco); color: var(--ds-slate-700);
   font: 600 14px/1 inherit; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; white-space: nowrap;
   transition: background-color 150ms ease, transform 150ms ease;
 }
-.att-sheet-btn:hover { background: #f5f7fa; }
+.att-sheet-btn:hover { background: var(--ds-slate-100); }
 .att-sheet-btn:active { transform: scale(0.98); }
-.att-sheet-btn.is-primary { border: none; background: linear-gradient(180deg, #5b8bf7 0%, #0057ff 100%); color: #fff; }
+.att-sheet-btn.is-primary { border: none; background: linear-gradient(180deg, var(--ds-brand-400) 0%, var(--azul-principal) 100%); color: var(--branco); }
 .att-sheet-btn.is-primary:hover { filter: brightness(1.05); }
-.att-sheet-btn:focus-visible, .att-sheet-retry:focus-visible { outline: 2px solid #0057ff; outline-offset: 2px; }
+.att-sheet-btn:focus-visible, .att-sheet-retry:focus-visible { outline: 2px solid var(--azul-principal); outline-offset: 2px; }
 .att-sheet-scrim { position: fixed; inset: 0; z-index: 29; background: rgba(15, 23, 42, 0.18); }
 
 /* Abre "saindo" do relógio: recorte de cima para baixo + leve escala; o conteúdo
@@ -1284,23 +1261,22 @@ function openPatientProfile() {
 .att-sheet-enter-active .att-sheet-item:nth-child(4) { animation-delay: 150ms; }
 .att-sheet-enter-active .att-sheet-item:nth-child(5) { animation-delay: 190ms; }
 @keyframes att-sheet-item { from { opacity: 0; transform: translate3d(0, -6px, 0); } to { opacity: 1; transform: none; } }
-.att-nav-minimize { display: none; }
 .att-ring { transform: rotate(-90deg); flex-shrink: 0; }
-.att-ring-value { stroke: #0057ff; transition: stroke-dashoffset 1s linear, stroke 300ms ease; }
-.att-timer.is-near-end .att-ring-value { stroke: #f59e0b; }
-.att-timer.is-overtime .att-ring-value { stroke: #ef4444; }
+.att-ring-value { stroke: var(--azul-principal); transition: stroke-dashoffset 1s linear, stroke 300ms ease; }
+.att-timer.is-near-end .att-ring-value { stroke: var(--ds-amber-500); }
+.att-timer.is-overtime .att-ring-value { stroke: var(--ds-red-500); }
 .att-timer-text { display: flex; flex-direction: column; }
 .att-timer-text strong { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.15; }
-.att-timer-text span { font-size: 11px; color: #64748b; line-height: 1.2; white-space: nowrap; }
-.att-timer.is-near-end strong, .att-timer.is-near-end .att-timer-text span { color: #b45309; }
-.att-timer.is-overtime strong, .att-timer.is-overtime .att-timer-text span { color: #b91c1c; }
+.att-timer-text span { font-size: 11px; color: var(--ds-slate-500); line-height: 1.2; white-space: nowrap; }
+.att-timer.is-near-end strong, .att-timer.is-near-end .att-timer-text span { color: var(--ds-amber-700); }
+.att-timer.is-overtime strong, .att-timer.is-overtime .att-timer-text span { color: var(--ds-red-700); }
 
 .att-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-.att-save { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #64748b; margin-right: 4px; white-space: nowrap; }
-.att-save.is-ok svg { color: #047857; }
-.att-save.is-offline { color: #92400e; }
+.att-save { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ds-slate-500); margin-right: 4px; white-space: nowrap; }
+.att-save.is-ok svg { color: var(--ds-emerald-700); }
+.att-save.is-offline { color: var(--ds-amber-800); }
 .att-save-retry {
-  height: 32px; padding: 0 10px; border: 1px solid #fecaca; border-radius: 8px; background: #fef2f2; color: #b91c1c;
+  height: 32px; padding: 0 10px; border: 1px solid var(--ds-red-200); border-radius: 8px; background: var(--ds-red-50); color: var(--ds-red-700);
   font-size: 13px; font-weight: 600; font-family: inherit; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; margin-right: 4px; white-space: nowrap;
 }
 .att-spin { animation: att-spin 1s linear infinite; }
@@ -1313,16 +1289,16 @@ function openPatientProfile() {
   overflow: auto;
   padding: 20px 24px;
   box-sizing: border-box;
-  background: #fafbfc;
-  border: 1px solid #e5e7eb;
+  background: var(--ds-slate-50);
+  border: 1px solid var(--ds-slate-200);
   border-right: none;
   border-bottom: none;
   border-radius: 16px 0 0 0;
   display: flex;
   flex-direction: column;
 }
-.att-content.is-flush { padding: 0; background: #fff; overflow: hidden; }
-.att-content.is-plain { padding: 0; background: #fff; }
+.att-content.is-flush { padding: 0; background: var(--branco); overflow: hidden; }
+.att-content.is-plain { padding: 0; background: var(--branco); }
 .att-photos { flex: 1; }
 
 .att-banner {
@@ -1330,14 +1306,14 @@ function openPatientProfile() {
   border: 1px solid; font-size: 14px; animation: att-banner-in 220ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 .is-flush > .att-banner, .is-plain > .att-banner { margin: 12px 16px; }
-.att-banner.is-error { background: #fef2f2; border-color: #fecaca; color: #7f1d1d; }
-.att-banner.is-warning { background: #fffbeb; border-color: #fde68a; color: #78350f; }
-.att-banner.is-info { background: #eef2ff; border-color: #c7d7fe; color: #1e3a8a; }
+.att-banner.is-error { background: var(--ds-red-50); border-color: var(--ds-red-200); color: var(--ds-red-900); }
+.att-banner.is-warning { background: var(--ds-amber-50); border-color: var(--ds-amber-200); color: var(--ds-amber-900); }
+.att-banner.is-info { background: var(--ds-indigo-50); border-color: var(--ds-brand-200); color: var(--ds-blue-900); }
 .att-banner-icon { flex-shrink: 0; margin-top: 1px; }
 .att-banner-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; line-height: 1.5; }
 .att-banner-text strong { font-weight: 600; }
 .att-banner-btn {
-  flex-shrink: 0; height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid currentColor; background: #fff;
+  flex-shrink: 0; height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid currentColor; background: var(--branco);
   color: inherit; font-size: 13px; font-weight: 600; font-family: inherit; cursor: pointer;
 }
 @keyframes att-banner-in { from { opacity: 0; transform: translate3d(0, -4px, 0); } to { opacity: 1; transform: none; } }
@@ -1349,45 +1325,17 @@ function openPatientProfile() {
 .att-load-error {
   flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 16px; padding: 24px;
 }
-.att-load-error-icon { width: 56px; height: 56px; border-radius: 999px; background: #fef2f2; color: #b91c1c; display: flex; align-items: center; justify-content: center; }
+.att-load-error-icon { width: 56px; height: 56px; border-radius: 999px; background: var(--ds-red-50); color: var(--ds-red-700); display: flex; align-items: center; justify-content: center; }
 .att-load-error-text { max-width: 460px; display: flex; flex-direction: column; gap: 6px; }
 .att-load-error-text h1 { margin: 0; font-size: 20px; font-weight: 600; }
-.att-load-error-text p { margin: 0; color: #64748b; line-height: 1.55; }
+.att-load-error-text p { margin: 0; color: var(--ds-slate-500); line-height: 1.55; }
 .att-load-error-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
-
-.att-minimize {
-  position: fixed;
-  right: 1.5rem;
-  bottom: 1.5rem;
-  z-index: 20;
-  height: 54px;
-  padding: 0 18px 0 16px;
-  border: 1px solid #e5e7eb;
-  border-radius: 999px;
-  box-sizing: border-box;
-  background: #fff;
-  color: #334155;
-  font-size: 14px; font-weight: 600;
-  font-family: inherit;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
-  box-shadow: 0 12px 16px -4px rgb(16 24 40 / 0.08), 0 4px 6px -2px rgb(16 24 40 / 0.03);
-  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 200ms ease, color 150ms ease;
-}
-.att-minimize:hover { transform: translate3d(0, -2px, 0); color: #0057ff; box-shadow: 0 16px 24px -6px rgb(16 24 40 / 0.14); }
-.att-minimize:active { transform: scale(0.98); }
 
 .att-overlay {
   position: fixed; inset: 0; z-index: 40; background: rgba(15, 23, 42, 0.28);
 }
 .att-fade-enter-active, .att-fade-leave-active { transition: opacity 250ms cubic-bezier(0.22, 1, 0.36, 1); }
 .att-fade-enter-from, .att-fade-leave-to { opacity: 0; }
-
-.att-drawer-header { padding: 24px 24px 8px; }
-.att-drawer-header h2 { margin: 0; font-size: 18px; font-weight: 600; color: #0f172a; }
-.att-drawer-header p { margin: 4px 0 0; font-size: 13px; color: #64748b; line-height: 1.5; }
 
 /* ===== Prontuário e telas mantidas (estilos originais) ===== */
 .tab-content { flex: 1 0 auto; display: flex; flex-direction: column; }
@@ -1408,7 +1356,7 @@ function openPatientProfile() {
 }
 
 :deep(.bubble-menu .editor-toolbar) {
-  background-color: #262626;
+  background-color: var(--ds-slate-800);
   padding: 0.25rem;
   border-radius: 0.75rem;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
@@ -1420,10 +1368,10 @@ function openPatientProfile() {
   background-color: transparent;
 }
 :deep(.bubble-menu .editor-toolbar button) {
-  color: #a1a1aa;
+  color: var(--ds-slate-400);
 }
 :deep(.bubble-menu .editor-toolbar button:hover) {
-  background-color: #3f3f46;
+  background-color: var(--ds-slate-700);
   color: white;
 }
 :deep(.bubble-menu .editor-toolbar button.is-active) {
@@ -1435,9 +1383,9 @@ function openPatientProfile() {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  color: #333;
+  color: var(--ds-slate-800);
   padding: 1rem 1.5rem;
-  background-color: #f9fafb;
+  background-color: var(--ds-slate-50);
 }
 .view-mode-header h3 {
   font-size: 1.1rem;
@@ -1480,13 +1428,13 @@ function openPatientProfile() {
   padding: 0;
 }
 .editor-content :deep(.ProseMirror blockquote) {
-  border-left: 4px solid #d1d5db;
+  border-left: 4px solid var(--ds-slate-300);
   padding-left: 1rem;
   margin-left: 0;
-  color: #6b7280;
+  color: var(--ds-slate-500);
 }
 .editor-content :deep(.ProseMirror pre) {
-  background: #f3f4f6;
+  background: var(--ds-slate-100);
   padding: 0.75rem 1rem;
   border-radius: 0.5rem;
   overflow-x: auto;
@@ -1494,7 +1442,7 @@ function openPatientProfile() {
   font-size: 0.875rem;
 }
 .editor-content :deep(.ProseMirror code) {
-  background-color: #f3f4f6;
+  background-color: var(--ds-slate-100);
   padding: 0.2em 0.4em;
   border-radius: 0.25rem;
   font-family: 'Fira Code', monospace;
@@ -1516,7 +1464,7 @@ function openPatientProfile() {
   left: 0;
   right: 0;
   width: 100%;
-  background-color: #262626;
+  background-color: var(--ds-slate-800);
   padding: 0.5rem;
   box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.2);
   z-index: 100;
@@ -1539,11 +1487,11 @@ function openPatientProfile() {
 }
 
 .mobile-editor-toolbar :deep(button) {
-  color: #a1a1aa;
+  color: var(--ds-slate-400);
 }
 
 .mobile-editor-toolbar :deep(button:hover) {
-  background-color: #3f3f46;
+  background-color: var(--ds-slate-700);
   color: white;
 }
 
@@ -1551,7 +1499,6 @@ function openPatientProfile() {
   background-color: var(--azul-principal);
   color: white;
 }
-
 
 /* ===== Responsivo ===== */
 @media (max-width: 1279px) {
@@ -1595,28 +1542,23 @@ function openPatientProfile() {
   .att-sheet-clock strong { font-size: 40px; }
   .att-sheet-actions { grid-template-columns: 1fr; }
   .att-sheet-btn { height: 46px; }
-  /* No celular, minimizar fica no painel do relógio e no menu, não flutuando. */
-  .att-minimize { display: none !important; }
-  .att-nav-minimize { display: flex; }
   /* Barra do editor rola na horizontal; o degradê mostra que há mais botões. */
   .editor-wrapper > :deep(.editor-toolbar) {
     scrollbar-width: none;
-    -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent);
-    mask-image: linear-gradient(90deg, #000 85%, transparent);
+    -webkit-mask-image: linear-gradient(90deg, var(--ds-black) 85%, transparent);
+    mask-image: linear-gradient(90deg, var(--ds-black) 85%, transparent);
     padding-right: 32px;
   }
   .editor-wrapper > :deep(.editor-toolbar)::-webkit-scrollbar { display: none; }
   .att-content { padding: 16px 12px; }
   .att-content.is-flush, .att-content.is-plain { padding: 0; }
   .att-skeleton-grid { grid-template-columns: 1fr; }
-  .att-minimize { right: auto !important; left: 12px; bottom: 12px !important; height: 40px; padding: 0 14px; }
-  .att-minimize span { display: none; }
   .att-content.keyboard-open-padding .editor-content { padding-bottom: 80px; }
   .tab-content-padded { padding: 1.5rem 1rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .att-sidebar, .att-nav-link, .att-minimize, .att-ring-value, .att-fade-enter-active, .att-fade-leave-active { transition: none; }
+  .att-sidebar, .att-nav-link, .att-ring-value, .att-fade-enter-active, .att-fade-leave-active { transition: none; }
   .att-sheet-enter-active, .att-sheet-leave-active { transition: opacity 150ms linear; }
   .att-sheet-enter-from, .att-sheet-leave-to { clip-path: none; transform: none; }
   .att-sheet-enter-active .att-sheet-item { animation: none; }

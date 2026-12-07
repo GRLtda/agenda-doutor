@@ -21,6 +21,7 @@ Todas as decisões abaixo foram tomadas em 10/11/2026.
 | Estados de input | Iguais à referência: hover escurece a borda, foco azul com halo de 3px, erro vermelho com halo, ícone e mensagem. |
 | Fundo do conteúdo | Canvas cinza-azulado `#F6F8FB`; sidebar branca. |
 | Preservados | Estrutura da sidebar, paleta da marca, variantes e cores dos botões. |
+| Barra do item ativo da sidebar | Fixa no item (`::before`, 3px, 60% da altura), igual ao atendimento; sem indicador flutuante que desliza. |
 | Prioridades do DS | Grid, animações, espaçamento, tipografia, ícones, acessibilidade, microcopy e gráficos. |
 | Largura do conteúdo | Contêiner por tipo: fluido para listas, agenda e dashboards; 960px para detalhes; 720px para formulários. |
 | Espaçamento | Base 4px. |
@@ -29,11 +30,20 @@ Todas as decisões abaixo foram tomadas em 10/11/2026.
 | Ritmo | Rápido: 120 / 200 / 320ms; 480ms para troca de etapa. |
 | Momentos animados | Drawer, modal e menus; entrada de listas; feedback de ações. Contagem de números fica opcional. |
 | Variantes da celebração | Sucesso verde + informação azul; erro nunca celebra. |
-| Botões, campos e tabela | Mantidos exatamente como os componentes atuais e documentados; sem migração. |
+| Botões, campos e tabela | Mantidos como os componentes documentados; botões e campos agora compartilham raio, altura e borda (linha abaixo). |
+| Cores em telas | Sem hex em `<style>`: paleta primitiva em `palette.css` (4.516 usos trocados em 181 arquivos). Em seguida os neutros foram unificados em uma só família (slate) e os azuis soltos passaram para o azul da marca (`--azul-principal` e `--ds-brand-*`); `--azul-principal-leve` passou a ser definida. Os últimos 537 hex de `<style>` e os valores de reserva `var(--x, #hex)` foram migrados: hoje o teste falha com qualquer hex (só as 3 cores da marca em global.css são literais). Trava em `tests/design-system-colors.test.js` (05/12/2026). |
+| Controles lado a lado | Um só raio (10px, `--ds-radius-control`), alturas 32/40/44, borda `#E2E8F0` com hover `#CBD5E1`, foco com `--ds-ring`; visual em `.ds-control` e busca em `AppSearchInput`. Pedido do produto (05/12/2026): botões e campos vizinhos divergiam em raio, borda e fundo. |
 | Campos de formulário | Sempre componentes existentes; nunca input nativo. Textarea cresce sozinha, sem redimensionamento manual. |
 | Mudanças no Design System | Quando o produto pedir uma mudança ou disser que não gosta de algo coberto, o agente atualiza o Design System sozinho na mesma entrega. |
 | Mensagens de erro | Sempre tratadas, amigáveis, com o motivo e o próximo passo; sem termos técnicos nem textos genéricos. |
 | Estados semânticos e modo escuro | Tokens `--ds-success/warning/danger-*` (texto, fundo, contorno) e bloco `.dark` em `tokens.css`, adicionados para o login social e o perfil (19/11/2026). Mensagens inline sempre com ícone. |
+| Sidebar (com etapas, de etapa única ou de leitura) | Um padrão só, no componente `StepDrawer`, para **toda** sidebar (a varredura de 07/12/2026 migrou as 24 que ainda montavam cabeçalho e rodapé à mão) ([Sidebar com etapas](../sidebar-etapas.md), modelo em [modelo-sidebar-etapas.html](modelo-sidebar-etapas.html)): título sem ícone, barras de 4px no lugar das bolinhas, X de fechar dentro do cabeçalho só no celular (na web só o círculo de fora do `SideDrawer`), Voltar e Continuar nas pontas e até 2 botões no meio, centralizados. Etapa futura não é clicável. Pedido do produto (05/12/2026): sidebars despadronizadas (ícone num, sem ícone noutro) incomodavam os clientes. |
+| Dropdowns | Lista flutuante sem setas nas pontas, barra fina e arredondada (`.ds-scroll`, `controls.css`), e saída `ds-menu` que sobe e some. Antes a barra do Windows aparecia com setas e o menu parava 200ms antes de sumir (`opacity` do estado `is-positioned` vencia a classe de saída). Pedido do produto (05/12/2026). |
+| Botões coloridos | `secondary`, `warning` e `dangerous` têm o gradiente do `primary`; antes eram cor sólida e pareciam outro componente. Pedido do produto (05/12/2026). |
+| Período | O seletor nunca fica em branco: sem filtro mostra "Todo o período" (`empty-label`); aceita datas em texto. |
+| Prefixo nos seletores | Seletor de filtro sem `<label>` leva sempre prefixo ("Status:", "Profissional:") pela prop `prefix` do `StyledSelect`; omita só quando não fizer sentido. |
+| Fundo do conteúdo | Fundo e raio no `.main-content`, não no contêiner atrás dele. |
+| Seleção em tabelas | `AppTableList` mostra a barra de seleção com menu "Ações" a partir dos slots `#selection-actions`/`#selection-buttons`; a posição é uma prop. |
 | Nome | Documentação única "Design System", sem numeração de versão. |
 
 Registre novas decisões nesta tabela sempre que o Design System mudar.

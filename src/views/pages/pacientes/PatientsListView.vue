@@ -4,7 +4,7 @@ import { useMediaQuery } from '@vueuse/core'
 import { useRouter } from 'vue-router'
 import { usePatientsStore } from '@/stores/patients'
 import { useToast } from 'vue-toastification'
-import { UserPlus, Search, X, UserRound, Calendar, History, SlidersHorizontal } from 'lucide-vue-next'
+import { UserPlus, UserRound, Calendar, History, SlidersHorizontal } from 'lucide-vue-next'
 import AppTableList from '@/components/global/AppTableList.vue'
 import PatientListActions from '@/components/pages/pacientes/PatientListActions.vue'
 import PatientListCard from '@/components/pages/pacientes/PatientListCard.vue'
@@ -14,7 +14,7 @@ import { getAppointmentById } from '@/api/appointments'
 import AppSkeleton from '@/components/global/AppSkeleton.vue'
 import AppEmptyState from '@/components/global/AppEmptyState.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
-import FormInput from '@/components/global/FormInput.vue'
+import AppSearchInput from '@/components/global/AppSearchInput.vue'
 import AppButton from '@/components/global/AppButton.vue'
 import PatientPhoneDisplay from '@/components/global/PatientPhoneDisplay.vue'
 import CopyContact from '@/components/global/CopyContact.vue'
@@ -132,8 +132,8 @@ function photoFailed(url) { failedPhotos.value = new Set([...failedPhotos.value,
     <AppTableList v-model:selected-keys="selectedKeys" :items="patients" selectable :pagination="pagination" @page-change="handlePageChange">
       <template #filters>
         <div class="patient-filters" :class="{ 'filters-open': isFiltersOpen }">
-          <div class="search-field"><Search :size="17" class="search-icon" aria-hidden="true" /><FormInput v-model="search" type="search" aria-label="Buscar paciente por nome, CPF, telefone ou e-mail" placeholder="Nome, CPF, telefone ou e-mail" class="filter-search" /><button v-if="search" type="button" class="clear-search" aria-label="Limpar busca" @click="search = ''"><X :size="15" /></button></div>
-          <AppButton variant="outline" class="filter-toggle" :aria-expanded="isFiltersOpen" @click="isFiltersOpen = !isFiltersOpen"><SlidersHorizontal :size="16" />Filtros</AppButton>
+          <AppSearchInput v-model="search" class="search-field" aria-label="Buscar paciente por nome, CPF, telefone ou e-mail" placeholder="Nome, CPF, telefone ou e-mail" />
+          <AppButton variant="outline" size="lg" class="filter-toggle" :aria-expanded="isFiltersOpen" @click="isFiltersOpen = !isFiltersOpen"><SlidersHorizontal :size="16" />Filtros</AppButton>
           <div class="advanced-filters" :inert="isMobile && !isFiltersOpen"><div class="advanced-inner">
           <StyledSelect v-if="showProfessional" v-model="professional" class="filter-detail" placeholder="Filtrar por profissional" :options="professionalOptions">
             <template #prefix><span class="select-prefix"><UserRound :size="14" />Profissional:</span></template>
@@ -144,7 +144,7 @@ function photoFailed(url) { failedPhotos.value = new Set([...failedPhotos.value,
           <StyledSelect v-model="attendance" class="filter-detail" placeholder="Filtrar por último atendimento" :options="attendanceOptions">
             <template #prefix><span class="select-prefix"><History :size="14" />Atendimento:</span></template>
           </StyledSelect>
-          <AppButton variant="outline" class="filter-detail clear-filters" :disabled="!hasFilters" @click="clearFilters">Limpar</AppButton>
+          <AppButton variant="outline" size="lg" class="filter-detail clear-filters" :disabled="!hasFilters" @click="clearFilters">Limpar</AppButton>
           </div></div>
         </div>
       </template>
@@ -215,53 +215,42 @@ function photoFailed(url) { failedPhotos.value = new Set([...failedPhotos.value,
 .page-header { flex-shrink: 0; }
 .page-header { display: flex; justify-content: space-between; align-items: center; gap: 1.5rem; margin-bottom: 1rem; flex-wrap: wrap; }
 .title { font-size: 2rem; font-weight: 700; margin-bottom: .25rem; }
-.subtitle, .secondary { color: var(--cinza-texto, #6b7280); }
+.subtitle, .secondary { color: var(--cinza-texto); }
 .header-actions { display: flex; align-items: center; gap: .75rem; }
-.add-patient-btn { height: 40px; }
 .select-page { display: none; }
 .advanced-filters, .advanced-inner { display: contents; }
 .patient-filters { width: 100%; display: grid; grid-template-columns: minmax(200px, 1.3fr) minmax(240px, 1.2fr) repeat(2, minmax(200px, 1fr)) auto; align-items: center; gap: .75rem; }
-.select-prefix { display: inline-flex; align-items: center; color: #64748b; font-size: .8125rem; font-weight: 600; white-space: nowrap; flex-shrink: 0; }
+.select-prefix { display: inline-flex; align-items: center; color: var(--ds-slate-500); font-size: .8125rem; font-weight: 600; white-space: nowrap; flex-shrink: 0; }
 .patient-filters > * { min-width: 0; margin-bottom: 0; }
 .clear-filters { width: 88px; min-width: 88px; max-width: 88px; justify-self: end; }
 .email-copy { max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.search-field { position: relative; }
-.search-field :deep(.form-group) { margin-bottom: 0; }
-.search-field :deep(.form-input) { padding-left: 2.5rem; padding-right: 2.25rem; }
-.search-field :deep(input[type='search']::-webkit-search-cancel-button),
-.search-field :deep(input[type='search']::-webkit-search-decoration) { -webkit-appearance: none; appearance: none; }
-.search-icon { position: absolute; left: .875rem; top: 50%; transform: translateY(-50%); z-index: 1; color: #94a3b8; pointer-events: none; }
-.clear-search { position: absolute; right: .625rem; top: 50%; transform: translateY(-50%); width: 25px; height: 25px; display: grid; place-items: center; border: 0; border-radius: 6px; background: #f1f5f9; color: #64748b; cursor: pointer; }
-.clear-search:hover { background: #e2e8f0; color: #1e293b; }
 .filter-toggle, .mobile-cards { display: none; }
 .appointment-link { display: inline-flex; align-items: center; gap: .625rem; color: var(--azul-principal); background: transparent; padding: .5rem .625rem; margin-left: -.625rem; border: 1px solid transparent; border-radius: 8px; cursor: pointer; text-align: left; transition: background-color 150ms, border-color 150ms; }
 .appointment-link:disabled { opacity: .5; }
-.appointment-link:hover, .appointment-link:focus-visible { background: #edf3ff; border-color: #dce6fa; text-decoration: none; }
+.appointment-link:hover, .appointment-link:focus-visible { background: var(--ds-brand-75); border-color: var(--ds-indigo-100); text-decoration: none; }
 .select-prefix { gap: .35rem; }
-.patient-filters :deep(.form-input) { height: 44px; border-color: #d1d5db; box-shadow: 0 1px 2px rgba(15, 23, 42, .04); }
-.patient-filters :deep(.form-input:focus) { border-color: var(--azul-principal); box-shadow: 0 0 0 3px rgba(59, 131, 246, .1); }
 .patient-filters :deep(label) { font-size: .8125rem; }
-.patients-list-page :deep(.filters-header) { background: #fff; padding: 1rem 1.25rem; }
+.patients-list-page :deep(.filters-header) { background: var(--branco); padding: 1rem 1.25rem; }
 .patients-list-page :deep(.filters-content) { min-width: 0; }
 .table-container { flex: 1; min-height: 0; overflow: auto; }
 table { width: 100%; border-collapse: collapse; }
-th, td { padding: 1rem 1.25rem; text-align: left; border-bottom: 1px solid #e5e7eb; vertical-align: middle; white-space: nowrap; font-size: .875rem; }
-th { background: #f5f6f8; color: #64748b; font-size: .75rem; font-weight: 500; letter-spacing: .01em; }
-thead th { position: sticky; top: 0; z-index: 1; height: 44px; padding-top: 0; padding-bottom: 0; box-shadow: inset 0 -1px #e5e7eb; border-bottom: 0; }
+th, td { padding: 1rem 1.25rem; text-align: left; border-bottom: 1px solid var(--ds-slate-200); vertical-align: middle; white-space: nowrap; font-size: .875rem; }
+th { background: var(--ds-slate-100); color: var(--ds-slate-500); font-size: .75rem; font-weight: 500; letter-spacing: .01em; }
+thead th { position: sticky; top: 0; z-index: 1; height: 44px; padding-top: 0; padding-bottom: 0; box-shadow: inset 0 -1px var(--ds-slate-200); border-bottom: 0; }
 thead .selection-cell { line-height: 0; }
 tbody tr:last-child td { border-bottom: none; }
 .selection-cell { width: 48px; padding-right: .5rem; }
 .patient-row { cursor: pointer; }
-.patient-row:hover, .patient-row.is-selected { background: #f0f4fc; }
+.patient-row:hover, .patient-row.is-selected { background: var(--ds-slate-100); }
 .person-cell { display: flex; align-items: center; gap: .75rem; }
 .person-details { display: flex; flex-direction: column; gap: .3rem; min-width: 0; }
-.patient-name { color: var(--preto, #111827); font-weight: 600; text-decoration: none; }
+.patient-name { color: var(--preto); font-weight: 600; text-decoration: none; }
 .patient-name, .person-details .secondary { max-width: 280px; overflow: hidden; text-overflow: ellipsis; }
 .secondary { font-size: .8125rem; }
-.avatar { width: 40px; height: 40px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border-radius: 50%; overflow: hidden; color: var(--azul-principal, #2563eb); background: #eef2ff; font-weight: 600; }
+.avatar { width: 40px; height: 40px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border-radius: 50%; overflow: hidden; color: var(--azul-principal); background: var(--ds-indigo-50); font-weight: 600; }
 .avatar img { width: 100%; height: 100%; object-fit: cover; }
 .professional-avatar { width: 30px; height: 30px; font-size: .75rem; }
-.empty-value { color: var(--cinza-texto, #6b7280); background: #f3f4f6; border-radius: 6px; padding: .3rem .5rem; font-size: .8125rem; }
+.empty-value { color: var(--cinza-texto); background: var(--ds-slate-100); border-radius: 6px; padding: .3rem .5rem; font-size: .8125rem; }
 .actions-cell { text-align: right; width: 70px; }
 .state-cell { white-space: normal; }
 .error-state { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; padding: 2rem 0; }
@@ -270,7 +259,7 @@ tbody tr:last-child td { border-bottom: none; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 @media (max-width: 768px) {
   .patient-filters { grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; }
-  .filter-toggle { display: inline-flex; height: 44px; }
+  .filter-toggle { display: inline-flex; }
   .advanced-filters { display: grid; grid-column: 1 / -1; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 200ms ease, opacity 200ms ease; }
   .advanced-inner { display: grid; min-height: 0; overflow: hidden; gap: .5rem; }
   .filters-open .advanced-filters { grid-template-rows: 1fr; opacity: 1; }
@@ -282,10 +271,10 @@ tbody tr:last-child td { border-bottom: none; }
   .patients-list-page :deep(.pagination-container [aria-label='Última página']) { display: none; }
   .table-container { display: none; }
   .mobile-cards { display: flex; flex: 1; min-height: 0; flex-direction: column; gap: .75rem; overflow-y: auto; scrollbar-gutter: stable; padding: 2px 8px 2px 2px; background: transparent; }
-  .select-page { display: flex; flex-shrink: 0; align-items: center; gap: .625rem; padding: 5px 4px 10px; font-size: .75rem; color: #64748b; }
+  .select-page { display: flex; flex-shrink: 0; align-items: center; gap: .625rem; padding: 5px 4px 10px; font-size: .75rem; color: var(--ds-slate-500); }
   .add-patient-btn { width: 40px; padding: 0; }
   .add-patient-btn span { display: none; }
-  .card-skeleton { padding: 1rem; border: 1px solid #e5e7eb; border-radius: 12px; display: flex; flex-direction: column; gap: 1rem; }
+  .card-skeleton { padding: 1rem; border: 1px solid var(--ds-slate-200); border-radius: 12px; display: flex; flex-direction: column; gap: 1rem; }
   .patient-filters :deep(label) { font-size: .75rem; }
   .page-header { align-items: center; flex-wrap: nowrap; gap: .75rem; }
   .header-actions { flex-shrink: 0; }

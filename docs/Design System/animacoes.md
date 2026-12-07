@@ -82,6 +82,7 @@ repetir a animação, remova e adicione a classe em quadros diferentes.
 | Transição Vue | Entrada | Saída |
 | --- | --- | --- |
 | `ds-pop` (menu, popover, tooltip) | 200ms, opacidade + 4px + escala 0.98 | 120ms |
+| `ds-menu` (dropdown de select, menu de ações) | 200ms, opacidade + 8px (`--ds-menu-shift`) | 200ms: sobe em direção ao gatilho enquanto some |
 | `ds-modal` | 320ms, opacidade + 8px + escala 0.97 | 200ms |
 | `ds-drawer` | 320ms, desliza 24px + opacidade | 200ms |
 | `ds-fade` (sobreposição) | 200ms | 200ms |

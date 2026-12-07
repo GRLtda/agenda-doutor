@@ -66,16 +66,16 @@ const tooltipText = computed(() => {
   gap: 0.5rem;
 }
 .idle {
-  color: #6b7280;
+  color: var(--ds-slate-500);
 }
 .saving {
-  color: #6b7280;
+  color: var(--ds-slate-500);
 }
 .saved {
-  color: #16a34a; /* verde */
+  color: var(--ds-green-600); /* verde */
 }
 .error {
-  color: #dc2626; /* vermelho */
+  color: var(--ds-red-600); /* vermelho */
 }
 .animate-spin {
   animation: spin 1s linear infinite;

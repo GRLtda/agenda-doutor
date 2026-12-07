@@ -6,12 +6,11 @@ import { useCreateFromQuery } from '@/composables/useCreateFromQuery'
 import { useProceduresStore } from '@/stores/procedures'
 import { useEstoqueStore } from '@/stores/estoque'
 import { useToast } from 'vue-toastification'
-import { Plus, Pencil, Trash2, Stethoscope, DollarSign, Tag, SlidersHorizontal, X, Check, Package, FileText, ArrowLeft, ArrowRight } from 'lucide-vue-next'
+import { Plus, Pencil, Trash2, Stethoscope, DollarSign, Tag, SlidersHorizontal, Package } from 'lucide-vue-next'
 import AppButton from '@/components/global/AppButton.vue'
-import SideDrawer from '@/components/global/SideDrawer.vue'
+import StepDrawer from '@/components/global/StepDrawer.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
 import CurrencyInput from '@/components/global/CurrencyInput.vue'
-import Stepper from '@/components/pages/onboarding/Stepper.vue'
 
 const proceduresStore = useProceduresStore()
 const estoqueStore = useEstoqueStore()
@@ -27,9 +26,9 @@ const currentStep = ref(1)
 useCreateFromQuery(() => { if (!showFormModal.value) handleNew() })
 
 const formSteps = [
-  { name: 'Dados', icon: FileText, subtitle: 'Identificação' },
-  { name: 'Preço', icon: DollarSign, subtitle: 'Cobrança' },
-  { name: 'Revisão', icon: Check, subtitle: 'Confirmar' },
+  { label: 'Dados', description: 'Identificação' },
+  { label: 'Preço', description: 'Cobrança' },
+  { label: 'Revisão', description: 'Confirmar' },
 ]
 
 const pricingOptions = [
@@ -156,24 +155,19 @@ function closeModal() {
   currentStep.value = 1
 }
 
-function nextStep() {
-  if (currentStep.value === 1 && !selectedProcedure.value?.name?.trim()) {
+// Bloqueia o Continuar da etapa (StepDrawer :before-next). Devolve false para ficar na etapa.
+function validateStep(step) {
+  if (step === 1 && !selectedProcedure.value?.name?.trim()) {
     toast.error('O nome do procedimento é obrigatório.')
-    return
+    return false
   }
 
-  if (currentStep.value === 2 && selectedProcedure.value.baseValue <= 0) {
+  if (step === 2 && selectedProcedure.value.baseValue <= 0) {
     toast.error('O valor deve ser maior que zero.')
-    return
+    return false
   }
 
-  if (currentStep.value < formSteps.length) {
-    currentStep.value++
-  }
-}
-
-function prevStep() {
-  if (currentStep.value > 1) currentStep.value--
+  return true
 }
 
 async function handleSave() {
@@ -466,31 +460,21 @@ const getPricingTypeInfo = (type) => {
 
     <!-- Modal de Formulário -->
     <!-- Side Drawer de Formulário -->
-    <SideDrawer v-if="showFormModal" @close="closeModal" size="xl">
-      <template #header>
-        <div class="procedure-create-header">
-          <div class="procedure-create-header-content">
-            <h2 class="procedure-create-title">
-              <div class="procedure-create-icon">
-                <Stethoscope :size="24" />
-              </div>
-              {{ selectedProcedure._id ? 'Editar Procedimento' : 'Novo Procedimento' }}
-            </h2>
-            <p class="procedure-create-description">
-              {{ selectedProcedure._id ? 'Atualize os dados e a precificação do procedimento.' : 'Cadastre o serviço com dados claros e preço base.' }}
-            </p>
-          </div>
-          <button @click="closeModal" class="close-btn-header">
-            <X :size="24" />
-          </button>
-        </div>
-      </template>
-
-      <div v-if="selectedProcedure" class="procedure-create-body">
-        <div class="procedure-create-stepper">
-          <Stepper :steps="formSteps" :currentStep="currentStep" />
-        </div>
-
+    <!-- Cabeçalho, etapas e rodapé vêm do padrão: docs/sidebar-etapas.md -->
+    <StepDrawer
+      v-if="showFormModal && selectedProcedure"
+      v-model:step="currentStep"
+      size="xl"
+      :title="selectedProcedure._id ? 'Editar procedimento' : 'Novo procedimento'"
+      :subtitle="selectedProcedure._id ? 'Atualize os dados e a precificação do procedimento.' : 'Cadastre o serviço com dados claros e preço base.'"
+      :steps="formSteps"
+      :finish-label="selectedProcedure._id ? 'Salvar alterações' : 'Criar procedimento'"
+      :loading="isSaving"
+      :before-next="validateStep"
+      @finish="handleSave"
+      @close="closeModal"
+    >
+      <div class="procedure-create-body">
         <section v-show="currentStep === 1" class="procedure-create-step">
           <div class="procedure-create-card">
             <div class="procedure-create-card-header">
@@ -667,24 +651,7 @@ const getPricingTypeInfo = (type) => {
         </section>
       </div>
 
-      <template #footer>
-        <div class="procedure-create-footer step-navigation-footer">
-          <AppButton variant="default" @click="currentStep === 1 ? closeModal() : prevStep()">
-            <component :is="currentStep === 1 ? X : ArrowLeft" :size="18" />
-            {{ currentStep === 1 ? 'Cancelar' : 'Voltar' }}
-          </AppButton>
-          <AppButton
-            variant="primary"
-            @click="currentStep === formSteps.length ? handleSave() : nextStep()"
-            :disabled="isSaving"
-            :loading="isSaving"
-          >
-            <component :is="currentStep === formSteps.length ? Check : ArrowRight" :size="18" />
-            {{ currentStep === formSteps.length ? (selectedProcedure._id ? 'Salvar Alterações' : 'Criar Procedimento') : 'Próximo' }}
-          </AppButton>
-        </div>
-      </template>
-    </SideDrawer>
+    </StepDrawer>
   </div>
 </template>
 
@@ -741,7 +708,7 @@ const getPricingTypeInfo = (type) => {
 
 .table-wrapper {
   background-color: var(--branco);
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 1rem;
   overflow: hidden;
   position: relative;
@@ -773,14 +740,14 @@ const getPricingTypeInfo = (type) => {
   width: 56px;
   height: 56px;
   border-radius: 50%;
-  background-color: #eef2ff;
+  background-color: var(--ds-indigo-50);
   color: var(--azul-principal);
 }
 
 .empty-state-title {
   font-size: 1.25rem;
   font-weight: 600;
-  color: #111827;
+  color: var(--ds-slate-900);
   margin-top: 1.5rem;
   margin-bottom: 0.5rem;
 }
@@ -801,7 +768,7 @@ th,
 td {
   padding: 1rem 1.5rem;
   text-align: left;
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid var(--ds-slate-200);
   vertical-align: middle;
 }
 
@@ -815,7 +782,7 @@ tbody tr:last-child td {
 }
 
 th {
-  background-color: #f9fafb;
+  background-color: var(--ds-slate-50);
   color: var(--cinza-texto);
   font-size: 0.75rem;
   text-transform: uppercase;
@@ -850,7 +817,7 @@ th.actions-header .th-content {
 }
 
 .procedure-row:hover td {
-  background-color: #f9fafb;
+  background-color: var(--ds-slate-50);
 }
 
 .name-wrapper {
@@ -861,7 +828,7 @@ th.actions-header .th-content {
 
 .procedure-name .name {
   font-weight: 600;
-  color: #111827;
+  color: var(--ds-slate-900);
 }
 
 .procedure-name .description {
@@ -871,7 +838,7 @@ th.actions-header .th-content {
 
 .procedure-value {
   font-weight: 600;
-  color: #059669;
+  color: var(--ds-emerald-600);
 }
 
 .pricing-tag {
@@ -885,18 +852,18 @@ th.actions-header .th-content {
 }
 
 .tag-ml {
-  background-color: #e0f2fe;
-  color: #0369a1;
+  background-color: var(--ds-sky-100);
+  color: var(--ds-sky-700);
 }
 
 .tag-unit {
-  background-color: #dcfce7;
-  color: #15803d;
+  background-color: var(--ds-green-100);
+  color: var(--ds-green-700);
 }
 
 .tag-default {
-  background-color: #f3f4f6;
-  color: #374151;
+  background-color: var(--ds-slate-100);
+  color: var(--ds-slate-700);
 }
 
 .mobile-tag {
@@ -915,13 +882,13 @@ th.actions-header .th-content {
   cursor: pointer;
   padding: 0.25rem 0.5rem;
   border-radius: 0.5rem;
-  background-color: #eff6ff;
+  background-color: var(--ds-brand-75);
   width: fit-content;
   transition: all 0.2s ease;
 }
 
 .kit-link:hover {
-  background-color: #dbeafe;
+  background-color: var(--ds-brand-100);
   transform: translateY(-1px);
 }
 
@@ -938,9 +905,9 @@ th.actions-header .th-content {
   gap: 0.35rem;
   padding: 0.35rem 0.75rem;
   border-radius: 0.5rem;
-  border: 1.5px dashed #cbd5e1;
+  border: 1.5px dashed var(--ds-slate-300);
   background-color: transparent;
-  color: #64748b;
+  color: var(--ds-slate-500);
   font-size: 0.75rem;
   font-weight: 600;
   cursor: pointer;
@@ -950,7 +917,7 @@ th.actions-header .th-content {
 .btn-outline-sm:hover {
   border-color: var(--azul-principal);
   color: var(--azul-principal);
-  background-color: #eff6ff;
+  background-color: var(--ds-brand-75);
 }
 
 .mobile-kit-link {
@@ -990,7 +957,7 @@ th.actions-header .th-content {
 }
 
 .skeleton {
-  background-color: #e5e7eb;
+  background-color: var(--ds-slate-200);
   border-radius: 0.5rem;
   animation: pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
@@ -1053,54 +1020,10 @@ th.actions-header .th-content {
   display: none;
 }
 
-.procedure-create-header {
-  padding: 1.5rem;
-  border-bottom: 1px solid #f3f4f6;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 1rem;
-}
-
-.procedure-create-header-content {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  min-width: 0;
-}
-
-.procedure-create-title {
-  font-size: 1.125rem;
-  font-weight: 700;
-  color: #111827;
-  margin: 0;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.procedure-create-icon {
-  color: var(--azul-principal);
-  display: flex;
-  align-items: center;
-  flex-shrink: 0;
-}
-
-.procedure-create-description {
-  font-size: 0.875rem;
-  color: #6b7280;
-  margin: 0 0 0 2rem;
-  line-height: 1.35;
-}
-
+/* Cabeçalho, etapas e rodapé da sidebar: StepDrawer (docs/sidebar-etapas.md). */
 .procedure-create-body {
   display: flex;
   flex-direction: column;
-}
-
-.procedure-create-stepper {
-  margin-bottom: 2rem;
-  padding: 0.5rem 0;
 }
 
 .procedure-create-step {
@@ -1124,8 +1047,8 @@ th.actions-header .th-content {
 .procedure-create-card,
 .procedure-create-summary,
 .procedure-create-review {
-  background: #fff;
-  border: 1px solid #e5e7eb;
+  background: var(--branco);
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.75rem;
   padding: 1.25rem;
 }
@@ -1137,14 +1060,14 @@ th.actions-header .th-content {
 }
 
 .procedure-create-card-header h3 {
-  color: #111827;
+  color: var(--ds-slate-900);
   font-size: 0.95rem;
   font-weight: 700;
   margin: 0;
 }
 
 .procedure-create-card-header p {
-  color: #6b7280;
+  color: var(--ds-slate-500);
   font-size: 0.8125rem;
   margin: 0.25rem 0 0;
   line-height: 1.4;
@@ -1157,27 +1080,27 @@ th.actions-header .th-content {
 }
 
 .procedure-create-field label {
-  color: #374151;
+  color: var(--ds-slate-700);
   font-size: 0.8125rem;
   font-weight: 600;
 }
 
 .procedure-create-field label span {
-  color: #dc2626;
+  color: var(--ds-red-600);
 }
 
 .procedure-create-help {
-  color: #6b7280;
+  color: var(--ds-slate-500);
   font-size: 0.75rem;
 }
 
 .procedure-create-input,
 .procedure-create-textarea {
   width: 100%;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--ds-slate-300);
   border-radius: 0.75rem;
-  background: #fff;
-  color: #111827;
+  background: var(--branco);
+  color: var(--ds-slate-900);
   font-family: inherit;
   font-size: 0.9375rem;
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
@@ -1196,7 +1119,7 @@ th.actions-header .th-content {
 
 .procedure-create-input::placeholder,
 .procedure-create-textarea::placeholder {
-  color: #9ca3af;
+  color: var(--ds-slate-400);
 }
 
 .procedure-create-input:focus,
@@ -1221,7 +1144,7 @@ th.actions-header .th-content {
 
 .procedure-create-summary span,
 .procedure-create-review span {
-  color: #9ca3af;
+  color: var(--ds-slate-400);
   font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
@@ -1229,13 +1152,13 @@ th.actions-header .th-content {
 
 .procedure-create-summary strong,
 .procedure-create-review strong {
-  color: #111827;
+  color: var(--ds-slate-900);
   font-size: 1rem;
 }
 
 .procedure-create-summary p,
 .procedure-create-review p {
-  color: #6b7280;
+  color: var(--ds-slate-500);
   margin: 0;
   line-height: 1.4;
 }
@@ -1253,7 +1176,7 @@ th.actions-header .th-content {
 .percent-input-wrapper span {
   position: absolute;
   right: 1rem;
-  color: #6b7280;
+  color: var(--ds-slate-500);
   font-weight: 700;
 }
 
@@ -1270,26 +1193,26 @@ th.actions-header .th-content {
   gap: 0.25rem;
   min-width: 0;
   padding: 0.75rem;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.625rem;
-  background: #f9fafb;
+  background: var(--ds-slate-50);
 }
 
 .margin-preview-grid span {
-  color: #6b7280;
+  color: var(--ds-slate-500);
   font-size: 0.7rem;
   font-weight: 800;
   text-transform: uppercase;
 }
 
 .margin-preview-grid strong {
-  color: #111827;
+  color: var(--ds-slate-900);
   font-size: 0.875rem;
   overflow-wrap: anywhere;
 }
 
 .margin-preview-grid strong.is-negative {
-  color: #dc2626;
+  color: var(--ds-red-600);
 }
 
 .procedure-create-review {
@@ -1305,19 +1228,19 @@ th.actions-header .th-content {
 }
 
 .procedure-create-review-grid > div {
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.75rem;
   padding: 1rem;
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
-  background: #f9fafb;
+  background: var(--ds-slate-50);
 }
 
 /* Modal Styles */
 .drawer-header {
   padding: 1.5rem;
-  border-bottom: 1px solid #f3f4f6;
+  border-bottom: 1px solid var(--ds-slate-100);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -1332,14 +1255,14 @@ th.actions-header .th-content {
 .drawer-title {
   font-size: 1.125rem;
   font-weight: 700;
-  color: #111827;
+  color: var(--ds-slate-900);
   margin: 0;
 }
 
 .procedure-id {
   font-size: 0.75rem;
-  color: #6b7280;
-  background: #f3f4f6;
+  color: var(--ds-slate-500);
+  background: var(--ds-slate-100);
   padding: 0.125rem 0.5rem;
   border-radius: 4px;
   width: fit-content;
@@ -1399,7 +1322,7 @@ th.actions-header .th-content {
     gap: 0.75rem;
     padding: 1rem;
     background-color: var(--branco);
-    border: 1px solid #e5e7eb;
+    border: 1px solid var(--ds-slate-200);
     border-radius: 1rem;
     overflow: visible;
   }
@@ -1416,7 +1339,7 @@ th.actions-header .th-content {
     width: 40px;
     height: 40px;
     border-radius: 50%;
-    background-color: #eef2ff;
+    background-color: var(--ds-indigo-50);
     color: var(--azul-principal);
     display: flex;
     align-items: center;
@@ -1440,7 +1363,7 @@ th.actions-header .th-content {
   }
 
   .procedure-details-mobile .procedure-value {
-    color: #059669;
+    color: var(--ds-emerald-600);
     font-size: 0.9rem;
     font-weight: 600;
   }
@@ -1454,18 +1377,6 @@ th.actions-header .th-content {
     padding: 2rem 0;
     background-color: transparent;
     border: none;
-  }
-
-  .procedure-create-header {
-    padding: 1rem;
-  }
-
-  .procedure-create-description {
-    margin-left: 0;
-  }
-
-  .procedure-create-stepper {
-    margin-bottom: 1.25rem;
   }
 
   .procedure-create-card,

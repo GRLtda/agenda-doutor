@@ -20,7 +20,7 @@ import { Toaster } from '@/components/ui/sonner'
   width: 20px;
   height: 20px;
   margin-top: 0;
-  color: var(--azul-principal, #2563eb);
+  color: var(--azul-principal);
 }
 [data-sonner-toast].app-upload-toast[data-type='loading'] [data-icon] svg {
   width: 20px;

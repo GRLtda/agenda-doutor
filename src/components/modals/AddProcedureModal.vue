@@ -1,15 +1,19 @@
 <script setup>
-// "Adicionar procedimento", fiel à página "Adicionar procedimento" do artefato
-// "Atendimento do médico — Redesenho". Procedimento e baixa de estoque são salvos
-// juntos pela API (POST /records/procedures, contrato PROCEDURE_*), e o envio leva
-// um clientRequestId para repetir com segurança. Documentação: docs/atendimento.md#adicionar-procedimento
-import { computed, onMounted, ref, watch } from 'vue'
+// "Adicionar procedimento" em 3 etapas, no mesmo padrão do SideDrawer + Stepper do agendamento:
+// 1. Procedimento, 2. Quantidade e valor (com o consumo de estoque logo abaixo), 3. Resumo.
+// Procedimento e baixa de estoque são salvos juntos pela API (POST /records/procedures,
+// contrato PROCEDURE_*), e o envio leva um clientRequestId para repetir com segurança.
+// Documentação: docs/atendimento.md#adicionar-procedimento
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
-  AlertCircle, AlertTriangle, ArrowLeftRight, Check, ChevronRight, ExternalLink,
-  LoaderCircle, Minus, Package, Plus, RotateCcw, Search, Syringe, X,
+  AlertCircle, AlertTriangle, ArrowLeftRight,
+  ExternalLink, LoaderCircle, Minus, Package, Plus, RotateCcw, Syringe,
 } from 'lucide-vue-next'
-import SideDrawer from '@/components/global/SideDrawer.vue'
+import AppButton from '@/components/global/AppButton.vue'
+import AppSearchInput from '@/components/global/AppSearchInput.vue'
+import FormInput from '@/components/global/FormInput.vue'
+import StepDrawer from '@/components/global/StepDrawer.vue'
 import { useProceduresStore } from '@/stores/procedures'
 import { useEstoqueStore } from '@/stores/estoque'
 
@@ -44,6 +48,16 @@ const UNIT = { UNIT: 'U', ML: 'mL', FIXED: 'un' }
 const STEP = { UNIT: 1, ML: 0.1, FIXED: 1 }
 const QUICK = { UNIT: [10, 20, 50], ML: [0.5, 1, 2], FIXED: [1, 2] }
 
+// ─── Etapas ──────────────────────────────────────────────────────────────────
+const steps = [
+  { label: 'Procedimento', description: 'O que foi feito' },
+  { label: 'Quantidade e valor', description: 'Desconto e estoque' },
+  { label: 'Resumo', description: 'Revisar e adicionar' },
+]
+const currentStep = ref(1)
+// Mostra o motivo de bloqueio de cada etapa só depois da primeira tentativa de avançar.
+const attemptedSteps = reactive({ 1: false, 2: false })
+
 // ─── 1. Procedimento ─────────────────────────────────────────────────────────
 const search = ref('')
 const category = ref('Todos')
@@ -77,6 +91,7 @@ const filtered = computed(() => {
     .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
 })
 const selected = computed(() => procedures.value.find((p) => p._id === selectedId.value) || null)
+const procedureError = computed(() => (attemptedSteps[1] && !selected.value ? 'Escolha o procedimento para continuar.' : ''))
 
 async function loadProcedures() {
   proceduresError.value = ''
@@ -90,25 +105,30 @@ function pick(p) {
   selectedId.value = p._id
   emit('dismiss-error')
 }
-function change() {
-  selectedId.value = null
-  emit('dismiss-error')
-}
 
 // ─── 2. Quantidade e valor ───────────────────────────────────────────────────
 const quantity = ref(1)
+const quantityText = ref('1')
 const discountMode = ref('brl') // 'brl' | 'pct'
 const discountInput = ref('')
 
 const step = computed(() => STEP[selected.value?.type || 'FIXED'])
 const quickValues = computed(() => QUICK[selected.value?.type || 'FIXED'])
+const parseQuantity = (text) => Number(String(text).replace(',', '.'))
+const quantityError = computed(() => {
+  const parsed = parseQuantity(quantityText.value)
+  return Number.isFinite(parsed) && parsed > 0 ? '' : 'Informe uma quantidade maior que zero.'
+})
 function setQuantity(value) {
   const rounded = Math.round(value * 100) / 100
   quantity.value = Math.max(step.value, rounded)
+  quantityText.value = num(quantity.value)
 }
-function onQuantityInput(event) {
-  const parsed = Number(String(event.target.value).replace(',', '.'))
+function onQuantityText(value) {
+  quantityText.value = value
+  const parsed = parseQuantity(value)
   if (Number.isFinite(parsed) && parsed > 0) quantity.value = Math.round(parsed * 100) / 100
+  emit('dismiss-error')
 }
 
 const original = computed(() => (selected.value ? Math.round(selected.value.unitPrice * quantity.value * 100) / 100 : 0))
@@ -127,7 +147,6 @@ const discountError = computed(() => {
 })
 const finalValue = computed(() => Math.max(0, Math.round((original.value - discountMoney.value) * 100) / 100))
 const discountHint = computed(() => {
-  if (discountError.value) return discountError.value
   if (!discountNumber.value) return 'Sem desconto'
   if (discountMode.value === 'pct') return `Equivale a ${brl(discountMoney.value)}`
   return original.value > 0 ? `Equivale a ${num((discountMoney.value / original.value) * 100)}%` : ''
@@ -138,7 +157,7 @@ function setMode(mode) {
   discountInput.value = ''
 }
 
-// ─── 3. Consumo de estoque ───────────────────────────────────────────────────
+// ─── Consumo de estoque (parte da etapa 2) ───────────────────────────────────
 const showStock = computed(() => !!props.appointmentId)
 const stockState = ref('idle') // idle | loading | ready | error
 const suggestion = ref(null)
@@ -183,6 +202,7 @@ const missingItems = computed(() => [
   ...stockItems.value.filter((i) => !i.saldoSuficiente).map((i) => ({ nomeProduto: i.nomeProduto, needed: i.quantidadeSugerida, available: i.available, unit: i.unidadeMedida })),
 ])
 const swapReasonMissing = computed(() => Object.values(swaps.value).some((s) => (s.reason || '').trim().length < 5))
+const reasonError = (item) => (attemptedSteps[2] && (item.swap?.reason || '').trim().length < 5 ? 'Informe o motivo da troca, com pelo menos 5 letras.' : '')
 
 async function loadAltLots(item) {
   altLots.value = { ...altLots.value, [item.produtoId]: { state: 'loading', lots: [] } }
@@ -241,17 +261,26 @@ function buildStockPayload() {
   return out
 }
 
-// ─── Envio ───────────────────────────────────────────────────────────────────
+// ─── Avançar, voltar e enviar ────────────────────────────────────────────────
+// Motivo que impede avançar da etapa 2 (e enviar). Vazio = pode seguir.
 const blockedReason = computed(() => {
   if (!selected.value) return 'Escolha o procedimento'
+  if (quantityError.value) return quantityError.value
   if (discountError.value) return discountError.value
   if (showStock.value && stockState.value === 'loading') return 'Verificando o estoque…'
-  if (showStock.value && stockState.value === 'error') return 'Estoque não verificado'
-  if (showStock.value && missingItems.value.length) return 'Falta produto no estoque'
+  if (showStock.value && stockState.value === 'error') return 'Não foi possível verificar o estoque. Tente de novo para continuar.'
+  if (showStock.value && missingItems.value.length) return 'Falta produto no estoque. Registre a entrada do produto para continuar.'
   if (swapReasonMissing.value) return 'Informe o motivo da troca de lote'
   return ''
 })
-const footHint = computed(() => (blockedReason.value && selected.value ? blockedReason.value : `Valor final · ${num(quantity.value)} ${selected.value?.unit || ''}`))
+const stepTwoNotice = computed(() => (attemptedSteps[2] || stockState.value === 'loading' ? blockedReason.value : ''))
+
+// Bloqueia o Continuar da etapa (StepDrawer :before-next) e mostra o motivo.
+function validateStep(step) {
+  if (step === 1 && !selected.value) { attemptedSteps[1] = true; return false }
+  if (step === 2 && blockedReason.value) { attemptedSteps[2] = true; return false }
+  return true
+}
 
 function submit() {
   if (props.isLoading || blockedReason.value) return
@@ -270,7 +299,9 @@ function submit() {
 
 watch(selectedId, (id) => {
   quantity.value = 1
+  quantityText.value = '1'
   discountInput.value = ''
+  attemptedSteps[2] = false
   suggestion.value = null
   stockState.value = 'idle'
   altLots.value = {}
@@ -294,131 +325,147 @@ function openStock() {
 </script>
 
 <template>
-  <SideDrawer size="wide" body-class="ap-body" @close="$emit('close')">
-    <template #header="{ close }">
-      <header class="ap-header">
-        <span class="ap-header-icon" aria-hidden="true"><Syringe :size="20" /></span>
-        <div class="ap-header-text">
-          <h2>Adicionar procedimento</h2>
-          <p v-if="subtitle">{{ subtitle }}</p>
-        </div>
-        <button type="button" class="ap-close" aria-label="Fechar" @click="close"><X :size="18" /></button>
-      </header>
-    </template>
-
+  <!-- Cabeçalho, etapas e rodapé vêm do padrão: docs/sidebar-etapas.md -->
+  <StepDrawer
+    v-model:step="currentStep"
+    title="Adicionar procedimento"
+    :subtitle="subtitle"
+    :steps="steps"
+    :finish-label="appointmentId ? 'Adicionar ao atendimento' : 'Adicionar'"
+    :loading="isLoading"
+    :error="submitError?.message || ''"
+    error-title="Não foi possível adicionar."
+    retry-label="Tentar de novo"
+    :before-next="validateStep"
+    @back="emit('dismiss-error')"
+    @finish="submit"
+    @close="$emit('close')"
+  >
     <div class="ap-content">
-      <!-- ===== 1. PROCEDIMENTO ===== -->
-      <section class="ap-section">
-        <div class="ap-step"><span class="ap-step-n">1</span><h3>Procedimento</h3></div>
-
-        <div v-if="!selected" class="ap-pick ap-in">
-          <label class="ap-search">
-            <Search :size="16" aria-hidden="true" />
-            <input v-model="search" type="search" placeholder="Buscar por nome" aria-label="Buscar procedimento por nome" autofocus />
-          </label>
-          <div v-if="categories.length" class="ap-cats" role="group" aria-label="Categorias">
-            <button
-              v-for="c in categories"
-              :key="c"
-              type="button"
-              class="ap-cat"
-              :class="{ 'is-on': c === category }"
-              :aria-pressed="c === category"
-              @click="category = c"
-            >{{ c }}</button>
-          </div>
-
-          <div v-if="loadingProcedures" class="ap-list" aria-busy="true">
-            <span v-for="n in 5" :key="n" class="ap-skeleton"></span>
-          </div>
-          <div v-else-if="proceduresError" class="ap-alert is-red" role="alert">
-            <AlertCircle :size="16" aria-hidden="true" /><span>{{ proceduresError }}</span>
-            <button type="button" class="ap-alert-btn is-red" @click="loadProcedures"><RotateCcw :size="14" />Tentar de novo</button>
-          </div>
-          <div v-else class="ap-list">
-            <button v-for="p in filtered" :key="p._id" type="button" class="ap-row" @click="pick(p)">
-              <span class="ap-row-text">
-                <span class="ap-row-title"><span class="ap-row-name">{{ p.name }}</span><span v-if="p.added" class="ap-pill is-green">Já neste atendimento</span></span>
-                <span class="ap-row-meta">{{ [p.category, p.typeLabel].filter(Boolean).join(' · ') }}</span>
-              </span>
-              <span class="ap-row-price">{{ p.priceLabel }}</span>
-              <ChevronRight :size="16" class="ap-row-chevron" aria-hidden="true" />
-            </button>
-            <p v-if="filtered.length === 0" class="ap-empty">
-              {{ procedures.length ? `Nenhum procedimento com “${search}”.` : 'Nenhum procedimento cadastrado. Cadastre em Procedimentos para lançar aqui.' }}
-            </p>
-          </div>
+      <!-- ===== ETAPA 1: PROCEDIMENTO ===== -->
+      <div v-show="currentStep === 1" class="ap-step">
+        <AppSearchInput v-model="search" placeholder="Buscar por nome" aria-label="Buscar procedimento por nome" autofocus />
+        <div v-if="categories.length" class="ap-cats" role="group" aria-label="Categorias">
+          <AppButton
+            v-for="c in categories"
+            :key="c"
+            size="sm"
+            :variant="c === category ? 'secondary' : 'outline'"
+            :aria-pressed="c === category"
+            @click="category = c"
+          >{{ c }}</AppButton>
         </div>
 
-        <div v-else class="ap-selected ap-in">
+        <div v-if="loadingProcedures" class="ap-list" aria-busy="true">
+          <span v-for="n in 5" :key="n" class="ap-skeleton"></span>
+        </div>
+        <div v-else-if="proceduresError" class="ap-alert is-red" role="alert">
+          <AlertCircle :size="16" aria-hidden="true" /><span>{{ proceduresError }}</span>
+          <AppButton size="sm" variant="outline" @click="loadProcedures"><RotateCcw :size="14" />Tentar de novo</AppButton>
+        </div>
+        <div v-else class="ap-list" role="radiogroup" aria-label="Procedimentos">
+          <button
+            v-for="p in filtered"
+            :key="p._id"
+            type="button"
+            role="radio"
+            :aria-checked="p._id === selectedId"
+            class="ap-row"
+            :class="{ 'is-on': p._id === selectedId }"
+            @click="pick(p)"
+          >
+            <span class="ap-radio" aria-hidden="true"><span></span></span>
+            <span class="ap-row-text">
+              <span class="ap-row-title"><span class="ap-row-name">{{ p.name }}</span><span v-if="p.added" class="ap-pill is-green">Já neste atendimento</span></span>
+              <span class="ap-row-meta">{{ [p.category, p.typeLabel].filter(Boolean).join(' · ') }}</span>
+            </span>
+            <span class="ap-row-price">{{ p.priceLabel }}</span>
+          </button>
+          <p v-if="filtered.length === 0" class="ap-empty">
+            {{ procedures.length ? `Nenhum procedimento com “${search}”.` : 'Nenhum procedimento cadastrado. Cadastre em Procedimentos para lançar aqui.' }}
+          </p>
+        </div>
+        <p v-if="procedureError" class="ap-field-error" role="alert"><AlertCircle :size="14" aria-hidden="true" />{{ procedureError }}</p>
+      </div>
+
+      <!-- ===== ETAPA 2: QUANTIDADE E VALOR (+ ESTOQUE) ===== -->
+      <div v-if="currentStep === 2 && selected" class="ap-step">
+        <div class="ap-selected">
           <span class="ap-selected-icon" aria-hidden="true"><Syringe :size="18" /></span>
           <div class="ap-selected-text">
             <strong>{{ selected.name }}</strong>
             <span>{{ [selected.category, selected.typeLabel, selected.priceLabel].filter(Boolean).join(' · ') }}</span>
           </div>
-          <button type="button" class="ap-change" @click="change">Trocar</button>
         </div>
-      </section>
 
-      <template v-if="selected">
-        <!-- ===== 2. QUANTIDADE E VALOR ===== -->
-        <section class="ap-section ap-in">
-          <div class="ap-step"><span class="ap-step-n">2</span><h3>Quantidade e valor</h3></div>
-
-          <div class="ap-grid">
-            <div class="ap-field">
-              <span class="ap-label">Quantidade ({{ selected.unit }})</span>
-              <div class="ap-stepper">
-                <button type="button" aria-label="Diminuir" :disabled="quantity <= step" @click="setQuantity(quantity - step)"><Minus :size="16" /></button>
-                <label class="ap-stepper-value">
-                  <input :value="num(quantity)" inputmode="decimal" aria-label="Quantidade" @change="onQuantityInput" />
-                  <span>{{ selected.unit }}</span>
-                </label>
-                <button type="button" aria-label="Aumentar" @click="setQuantity(quantity + step)"><Plus :size="16" /></button>
-              </div>
-              <div class="ap-quick">
-                <button v-for="q in quickValues" :key="q" type="button" :class="{ 'is-on': q === quantity }" @click="setQuantity(q)">{{ num(q) }} {{ selected.unit }}</button>
-              </div>
+        <div class="ap-grid">
+          <div class="ap-field">
+            <span class="ap-label">Quantidade ({{ selected.unit }})</span>
+            <div class="ap-qty">
+              <AppButton variant="outline" size="lg" aria-label="Diminuir quantidade" :disabled="quantity <= step" @click="setQuantity(quantity - step)"><Minus :size="16" /></AppButton>
+              <FormInput
+                class="ap-qty-input"
+                :model-value="quantityText"
+                :error="quantityError"
+                :input-attrs="{ inputmode: 'decimal', 'aria-label': 'Quantidade' }"
+                @update:model-value="onQuantityText"
+              />
+              <AppButton variant="outline" size="lg" aria-label="Aumentar quantidade" @click="setQuantity(quantity + step)"><Plus :size="16" /></AppButton>
             </div>
-
-            <div class="ap-field">
-              <span class="ap-label">Desconto</span>
-              <div class="ap-discount" :class="{ 'has-error': discountError }">
-                <div class="ap-seg" role="group" aria-label="Tipo de desconto">
-                  <button type="button" :class="{ 'is-on': discountMode === 'pct' }" :aria-pressed="discountMode === 'pct'" @click="setMode('pct')">%</button>
-                  <button type="button" :class="{ 'is-on': discountMode === 'brl' }" :aria-pressed="discountMode === 'brl'" @click="setMode('brl')">R$</button>
-                </div>
-                <input v-model="discountInput" inputmode="decimal" :placeholder="discountMode === 'pct' ? '0' : '0,00'" aria-label="Valor do desconto" @input="emit('dismiss-error')" />
-                <span v-if="discountMode === 'pct'" class="ap-suffix">%</span>
-              </div>
-              <span class="ap-hint" :class="{ 'is-error': discountError }">{{ discountHint }}</span>
+            <div class="ap-quick">
+              <AppButton
+                v-for="q in quickValues"
+                :key="q"
+                size="sm"
+                :variant="q === quantity ? 'secondary' : 'outline'"
+                @click="setQuantity(q)"
+              >{{ num(q) }} {{ selected.unit }}</AppButton>
             </div>
           </div>
 
-          <div class="ap-summary">
-            <div><span>{{ num(quantity) }} {{ selected.unit }} × {{ brl(selected.unitPrice) }}</span><span>{{ brl(original) }}</span></div>
-            <div v-if="discountMoney > 0" class="is-red"><span>Desconto</span><span>−{{ brl(discountMoney) }}</span></div>
-            <div class="is-total"><span>Valor final</span><span>{{ brl(finalValue) }}</span></div>
+          <div class="ap-field">
+            <span class="ap-label">Desconto</span>
+            <div class="ap-discount">
+              <div class="ap-seg" role="group" aria-label="Tipo de desconto">
+                <AppButton size="lg" :variant="discountMode === 'pct' ? 'secondary' : 'outline'" :aria-pressed="discountMode === 'pct'" @click="setMode('pct')">%</AppButton>
+                <AppButton size="lg" :variant="discountMode === 'brl' ? 'secondary' : 'outline'" :aria-pressed="discountMode === 'brl'" @click="setMode('brl')">R$</AppButton>
+              </div>
+              <FormInput
+                v-model="discountInput"
+                class="ap-discount-input"
+                :placeholder="discountMode === 'pct' ? '0' : '0,00'"
+                :error="discountError"
+                :input-attrs="{ inputmode: 'decimal', 'aria-label': 'Valor do desconto' }"
+                @update:model-value="emit('dismiss-error')"
+              />
+            </div>
+            <span v-if="!discountError" class="ap-hint">{{ discountHint }}</span>
           </div>
-        </section>
+        </div>
 
-        <!-- ===== 3. ESTOQUE ===== -->
-        <section v-if="showStock" class="ap-section ap-in">
-          <div class="ap-step"><span class="ap-step-n">3</span><h3>Consumo de estoque</h3><span class="ap-step-aside">Usamos primeiro os lotes que vencem antes</span></div>
+        <div class="ap-summary">
+          <div><span>{{ num(quantity) }} {{ selected.unit }} × {{ brl(selected.unitPrice) }}</span><span>{{ brl(original) }}</span></div>
+          <div v-if="discountMoney > 0" class="is-red"><span>Desconto</span><span>−{{ brl(discountMoney) }}</span></div>
+          <div class="is-total"><span>Valor final</span><span>{{ brl(finalValue) }}</span></div>
+        </div>
+
+        <!-- Consumo de estoque, na mesma etapa, logo abaixo do valor -->
+        <section v-if="showStock" class="ap-stock-section">
+          <div class="ap-section-head"><h3>Consumo de estoque</h3><span>Usamos primeiro os lotes que vencem antes</span></div>
 
           <div v-if="stockState === 'loading'" class="ap-list" aria-busy="true"><span class="ap-skeleton"></span></div>
 
           <div v-else-if="stockState === 'error'" class="ap-alert is-amber" role="alert">
             <AlertTriangle :size="16" aria-hidden="true" />
             <span><strong>Não foi possível verificar o estoque.</strong> O servidor não respondeu. O procedimento só é salvo com o consumo confirmado.</span>
-            <button type="button" class="ap-alert-btn is-amber" @click="loadStock"><RotateCcw :size="14" />Tentar de novo</button>
+            <AppButton size="sm" variant="outline" @click="loadStock"><RotateCcw :size="14" />Tentar de novo</AppButton>
           </div>
 
           <template v-else-if="stockState === 'ready'">
             <div v-for="m in missingItems" :key="m.nomeProduto" class="ap-alert is-red" role="alert">
               <AlertCircle :size="16" aria-hidden="true" />
               <span><strong>Falta {{ m.nomeProduto }} no estoque.</strong> São necessárias {{ num(m.needed) }} {{ m.unit }} e há {{ num(m.available) }} {{ m.unit }} em lotes válidos. Registre a entrada do produto para adicionar este procedimento.</span>
-              <button type="button" class="ap-alert-btn is-red" @click="openStock"><ExternalLink :size="14" />Abrir estoque</button>
+              <AppButton size="sm" variant="outline" @click="openStock"><ExternalLink :size="14" />Abrir estoque</AppButton>
             </div>
 
             <div v-if="stockItems.length" class="ap-stock">
@@ -434,12 +481,15 @@ function openStock() {
                     <span class="ap-stock-meta">Lote {{ item.lotLabel }} · vence {{ dateBR(item.firstLot?.dataValidade) }} · saldo {{ num(item.firstLot?.saldoAtual || 0) }} {{ item.unidadeMedida }}</span>
                   </div>
                   <span class="ap-stock-use">{{ num(item.quantidadeSugerida) }} {{ item.unidadeMedida }}</span>
-                  <button type="button" class="ap-swap" :aria-expanded="openItem === item.produtoId" @click="toggleItem(item)"><ArrowLeftRight :size="14" />Trocar lote</button>
+                  <AppButton size="sm" variant="outline" :aria-expanded="openItem === item.produtoId" @click="toggleItem(item)"><ArrowLeftRight :size="14" />Trocar lote</AppButton>
                 </div>
 
-                <div v-if="openItem === item.produtoId" class="ap-lots ap-in" role="radiogroup" :aria-label="`Escolher lote de ${item.nomeProduto}`">
+                <div v-if="openItem === item.produtoId" class="ap-lots" role="radiogroup" :aria-label="`Escolher lote de ${item.nomeProduto}`">
                   <p v-if="altLots[item.produtoId]?.state === 'loading'" class="ap-muted"><LoaderCircle :size="14" class="ap-spin" /> Buscando lotes…</p>
-                  <p v-else-if="altLots[item.produtoId]?.state === 'error'" class="ap-muted">Os lotes não carregaram. <button type="button" class="ap-link" @click="loadAltLots(item)">Tentar de novo</button></p>
+                  <p v-else-if="altLots[item.produtoId]?.state === 'error'" class="ap-muted">
+                    Os lotes não carregaram.
+                    <AppButton size="sm" variant="ghost" @click="loadAltLots(item)">Tentar de novo</AppButton>
+                  </p>
                   <template v-else>
                     <button
                       v-for="l in lotOptions(item)"
@@ -456,11 +506,16 @@ function openStock() {
                       <span class="ap-lot-text">Lote <strong>{{ l.numeroLote }}</strong> · vence {{ dateBR(l.dataValidade) }}</span>
                       <span class="ap-lot-stock">{{ l.enough ? `saldo ${num(l.saldoAtual)} ${item.unidadeMedida}` : 'saldo insuficiente' }}</span>
                     </button>
-                    <label v-if="item.swap" class="ap-reason">
-                      <span class="ap-label">Motivo da troca</span>
-                      <input :value="item.swap.reason" maxlength="500" placeholder="Ex.: lote aberto na sala" @input="setReason(item, $event.target.value)" />
-                      <span v-if="(item.swap.reason || '').trim().length < 5" class="ap-hint">Fica no histórico do estoque. Pelo menos 5 letras.</span>
-                    </label>
+                    <FormInput
+                      v-if="item.swap"
+                      label="Motivo da troca"
+                      :model-value="item.swap.reason"
+                      placeholder="Ex.: lote aberto na sala"
+                      :error="reasonError(item)"
+                      :input-attrs="{ maxlength: 500 }"
+                      @update:model-value="setReason(item, $event)"
+                    />
+                    <span v-if="item.swap && !reasonError(item)" class="ap-hint">Fica no histórico do estoque. Pelo menos 5 letras.</span>
                   </template>
                 </div>
               </div>
@@ -468,210 +523,168 @@ function openStock() {
             <p v-else-if="!missingItems.length" class="ap-muted">Nenhum produto do estoque está ligado a este procedimento.</p>
           </template>
         </section>
-      </template>
-    </div>
 
-    <template #footer="{ close }">
-      <footer class="ap-footer">
-        <div v-if="submitError?.message" class="ap-alert is-red" role="alert">
-          <AlertCircle :size="16" aria-hidden="true" />
-          <span><strong>Não foi possível adicionar.</strong> {{ submitError.message }}</span>
-        </div>
-        <div class="ap-footer-row">
-          <div v-if="selected" class="ap-total">
-            <span :class="{ 'is-warn': blockedReason }">{{ footHint }}</span>
-            <strong>{{ brl(finalValue) }}</strong>
+        <p v-if="stepTwoNotice" class="ap-field-error" role="alert"><AlertCircle :size="14" aria-hidden="true" />{{ stepTwoNotice }}</p>
+      </div>
+
+      <!-- ===== ETAPA 3: RESUMO ===== -->
+      <div v-if="currentStep === 3 && selected" class="ap-step">
+        <p class="ap-lead">Confira os dados antes de adicionar ao atendimento.</p>
+
+        <div class="ap-review">
+          <div class="ap-review-head">
+            <span class="ap-selected-icon" aria-hidden="true"><Syringe :size="18" /></span>
+            <div class="ap-selected-text">
+              <strong>{{ selected.name }}</strong>
+              <span>{{ [selected.category, selected.typeLabel].filter(Boolean).join(' · ') }}</span>
+            </div>
           </div>
-          <span class="ap-spacer"></span>
-          <button type="button" class="ap-btn ap-btn-muted" @click="close">Cancelar</button>
-          <button
-            type="button"
-            class="ap-btn ap-btn-primary"
-            :class="{ 'is-blocked': !!blockedReason }"
-            :aria-disabled="!!blockedReason || isLoading"
-            :title="blockedReason"
-            @click="submit"
-          >
-            <LoaderCircle v-if="isLoading" :size="16" class="ap-spin" />
-            <Check v-else :size="16" :stroke-width="2.5" />
-            <template v-if="isLoading">Adicionando…</template>
-            <template v-else-if="submitError?.message">Tentar de novo</template>
-            <template v-else><span class="ap-label-long">Adicionar ao atendimento</span><span class="ap-label-short">Adicionar</span></template>
-          </button>
+          <dl class="ap-review-list">
+            <div><dt>Quantidade</dt><dd>{{ num(quantity) }} {{ selected.unit }}</dd></div>
+            <div><dt>Valor unitário</dt><dd>{{ brl(selected.unitPrice) }}</dd></div>
+            <div><dt>Subtotal</dt><dd>{{ brl(original) }}</dd></div>
+            <div v-if="discountMoney > 0" class="is-red"><dt>Desconto</dt><dd>−{{ brl(discountMoney) }}</dd></div>
+            <div class="is-total"><dt>Valor final</dt><dd>{{ brl(finalValue) }}</dd></div>
+          </dl>
         </div>
-      </footer>
-    </template>
-  </SideDrawer>
+
+        <div v-if="showStock" class="ap-review">
+          <div class="ap-section-head"><h3>Consumo de estoque</h3></div>
+          <ul v-if="stockItems.length" class="ap-review-stock">
+            <li v-for="item in stockItems" :key="item.produtoId">
+              <span class="ap-stock-icon" aria-hidden="true"><Package :size="16" /></span>
+              <span class="ap-review-stock-text">
+                <strong>{{ item.nomeProduto }}</strong>
+                <span>Lote {{ item.lotLabel }}<template v-if="item.swap"> · trocado: {{ item.swap.reason }}</template></span>
+              </span>
+              <span class="ap-stock-use">{{ num(item.quantidadeSugerida) }} {{ item.unidadeMedida }}</span>
+            </li>
+          </ul>
+          <p v-else class="ap-muted">Nenhum produto do estoque está ligado a este procedimento.</p>
+        </div>
+
+      </div>
+    </div>
+  </StepDrawer>
 </template>
 
 <style scoped>
-:global(.drawer-body.ap-body) { padding: 0; gap: 0; }
+.ap-content { display: flex; flex-direction: column; color: var(--ds-slate-900); font-size: 14px; }
+.ap-step { display: flex; flex-direction: column; gap: 1rem; animation: ap-in var(--ds-duration-base, 240ms) ease-out both; }
+.ap-lead { margin: 0; color: var(--ds-slate-600); }
+.ap-muted { margin: 0; color: var(--ds-slate-500); font-size: 13px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ap-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.ap-section-head h3 { margin: 0; font-size: 15px; font-weight: 600; }
+.ap-section-head span { font-size: 13px; color: var(--ds-slate-500); }
+.ap-field-error { margin: 0; display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ds-text-danger); }
 
-.ap-header { padding: 20px 24px 16px; display: flex; align-items: flex-start; gap: 16px; border-bottom: 1px solid #eef1f5; color: #0f172a; }
-.ap-header-icon { width: 40px; height: 40px; border-radius: 10px; background: #eef2ff; color: #0057ff; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-.ap-header-text { flex: 1; min-width: 0; }
-.ap-header-text h2 { margin: 0; font-size: 20px; font-weight: 600; }
-.ap-header-text p { margin: 4px 0 0; color: #64748b; font-size: 14px; }
-.ap-close { width: 36px; height: 36px; border: none; border-radius: 8px; background: #f3f4f6; color: #334155; display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; }
-.ap-close:hover { background: #e5e7eb; }
-
-.ap-content { padding: 20px 24px 24px; display: flex; flex-direction: column; gap: 24px; color: #0f172a; font-size: 14px; }
-.ap-section { display: flex; flex-direction: column; gap: 12px; }
-.ap-step { display: flex; align-items: center; gap: 8px; }
-.ap-step h3 { margin: 0; font-size: 15px; font-weight: 600; }
-.ap-step-n { width: 22px; height: 22px; border-radius: 999px; background: #e0ebff; color: #0046cc; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-.ap-step-aside { margin-left: auto; font-size: 13px; color: #64748b; text-align: right; }
-.ap-muted { margin: 0; color: #64748b; font-size: 13px; display: flex; align-items: center; gap: 6px; }
-.ap-link { border: none; background: none; color: #0057ff; font: 500 13px/1 inherit; cursor: pointer; padding: 0; }
-
-.ap-pick { display: flex; flex-direction: column; gap: 10px; }
-.ap-search { height: 44px; border: 1px solid #e5e7eb; border-radius: 10px; display: flex; align-items: center; gap: 8px; padding: 0 12px; color: #94a3b8; transition: border-color 150ms ease, box-shadow 150ms ease; }
-.ap-search:focus-within { border-color: #0057ff; box-shadow: 0 0 0 3px rgba(0, 87, 255, 0.15); }
-.ap-search input { flex: 1; min-width: 0; border: none; outline: none; background: transparent; font: inherit; color: #0f172a; }
 .ap-cats { display: flex; gap: 6px; flex-wrap: wrap; }
-.ap-cat { height: 32px; padding: 0 12px; border-radius: 999px; font: 500 13px/1 inherit; cursor: pointer; border: 1px solid #e5e7eb; background: #fff; color: #334155; transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease; }
-.ap-cat:hover { border-color: #c7d2e1; }
-.ap-cat.is-on { border-color: #c7d7fe; background: #e0ebff; color: #0046cc; font-weight: 600; }
 
-.ap-list { border: 1px solid #e6eaf0; border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; }
-.ap-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border: none; background: #fff; cursor: pointer; font: inherit; text-align: left; transition: background-color 120ms ease; }
-.ap-row + .ap-row { border-top: 1px solid #eef1f5; }
-.ap-row:hover { background: #f8fafc; }
+.ap-list { border: 1px solid var(--ds-border); border-radius: var(--ds-radius-lg); overflow: hidden; display: flex; flex-direction: column; }
+.ap-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border: none; background: var(--ds-surface); cursor: pointer; font: inherit; text-align: left; transition: background-color var(--ds-duration-fast) ease; }
+.ap-row + .ap-row { border-top: 1px solid var(--ds-border-subtle); }
+.ap-row:hover { background: var(--ds-slate-50); }
+.ap-row.is-on { background: var(--ds-brand-50); box-shadow: inset 3px 0 0 var(--azul-principal); }
+.ap-row:focus-visible, .ap-lot:focus-visible { outline: 2px solid var(--azul-principal); outline-offset: -2px; }
 .ap-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .ap-row-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.ap-row-name { font-weight: 600; color: #0f172a; }
-.ap-row-meta { font-size: 13px; color: #64748b; }
+.ap-row-name { font-weight: 600; color: var(--ds-slate-900); }
+.ap-row-meta { font-size: 13px; color: var(--ds-slate-500); }
 .ap-row-price { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.ap-row-chevron { color: #cbd5e1; flex-shrink: 0; }
-.ap-empty { margin: 0; padding: 16px; color: #64748b; font-size: 13px; }
-.ap-skeleton { height: 60px; background: linear-gradient(90deg, #f1f5f9, #f8fafc, #f1f5f9); background-size: 200% 100%; animation: ap-shimmer 1.2s linear infinite; }
-.ap-skeleton + .ap-skeleton { border-top: 1px solid #fff; }
+.ap-empty { margin: 0; padding: 16px; color: var(--ds-slate-500); font-size: 13px; }
+.ap-skeleton { height: 60px; background: linear-gradient(90deg, var(--ds-slate-100), var(--ds-slate-50), var(--ds-slate-100)); background-size: 200% 100%; animation: ap-shimmer 1.2s linear infinite; }
+.ap-skeleton + .ap-skeleton { border-top: 1px solid var(--ds-surface); }
 
 .ap-pill { font-size: 12px; font-weight: 600; border-radius: 999px; padding: 1px 8px; white-space: nowrap; }
-.ap-pill.is-green { color: #047857; background: #ecfdf5; }
-.ap-pill.is-amber { color: #b45309; background: #fffbeb; }
-.ap-pill.is-blue { color: #0046cc; background: #eef2ff; }
+.ap-pill.is-green { color: var(--ds-emerald-700); background: var(--ds-emerald-50); }
+.ap-pill.is-amber { color: var(--ds-amber-700); background: var(--ds-amber-50); }
+.ap-pill.is-blue { color: var(--ds-brand-700); background: var(--ds-indigo-50); }
 
-.ap-selected { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border: 1px solid #0057ff; background: #f5f8ff; border-radius: 12px; box-shadow: inset 0 0 0 1px #0057ff; }
-.ap-selected-icon { width: 36px; height: 36px; border-radius: 10px; background: #0057ff; color: #fff; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.ap-radio { width: 16px; height: 16px; border-radius: 999px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; flex-shrink: 0; border: 2px solid var(--ds-slate-300); }
+.ap-radio span { width: 6px; height: 6px; border-radius: 999px; background: var(--azul-principal); transform: scale(0); transition: transform var(--ds-duration-fast) ease; }
+.is-on .ap-radio { border-color: var(--azul-principal); }
+.is-on .ap-radio span { transform: scale(1); }
+
+.ap-selected, .ap-review-head { display: flex; align-items: center; gap: 12px; }
+.ap-selected { padding: 14px 16px; border: 1px solid var(--ds-brand-200); background: var(--ds-brand-50); border-radius: var(--ds-radius-lg); }
+.ap-selected-icon { width: 36px; height: 36px; border-radius: 10px; background: var(--azul-principal); color: var(--branco); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .ap-selected-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .ap-selected-text strong { font-size: 15px; font-weight: 600; }
-.ap-selected-text span { font-size: 13px; color: #475569; }
-.ap-change { height: 34px; padding: 0 12px; border: 1px solid #c7d7fe; border-radius: 8px; background: #fff; color: #0046cc; font: 600 13px/1 inherit; cursor: pointer; }
-.ap-change:hover { background: #eef2ff; }
+.ap-selected-text span { font-size: 13px; color: var(--ds-slate-600); }
 
-.ap-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.ap-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
 .ap-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.ap-label { font-size: 13px; font-weight: 500; color: #334155; }
-.ap-hint { font-size: 12px; color: #64748b; }
-.ap-hint.is-error { color: #b91c1c; }
-.ap-stepper { display: flex; align-items: center; height: 48px; border: 1px solid #e5e7eb; border-radius: 12px; overflow: hidden; transition: border-color 150ms ease, box-shadow 150ms ease; }
-.ap-stepper:focus-within { border-color: #0057ff; box-shadow: 0 0 0 3px rgba(0, 87, 255, 0.15); }
-.ap-stepper > button { width: 48px; height: 100%; border: none; background: #f8fafc; color: #334155; display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; transition: background-color 120ms ease; }
-.ap-stepper > button:first-child { border-right: 1px solid #eef1f5; }
-.ap-stepper > button:last-child { border-left: 1px solid #eef1f5; }
-.ap-stepper > button:hover:not(:disabled) { background: #eef2f7; }
-.ap-stepper > button:disabled { color: #cbd5e1; cursor: not-allowed; }
-.ap-stepper-value { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.ap-stepper-value input { width: 4.5ch; border: none; outline: none; background: transparent; font: inherit; text-align: right; color: #0f172a; }
+.ap-label { font-size: 13px; font-weight: 500; color: var(--ds-slate-700); }
+.ap-hint { font-size: 12px; color: var(--ds-slate-500); }
+.ap-qty, .ap-discount { display: flex; align-items: flex-start; gap: 8px; }
+.ap-qty-input, .ap-discount-input { flex: 1; min-width: 0; }
+.ap-qty-input :deep(input) { text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ap-seg { display: flex; gap: 4px; flex-shrink: 0; }
 .ap-quick { display: flex; gap: 6px; flex-wrap: wrap; }
-.ap-quick button { height: 28px; padding: 0 10px; border-radius: 999px; font: 500 12px/1 inherit; cursor: pointer; border: 1px solid #e5e7eb; background: #fff; color: #475569; transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease; }
-.ap-quick button.is-on { border-color: #c7d7fe; background: #eef2ff; color: #0046cc; }
 
-.ap-discount { display: flex; height: 48px; border: 1px solid #e5e7eb; border-radius: 12px; overflow: hidden; transition: border-color 150ms ease, box-shadow 150ms ease; }
-.ap-discount:focus-within { border-color: #0057ff; box-shadow: 0 0 0 3px rgba(0, 87, 255, 0.15); }
-.ap-discount.has-error { border-color: #ef4444; box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.15); }
-.ap-seg { display: flex; padding: 4px; gap: 2px; background: #f8fafc; border-right: 1px solid #eef1f5; }
-.ap-seg button { width: 36px; border: none; border-radius: 8px; font: 500 13px/1 inherit; cursor: pointer; background: transparent; color: #64748b; transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease; }
-.ap-seg button.is-on { background: #fff; color: #0f172a; font-weight: 600; box-shadow: 0 1px 2px rgb(16 24 40 / 0.08); }
-.ap-discount input { flex: 1; min-width: 0; border: none; outline: none; padding: 0 14px; font: 600 18px/1 inherit; font-variant-numeric: tabular-nums; color: #0f172a; background: transparent; }
-.ap-suffix { display: flex; align-items: center; padding-right: 14px; font-size: 16px; font-weight: 600; color: #64748b; }
+.ap-summary { border: 1px solid var(--ds-border); border-radius: var(--ds-radius-lg); background: var(--ds-slate-50); padding: 12px 16px; display: flex; flex-direction: column; gap: 6px; font-variant-numeric: tabular-nums; }
+.ap-summary > div { display: flex; justify-content: space-between; gap: 12px; color: var(--ds-slate-600); }
+.ap-summary > div.is-red { color: var(--ds-red-700); }
+.ap-summary > div.is-total { padding-top: 6px; border-top: 1px dashed var(--ds-slate-200); font-weight: 600; font-size: 15px; color: var(--ds-slate-900); }
 
-.ap-summary { border: 1px solid #e6eaf0; border-radius: 12px; background: #f8fafc; padding: 12px 16px; display: flex; flex-direction: column; gap: 6px; font-variant-numeric: tabular-nums; }
-.ap-summary > div { display: flex; justify-content: space-between; gap: 12px; color: #475569; }
-.ap-summary > div.is-red { color: #b91c1c; }
-.ap-summary > div.is-total { padding-top: 6px; border-top: 1px dashed #e2e8f0; font-weight: 600; font-size: 15px; color: #0f172a; }
-
-.ap-stock { border: 1px solid #e6eaf0; border-radius: 12px; overflow: hidden; }
-.ap-stock-row { padding: 12px 14px; transition: background-color 150ms ease; }
-.ap-stock-row + .ap-stock-row { border-top: 1px solid #eef1f5; }
-.ap-stock-row.is-soon { background: #fffdf5; }
+.ap-stock-section { display: flex; flex-direction: column; gap: 12px; padding-top: 4px; }
+.ap-stock { border: 1px solid var(--ds-border); border-radius: var(--ds-radius-lg); overflow: hidden; }
+.ap-stock-row { padding: 12px 14px; transition: background-color var(--ds-duration-fast) ease; }
+.ap-stock-row + .ap-stock-row { border-top: 1px solid var(--ds-border-subtle); }
+.ap-stock-row.is-soon { background: var(--ds-orange-50); }
 .ap-stock-main { display: flex; align-items: center; gap: 12px; }
-.ap-stock-icon { width: 32px; height: 32px; border-radius: 8px; background: #f1f5f9; color: #475569; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.ap-stock-icon { width: 32px; height: 32px; border-radius: 8px; background: var(--ds-slate-100); color: var(--ds-slate-600); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .ap-stock-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .ap-stock-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .ap-stock-name { font-weight: 600; }
-.ap-stock-meta { font-size: 13px; color: #64748b; }
+.ap-stock-meta { font-size: 13px; color: var(--ds-slate-500); }
 .ap-stock-use { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.ap-swap { height: 32px; padding: 0 10px; border: 1px solid #e5e7eb; border-radius: 8px; background: #fff; color: #334155; font: 500 13px/1 inherit; cursor: pointer; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
-.ap-swap:hover { background: #f8fafc; }
 .ap-lots { margin: 10px 0 0 44px; display: flex; flex-direction: column; gap: 6px; }
-.ap-lot { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; cursor: pointer; font: 13px/1.3 inherit; text-align: left; border: 1px solid #e6eaf0; background: #fff; transition: border-color 150ms ease, background-color 150ms ease; }
-.ap-lot.is-on { border-color: #0057ff; background: #f5f8ff; }
+.ap-lot { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--ds-radius-md); cursor: pointer; font: 13px/1.3 inherit; text-align: left; border: 1px solid var(--ds-border); background: var(--ds-surface); transition: border-color var(--ds-duration-fast) ease, background-color var(--ds-duration-fast) ease; }
+.ap-lot.is-on { border-color: var(--azul-principal); background: var(--ds-brand-50); }
 .ap-lot:disabled { cursor: not-allowed; opacity: 0.55; }
 .ap-lot-text { flex: 1; }
 .ap-lot-text strong { font-weight: 600; }
-.ap-lot-stock { color: #64748b; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.ap-radio { width: 16px; height: 16px; border-radius: 999px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; flex-shrink: 0; border: 2px solid #cbd5e1; }
-.ap-radio span { width: 6px; height: 6px; border-radius: 999px; background: #0057ff; transform: scale(0); transition: transform 150ms ease; }
-.is-on .ap-radio { border-color: #0057ff; }
-.is-on .ap-radio span { transform: scale(1); }
-.ap-reason { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
-.ap-reason input { height: 40px; border: 1px solid #e5e7eb; border-radius: 10px; padding: 0 12px; font: inherit; color: #0f172a; outline: none; }
-.ap-reason input:focus { border-color: #0057ff; box-shadow: 0 0 0 3px rgba(0, 87, 255, 0.15); }
+.ap-lot-stock { color: var(--ds-slate-500); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
-.ap-alert { display: flex; align-items: flex-start; gap: 12px; padding: 12px 16px; border-radius: 12px; font-size: 13px; line-height: 1.45; animation: ap-in 200ms ease-out; }
+.ap-review { border: 1px solid var(--ds-border); border-radius: var(--ds-radius-lg); padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.ap-review-list { margin: 0; display: flex; flex-direction: column; gap: 6px; font-variant-numeric: tabular-nums; }
+.ap-review-list > div { display: flex; justify-content: space-between; gap: 12px; color: var(--ds-slate-600); }
+.ap-review-list dt, .ap-review-list dd { margin: 0; }
+.ap-review-list > div.is-red { color: var(--ds-red-700); }
+.ap-review-list > div.is-total { padding-top: 8px; border-top: 1px dashed var(--ds-slate-200); font-weight: 600; font-size: 16px; color: var(--ds-slate-900); }
+.ap-review-stock { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.ap-review-stock li { display: flex; align-items: center; gap: 12px; }
+.ap-review-stock-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ap-review-stock-text strong { font-weight: 600; }
+.ap-review-stock-text span { font-size: 13px; color: var(--ds-slate-500); }
+
+.ap-alert { display: flex; align-items: flex-start; gap: 12px; padding: 12px 16px; border-radius: var(--ds-radius-lg); font-size: 13px; line-height: 1.45; animation: ap-in 200ms ease-out; }
 .ap-alert > svg { flex-shrink: 0; margin-top: 1px; }
 .ap-alert > span { flex: 1; }
-.ap-alert.is-red { background: #fef2f2; border: 1px solid #fecaca; color: #7f1d1d; }
-.ap-alert.is-red > svg { color: #dc2626; }
-.ap-alert.is-amber { background: #fffbeb; border: 1px solid #fde68a; color: #78350f; }
-.ap-alert.is-amber > svg { color: #b45309; }
-.ap-alert-btn { flex-shrink: 0; align-self: center; height: 32px; padding: 0 12px; border-radius: 8px; background: #fff; font: 600 13px/1 inherit; cursor: pointer; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
-.ap-alert-btn.is-red { border: 1px solid #fecaca; color: #b91c1c; }
-.ap-alert-btn.is-amber { border: 1px solid #fde68a; color: #92400e; }
-
-.ap-footer { width: 100%; border-top: 1px solid #eef1f5; padding: 16px 24px; display: flex; flex-direction: column; gap: 12px; background: #fff; }
-.ap-footer-row { display: flex; align-items: center; gap: 8px; }
-.ap-spacer { flex: 1; }
-.ap-label-short { display: none; }
-.ap-total { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.ap-total span { font-size: 12px; color: #64748b; }
-.ap-total span.is-warn { color: #b45309; }
-.ap-total strong { font-size: 18px; font-weight: 650; font-variant-numeric: tabular-nums; }
-.ap-btn { height: 44px; padding: 0 16px; border-radius: 10px; font: 500 14px/1 inherit; display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; border: none; white-space: nowrap; transition: filter 150ms ease, background-color 150ms ease, transform 100ms ease; }
-.ap-btn:active { transform: translateY(1px); }
-.ap-btn-muted { background: #f3f4f6; color: #334155; }
-.ap-btn-muted:hover { background: #e5e7eb; }
-.ap-btn-primary { padding: 0 20px; background: linear-gradient(180deg, #1a6bff, #0057ff); color: #fff; font-weight: 600; }
-.ap-btn-primary:hover { filter: brightness(1.05); }
-.ap-btn-primary.is-blocked { background: #93b4ff; cursor: not-allowed; }
+.ap-alert > .app-button { flex-shrink: 0; align-self: center; }
+.ap-alert.is-red { background: var(--ds-red-50); border: 1px solid var(--ds-red-200); color: var(--ds-red-900); }
+.ap-alert.is-red > svg { color: var(--ds-red-600); }
+.ap-alert.is-amber { background: var(--ds-amber-50); border: 1px solid var(--ds-amber-200); color: var(--ds-amber-900); }
+.ap-alert.is-amber > svg { color: var(--ds-amber-700); }
 
 .ap-spin { animation: ap-spin 900ms linear infinite; }
-.ap-in { animation: ap-in 240ms ease-out both; }
 @keyframes ap-in { from { opacity: 0; transform: translate3d(0, 6px, 0); } to { opacity: 1; transform: none; } }
 @keyframes ap-spin { to { transform: rotate(360deg); } }
 @keyframes ap-shimmer { to { background-position: -200% 0; } }
 
 @media (max-width: 640px) {
   .ap-grid { grid-template-columns: 1fr; }
-  .ap-step-aside { display: none; }
+  .ap-section-head span { display: none; }
   /* Nome e lote ocupam a linha toda; quantidade e "Trocar lote" vão para baixo. */
   .ap-stock-main { flex-wrap: wrap; row-gap: 8px; }
   .ap-stock-text { flex: 1 1 calc(100% - 44px); }
   .ap-stock-use { margin-left: 44px; }
-  .ap-stock-main > .ap-swap { margin-left: auto; }
+  .ap-stock-main > .app-button { margin-left: auto; }
   .ap-lots { margin-left: 0; }
-  /* Total numa linha, Cancelar e Adicionar lado a lado embaixo. */
-  .ap-footer { padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); }
-  .ap-footer-row { flex-wrap: wrap; }
-  .ap-total { width: 100%; flex-direction: row; align-items: baseline; justify-content: space-between; }
-  .ap-spacer { display: none; }
-  .ap-footer-row .ap-btn-primary { flex: 1; min-width: 0; }
-  .ap-label-long { display: none; }
-  .ap-label-short { display: inline; }
+  .ap-alert { flex-wrap: wrap; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ap-in, .ap-alert, .ap-spin, .ap-skeleton { animation: none; }
+  .ap-step, .ap-alert, .ap-spin, .ap-skeleton { animation: none; }
 }
 </style>

@@ -1,11 +1,12 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { X, Download, Package, Receipt, Check } from 'lucide-vue-next'
-import AppButton from '@/components/global/AppButton.vue'
-import SideDrawer from '@/components/global/SideDrawer.vue'
+import { Download, Package, Receipt, Check } from 'lucide-vue-next'
+import StepDrawer from '@/components/global/StepDrawer.vue'
 import { useBudgetsStore } from '@/stores/budgets'
 import { useToast } from 'vue-toastification'
 
+// Painel de etapa única no padrão das sidebars (StepDrawer, sem barras de etapa).
+// Documentação: docs/sidebar-etapas.md e docs/atendimento.md#aba-procedimentos.
 const props = defineProps({
   patientId: {
     type: String,
@@ -29,14 +30,26 @@ const toast = useToast()
 
 const isLoading = ref(false)
 const selectedBudgetId = ref(props.initialBudgetId)
+const submitError = ref('')
+const loadError = ref('')
 
-onMounted(async () => {
-  await budgetsStore.fetchBudgetsByPatient(props.patientId)
-})
+// Falhas ao listar e ao importar ficam no próprio painel (lista e faixa do rodapé), nunca em toast.
+const LOAD_ERROR = 'Não foi possível carregar os orçamentos do paciente. Feche o painel e abra de novo em instantes.'
+const IMPORT_ERROR = 'O orçamento não foi importado e nenhum procedimento foi adicionado. Tente de novo.'
+
+async function loadBudgets() {
+  loadError.value = ''
+  const result = await budgetsStore.fetchBudgetsByPatient(props.patientId)
+  if (!result.success) loadError.value = LOAD_ERROR
+}
+
+onMounted(loadBudgets)
 
 const availableBudgets = computed(() => {
   return budgetsStore.budgets.filter(b => b.status !== 'IMPORTED')
 })
+
+const steps = [{ label: 'Orçamento' }]
 
 const statusLabels = {
   DRAFT: { text: 'Rascunho', class: 'status-draft' },
@@ -59,15 +72,14 @@ function formatDate(dateString) {
 
 function selectBudget(budgetId) {
   selectedBudgetId.value = selectedBudgetId.value === budgetId ? null : budgetId
+  submitError.value = ''
 }
 
 async function handleImport() {
-  if (!selectedBudgetId.value) {
-    toast.warning('Selecione um orçamento para importar.')
-    return
-  }
+  if (!selectedBudgetId.value || isLoading.value) return
 
   isLoading.value = true
+  submitError.value = ''
   const result = await budgetsStore.importBudgetToAppointment(
     selectedBudgetId.value,
     props.appointmentId
@@ -79,32 +91,34 @@ async function handleImport() {
     emit('imported', result.data)
     emit('close')
   } else {
-    toast.error(result.error || 'Erro ao importar orçamento.')
+    submitError.value = IMPORT_ERROR
   }
 }
 </script>
 
 <template>
-  <SideDrawer @close="$emit('close')">
-    <template #header>
-      <div class="drawer-header">
-        <h2 class="drawer-title">
-          <Download :size="20" />
-          Importar Orçamento
-        </h2>
-        <button @click="$emit('close')" class="close-btn-header">
-          <X :size="24" />
-        </button>
-      </div>
-    </template>
-
-    <div class="drawer-body-content">
-      <p class="description">
-        Selecione um orçamento para importar os procedimentos para este atendimento.
-      </p>
-
+  <StepDrawer
+    title="Importar orçamento"
+    subtitle="Selecione um orçamento para importar os procedimentos para este atendimento."
+    :steps="steps"
+    finish-label="Importar orçamento"
+    :finish-icon="Download"
+    retry-label="Tentar importar de novo"
+    error-title="Não foi possível importar."
+    :loading="isLoading"
+    :finish-disabled="!selectedBudgetId || isLoading"
+    :error="submitError"
+    @finish="handleImport"
+    @close="$emit('close')"
+  >
+    <div class="import-body">
       <div v-if="budgetsStore.isLoading" class="loading-state">
         Carregando orçamentos...
+      </div>
+
+      <div v-else-if="loadError" class="empty-state" role="alert">
+        <Receipt :size="40" />
+        <p>{{ loadError }}</p>
       </div>
 
       <div v-else-if="availableBudgets.length === 0" class="empty-state">
@@ -149,72 +163,26 @@ async function handleImport() {
         </li>
       </ul>
     </div>
-
-    <template #footer>
-      <div class="drawer-footer">
-        <AppButton variant="default" @click="$emit('close')">
-          <X :size="18" />
-          Cancelar
-        </AppButton>
-        <AppButton
-          variant="primary"
-          @click="handleImport"
-          :loading="isLoading"
-          :disabled="!selectedBudgetId || isLoading"
-        >
-          <Download :size="18" />
-          Importar Orçamento
-        </AppButton>
-      </div>
-    </template>
-  </SideDrawer>
+  </StepDrawer>
 </template>
 
 <style scoped>
-.drawer-header {
-  padding: 1.5rem;
-  border-bottom: 1px solid #f3f4f6;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.drawer-title {
-  font-size: 1.125rem;
-  font-weight: 700;
-  color: #111827;
-  margin: 0;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.close-btn-header {
-  display: none;
-}
-
-.drawer-body-content {
+.import-body {
   display: flex;
   flex-direction: column;
   gap: 1rem;
 }
 
-.description {
-  color: #6b7280;
-  font-size: 0.875rem;
-  margin: 0;
-}
-
 .loading-state {
   padding: 2rem;
   text-align: center;
-  color: #6b7280;
+  color: var(--ds-slate-500);
 }
 
 .empty-state {
   padding: 2rem;
   text-align: center;
-  color: #9ca3af;
+  color: var(--ds-slate-400);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -224,12 +192,12 @@ async function handleImport() {
 .empty-state p {
   margin: 0;
   font-size: 0.9375rem;
-  color: #6b7280;
+  color: var(--ds-slate-500);
 }
 
 .empty-state .hint {
   font-size: 0.75rem;
-  color: #9ca3af;
+  color: var(--ds-slate-400);
 }
 
 .budgets-list {
@@ -246,7 +214,7 @@ async function handleImport() {
   align-items: flex-start;
   gap: 0.75rem;
   padding: 1rem;
-  background: #f9fafb;
+  background: var(--ds-slate-50);
   border: 2px solid transparent;
   border-radius: 0.75rem;
   cursor: pointer;
@@ -254,12 +222,12 @@ async function handleImport() {
 }
 
 .budget-item:hover {
-  background: #f3f4f6;
+  background: var(--ds-slate-100);
 }
 
 .budget-item.selected {
-  background: #eff6ff;
-  border-color: #3b82f6;
+  background: var(--ds-brand-75);
+  border-color: var(--ds-blue-500);
 }
 
 .budget-checkbox {
@@ -270,19 +238,19 @@ async function handleImport() {
 .checkbox-indicator {
   width: 20px;
   height: 20px;
-  border: 2px solid #d1d5db;
+  border: 2px solid var(--ds-slate-300);
   border-radius: 4px;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #fff;
+  background: var(--branco);
   transition: all 0.2s ease;
 }
 
 .budget-item.selected .checkbox-indicator {
-  background: #3b82f6;
-  border-color: #3b82f6;
-  color: #fff;
+  background: var(--ds-blue-500);
+  border-color: var(--ds-blue-500);
+  color: var(--branco);
 }
 
 .budget-content {
@@ -300,7 +268,7 @@ async function handleImport() {
 
 .budget-name {
   font-weight: 600;
-  color: #111827;
+  color: var(--ds-slate-900);
   font-size: 0.9375rem;
 }
 
@@ -313,23 +281,23 @@ async function handleImport() {
 }
 
 .status-draft {
-  background: #f3f4f6;
-  color: #6b7280;
+  background: var(--ds-slate-100);
+  color: var(--ds-slate-500);
 }
 
 .status-sent {
-  background: #dbeafe;
-  color: #1d4ed8;
+  background: var(--ds-brand-100);
+  color: var(--ds-brand-700);
 }
 
 .status-approved {
-  background: #d1fae5;
-  color: #059669;
+  background: var(--ds-emerald-100);
+  color: var(--ds-emerald-600);
 }
 
 .status-rejected {
-  background: #fee2e2;
-  color: #dc2626;
+  background: var(--ds-red-100);
+  color: var(--ds-red-600);
 }
 
 .budget-meta {
@@ -337,7 +305,7 @@ async function handleImport() {
   align-items: center;
   gap: 1rem;
   font-size: 0.75rem;
-  color: #6b7280;
+  color: var(--ds-slate-500);
 }
 
 .meta-item {
@@ -349,15 +317,7 @@ async function handleImport() {
 .budget-value {
   font-size: 1rem;
   font-weight: 700;
-  color: #111827;
+  color: var(--ds-slate-900);
   margin-top: 0.25rem;
-}
-
-.drawer-footer {
-  padding: 1.5rem;
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.75rem;
-  border-top: 1px solid #f3f4f6;
 }
 </style>

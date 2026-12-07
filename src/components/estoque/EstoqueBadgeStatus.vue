@@ -36,27 +36,27 @@ const config = props.status ? (statusConfig[props.status] ?? { label: props.stat
 }
 
 .badge--ativo {
-  background-color: #dcfce7;
-  color: #15803d;
+  background-color: var(--ds-green-100);
+  color: var(--ds-green-700);
 }
 
 .badge--vencido {
-  background-color: #fee2e2;
-  color: #b91c1c;
+  background-color: var(--ds-red-100);
+  color: var(--ds-red-700);
 }
 
 .badge--zerado {
-  background-color: #f3f4f6;
-  color: #6b7280;
+  background-color: var(--ds-slate-100);
+  color: var(--ds-slate-500);
 }
 
 .badge--descartado {
-  background-color: #ffedd5;
-  color: #c2410c;
+  background-color: var(--ds-orange-100);
+  color: var(--ds-orange-700);
 }
 
 .badge--default {
-  background-color: #f3f4f6;
-  color: #374151;
+  background-color: var(--ds-slate-100);
+  color: var(--ds-slate-700);
 }
 </style>

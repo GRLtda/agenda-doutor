@@ -36,18 +36,18 @@ defineProps({
   width: 56px;
   height: 56px;
   border-radius: 50%;
-  background-color: #eef2ff;
-  color: var(--azul-principal, #2563eb);
+  background-color: var(--ds-indigo-50);
+  color: var(--azul-principal);
 }
 .empty-state-title {
   font-size: 1.25rem;
   font-weight: 600;
-  color: #111827;
+  color: var(--ds-slate-900);
   margin-top: 1.5rem;
   margin-bottom: 0.5rem;
 }
 .empty-state-text {
-  color: var(--cinza-texto, #6b7280);
+  color: var(--cinza-texto);
   margin-bottom: 1.5rem;
   line-height: 1.5;
   text-align: center;
@@ -55,7 +55,7 @@ defineProps({
 .state-cell {
   padding: 4rem;
   text-align: center;
-  color: var(--cinza-texto, #6b7280);
+  color: var(--cinza-texto);
   font-size: 1rem;
 }
 </style>

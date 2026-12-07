@@ -1,11 +1,11 @@
 ﻿<script setup>
 import { computed, ref, watch } from 'vue'
-import { AlertTriangle, X, Clock3, Stethoscope, StickyNote, CheckCircle2 } from 'lucide-vue-next'
+import { Clock3, Stethoscope, StickyNote, CheckCircle2 } from 'lucide-vue-next'
 import { format } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
 import Datepicker from '@vuepic/vue-datepicker'
 import '@vuepic/vue-datepicker/dist/main.css'
-import SideDrawer from '@/components/global/SideDrawer.vue'
+import StepDrawer from '@/components/global/StepDrawer.vue'
 import AppButton from '@/components/global/AppButton.vue'
 import FormInput from '@/components/global/FormInput.vue'
 import { useAppointmentsStore } from '@/stores/appointments'
@@ -99,6 +99,11 @@ watch(
 )
 
 const pendingCount = computed(() => conflicts.value.length)
+const headerSubtitle = computed(() =>
+  props.pendingBlockPayload?.payload
+    ? `Resolva ${pendingCount.value} agendamento(s) impactado(s) para concluir o bloqueio ${props.blockTitle}.`
+    : `O bloqueio ${props.blockTitle} foi criado e impactou ${pendingCount.value} agendamento(s).`,
+)
 const hasPendingConflicts = computed(() => pendingCount.value > 0)
 const pendingPayloadData = computed(() => props.pendingBlockPayload?.payload || null)
 
@@ -248,28 +253,14 @@ function closeDrawer() {
 </script>
 
 <template>
-  <SideDrawer size="xl" @close="closeDrawer">
-    <template #header>
-      <header class="drawer-header">
-        <div class="header-top">
-          <h2 class="header-title">
-            <AlertTriangle :size="20" class="header-icon" />
-            Resolver Conflitos do Bloqueio
-          </h2>
-          <button @click="closeDrawer" class="mobile-close-btn">
-            <X :size="24" />
-          </button>
-        </div>
-        <p class="header-subtitle">
-          <template v-if="pendingBlockPayload?.payload">
-            Resolva {{ pendingCount }} agendamento(s) impactado(s) para concluir o bloqueio <strong>{{ blockTitle }}</strong>.
-          </template>
-          <template v-else>
-            O bloqueio <strong>{{ blockTitle }}</strong> foi criado e impactou {{ pendingCount }} agendamento(s).
-          </template>
-        </p>
-      </header>
-    </template>
+  <StepDrawer
+    size="xl"
+    title="Resolver conflitos do bloqueio"
+    :subtitle="headerSubtitle"
+    cancel-label="Fechar"
+    hide-finish
+    @close="closeDrawer"
+  >
 
     <template #default>
       <div class="content">
@@ -389,44 +380,10 @@ function closeDrawer() {
       </div>
     </template>
 
-    <template #footer>
-      <footer class="drawer-footer">
-        <AppButton @click="closeDrawer">Fechar</AppButton>
-      </footer>
-    </template>
-  </SideDrawer>
+  </StepDrawer>
 </template>
 
 <style scoped>
-.drawer-header {
-  padding: 1.5rem;
-  border-bottom: 1px solid #e5e7eb;
-}
-
-.header-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.header-title {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin: 0;
-  font-size: 1.1rem;
-  color: #111827;
-}
-
-.header-icon {
-  color: #f59e0b;
-}
-
-.header-subtitle {
-  margin: 0.5rem 0 0;
-  color: #6b7280;
-  font-size: 0.9rem;
-}
 
 .content {
   display: flex;
@@ -443,15 +400,15 @@ function closeDrawer() {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  color: #15803d;
-  background: #f0fdf4;
-  border: 1px solid #bbf7d0;
+  color: var(--ds-green-700);
+  background: var(--ds-green-50);
+  border: 1px solid var(--ds-green-200);
   border-radius: 0.75rem;
   padding: 0.75rem;
 }
 
 .conflict-card {
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.9rem;
   padding: 1rem;
   display: flex;
@@ -468,13 +425,13 @@ function closeDrawer() {
 
 .card-title {
   font-weight: 700;
-  color: #111827;
+  color: var(--ds-slate-900);
 }
 
 .card-status {
   font-size: 0.78rem;
-  color: #374151;
-  background: #f3f4f6;
+  color: var(--ds-slate-700);
+  background: var(--ds-slate-100);
   border-radius: 9999px;
   padding: 0.25rem 0.6rem;
 }
@@ -489,7 +446,7 @@ function closeDrawer() {
   display: flex;
   align-items: center;
   gap: 0.4rem;
-  color: #4b5563;
+  color: var(--ds-slate-600);
   font-size: 0.86rem;
 }
 
@@ -504,9 +461,9 @@ function closeDrawer() {
 }
 
 .action-chip {
-  border: 1px solid #d1d5db;
-  background: #fff;
-  color: #374151;
+  border: 1px solid var(--ds-slate-300);
+  background: var(--branco);
+  color: var(--ds-slate-700);
   border-radius: 9999px;
   padding: 0.35rem 0.7rem;
   font-size: 0.78rem;
@@ -520,7 +477,7 @@ function closeDrawer() {
 }
 
 .action-chip.active {
-  background: #eff6ff;
+  background: var(--ds-brand-75);
   border-color: var(--azul-principal);
   color: var(--azul-principal);
 }
@@ -529,8 +486,8 @@ function closeDrawer() {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-  background: #f9fafb;
-  border: 1px solid #e5e7eb;
+  background: var(--ds-slate-50);
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.75rem;
   padding: 0.75rem;
 }
@@ -543,7 +500,7 @@ function closeDrawer() {
   display: block;
   margin-bottom: 0.45rem;
   font-size: 0.85rem;
-  color: #374151;
+  color: var(--ds-slate-700);
   font-weight: 500;
 }
 
@@ -556,13 +513,6 @@ function closeDrawer() {
 .card-footer {
   display: flex;
   justify-content: flex-end;
-}
-
-.drawer-footer {
-  display: flex;
-  justify-content: flex-end;
-  padding: 1rem 1.5rem;
-  border-top: 1px solid #e5e7eb;
 }
 
 @media (max-width: 768px) {

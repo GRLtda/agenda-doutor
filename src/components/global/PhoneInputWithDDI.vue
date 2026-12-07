@@ -189,11 +189,11 @@ defineExpose({
     </label>
 
     <div 
-      class="styled-wrapper" 
+      class="styled-wrapper ds-control" 
       :class="{ 
         'is-disabled': disabled, 
         'has-error': !!error,
-        'is-focused': isOpen 
+        'is-open': isOpen 
       }"
     >
       <!-- DDI Input Section -->
@@ -281,11 +281,11 @@ defineExpose({
   margin-bottom: 0.5rem;
   font-weight: 500;
   font-size: 0.875rem;
-  color: var(--cinza-texto-escuro, #374151);
+  color: var(--cinza-texto-escuro, var(--ds-slate-700));
 }
 
 .required-asterisk {
-  color: #ef4444;
+  color: var(--ds-red-500);
   margin-left: 0.25rem;
 }
 
@@ -294,27 +294,9 @@ defineExpose({
   display: flex;
   align-items: center;
   width: 100%;
-  height: 48px;
-  background-color: var(--branco);
-  border: 1px solid #e5e7eb;
-  border-radius: 0.75rem;
+  height: var(--ds-control-height);
   position: relative;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
-}
-
-.styled-wrapper:focus-within,
-.styled-wrapper.is-focused {
-  border-color: var(--azul-principal, #3b82f6);
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.3);
-}
-
-.styled-wrapper.has-error {
-  border-color: #ef4444;
-}
-
-.styled-wrapper.is-disabled {
-  background-color: #f3f4f6;
-  cursor: not-allowed;
+  /* Borda, fundo, raio, hover, foco, erro e desabilitado: .ds-control (controls.css). */
 }
 
 /* DDI Section */
@@ -344,13 +326,13 @@ defineExpose({
   width: 2.8rem; /* Reduced from 3.5rem to be more compact */
   font-size: 0.9rem;
   font-weight: 500;
-  color: #374151;
+  color: var(--ds-slate-700);
   outline: none;
   text-align: center;
 }
 
 .chevron-icon {
-  color: #6b7281;
+  color: var(--ds-slate-500);
   transition: transform 0.2s ease;
   margin-left: -4px; /* Aproximar do input */
   cursor: pointer;
@@ -364,7 +346,7 @@ defineExpose({
 .separator {
   width: 1px;
   height: 24px;
-  background-color: #e5e7eb;
+  background-color: var(--ds-slate-200);
   margin: 0 0.4rem;
 }
 
@@ -376,7 +358,7 @@ defineExpose({
   padding: 0 1rem 0 0;
   height: 100%;
   font-size: 1rem;
-  color: #111827;
+  color: var(--ds-slate-900);
   outline: none;
   border-top-right-radius: 0.75rem;
   border-bottom-right-radius: 0.75rem;
@@ -384,7 +366,7 @@ defineExpose({
 }
 
 .phone-input::placeholder {
-  color: #9ca3af;
+  color: var(--ds-slate-400);
 }
 
 /* Dropdown Menu */
@@ -392,7 +374,7 @@ defineExpose({
   /* Position, Top, Left, Width handled by JS + Teleport */
   max-height: 250px;
   background-color: var(--branco);
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.75rem;
   box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
   z-index: 9999;
@@ -420,12 +402,12 @@ defineExpose({
 }
 
 .country-item:hover {
-  background-color: #f3f4f6;
+  background-color: var(--ds-slate-100);
 }
 
 .country-item.is-selected {
-  background-color: #eff6ff;
-  color: var(--azul-principal, #3b82f6);
+  background-color: var(--ds-brand-75);
+  color: var(--azul-principal);
 }
 
 .flag-icon-small {
@@ -445,21 +427,21 @@ defineExpose({
 
 .country-ddi {
   font-size: 0.8rem;
-  color: #6b7280;
+  color: var(--ds-slate-500);
 }
 
 .no-results {
   padding: 1rem;
   text-align: center;
   font-size: 0.875rem;
-  color: #6b7280;
+  color: var(--ds-slate-500);
 }
 
 .error-text {
   display: block;
   margin-top: 0.25rem;
   font-size: 0.75rem;
-  color: #ef4444;
+  color: var(--ds-red-500);
 }
 
 .fade-dropdown-enter-active,
