@@ -9,7 +9,7 @@ Marketing → [Conexão WhatsApp](conexao-whatsapp.md) usa estados reais da inte
 instruções de pareamento e skeleton; não apresenta histórico ou metadados simulados.
 
 - Reutilizar componentes globais e o padrão da tela equivalente antes de criar CSS próprio.
-- Sidebars por etapas seguem o [padrão de rodapé compartilhado](side-drawer-stepper-pattern.md): Cancelar/Voltar à esquerda, Próximo/ação final à direita, espaço entre as ações e seta de Próximo branca no botão azul.
+- Sidebars por etapas usam o componente `StepDrawer` ([Sidebar com etapas](sidebar-etapas.md), com [modelo visual](Design%20System/modelo-sidebar-etapas.html)): título sem ícone, barras de etapa, X de fechar só no celular, Voltar e Continuar nas pontas e até 2 botões no meio. Nunca monte esse cabeçalho, as barras ou o rodapé à mão.
 - Seleção de período usa `AppDateRangePicker`, com o padrão de Financeiro → A receber:
   botão com calendário e datas "início até fim", seleção de intervalo e aplicação
   após escolher as duas datas. Não recriar controles locais nem usar dois campos

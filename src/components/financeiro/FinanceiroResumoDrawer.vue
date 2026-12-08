@@ -10,7 +10,6 @@ import {
   CheckCircle2,
   Clock3,
   CreditCard,
-  FileSignature,
   FileText,
   ReceiptText,
   RotateCcw,
@@ -19,7 +18,7 @@ import {
   User,
   Wallet,
 } from 'lucide-vue-next'
-import SideDrawer from '@/components/global/SideDrawer.vue'
+import StepDrawer from '@/components/global/StepDrawer.vue'
 import AppButton from '@/components/global/AppButton.vue'
 import AppSkeleton from '@/components/global/AppSkeleton.vue'
 import FinanceiroStatusBadge from '@/components/financeiro/FinanceiroStatusBadge.vue'
@@ -179,23 +178,17 @@ onMounted(() => {
 </script>
 
 <template>
-  <SideDrawer size="lg" @close="$emit('close')">
-    <template #header>
-      <div class="drawer-header">
-        <div class="header-content">
-          <h2 class="drawer-title">
-            <div class="header-icon">
-              <FileSignature :size="22" />
-            </div>
-            <span class="drawer-title__text">Resumo da conta</span>
-          </h2>
-          <p class="drawer-description">
-            {{ isReceivable ? 'Detalhes do recebimento e histórico de baixas.' : 'Detalhes do pagamento e histórico de baixas.' }}
-          </p>
-        </div>
-        <button type="button" class="close-btn-header" @click="$emit('close')">✕</button>
-      </div>
-    </template>
+  <StepDrawer
+    size="lg"
+    title="Resumo da conta"
+    :subtitle="isReceivable ? 'Detalhes do recebimento e histórico de baixas.' : 'Detalhes do pagamento e histórico de baixas.'"
+    cancel-label="Fechar"
+    :hide-finish="!canRegisterBaixa"
+    :finish-label="registerVerb"
+    :finish-icon="ArrowDownCircle"
+    @finish="$emit('baixa', contaWithEffectiveBalance)"
+    @close="$emit('close')"
+  >
 
     <div class="resumo-body">
       <template v-if="loading">
@@ -353,70 +346,10 @@ onMounted(() => {
       </div>
     </div>
 
-    <template #footer>
-      <div class="drawer-footer">
-        <AppButton variant="default" @click="$emit('close')">Fechar</AppButton>
-        <div class="footer-actions">
-          <AppButton v-if="canRegisterBaixa" variant="primary" @click="$emit('baixa', contaWithEffectiveBalance)">
-            <ArrowDownCircle :size="16" />
-            {{ registerVerb }}
-          </AppButton>
-        </div>
-      </div>
-    </template>
-  </SideDrawer>
+  </StepDrawer>
 </template>
 
 <style scoped>
-.drawer-header {
-  padding: 1.5rem;
-  border-bottom: 1px solid #f3f4f6;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 1rem;
-}
-
-.header-content {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  min-width: 0;
-}
-
-.drawer-title {
-  margin: 0;
-  display: flex;
-  align-items: center;
-  gap: 0.55rem;
-  font-family: var(--fonte-titulo);
-  font-size: 1.125rem;
-  font-weight: 700;
-  color: #111827;
-}
-
-.drawer-title__text {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.header-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--azul-principal);
-}
-
-.drawer-description {
-  margin: 0 0 0 2rem;
-  color: #6b7280;
-  font-size: 0.875rem;
-}
-
-.close-btn-header {
-  display: none;
-}
 
 .resumo-body {
   display: flex;
@@ -426,9 +359,9 @@ onMounted(() => {
 
 .card {
   padding: 1.1rem 1.25rem;
-  border: 1px solid #e8edf4;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.85rem;
-  background: #fff;
+  background: var(--branco);
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
 }
 
@@ -440,18 +373,18 @@ onMounted(() => {
 }
 
 .status-hero--open {
-  border-color: #dbeafe;
-  background: linear-gradient(180deg, #f5f9ff 0%, #ffffff 100%);
+  border-color: var(--ds-brand-100);
+  background: linear-gradient(180deg, var(--ds-slate-50) 0%, var(--branco) 100%);
 }
 
 .status-hero--paid {
-  border-color: #bbf7d0;
-  background: linear-gradient(180deg, #f0fdf4 0%, #ffffff 100%);
+  border-color: var(--ds-green-200);
+  background: linear-gradient(180deg, var(--ds-green-50) 0%, var(--branco) 100%);
 }
 
 .status-hero--overdue {
-  border-color: #fecaca;
-  background: linear-gradient(180deg, #fef2f2 0%, #ffffff 100%);
+  border-color: var(--ds-red-200);
+  background: linear-gradient(180deg, var(--ds-red-50) 0%, var(--branco) 100%);
 }
 
 .status-hero__top {
@@ -461,15 +394,15 @@ onMounted(() => {
 }
 
 .status-hero__icon {
-  color: #475569;
+  color: var(--ds-slate-600);
 }
 
 .status-hero--paid .status-hero__icon {
-  color: #047857;
+  color: var(--ds-emerald-700);
 }
 
 .status-hero--overdue .status-hero__icon {
-  color: #dc2626;
+  color: var(--ds-red-600);
 }
 
 .status-hero__title {
@@ -483,14 +416,14 @@ onMounted(() => {
 .status-hero__title strong {
   font-size: 1rem;
   font-weight: 700;
-  color: #0f172a;
+  color: var(--ds-slate-900);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .status-hero__title span {
-  color: #64748b;
+  color: var(--ds-slate-500);
   font-size: 0.84rem;
 }
 
@@ -502,48 +435,48 @@ onMounted(() => {
   border-radius: 0.6rem;
   font-size: 0.85rem;
   font-weight: 600;
-  color: #047857;
-  background: #dcfce7;
+  color: var(--ds-emerald-700);
+  background: var(--ds-green-100);
   align-self: flex-start;
 }
 
 .paid-banner--overdue {
-  color: #b91c1c;
-  background: #fee2e2;
+  color: var(--ds-red-700);
+  background: var(--ds-red-100);
 }
 
 .paid-banner--neutral {
-  color: #1d4ed8;
-  background: #dbeafe;
+  color: var(--ds-brand-700);
+  background: var(--ds-brand-100);
 }
 
 .progress-track {
   width: 100%;
   height: 8px;
-  background: #eef2f7;
+  background: var(--ds-slate-100);
   border-radius: 999px;
   overflow: hidden;
 }
 
 .progress-fill {
   height: 100%;
-  background: linear-gradient(90deg, #22c55e 0%, #16a34a 100%);
+  background: linear-gradient(90deg, var(--ds-green-500) 0%, var(--ds-green-600) 100%);
   transition: width 0.4s ease;
 }
 
 .status-hero--overdue .progress-fill {
-  background: linear-gradient(90deg, #f97316 0%, #ef4444 100%);
+  background: linear-gradient(90deg, var(--ds-orange-500) 0%, var(--ds-red-500) 100%);
 }
 
 .status-hero--open .progress-fill {
-  background: linear-gradient(90deg, #60a5fa 0%, #2563eb 100%);
+  background: linear-gradient(90deg, var(--ds-blue-400) 0%, var(--azul-principal) 100%);
 }
 
 .status-hero__percent {
   display: flex;
   justify-content: space-between;
   font-size: 0.82rem;
-  color: #64748b;
+  color: var(--ds-slate-500);
   font-weight: 600;
 }
 
@@ -560,18 +493,18 @@ onMounted(() => {
   gap: 0.25rem;
   padding: 0.85rem;
   border-radius: 0.7rem;
-  background: #f8fafc;
-  border: 1px solid #eef2f7;
+  background: var(--ds-slate-50);
+  border: 1px solid var(--ds-slate-100);
 }
 
 .value-item--paid {
-  background: #f0fdf4;
-  border-color: #dcfce7;
+  background: var(--ds-green-50);
+  border-color: var(--ds-green-100);
 }
 
 .value-item--remaining {
-  background: #fff7ed;
-  border-color: #fed7aa;
+  background: var(--ds-orange-50);
+  border-color: var(--ds-orange-200);
 }
 
 .value-label {
@@ -579,26 +512,26 @@ onMounted(() => {
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: #94a3b8;
+  color: var(--ds-slate-400);
 }
 
 .value-amount {
   font-size: 1.05rem;
   font-weight: 700;
-  color: #0f172a;
+  color: var(--ds-slate-900);
   font-variant-numeric: tabular-nums;
 }
 
 .value-item--paid .value-amount {
-  color: #047857;
+  color: var(--ds-emerald-700);
 }
 
 .value-item--remaining .value-amount {
-  color: #c2410c;
+  color: var(--ds-orange-700);
 }
 
 .text-muted {
-  color: #64748b !important;
+  color: var(--ds-slate-500) !important;
 }
 
 /* Detalhes */
@@ -606,7 +539,7 @@ onMounted(() => {
   margin: 0 0 0.85rem;
   font-size: 0.95rem;
   font-weight: 700;
-  color: #0f172a;
+  color: var(--ds-slate-900);
 }
 
 .detail-list {
@@ -629,13 +562,13 @@ onMounted(() => {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  color: #64748b;
+  color: var(--ds-slate-500);
   font-weight: 600;
   min-width: 160px;
 }
 
 .detail-value {
-  color: #0f172a;
+  color: var(--ds-slate-900);
   font-weight: 600;
   text-align: right;
   display: flex;
@@ -645,7 +578,7 @@ onMounted(() => {
 
 .detail-value--notes {
   font-weight: 400;
-  color: #475569;
+  color: var(--ds-slate-600);
   max-width: 320px;
   white-space: pre-wrap;
 }
@@ -655,7 +588,7 @@ onMounted(() => {
   gap: 0.6rem;
   font-weight: 400;
   font-size: 0.82rem;
-  color: #94a3b8;
+  color: var(--ds-slate-400);
 }
 
 /* Histórico */
@@ -668,7 +601,7 @@ onMounted(() => {
 
 .block-count {
   font-size: 0.78rem;
-  color: #64748b;
+  color: var(--ds-slate-500);
   font-weight: 600;
 }
 
@@ -679,7 +612,7 @@ onMounted(() => {
   justify-content: center;
   gap: 0.5rem;
   padding: 1.5rem 1rem;
-  color: #94a3b8;
+  color: var(--ds-slate-400);
   text-align: center;
 }
 
@@ -705,7 +638,7 @@ onMounted(() => {
   top: 6px;
   bottom: 6px;
   width: 2px;
-  background: #e8edf4;
+  background: var(--ds-slate-200);
 }
 
 .timeline-item {
@@ -723,13 +656,13 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #fff;
-  background: #22c55e;
+  color: var(--branco);
+  background: var(--ds-green-500);
   z-index: 1;
 }
 
 .timeline-dot--reversal {
-  background: #ef4444;
+  background: var(--ds-red-500);
 }
 
 .timeline-content {
@@ -737,14 +670,14 @@ onMounted(() => {
   flex-direction: column;
   gap: 0.3rem;
   padding: 0.65rem 0.85rem;
-  border: 1px solid #e8edf4;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.7rem;
-  background: #f8fafc;
+  background: var(--ds-slate-50);
 }
 
 .timeline-item--reversal .timeline-content {
-  background: #fef2f2;
-  border-color: #fecaca;
+  background: var(--ds-red-50);
+  border-color: var(--ds-red-200);
 }
 
 .timeline-content__top {
@@ -756,12 +689,12 @@ onMounted(() => {
 
 .timeline-amount {
   font-weight: 700;
-  color: #0f172a;
+  color: var(--ds-slate-900);
   font-variant-numeric: tabular-nums;
 }
 
 .timeline-item--reversal .timeline-amount {
-  color: #b91c1c;
+  color: var(--ds-red-700);
 }
 
 .timeline-method {
@@ -769,7 +702,7 @@ onMounted(() => {
   align-items: center;
   gap: 0.3rem;
   font-size: 0.82rem;
-  color: #475569;
+  color: var(--ds-slate-600);
   font-weight: 600;
 }
 
@@ -778,7 +711,7 @@ onMounted(() => {
   align-items: center;
   gap: 0.5rem;
   font-size: 0.78rem;
-  color: #94a3b8;
+  color: var(--ds-slate-400);
 }
 
 .meta-tag {
@@ -791,14 +724,14 @@ onMounted(() => {
 }
 
 .meta-tag--reversal {
-  color: #b91c1c;
-  background: #fee2e2;
+  color: var(--ds-red-700);
+  background: var(--ds-red-100);
 }
 
 .timeline-notes {
   margin: 0;
   font-size: 0.84rem;
-  color: #475569;
+  color: var(--ds-slate-600);
   white-space: pre-wrap;
 }
 
@@ -807,9 +740,9 @@ onMounted(() => {
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  border: 1px solid #e5e7eb;
-  background: #fff;
-  color: #64748b;
+  border: 1px solid var(--ds-slate-200);
+  background: var(--branco);
+  color: var(--ds-slate-500);
   font-size: 0.78rem;
   font-weight: 600;
   padding: 0.3rem 0.6rem;
@@ -819,9 +752,9 @@ onMounted(() => {
 }
 
 .timeline-action:hover:not(:disabled) {
-  color: #b91c1c;
-  border-color: #fecaca;
-  background: #fef2f2;
+  color: var(--ds-red-700);
+  border-color: var(--ds-red-200);
+  background: var(--ds-red-50);
 }
 
 .timeline-action:disabled {
@@ -835,45 +768,13 @@ onMounted(() => {
   align-items: center;
   justify-content: center;
   padding: 2rem 1rem;
-  color: #94a3b8;
+  color: var(--ds-slate-400);
   gap: 0.5rem;
 }
 
 /* Footer */
-.drawer-footer {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.75rem;
-  padding: 1.25rem 1.5rem;
-  border-top: 1px solid #f3f4f6;
-  background: #fff;
-}
-
-.footer-actions {
-  display: flex;
-  gap: 0.6rem;
-}
 
 @media (max-width: 768px) {
-  .drawer-header {
-    padding: 1.15rem 1rem;
-  }
-
-  .drawer-description {
-    margin-left: 0;
-  }
-
-  .close-btn-header {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border: 0;
-    border-radius: 999px;
-    background: transparent;
-    color: #6b7280;
-    padding: 0.45rem;
-    cursor: pointer;
-  }
 
   .values-grid {
     grid-template-columns: 1fr;
@@ -889,18 +790,5 @@ onMounted(() => {
     text-align: left;
   }
 
-  .drawer-footer {
-    flex-direction: column-reverse;
-    padding: 1rem;
-  }
-
-  .footer-actions {
-    width: 100%;
-    justify-content: stretch;
-  }
-
-  .footer-actions :deep(.app-button) {
-    flex: 1;
-  }
 }
 </style>

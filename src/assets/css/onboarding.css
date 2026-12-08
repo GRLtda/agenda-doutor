@@ -1,0 +1,200 @@
+/*
+ * Onboarding (criação da conta/clínica e assinatura).
+ * Todas as classes usam o prefixo `ob-` para não colidir com o resto do app.
+ * Animações: apenas `transform` e `opacity` (compositor), sem animar
+ * width/left/box-shadow. Loops infinitos só rodam com a página visível e são
+ * desligados por `prefers-reduced-motion`. Documentação: docs/onboarding-visual.md
+ */
+
+.ob-scope {
+  --ob-blue: var(--azul-principal);
+  --ob-blue-soft: var(--ds-indigo-50);
+  --ob-green: var(--ds-emerald-500);
+  --ob-text: var(--ds-slate-900);
+  --ob-muted: var(--ds-slate-500);
+  --ob-border: var(--ds-border);
+  color: var(--ob-text);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Fundo claro com grade suave (estático, sem repaint) */
+.ob-bg {
+  background-color: var(--branco);
+  background-image:
+    radial-gradient(circle at 12% 8%, rgba(0, 87, 255, 0.1) 0, transparent 34%),
+    radial-gradient(circle at 92% 92%, rgba(124, 58, 237, 0.06) 0, transparent 30%),
+    linear-gradient(to right, rgba(229, 231, 235, 0.35) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(229, 231, 235, 0.35) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 40px 40px, 40px 40px;
+}
+
+/* Barra de rolagem personalizada (Firefox + WebKit) */
+.ob-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--ds-indigo-200) transparent;
+  overscroll-behavior: contain;
+}
+.ob-scroll::-webkit-scrollbar { width: 12px; height: 12px; }
+.ob-scroll::-webkit-scrollbar-track { background: transparent; margin: 10px 0; }
+.ob-scroll::-webkit-scrollbar-thumb {
+  background: var(--ds-indigo-200);
+  border-radius: 9999px;
+  border: 4px solid transparent;
+  background-clip: content-box;
+  min-height: 48px;
+}
+.ob-scroll::-webkit-scrollbar-thumb:hover { background: var(--ob-blue); background-clip: content-box; }
+.ob-scroll::-webkit-scrollbar-thumb:active { background: var(--ds-brand-700); background-clip: content-box; }
+.ob-scroll::-webkit-scrollbar-corner { background: transparent; }
+
+/* Entrada em cascata */
+.ob-rise { animation: ob-rise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.ob-d1 { animation-delay: 0.05s; }
+.ob-d2 { animation-delay: 0.12s; }
+.ob-d3 { animation-delay: 0.2s; }
+.ob-d4 { animation-delay: 0.28s; }
+.ob-d5 { animation-delay: 0.36s; }
+
+.ob-h1 {
+  margin: 0;
+  font-weight: 650;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: var(--ob-text);
+  font-size: clamp(28px, 3.4vw, 38px);
+}
+.ob-sub { margin: 0; font-size: 16px; line-height: 1.5; color: var(--ob-muted); max-width: 50ch; }
+
+/* Sublinhado desenhado no destaque do título */
+.ob-acc { position: relative; display: inline-block; white-space: nowrap; }
+.ob-sq { position: absolute; left: 0; right: 0; bottom: -7px; width: 100%; height: 9px; }
+.ob-sq path {
+  fill: none; stroke: var(--ob-blue); stroke-width: 3; stroke-linecap: round; opacity: 0.9;
+  stroke-dasharray: 140; stroke-dashoffset: 140;
+  animation: ob-draw 1s 0.4s ease forwards;
+}
+
+/* Seções numeradas */
+.ob-sec { display: flex; flex-direction: column; gap: 16px; }
+.ob-sec-h {
+  display: flex; align-items: center; gap: 10px; margin: 0;
+  font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ob-muted);
+}
+.ob-sec-h::after { content: ''; flex: 1; height: 1px; background: var(--ob-border); }
+.ob-sec-n {
+  width: 22px; height: 22px; border-radius: 50%; background: var(--ob-blue); color: var(--branco);
+  display: flex; align-items: center; justify-content: center; font-size: 12px; letter-spacing: 0;
+}
+
+/* Botão principal (CTA) — brilho animado só com transform */
+.ob-cta {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  width: 100%; height: 52px; border: 0; border-radius: 12px; background: var(--ob-blue); color: var(--branco);
+  font: inherit; font-size: 16px; font-weight: 650; cursor: pointer; overflow: hidden; text-decoration: none;
+  box-shadow: 0 8px 20px rgba(0, 87, 255, 0.28);
+  transition: background-color 0.2s, transform 0.15s;
+}
+.ob-cta:hover:not(:disabled) { background: var(--azul-escuro); }
+.ob-cta:active:not(:disabled) { transform: scale(0.985); }
+.ob-cta:focus-visible { outline: 3px solid rgba(59, 130, 246, 0.5); outline-offset: 2px; }
+.ob-cta:disabled { cursor: not-allowed; opacity: 0.6; }
+.ob-cta::after {
+  content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 40%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+  transform: translateX(-160%) skewX(-20deg);
+  animation: ob-shine 3.6s 1.2s infinite;
+}
+.ob-cta.is-busy { pointer-events: none; }
+.ob-cta.is-busy::after, .ob-cta:disabled::after { display: none; }
+.ob-cta-arrow { display: flex; transition: transform 0.2s; }
+.ob-cta:hover:not(:disabled) .ob-cta-arrow { transform: translateX(4px); }
+.ob-spin { animation: ob-rot 0.8s linear infinite; }
+
+.ob-ghost {
+  min-height: 44px; border: 0; background: transparent; color: var(--ob-muted); font: inherit;
+  font-size: 14px; font-weight: 600; cursor: pointer; border-radius: 10px; transition: color 0.2s;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+}
+.ob-ghost:hover { color: var(--ob-blue); }
+.ob-ghost:focus-visible { outline: 3px solid rgba(59, 130, 246, 0.5); outline-offset: 2px; }
+
+/* Avisos (erro/aviso/info) */
+.ob-notice { display: flex; gap: 12px; padding: 14px 16px; border-radius: 14px; border: 1px solid; animation: ob-fade-down 0.3s ease both; }
+.ob-notice.error { background: var(--ds-red-50); border-color: var(--ds-red-200); color: var(--ds-red-800); }
+.ob-notice.warning { background: var(--ds-amber-50); border-color: var(--ds-amber-200); color: var(--ds-amber-800); }
+.ob-notice.info { background: var(--ds-brand-75); border-color: var(--ds-brand-200); color: var(--ds-brand-700); }
+.ob-notice-ico { flex: none; width: 36px; height: 36px; border-radius: 10px; background: rgba(255, 255, 255, 0.75); display: flex; align-items: center; justify-content: center; }
+.ob-notice strong { font-size: 15px; line-height: 1.3; }
+.ob-notice p { margin: 3px 0 0; font-size: 14px; line-height: 1.45; }
+.ob-notice-act { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.ob-notice-btn {
+  min-height: 40px; padding: 0 14px; border: 1px solid currentColor; border-radius: 10px; background: transparent;
+  color: inherit; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px; transition: background-color 0.2s;
+}
+.ob-notice-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.65); }
+.ob-notice-btn:disabled { opacity: 0.65; cursor: not-allowed; }
+
+/* Esqueleto de carregamento */
+.ob-sk {
+  border-radius: 12px; background: var(--ds-slate-100); position: relative; overflow: hidden;
+}
+.ob-sk::after {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.75), transparent);
+  transform: translateX(-100%); animation: ob-shim 1.25s ease-in-out infinite;
+}
+
+/* Confete (só transform/opacity) */
+.ob-conf { position: absolute; top: -30px; width: 9px; height: 14px; border-radius: 2px; opacity: 0; animation: ob-conf 2.6s cubic-bezier(0.2, 0.6, 0.4, 1) forwards; pointer-events: none; }
+
+/* Anel de sucesso */
+.ob-ok-ring {
+  position: relative; width: 88px; height: 88px; border-radius: 50%; background: var(--ds-emerald-100); color: var(--ds-emerald-600);
+  display: flex; align-items: center; justify-content: center;
+  animation: ob-pop 0.6s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+}
+.ob-ok-ring::before, .ob-ok-ring::after {
+  content: ''; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--ob-green);
+  opacity: 0; animation: ob-ping 2s ease-out infinite;
+}
+.ob-ok-ring::after { animation-delay: 1s; }
+.ob-ok-ring svg path { stroke-dasharray: 30; stroke-dashoffset: 30; animation: ob-draw 0.6s 0.4s ease forwards; }
+
+/* Brilho de topo da tela de sucesso: mais leve que a versão anterior */
+.ob-glow {
+  position: absolute; top: 0; left: 0; right: 0; height: 300px; pointer-events: none;
+  background: radial-gradient(70% 100% at 50% 0%, rgba(16, 185, 129, 0.13) 0%, rgba(16, 185, 129, 0.04) 55%, transparent 80%);
+}
+
+@keyframes ob-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes ob-fade-down { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@keyframes ob-draw { to { stroke-dashoffset: 0; } }
+@keyframes ob-pop { 0% { transform: scale(0.6); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+@keyframes ob-rot { to { transform: rotate(360deg); } }
+@keyframes ob-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+@keyframes ob-shake { 0%, 100% { transform: none; } 20% { transform: translateX(-7px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(3px); } }
+@keyframes ob-shine { 0%, 60% { transform: translateX(-160%) skewX(-20deg); } 100% { transform: translateX(420%) skewX(-20deg); } }
+@keyframes ob-ping { 0% { transform: scale(1); opacity: 0.7; } 100% { transform: scale(1.7); opacity: 0; } }
+@keyframes ob-shim { to { transform: translateX(100%); } }
+@keyframes ob-conf { 0% { opacity: 1; transform: translateY(0) rotate(0); } 100% { opacity: 0; transform: translateY(520px) rotate(620deg); } }
+@keyframes ob-fade { from { opacity: 0; } to { opacity: 1; } }
+
+.ob-shake { animation: ob-shake 0.45s ease; }
+
+/* Respeita quem prefere menos movimento: sem loops, sem deslocamentos. */
+@media (prefers-reduced-motion: reduce) {
+  .ob-scope *, .ob-scope *::before, .ob-scope *::after {
+    animation-duration: 0.001s !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0s !important;
+    transition-duration: 0.001s !important;
+    scroll-behavior: auto !important;
+  }
+  .ob-conf, .ob-cta::after { display: none; }
+}
+/* Aba em segundo plano: pausa os loops infinitos (classe aplicada pelo shell). */
+.ob-paused *, .ob-paused *::before, .ob-paused *::after { animation-play-state: paused !important; }
+
+/* O reset global zera o peso dos negritos: restaura dentro do onboarding. */
+.ob-scope strong, .ob-scope b { font-weight: 700; }

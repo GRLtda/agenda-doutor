@@ -18,7 +18,7 @@ export const useBudgetsStore = defineStore('budgets', () => {
             budgets.value = response.data.data || []
             return { success: true, data: budgets.value }
         } catch (err) {
-            error.value = err.response?.data?.message || 'Erro ao buscar orçamentos.'
+            error.value = err.response?.data?.message || 'Não foi possível carregar os orçamentos agora. Tente de novo em instantes.'
             console.error('[Budgets Store] fetchBudgetsByPatient error:', err)
             return { success: false, error: error.value }
         } finally {
@@ -172,7 +172,7 @@ export const useBudgetsStore = defineStore('budgets', () => {
             }
             return { success: true, data: response.data.data }
         } catch (err) {
-            error.value = err.response?.data?.message || 'Erro ao importar orçamento.'
+            error.value = err.response?.data?.message || 'Não foi possível importar o orçamento agora. Tente de novo em instantes.'
             console.error('[Budgets Store] importBudgetToAppointment error:', err)
             return { success: false, error: error.value }
         } finally {

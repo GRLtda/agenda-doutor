@@ -108,7 +108,7 @@ const getComparisonPercent = (current, previous) => {
 /* Unified Balance Card */
 .unified-balance-card {
   background-color: var(--branco);
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 1.25rem;
   padding: 1.5rem;
   display: flex;
@@ -134,7 +134,7 @@ const getComparisonPercent = (current, previous) => {
 
 .ubc-subtitle {
   font-size: 0.85rem;
-  color: #64748b;
+  color: var(--ds-slate-500);
   font-weight: 400;
 }
 
@@ -146,7 +146,7 @@ const getComparisonPercent = (current, previous) => {
 }
 
 .ubc-icon-wrapper {
-  background-color: #eff6ff;
+  background-color: var(--ds-brand-75);
   padding: 0.6rem;
   border-radius: 0.75rem;
   display: flex;
@@ -167,7 +167,7 @@ const getComparisonPercent = (current, previous) => {
 
 .ubc-value {
   font-size: 2.75rem;
-  color: #0f172a;
+  color: var(--ds-slate-900);
   margin: 0;
   letter-spacing: -0.03em;
   line-height: 1;
@@ -182,14 +182,14 @@ const getComparisonPercent = (current, previous) => {
   margin-bottom: 0.10rem;
 }
 
-.ubc-trend.positive { color: #059669; }
-.ubc-trend.negative { color: #dc2626; }
-.ubc-trend.neutral { color: #64748b; }
+.ubc-trend.positive { color: var(--ds-emerald-600); }
+.ubc-trend.negative { color: var(--ds-red-600); }
+.ubc-trend.neutral { color: var(--ds-slate-500); }
 
 .ubc-footer {
   display: flex;
   align-items: flex-start;
-  border-top: 1px solid #f1f5f9;
+  border-top: 1px solid var(--ds-slate-100);
   padding-top: 1.25rem;
   gap: 1.5rem;
 }
@@ -210,14 +210,14 @@ const getComparisonPercent = (current, previous) => {
 
 .ubc-kpi-label {
   font-size: 0.8rem;
-  color: #94a3b8;
+  color: var(--ds-slate-400);
   font-weight: 500;
 }
 
 .ubc-kpi-value {
   font-size: 1.15rem;
   font-weight: 700;
-  color: #0f172a;
+  color: var(--ds-slate-900);
   line-height: 1.2;
 }
 

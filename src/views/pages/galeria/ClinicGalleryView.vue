@@ -19,31 +19,16 @@
     </header>
 
     <section class="filter-bar">
-      <div class="search-box">
-        <Search :size="18" class="search-icon" />
-        <input
-          v-model="searchFilter"
-          type="text"
-          class="search-input"
-          placeholder="Buscar paciente, tag ou descrição..."
-          @input="handleSearchInput"
-        />
-        <button v-if="searchFilter" class="clear-search" @click="clearSearch" title="Limpar busca">
-          <X :size="16" />
-        </button>
-      </div>
+      <AppSearchInput
+        v-model="searchFilter"
+        class="search-box"
+        placeholder="Buscar paciente, tag ou descrição..."
+        @update:model-value="handleSearchInput"
+      />
 
-      <StyledSelect v-model="selectedCategory" :options="categoryOptions" class="compact-select">
-        <template #prefix>
-          <FolderOpen :size="14" class="select-prefix" />
-        </template>
-      </StyledSelect>
+      <StyledSelect v-model="selectedCategory" :options="categoryOptions" class="compact-select" prefix="Categoria:" :prefix-icon="FolderOpen" />
 
-      <StyledSelect v-model="selectedFileType" :options="fileTypeOptions" class="compact-select">
-        <template #prefix>
-          <FileImage :size="14" class="select-prefix" />
-        </template>
-      </StyledSelect>
+      <StyledSelect v-model="selectedFileType" :options="fileTypeOptions" class="compact-select" prefix="Tipo:" :prefix-icon="FileImage" />
 
       <AppDateRangePicker
         class="period-picker"
@@ -55,8 +40,8 @@
       <div class="tag-filter" v-click-outside="() => (isTagMenuOpen = false)">
         <button
           type="button"
-          class="tag-filter-button"
-          :class="{ active: selectedTags.length > 0 }"
+          class="tag-filter-button ds-control"
+          :class="{ active: selectedTags.length > 0, 'is-open': isTagMenuOpen }"
           @click="isTagMenuOpen = !isTagMenuOpen"
         >
           <Filter :size="16" />
@@ -192,10 +177,11 @@
 <script setup>
 import AppDateRangePicker from '@/components/global/AppDateRangePicker.vue'
 import AppPagination from '@/components/global/AppPagination.vue'
+import AppSearchInput from '@/components/global/AppSearchInput.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useDebounceFn } from '@vueuse/core'
-import { Calendar, ChevronDown, FileImage, FileText, Filter, FolderOpen, ImageOff, Images, LoaderCircle, Maximize2, Search, X } from 'lucide-vue-next'
+import { Calendar, ChevronDown, FileImage, FileText, Filter, FolderOpen, ImageOff, Images, LoaderCircle, Maximize2 } from 'lucide-vue-next'
 import { useGalleryStore } from '@/stores/gallery'
 import StyledSelect from '@/components/global/StyledSelect.vue'
 import MediaViewerModal from '@/views/pages/pacientes/components/MediaViewerModal.vue'
@@ -297,11 +283,6 @@ onMounted(() => {
   loadTags()
   loadGallery(1)
 })
-
-function clearSearch() {
-  searchFilter.value = ''
-  loadGallery(1)
-}
 
 function clearTags() {
   selectedTags.value = []
@@ -426,13 +407,13 @@ async function onThumbError(file, event) {
   font-size: 2rem;
   line-height: 1.2;
   font-weight: 700;
-  color: #1e293b;
+  color: var(--ds-slate-800);
   margin: 0;
 }
 
 .page-subtitle {
   margin: 0.25rem 0 0;
-  color: #64748b;
+  color: var(--ds-slate-500);
   font-size: 0.95rem;
 }
 
@@ -442,10 +423,10 @@ async function onThumbError(file, event) {
   gap: 0.5rem;
   min-height: 38px;
   padding: 0 0.75rem;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.5rem;
-  background: #ffffff;
-  color: #475569;
+  background: var(--branco);
+  color: var(--ds-slate-600);
   font-weight: 600;
   font-size: 0.875rem;
 }
@@ -455,59 +436,17 @@ async function onThumbError(file, event) {
   align-items: center;
   gap: 0.75rem;
   padding: 1rem;
-  background: #ffffff;
-  border: 1px solid #e5e7eb;
+  background: var(--branco);
+  border: 1px solid var(--ds-slate-200);
   border-radius: 1rem;
   flex-wrap: nowrap;
   margin-bottom: 1.5rem;
 }
 
 .search-box {
-  position: relative;
   flex: 1 1 300px;
   min-width: 180px;
   max-width: 460px;
-}
-
-.search-icon {
-  position: absolute;
-  left: 0.9rem;
-  top: 50%;
-  transform: translateY(-50%);
-  color: #94a3b8;
-}
-
-.search-input {
-  width: 100%;
-  min-height: 40px;
-  padding: 0.625rem 2.4rem 0.625rem 2.5rem;
-  border: 1px solid #cbd5e1;
-  border-radius: 0.5rem;
-  background: #ffffff;
-  color: #334155;
-  font-size: 0.875rem;
-}
-
-.search-input:focus {
-  outline: none;
-  border-color: var(--azul-principal);
-  box-shadow: 0 0 0 3px rgba(59, 131, 246, 0.1);
-}
-
-.clear-search {
-  position: absolute;
-  top: 50%;
-  right: 0.75rem;
-  transform: translateY(-50%);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  border: 0;
-  background: transparent;
-  color: #94a3b8;
-  cursor: pointer;
 }
 
 .compact-select {
@@ -521,7 +460,7 @@ async function onThumbError(file, event) {
 }
 
 .select-prefix {
-  color: #64748b;
+  color: var(--ds-slate-500);
   margin-right: 0.25rem;
 }
 
@@ -534,21 +473,18 @@ async function onThumbError(file, event) {
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
-  min-height: 40px;
-  padding: 0 0.75rem;
-  border: 1px solid #cbd5e1;
-  border-radius: 0.5rem;
-  background: #ffffff;
-  color: #475569;
+  padding: 0 var(--ds-control-padding-x);
+  /* Borda, raio, altura, hover e foco: .ds-control (mesmo visual dos selects ao lado). */
+  color: var(--ds-slate-600);
   font-weight: 500;
   font-size: 0.875rem;
   cursor: pointer;
 }
 
 .tag-filter-button.active {
-  border-color: #bfdbfe;
-  background: #eff6ff;
-  color: #2563eb;
+  border-color: var(--ds-brand-200);
+  background: var(--ds-brand-75);
+  color: var(--azul-principal);
 }
 
 .tag-count {
@@ -559,8 +495,8 @@ async function onThumbError(file, event) {
   height: 18px;
   padding: 0 0.35rem;
   border-radius: 999px;
-  background: #2563eb;
-  color: #ffffff;
+  background: var(--azul-principal);
+  color: var(--branco);
   font-size: 0.7rem;
 }
 
@@ -573,9 +509,9 @@ async function onThumbError(file, event) {
   top: calc(100% + 0.5rem);
   right: 0;
   width: 280px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.5rem;
-  background: #ffffff;
+  background: var(--branco);
   box-shadow: 0 18px 42px rgba(15, 23, 42, 0.14);
   z-index: 50;
   overflow: hidden;
@@ -587,8 +523,8 @@ async function onThumbError(file, event) {
   justify-content: space-between;
   min-height: 42px;
   padding: 0 0.9rem;
-  border-bottom: 1px solid #f1f5f9;
-  color: #475569;
+  border-bottom: 1px solid var(--ds-slate-100);
+  color: var(--ds-slate-600);
   font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
@@ -597,7 +533,7 @@ async function onThumbError(file, event) {
 .tag-menu-header button {
   border: 0;
   background: transparent;
-  color: #ef4444;
+  color: var(--ds-red-500);
   font-weight: 700;
   cursor: pointer;
 }
@@ -607,22 +543,22 @@ async function onThumbError(file, event) {
   grid-template-columns: 1fr 1fr;
   gap: 0.4rem;
   padding: 0.75rem;
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid var(--ds-slate-100);
 }
 
 .tag-mode button {
   min-height: 32px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.4rem;
-  background: #ffffff;
-  color: #64748b;
+  background: var(--branco);
+  color: var(--ds-slate-500);
   cursor: pointer;
 }
 
 .tag-mode button.active {
-  background: #2563eb;
-  color: #ffffff;
-  border-color: #2563eb;
+  background: var(--azul-principal);
+  color: var(--branco);
+  border-color: var(--azul-principal);
 }
 
 .tag-list {
@@ -639,13 +575,13 @@ async function onThumbError(file, event) {
   min-height: 38px;
   padding: 0 0.9rem;
   cursor: pointer;
-  color: #334155;
+  color: var(--ds-slate-700);
   font-size: 0.875rem;
 }
 
 .tag-option:hover,
 .tag-option.selected {
-  background: #f8fafc;
+  background: var(--ds-slate-50);
 }
 
 .tag-option input[type='checkbox'] {
@@ -654,9 +590,9 @@ async function onThumbError(file, event) {
   width: 16px;
   height: 16px;
   margin: 0;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--ds-slate-300);
   border-radius: 4px;
-  background: #ffffff;
+  background: var(--branco);
   display: grid;
   place-content: center;
   cursor: pointer;
@@ -667,14 +603,14 @@ async function onThumbError(file, event) {
   content: '';
   width: 10px;
   height: 10px;
-  background: #ffffff;
+  background: var(--branco);
   clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
   transform: scale(0);
 }
 
 .tag-option input[type='checkbox']:checked {
-  background: #2563eb;
-  border-color: #2563eb;
+  background: var(--azul-principal);
+  border-color: var(--azul-principal);
 }
 
 .tag-option input[type='checkbox']:checked::before {
@@ -682,17 +618,17 @@ async function onThumbError(file, event) {
 }
 
 .tag-option input[type='checkbox']:focus-visible {
-  outline: 2px solid #2563eb;
+  outline: 2px solid var(--azul-principal);
   outline-offset: 2px;
 }
 
 .tag-option small {
-  color: #94a3b8;
+  color: var(--ds-slate-400);
 }
 
 .empty-tags {
   padding: 1rem;
-  color: #94a3b8;
+  color: var(--ds-slate-400);
   font-size: 0.875rem;
   text-align: center;
 }
@@ -708,12 +644,12 @@ async function onThumbError(file, event) {
   align-items: center;
   justify-content: center;
   gap: 0.75rem;
-  color: #64748b;
+  color: var(--ds-slate-500);
   text-align: center;
 }
 
 .state-block h3 {
-  color: #334155;
+  color: var(--ds-slate-700);
   margin: 0;
   font-size: 1.125rem;
 }
@@ -744,9 +680,9 @@ async function onThumbError(file, event) {
 }
 
 .media-card {
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 1rem;
-  background: #ffffff;
+  background: var(--branco);
   overflow: hidden;
   cursor: pointer;
   transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
@@ -756,14 +692,14 @@ async function onThumbError(file, event) {
 
 .media-card:hover {
   transform: translateY(-2px);
-  border-color: #cbd5e1;
+  border-color: var(--ds-slate-300);
   box-shadow: 0 12px 28px rgba(15, 23, 42, 0.09);
 }
 
 .thumb-frame {
   position: relative;
   aspect-ratio: 4 / 3;
-  background: #e2e8f0;
+  background: var(--ds-slate-200);
   overflow: hidden;
 }
 
@@ -782,8 +718,8 @@ async function onThumbError(file, event) {
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  color: #64748b;
-  background: #f1f5f9;
+  color: var(--ds-slate-500);
+  background: var(--ds-slate-100);
   font-size: 0.875rem;
 }
 
@@ -807,7 +743,7 @@ async function onThumbError(file, event) {
   padding: 0 0.45rem;
   border: 1px solid rgba(255, 255, 255, 0.22);
   border-radius: 0.375rem;
-  color: #ffffff;
+  color: var(--branco);
   background: rgba(15, 23, 42, 0.42);
   backdrop-filter: blur(4px);
   font-size: 0.75rem;
@@ -844,7 +780,7 @@ async function onThumbError(file, event) {
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  background: #eef2ff;
+  background: var(--ds-indigo-50);
   color: var(--azul-principal);
   font-weight: 700;
 }
@@ -854,7 +790,7 @@ async function onThumbError(file, event) {
   max-width: 100%;
   border: 0;
   background: transparent;
-  color: #1e293b;
+  color: var(--ds-slate-800);
   font-size: 0.9rem;
   font-weight: 700;
   text-align: left;
@@ -871,7 +807,7 @@ async function onThumbError(file, event) {
 
 .appointment-date {
   display: block;
-  color: #64748b;
+  color: var(--ds-slate-500);
   font-size: 0.75rem;
   white-space: nowrap;
   overflow: hidden;
@@ -880,7 +816,7 @@ async function onThumbError(file, event) {
 
 .description {
   margin: 0;
-  color: #475569;
+  color: var(--ds-slate-600);
   font-size: 0.8125rem;
   line-height: 1.4;
   display: -webkit-box;
@@ -901,9 +837,9 @@ async function onThumbError(file, event) {
   min-height: 24px;
   padding: 0 0.5rem;
   border-radius: 999px;
-  background: #f1f5f9;
-  color: #475569;
-  border: 1px solid #e2e8f0;
+  background: var(--ds-slate-100);
+  color: var(--ds-slate-600);
+  border: 1px solid var(--ds-slate-200);
   font-size: 0.72rem;
 }
 
@@ -912,9 +848,9 @@ async function onThumbError(file, event) {
 }
 
 .mini-tag:hover {
-  color: #2563eb;
-  border-color: #bfdbfe;
-  background: #eff6ff;
+  color: var(--azul-principal);
+  border-color: var(--ds-brand-200);
+  background: var(--ds-brand-75);
 }
 
 @media (max-width: 900px) {

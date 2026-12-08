@@ -6,8 +6,10 @@ import { useToast } from 'vue-toastification'
 import FormInput from '@/components/global/FormInput.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
 import AppButton from '@/components/global/AppButton.vue'
-import { Copy, Check, Share2, CheckCircle, Mail, User, Calendar, Clock, X } from 'lucide-vue-next'
-import SideDrawer from '@/components/global/SideDrawer.vue'
+import StepSuccess from '@/components/global/StepSuccess.vue'
+import { Copy, CheckCircle2, Share2, Mail, User, Calendar, Clock } from 'lucide-vue-next'
+import StepDrawer from '@/components/global/StepDrawer.vue'
+import StepDrawerAction from '@/components/global/StepDrawerAction.vue'
 import { fetchRoles } from '@/api/permissions'
 
 const emit = defineEmits(['close'])
@@ -83,7 +85,9 @@ async function handleInvite() {
 
   roleError.value = ''
   const usingClinicRoles = clinicRoles.value.length > 0
-  const { success, data, error } = await employeesStore.inviteEmployee(usingClinicRoles ? { email: email.value, roleId: role.value } : { email: email.value, role: role.value })
+  const { success, data, error } = await employeesStore.inviteEmployee(
+    usingClinicRoles ? { email: email.value, roleId: role.value } : { email: email.value, role: role.value },
+  )
 
   // Tenta extrair o token de diferentes locais para garantir compatibilidade
   const token = data?.invitation?.token || data?.invitationToken || data?.token
@@ -95,8 +99,15 @@ async function handleInvite() {
     console.error('Erro ao criar convite: ', { success, data, error })
     // Erro de cargo (ex.: cargo com acesso maior que o seu) vai no campo de cargo.
     if (/cargo|acesso/i.test(error || '') && !/e-mail/i.test(error || '')) roleError.value = error
-    else validationError.value = error || 'Não conseguimos gerar o convite agora. Verifique sua internet e tente de novo.'
+    else validationError.value =
+      error || 'O convite não foi criado porque o link de acesso não foi gerado. Tente de novo em instantes.'
   }
+}
+
+function markLinkAsCopied() {
+  linkCopied.value = true
+  setTimeout(() => (linkCopied.value = false), 1800)
+  toast.info('Link copiado!')
 }
 
 function copyLink() {
@@ -105,14 +116,10 @@ function copyLink() {
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard
       .writeText(generatedLink.value)
-      .then(() => {
-        linkCopied.value = true
-        setTimeout(() => (linkCopied.value = false), 2000)
-        toast.info('Link copiado!')
-      })
+      .then(markLinkAsCopied)
       .catch((err) => {
         console.error('Erro ao copiar o link com Clipboard API:', err)
-        toast.error('Falha ao copiar o link.')
+        toast.error('Não foi possível copiar o link porque o navegador não permitiu. Selecione o link no campo e copie manualmente.')
       })
   } else {
     // Fallback for browsers that do not support Clipboard API
@@ -125,12 +132,10 @@ function copyLink() {
     textarea.select()
     try {
       document.execCommand('copy')
-      linkCopied.value = true
-      setTimeout(() => (linkCopied.value = false), 2000)
-      toast.info('Link copiado!')
+      markLinkAsCopied()
     } catch (err) {
       console.error('Erro ao copiar o link com execCommand:', err)
-      toast.error('Falha ao copiar o link. Por favor, copie manualmente.')
+      toast.error('Não foi possível copiar o link porque o navegador não permitiu. Selecione o link no campo e copie manualmente.')
     } finally {
       document.body.removeChild(textarea)
     }
@@ -152,181 +157,106 @@ async function shareLink() {
 </script>
 
 <template>
-  <SideDrawer @close="$emit('close')" size="lg">
-    <template #header>
-      <div class="drawer-header" :class="{ 'centered-header': generatedLink }">
-        <div v-if="!generatedLink" class="header-content">
-          <div>
-            <h2>Convidar Novo Membro</h2>
-            <p>Envie um convite para um novo funcionário.</p>
-          </div>
-          <button @click="$emit('close')" class="mobile-close-btn">
-            <X :size="24" />
-          </button>
-        </div>
-        <div v-else class="success-header">
-          <div class="icon-circle">
-            <CheckCircle :size="48" class="success-icon" />
-          </div>
-          <h2>Convite Criado!</h2>
-          <p>O link de acesso foi gerado com sucesso.</p>
-        </div>
-      </div>
+  <StepDrawer
+    size="lg"
+    :title="generatedLink ? 'Convite criado' : 'Convidar novo membro'"
+    :subtitle="generatedLink ? 'O link de acesso foi gerado com sucesso.' : 'Envie um convite para um novo funcionário.'"
+    :cancel-label="generatedLink ? 'Fechar' : 'Cancelar'"
+    :finish-label="generatedLink ? (linkCopied ? 'Copiado' : 'Copiar link') : 'Gerar convite'"
+    :finish-icon="generatedLink ? (linkCopied ? CheckCircle2 : Copy) : Mail"
+    :loading="employeesStore.isLoading"
+    :success="!!generatedLink"
+    @finish="generatedLink ? copyLink() : handleInvite()"
+    @close="$emit('close')"
+  >
+    <template v-if="generatedLink && canShare" #footer-middle>
+      <StepDrawerAction :icon="Share2" label="Compartilhar" @click="shareLink" />
     </template>
+
 
     <div class="drawer-body-padded">
-      <div v-if="!generatedLink">
-        <FormInput
-          v-model="email"
-          label="E-mail do Convidado"
-          type="email"
-          placeholder="email@exemplo.com"
-          :error="validationError || ''"
-          @update:model-value="validationError = null"
-        />
-        <div style="margin-top: 1.5rem">
-          <StyledSelect v-model="role" :options="roleOptions" label="Cargo do Funcionário" :error="roleError || false" @update:model-value="roleError = ''" />
-          <p v-if="roleError" class="role-error" role="alert">{{ roleError }}</p>
-        </div>
-      </div>
-
-      <div v-else class="success-body">
-        <div class="details-card">
-          <div class="detail-item">
-            <div class="detail-icon"><Mail :size="20" /></div>
-            <div class="detail-text">
-              <span class="label">Enviado para</span>
-              <span class="value">{{ email }}</span>
-            </div>
+      <Transition name="ds-step" mode="out-in">
+        <div v-if="!generatedLink" key="form">
+          <FormInput
+            v-model="email"
+            label="E-mail do Convidado"
+            type="email"
+            placeholder="email@exemplo.com"
+            :error="validationError || ''"
+            @update:model-value="validationError = null"
+          />
+          <div style="margin-top: 1.5rem">
+            <StyledSelect v-model="role" :options="roleOptions" label="Cargo do Funcionário" :error="roleError || false" @update:model-value="roleError = ''" />
+            <p v-if="roleError" class="role-error" role="alert">{{ roleError }}</p>
           </div>
+        </div>
 
-          <div class="detail-row">
-            <div class="detail-item half">
-              <div class="detail-icon"><User :size="20" /></div>
+        <div v-else key="done" class="success-body">
+          <StepSuccess
+            title="Convite criado com sucesso"
+            text="Envie o link abaixo para a pessoa convidada acessar e concluir o cadastro."
+            label="Convite criado com sucesso"
+          />
+
+          <div class="details-card">
+            <div class="detail-item">
+              <div class="detail-icon"><Mail :size="20" /></div>
               <div class="detail-text">
-                <span class="label">Cargo</span>
-                <span class="value highlight">{{ formattedRole }}</span>
+                <span class="label">Enviado para</span>
+                <span class="value">{{ email }}</span>
               </div>
             </div>
-            <div class="detail-item half">
-              <div class="detail-icon"><Calendar :size="20" /></div>
-              <div class="detail-text">
-                <span class="label">Válido até</span>
-                <span class="value">{{ expirationDate }}</span>
+
+            <div class="detail-row">
+              <div class="detail-item half">
+                <div class="detail-icon"><User :size="20" /></div>
+                <div class="detail-text">
+                  <span class="label">Cargo</span>
+                  <span class="value highlight">{{ formattedRole }}</span>
+                </div>
+              </div>
+              <div class="detail-item half">
+                <div class="detail-icon"><Calendar :size="20" /></div>
+                <div class="detail-text">
+                  <span class="label">Válido até</span>
+                  <span class="value">{{ expirationDate }}</span>
+                </div>
               </div>
             </div>
           </div>
-        </div>
 
-        <div class="link-section">
-          <label class="form-label">Link de Acesso</label>
-          <div class="link-wrapper">
-            <input type="text" :value="generatedLink" readonly class="link-input" @click="copyLink" />
-            <div class="input-icon-right">
-                <Copy :size="18" />
+          <div class="link-card">
+            <span class="form-label">Link de acesso</span>
+            <div class="link-wrapper">
+              <FormInput
+                class="link-input"
+                :model-value="generatedLink"
+                :input-attrs="{ readonly: true, 'aria-label': 'Link de acesso do convite' }"
+              />
+              <AppButton
+                size="lg"
+                :variant="linkCopied ? 'secondary' : 'outline'"
+                :title="linkCopied ? 'Copiado' : 'Copiar link'"
+                @click="copyLink"
+              >
+                <CheckCircle2 v-if="linkCopied" :size="16" />
+                <Copy v-else :size="16" />
+                {{ linkCopied ? 'Copiado' : 'Copiar' }}
+              </AppButton>
             </div>
+            <p class="info">
+              <Clock :size="16" aria-hidden="true" />
+              {{ linkCopied ? 'Link copiado para a área de transferência.' : 'O link expira automaticamente em 7 dias.' }}
+            </p>
           </div>
-          <p class="info">
-            <Clock :size="16" style="margin-right: 6px; vertical-align: middle" /> O link expira
-            automaticamente em 7 dias.
-          </p>
         </div>
-      </div>
+      </Transition>
     </div>
 
-    <template #footer>
-      <div class="drawer-footer stacked-footer">
-        <!-- Botões de Ação Principal -->
-        <AppButton @click="$emit('close')" variant="default" class="btn-full">
-          {{ generatedLink ? 'Fechar' : 'Cancelar' }}
-        </AppButton>
-        <template v-if="generatedLink">
-          <AppButton @click="copyLink" variant="primary" class="btn-full">
-            <Copy :size="20" /> Copiar Link
-          </AppButton>
-
-          <AppButton
-            v-if="canShare"
-            @click="shareLink"
-            variant="default"
-            class="btn-full"
-          >
-            <Share2 :size="20" /> Compartilhar
-          </AppButton>
-        </template>
-
-        <!-- Botão de Ação Primária (Gerar) -->
-
-        <AppButton
-          v-if="!generatedLink"
-          @click="handleInvite"
-          variant="primary"
-          class="btn-full"
-          :loading="employeesStore.isLoading"
-        >
-          Gerar Convite
-        </AppButton>
-      </div>
-    </template>
-  </SideDrawer>
+  </StepDrawer>
 </template>
 
 <style scoped>
-/* Header Styles */
-.drawer-header {
-  padding: 1.5rem;
-  border-bottom: 1px solid #f3f4f6;
-}
-
-.header-content {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-}
-
-.drawer-header h2 {
-  font-size: 1.25rem;
-  color: #111827;
-  font-weight: 700;
-  margin-bottom: 0.25rem;
-}
-
-.drawer-header p {
-  color: #6b7280;
-  font-size: 0.875rem;
-  margin: 0;
-}
-
-.centered-header {
-  text-align: center;
-  border-bottom: none;
-  padding-bottom: 0;
-}
-
-/* Success Header */
-.success-header {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding-top: 1rem;
-}
-
-.icon-circle {
-  width: 64px;
-  height: 64px;
-  background-color: #dcfce7;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: 1rem;
-}
-
-.success-icon {
-  color: #16a34a;
-}
-
-/* Body Styles */
 .drawer-body-padded {
   display: flex;
   flex-direction: column;
@@ -336,20 +266,18 @@ async function shareLink() {
 .success-body {
   display: flex;
   flex-direction: column;
-  gap: 2rem;
-  text-align: center; /* Centraliza textos gerais */
+  gap: 1rem;
 }
 
 /* Card de Detalhes */
 .details-card {
-  background-color: #f9fafb;
-  border: 1px solid #e5e7eb;
+  background-color: var(--ds-slate-50);
+  border: 1px solid var(--ds-slate-200);
   border-radius: 1rem;
   padding: 1.25rem;
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
-  text-align: left; /* Mantém alinhamento interno do card */
 }
 
 .detail-row {
@@ -365,18 +293,19 @@ async function shareLink() {
 
 .detail-item.half {
   flex: 1;
+  min-width: 0;
 }
 
 .detail-icon {
   width: 36px;
   height: 36px;
-  background: #fff;
-  border: 1px solid #e5e7eb;
+  background: var(--branco);
+  border: 1px solid var(--ds-slate-200);
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #6b7280;
+  color: var(--ds-slate-500);
   flex-shrink: 0;
 }
 
@@ -388,7 +317,7 @@ async function shareLink() {
 
 .detail-text .label {
   font-size: 0.75rem;
-  color: #9ca3af;
+  color: var(--ds-slate-400);
   font-weight: 600;
   text-transform: uppercase;
   margin-bottom: 2px;
@@ -396,7 +325,7 @@ async function shareLink() {
 
 .detail-text .value {
   font-size: 0.95rem;
-  color: #1f2937;
+  color: var(--ds-slate-800);
   font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
@@ -407,83 +336,48 @@ async function shareLink() {
   color: var(--azul-principal);
 }
 
-/* Link Section */
+/* Link de acesso */
+.link-card {
+  background: var(--ds-slate-50);
+  border: 1px solid var(--ds-slate-200);
+  border-radius: 8px;
+  padding: 1rem;
+}
+
 .form-label {
   display: block;
   margin-bottom: 0.5rem;
-  font-weight: 600;
-  font-size: 0.9rem;
-  color: #374151;
-  text-align: left; /* Label alinhado à esquerda */
+  font-weight: 500;
+  font-size: 0.875rem;
 }
 
 .link-wrapper {
-  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
 }
 
 .link-input {
-  width: 100%;
-  padding: 0.875rem 3rem 0.875rem 1rem; /* Padding direito menor pois removemos botões internos */
-  border-radius: 0.75rem;
-  border: 1px solid #d1d5db;
-  background-color: #fff;
-  font-size: 0.95rem;
-  color: #4b5563;
-  transition: border-color 0.2s;
-  text-align: center;
-}
-
-.link-input:focus {
-  outline: none;
-  border-color: var(--azul-principal);
-  box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.1);
-}
-
-.input-icon-right {
-  position: absolute;
-  top: 50%;
-  right: 1rem;
-  transform: translateY(-50%);
-  color: #9ca3af;
-  pointer-events: none;
+  flex: 1;
+  min-width: 0;
 }
 
 .info {
-  font-size: 0.85rem;
-  color: #9ca3af;
-  margin-top: 0.5rem;
-  text-align: center;
-}
-
-.text-green {
-  color: #16a34a;
-}
-
-/* Footer Stacked */
-.drawer-footer {
-  padding: 1.5rem 2rem;
-  border-top: 1px solid #f3f4f6;
-  background-color: #fff;
   display: flex;
-  gap: 0.75rem;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.875rem;
+  color: var(--cinza-texto);
+  margin: 0.5rem 0 0;
 }
 
-.stacked-footer {
-  width: 100%;
-}
-
-.btn-full {
-  flex: 1; /* Divide o espaço igualmente */
-  justify-content: center;
-}
-
-/* Responsive adjustments */
 @media (max-width: 640px) {
   .detail-row {
     flex-direction: column;
     gap: 1rem;
   }
 }
+
 .role-error {
   margin: 0.35rem 0 0;
   color: var(--ds-danger, #b91c1c);

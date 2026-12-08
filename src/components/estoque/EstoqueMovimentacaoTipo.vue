@@ -43,27 +43,27 @@ const config = props.tipo ? (tipoConfig[props.tipo] ?? { label: props.tipo, icon
 }
 
 .tipo--entrada {
-  background-color: #dcfce7;
-  color: #15803d;
+  background-color: var(--ds-green-100);
+  color: var(--ds-green-700);
 }
 
 .tipo--saida-uso {
-  background-color: #ede9fe;
-  color: #6d28d9;
+  background-color: var(--ds-violet-100);
+  color: var(--ds-violet-700);
 }
 
 .tipo--saida-adm {
-  background-color: #ffedd5;
-  color: #c2410c;
+  background-color: var(--ds-orange-100);
+  color: var(--ds-orange-700);
 }
 
 .tipo--compensacao {
-  background-color: #e0f2fe;
-  color: #0369a1;
+  background-color: var(--ds-sky-100);
+  color: var(--ds-sky-700);
 }
 
 .tipo--default {
-  background-color: #f3f4f6;
-  color: #374151;
+  background-color: var(--ds-slate-100);
+  color: var(--ds-slate-700);
 }
 </style>

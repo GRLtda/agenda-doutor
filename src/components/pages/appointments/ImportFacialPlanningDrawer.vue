@@ -2,8 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { CalendarDays, FileDown, MapPin, Sparkles } from 'lucide-vue-next'
 import { useToast } from 'vue-toastification'
-import AppButton from '@/components/global/AppButton.vue'
-import SideDrawer from '@/components/global/SideDrawer.vue'
+import StepDrawer from '@/components/global/StepDrawer.vue'
 import {
   importFacialPlanningToAppointment,
   listImportableFacialPlannings,
@@ -21,6 +20,8 @@ const plannings = ref([])
 const selectedId = ref(null)
 const isLoading = ref(true)
 const isImporting = ref(false)
+const submitError = ref('')
+const loadError = ref('')
 
 const selectedPlanning = computed(
   () => plannings.value.find((planning) => planning._id === selectedId.value) || null,
@@ -32,13 +33,14 @@ function formatDate(value) {
 
 async function loadPlannings() {
   isLoading.value = true
+  loadError.value = ''
   try {
     const response = await listImportableFacialPlannings(props.patientId)
     plannings.value = response.data || []
   } catch (error) {
-    toast.error(
-      error.response?.data?.message || 'Não foi possível carregar os planejamentos em rascunho.',
-    )
+    loadError.value =
+      error.response?.data?.message ||
+      'Não foi possível carregar os planejamentos em rascunho. Feche o painel e abra de novo em instantes.'
   } finally {
     isLoading.value = false
   }
@@ -48,6 +50,7 @@ async function importPlanning() {
   if (!selectedPlanning.value) return
 
   isImporting.value = true
+  submitError.value = ''
   try {
     const response = await importFacialPlanningToAppointment(selectedPlanning.value._id, {
       appointmentId: props.appointmentId,
@@ -56,7 +59,9 @@ async function importPlanning() {
     emit('imported', response.data)
     toast.success('Planejamento importado para o atendimento.')
   } catch (error) {
-    toast.error(error.response?.data?.message || 'Não foi possível importar o planejamento.')
+    submitError.value =
+      error.response?.data?.message ||
+      'O planejamento não foi vinculado ao atendimento. Confira sua conexão e tente de novo.'
   } finally {
     isImporting.value = false
   }
@@ -66,18 +71,23 @@ onMounted(loadPlannings)
 </script>
 
 <template>
-  <SideDrawer size="md" @close="emit('close')">
-    <template #header>
-      <div class="drawer-header">
-        <div class="drawer-title-icon"><FileDown :size="20" /></div>
-        <div>
-          <h2>Importar planejamento</h2>
-          <p>Selecione um rascunho para vincular a este atendimento.</p>
-        </div>
-      </div>
-    </template>
+  <StepDrawer
+    size="md"
+    title="Importar planejamento"
+    subtitle="Selecione um rascunho para vincular a este atendimento."
+    finish-label="Importar"
+    :finish-icon="FileDown"
+    error-title="Não foi possível importar."
+    retry-label="Tentar importar de novo"
+    :loading="isImporting"
+    :finish-disabled="!selectedPlanning"
+    :error="submitError"
+    @finish="importPlanning"
+    @close="emit('close')"
+  >
 
     <div v-if="isLoading" class="drawer-state">Carregando planejamentos...</div>
+    <div v-else-if="loadError" class="drawer-state" role="alert">{{ loadError }}</div>
     <div v-else-if="!plannings.length" class="drawer-state empty">
       <Sparkles :size="28" />
       <strong>Nenhum rascunho disponível</strong>
@@ -104,75 +114,28 @@ onMounted(loadPlannings)
       </button>
     </div>
 
-    <template #footer>
-      <div class="drawer-footer">
-        <AppButton variant="outline" @click="emit('close')">Cancelar</AppButton>
-        <AppButton
-          variant="primary"
-          :disabled="!selectedPlanning"
-          :loading="isImporting"
-          @click="importPlanning"
-        >
-          <FileDown :size="16" />
-          Importar
-        </AppButton>
-      </div>
-    </template>
-  </SideDrawer>
+  </StepDrawer>
 </template>
 
 <style scoped>
-.drawer-header {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 20px 24px;
-  border-bottom: 1px solid #e5eaf2;
-}
-
-.drawer-title-icon {
-  display: grid;
-  width: 38px;
-  height: 38px;
-  place-items: center;
-  border-radius: 8px;
-  background: #eaf1ff;
-  color: #1d5eff;
-}
-
-.drawer-header h2,
-.drawer-header p {
-  margin: 0;
-}
-
-.drawer-header h2 {
-  color: #17213b;
-  font-size: 1rem;
-}
-
-.drawer-header p {
-  margin-top: 3px;
-  color: #71809a;
-  font-size: 0.8rem;
-}
 
 .drawer-state {
   display: grid;
   min-height: 180px;
   place-content: center;
   gap: 8px;
-  color: #71809a;
+  color: var(--ds-slate-500);
   font-size: 0.86rem;
   text-align: center;
 }
 
 .drawer-state.empty svg {
   justify-self: center;
-  color: #91a5c5;
+  color: var(--ds-slate-400);
 }
 
 .drawer-state.empty strong {
-  color: #33415c;
+  color: var(--ds-slate-700);
 }
 
 .planning-list {
@@ -186,9 +149,9 @@ onMounted(loadPlannings)
   gap: 12px;
   width: 100%;
   padding: 13px;
-  border: 1px solid #e1e7f0;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 8px;
-  background: #ffffff;
+  background: var(--branco);
   color: inherit;
   text-align: left;
   cursor: pointer;
@@ -199,8 +162,8 @@ onMounted(loadPlannings)
 
 .planning-option:hover,
 .planning-option.selected {
-  border-color: #b9d0ff;
-  background: #f6f9ff;
+  border-color: var(--ds-indigo-200);
+  background: var(--ds-slate-50);
 }
 
 .option-radio {
@@ -208,12 +171,12 @@ onMounted(loadPlannings)
   width: 16px;
   height: 16px;
   margin-top: 2px;
-  border: 1px solid #b7c4d8;
+  border: 1px solid var(--ds-slate-300);
   border-radius: 50%;
 }
 
 .option-radio.active {
-  border: 5px solid #2563eb;
+  border: 5px solid var(--azul-principal);
 }
 
 .option-content {
@@ -225,7 +188,7 @@ onMounted(loadPlannings)
 }
 
 .option-content strong {
-  color: #1d2944;
+  color: var(--ds-slate-800);
   font-size: 0.86rem;
 }
 
@@ -233,22 +196,15 @@ onMounted(loadPlannings)
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  color: #6c7d98;
+  color: var(--ds-slate-500);
   font-size: 0.76rem;
 }
 
 .option-content em {
   margin-top: 2px;
-  color: #96a4bb;
+  color: var(--ds-slate-400);
   font-size: 0.73rem;
   font-style: normal;
 }
 
-.drawer-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  padding: 14px 24px;
-  border-top: 1px solid #e5eaf2;
-}
 </style>

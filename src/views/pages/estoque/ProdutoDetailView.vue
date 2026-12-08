@@ -6,15 +6,16 @@ import { useEstoqueStore } from '@/stores/estoque'
 import { useToast } from 'vue-toastification'
 import {
   ChevronLeft, Plus, Package, Layers, AlertTriangle,
-  X, Check, LoaderCircle, Trash2,
+  Trash2,
   FlaskConical, Tag, Building2, PieChart
 } from 'lucide-vue-next'
 import AppButton from '@/components/global/AppButton.vue'
-import SideDrawer from '@/components/global/SideDrawer.vue'
+import StepDrawer from '@/components/global/StepDrawer.vue'
 import EstoqueFormProduto from '@/components/estoque/EstoqueFormProduto.vue'
 import EstoqueFormLote from '@/components/estoque/EstoqueFormLote.vue'
 import EstoqueFormMovAdm from '@/components/estoque/EstoqueFormMovAdm.vue'
 import EstoqueBadgeStatus from '@/components/estoque/EstoqueBadgeStatus.vue'
+import StockTableList from '@/components/estoque/StockTableList.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -26,6 +27,7 @@ const produtoId = route.params.id
 // Drawer state
 const drawerAtivo = ref(null) // 'editar' | 'lote' | 'baixa'
 const isSaving = ref(false)
+const submitError = ref('')
 const formProduto = ref({})
 const formLote = ref(novoLote())
 const formMovAdm = ref(novaMovAdm())
@@ -61,34 +63,37 @@ const saldoTotal  = computed(() => store.lotes.reduce((sum, l) => sum + (l.saldo
 
 function abrirEditar() {
   formProduto.value = { ...produto.value }
+  submitError.value = ''
   drawerAtivo.value = 'editar'
 }
 
 function abrirNovoLote() {
   formLote.value = novoLote()
+  submitError.value = ''
   drawerAtivo.value = 'lote'
 }
 
 function abrirBaixaAdm() {
   formMovAdm.value = novaMovAdm()
+  submitError.value = ''
   drawerAtivo.value = 'baixa'
 }
 
 function fecharDrawer() {
   drawerAtivo.value = null
+  submitError.value = ''
 }
 
 async function salvarProduto() {
   if (isSaving.value) return
   if (formProdutoRef.value && !formProdutoRef.value.validate()) {
-    toast.error('Corrija os erros no formulário.')
     return
   }
   isSaving.value = true
   try {
     const res = await store.updateProduto(produto.value._id, formProduto.value)
     if (res.success) { toast.success('Produto atualizado!'); fecharDrawer() }
-    else toast.error(res.error)
+    else submitError.value = res.error || 'O produto não foi salvo porque a conexão caiu. Tente de novo.'
   } finally {
     isSaving.value = false
   }
@@ -97,7 +102,6 @@ async function salvarProduto() {
 async function salvarLote() {
   if (isSaving.value) return
   if (formLoteRef.value && !formLoteRef.value.validate()) {
-    toast.error('Corrija os erros no formulário.')
     return
   }
   isSaving.value = true
@@ -108,7 +112,7 @@ async function salvarLote() {
       await store.fetchLotes({ produtoId })
       fecharDrawer()
     } else {
-      toast.error(res.error)
+      submitError.value = res.error || 'A entrada não foi registrada porque a conexão caiu. Tente de novo.'
     }
   } finally {
     isSaving.value = false
@@ -118,7 +122,6 @@ async function salvarLote() {
 async function salvarBaixaAdm() {
   if (isSaving.value) return
   if (formMovAdmRef.value && !formMovAdmRef.value.validate()) {
-    toast.error('Corrija os erros no formulário.')
     return
   }
   isSaving.value = true
@@ -129,7 +132,7 @@ async function salvarBaixaAdm() {
       await store.fetchLotes({ produtoId })
       fecharDrawer()
     } else {
-      toast.error(res.error)
+      submitError.value = res.error || 'A baixa não foi registrada porque a conexão caiu. Tente de novo.'
     }
   } finally {
     isSaving.value = false
@@ -230,121 +233,96 @@ function formatarData(iso) {
           </div>
         </div>
 
-        <div class="table-wrapper">
-          <div v-if="store.loadingLotes" class="skeleton-list">
-            <div v-for="n in 3" :key="n" class="skeleton-row"></div>
+        <StockTableList
+          :loading="store.loadingLotes"
+          :empty="store.lotes.length === 0"
+          empty-title="Nenhum lote registrado"
+          empty-text="Use Nova Entrada para registrar o primeiro lote deste produto."
+          :columns="6"
+        >
+          <div class="table-container">
+            <table>
+              <thead>
+                <tr>
+                  <th>Nº Lote</th>
+                  <th>Validade</th>
+                  <th>Saldo atual</th>
+                  <th>Fornecedor</th>
+                  <th>Status</th>
+                  <th class="actions-header">Ações</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="lote in store.lotes" :key="lote._id" class="lote-row">
+                  <td class="lote-num">{{ lote.numeroLote }}</td>
+                  <td :class="{ 'vencendo': lote.status === 'VENCIDO' }">{{ formatarData(lote.dataValidade) }}</td>
+                  <td class="saldo-cel">{{ lote.saldoAtual }} {{ produto.unidadeMedida }}</td>
+                  <td class="txt-gray">{{ lote.fornecedor || '—' }}</td>
+                  <td><EstoqueBadgeStatus :status="lote.status" /></td>
+                  <td class="actions-cel">
+                    <button
+                      v-if="lote.status === 'ATIVO'"
+                      class="btn-discard"
+                      title="Descartar lote"
+                      @click="descartar(lote._id)"
+                    >
+                      <Trash2 :size="14" />
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
           </div>
-
-          <div v-else-if="store.lotes.length === 0" class="empty-section">
-            Nenhum lote registrado para este produto.
-            <button class="btn-link" @click="abrirNovoLote"><Plus :size="13" /> Registrar entrada</button>
-          </div>
-
-          <table v-else>
-            <thead>
-              <tr>
-                <th>Nº Lote</th>
-                <th>Validade</th>
-                <th>Saldo atual</th>
-                <th>Fornecedor</th>
-                <th>Status</th>
-                <th>Ações</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="lote in store.lotes" :key="lote._id" class="lote-row">
-                <td class="lote-num">{{ lote.numeroLote }}</td>
-                <td :class="{ 'vencendo': lote.status === 'VENCIDO' }">{{ formatarData(lote.dataValidade) }}</td>
-                <td class="saldo-cel">{{ lote.saldoAtual }} {{ produto.unidadeMedida }}</td>
-                <td class="txt-gray">{{ lote.fornecedor || '—' }}</td>
-                <td><EstoqueBadgeStatus :status="lote.status" /></td>
-                <td class="actions-cel">
-                  <button
-                    v-if="lote.status === 'ATIVO'"
-                    class="btn-discard"
-                    @click="descartar(lote._id)"
-                    title="Descartar lote"
-                  >
-                    <Trash2 :size="14" />
-                  </button>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+        </StockTableList>
       </div>
     </template>
 
     <!-- ─── Drawers ─── -->
 
     <!-- Editar produto -->
-    <SideDrawer v-if="drawerAtivo === 'editar'" @close="fecharDrawer">
-      <template #header>
-        <div class="drawer-header">
-          <div class="drawer-header-text">
-            <h2 class="drawer-title">Editar Produto</h2>
-            <p class="drawer-subtitle">Ajuste detalhes e níveis de alerta deste item</p>
-          </div>
-          <button @click="fecharDrawer" class="close-btn-header"><X :size="22" /></button>
-        </div>
-      </template>
+    <StepDrawer
+      v-if="drawerAtivo === 'editar'"
+      title="Editar produto"
+      subtitle="Ajuste detalhes e níveis de alerta deste item."
+      finish-label="Salvar"
+      error-title="Não foi possível salvar."
+      :loading="isSaving"
+      :error="submitError"
+      @finish="salvarProduto"
+      @close="fecharDrawer"
+    >
       <EstoqueFormProduto ref="formProdutoRef" v-model="formProduto" />
-      <template #footer>
-        <div class="drawer-footer">
-          <AppButton variant="default" @click="fecharDrawer"><X :size="15" /> Cancelar</AppButton>
-          <AppButton variant="secondary" @click="salvarProduto" :disabled="isSaving">
-            <LoaderCircle v-if="isSaving" :size="15" class="spin" /><Check v-else :size="15" />
-            Salvar
-          </AppButton>
-        </div>
-      </template>
-    </SideDrawer>
+    </StepDrawer>
 
     <!-- Nova entrada de lote -->
-    <SideDrawer v-if="drawerAtivo === 'lote'" @close="fecharDrawer">
-      <template #header>
-        <div class="drawer-header">
-          <div class="drawer-header-text">
-            <h2 class="drawer-title">Registrar Entrada</h2>
-            <p class="drawer-subtitle">Adicione as informações de um novo lote recebido</p>
-          </div>
-          <button @click="fecharDrawer" class="close-btn-header"><X :size="22" /></button>
-        </div>
-      </template>
+    <StepDrawer
+      v-if="drawerAtivo === 'lote'"
+      title="Registrar entrada"
+      subtitle="Adicione as informações de um novo lote recebido."
+      finish-label="Registrar"
+      error-title="Não foi possível salvar."
+      :loading="isSaving"
+      :error="submitError"
+      @finish="salvarLote"
+      @close="fecharDrawer"
+    >
       <EstoqueFormLote ref="formLoteRef" v-model="formLote" :produtos="produto ? [produto] : []" />
-      <template #footer>
-        <div class="drawer-footer">
-          <AppButton variant="default" @click="fecharDrawer"><X :size="15" /> Cancelar</AppButton>
-          <AppButton variant="secondary" @click="salvarLote" :disabled="isSaving">
-            <LoaderCircle v-if="isSaving" :size="15" class="spin" /><Check v-else :size="15" />
-            Registrar
-          </AppButton>
-        </div>
-      </template>
-    </SideDrawer>
+    </StepDrawer>
 
     <!-- Baixa administrativa -->
-    <SideDrawer v-if="drawerAtivo === 'baixa'" @close="fecharDrawer">
-      <template #header>
-        <div class="drawer-header">
-          <div class="drawer-header-text">
-            <h2 class="drawer-title">Baixa Administrativa</h2>
-            <p class="drawer-subtitle">Registre retiradas por quebra, validade ou perdas</p>
-          </div>
-          <button @click="fecharDrawer" class="close-btn-header"><X :size="22" /></button>
-        </div>
-      </template>
+    <StepDrawer
+      v-if="drawerAtivo === 'baixa'"
+      title="Baixa administrativa"
+      subtitle="Registre retiradas por quebra, validade ou perdas."
+      finish-label="Confirmar baixa"
+      error-title="Não foi possível salvar."
+      :loading="isSaving"
+      :error="submitError"
+      @finish="salvarBaixaAdm"
+      @close="fecharDrawer"
+    >
       <EstoqueFormMovAdm ref="formMovAdmRef" v-model="formMovAdm" :lotes="store.lotes.filter(l => l.status === 'ATIVO')" :produtos="produto ? [produto] : []" />
-      <template #footer>
-        <div class="drawer-footer">
-          <AppButton variant="default" @click="fecharDrawer"><X :size="15" /> Cancelar</AppButton>
-          <AppButton variant="secondary" @click="salvarBaixaAdm" :disabled="isSaving">
-            <LoaderCircle v-if="isSaving" :size="15" class="spin" /><Check v-else :size="15" />
-            Confirmar Baixa
-          </AppButton>
-        </div>
-      </template>
-    </SideDrawer>
+    </StepDrawer>
   </div>
 </template>
 
@@ -353,47 +331,47 @@ function formatarData(iso) {
 
 .breadcrumb { display:flex; align-items:center; gap:.5rem; margin-bottom:1.5rem; }
 .btn-back { display:inline-flex; align-items:center; gap:.25rem; background:none; border:none; cursor:pointer; color:var(--azul-principal); font-weight:600; font-size:.875rem; padding:.25rem; border-radius:.5rem; }
-.btn-back:hover { background:#eff6ff; }
-.breadcrumb-sep { color:#d1d5db; }
-.breadcrumb-current { font-weight:600; color:#111827; font-size:.875rem; }
+.btn-back:hover { background:var(--ds-brand-75); }
+.breadcrumb-sep { color:var(--ds-slate-300); }
+.breadcrumb-current { font-weight:600; color:var(--ds-slate-900); font-size:.875rem; }
 
 .produto-header {
   display:flex; justify-content:space-between; align-items:center;
   flex-wrap:wrap; gap:1rem; margin-bottom:1.5rem;
-  padding:1.5rem; background:#fff; border:1.5px solid #e5e7eb; border-radius:1rem;
+  padding:1.5rem; background:var(--branco); border:1.5px solid var(--ds-slate-200); border-radius:1rem;
 }
 .produto-header-left { display:flex; align-items:center; gap:1rem; flex-wrap:wrap; }
 .produto-icon-wrap {
-  width:56px; height:56px; background:#eff6ff; color:var(--azul-principal);
+  width:56px; height:56px; background:var(--ds-brand-75); color:var(--azul-principal);
   border-radius:.875rem; display:flex; align-items:center; justify-content:center; flex-shrink:0;
 }
-.produto-nome { font-size:1.5rem; font-weight:700; color:#111827; margin:0 0 .5rem; }
+.produto-nome { font-size:1.5rem; font-weight:700; color:var(--ds-slate-900); margin:0 0 .5rem; }
 .produto-tags { display:flex; flex-wrap:wrap; gap:.4rem; }
-.tag-unidade { display:inline-flex; align-items:center; gap:.25rem; background:#e0f2fe; color:#0369a1; padding:.15rem .55rem; border-radius:.4rem; font-size:.72rem; font-weight:700; }
-.tag-categoria { display:inline-flex; align-items:center; gap:.25rem; background:#f0fdf4; color:#16a34a; padding:.15rem .55rem; border-radius:.4rem; font-size:.72rem; font-weight:700; }
-.tag-fabricante { display:inline-flex; align-items:center; gap:.25rem; background:#f5f3ff; color:#7c3aed; padding:.15rem .55rem; border-radius:.4rem; font-size:.72rem; font-weight:700; }
-.tag-fracao { display:inline-flex; align-items:center; gap:.25rem; background:#fef9c3; color:#92400e; padding:.15rem .55rem; border-radius:.4rem; font-size:.72rem; font-weight:700; }
+.tag-unidade { display:inline-flex; align-items:center; gap:.25rem; background:var(--ds-sky-100); color:var(--ds-sky-700); padding:.15rem .55rem; border-radius:.4rem; font-size:.72rem; font-weight:700; }
+.tag-categoria { display:inline-flex; align-items:center; gap:.25rem; background:var(--ds-green-50); color:var(--ds-green-600); padding:.15rem .55rem; border-radius:.4rem; font-size:.72rem; font-weight:700; }
+.tag-fabricante { display:inline-flex; align-items:center; gap:.25rem; background:var(--ds-slate-100); color:var(--ds-violet-600); padding:.15rem .55rem; border-radius:.4rem; font-size:.72rem; font-weight:700; }
+.tag-fracao { display:inline-flex; align-items:center; gap:.25rem; background:var(--ds-yellow-100); color:var(--ds-amber-800); padding:.15rem .55rem; border-radius:.4rem; font-size:.72rem; font-weight:700; }
 .produto-header-actions { display:flex; gap:.75rem; flex-wrap:wrap; }
 
 .btn-secondary {
   display:inline-flex; align-items:center; gap:.4rem;
-  padding:.5rem 1rem; border:1.5px solid #e5e7eb; border-radius:.75rem;
-  font-size:.875rem; font-weight:600; cursor:pointer; background:#fff; color:#374151;
+  padding:.5rem 1rem; border:1.5px solid var(--ds-slate-200); border-radius:.75rem;
+  font-size:.875rem; font-weight:600; cursor:pointer; background:var(--branco); color:var(--ds-slate-700);
 }
-.btn-secondary:hover { background:#f9fafb; }
+.btn-secondary:hover { background:var(--ds-slate-50); }
 
 .saldo-cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:1rem; margin-bottom:1.25rem; }
 .saldo-card {
   display:flex; flex-direction:column; gap:.35rem;
-  padding:1.25rem; background:#fff; border:1.5px solid #e5e7eb; border-radius:1rem;
+  padding:1.25rem; background:var(--branco); border:1.5px solid var(--ds-slate-200); border-radius:1rem;
 }
-.saldo-label { font-size:.78rem; color:#9ca3af; font-weight:600; text-transform:uppercase; letter-spacing:.04em; }
-.saldo-valor { font-size:1.5rem; font-weight:800; color:#111827; }
-.saldo--alerta { color:#dc2626; }
+.saldo-label { font-size:.78rem; color:var(--ds-slate-400); font-weight:600; text-transform:uppercase; letter-spacing:.04em; }
+.saldo-valor { font-size:1.5rem; font-weight:800; color:var(--ds-slate-900); }
+.saldo--alerta { color:var(--ds-red-600); }
 
 .saldo-card--danger {
-  background: #fff7ed;
-  border-color: #fed7aa;
+  background: var(--ds-orange-50);
+  border-color: var(--ds-orange-200);
   flex-direction: row;
   align-items: center;
   padding: 1rem 1.25rem;
@@ -404,7 +382,7 @@ function formatarData(iso) {
   gap: 0.75rem;
 }
 .icon-danger {
-  color: #ea580c;
+  color: var(--ds-orange-600);
   flex-shrink: 0;
 }
 .danger-texts {
@@ -415,78 +393,48 @@ function formatarData(iso) {
 .danger-title {
   font-size: 0.82rem;
   font-weight: 800;
-  color: #9a3412;
+  color: var(--ds-orange-800);
   text-transform: uppercase;
   letter-spacing: 0.02em;
 }
 .danger-desc {
   font-size: 0.75rem;
-  color: #c2410c;
+  color: var(--ds-orange-700);
   font-weight: 500;
   line-height: 1.2;
 }
 
 .section-header { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:.75rem; margin-bottom:1rem; }
-.section-title { display:flex; align-items:center; gap:.5rem; font-size:1.1rem; font-weight:700; color:#111827; margin:0; }
+.section-title { display:flex; align-items:center; gap:.5rem; font-size:1.1rem; font-weight:700; color:var(--ds-slate-900); margin:0; }
 .section-actions { display:flex; gap:.5rem; flex-wrap:wrap; }
 .btn-outline-sm {
-  padding:.4rem .875rem; border:1.5px solid #e5e7eb; border-radius:.65rem;
-  font-size:.82rem; font-weight:600; cursor:pointer; background:#fff; color:#374151;
+  padding:.4rem .875rem; border:1.5px solid var(--ds-slate-200); border-radius:.65rem;
+  font-size:.82rem; font-weight:600; cursor:pointer; background:var(--branco); color:var(--ds-slate-700);
 }
-.btn-outline-sm:hover { background:#f9fafb; }
+.btn-outline-sm:hover { background:var(--ds-slate-50); }
 .btn-primary-sm {
   display:inline-flex; align-items:center; gap:.35rem;
   padding:.4rem .875rem; border:none; border-radius:.65rem;
   font-size:.82rem; font-weight:600; cursor:pointer;
-  background:var(--azul-principal); color:#fff;
+  background:var(--azul-principal); color:var(--branco);
 }
 
-.table-wrapper { background:#fff; border:1px solid #e5e7eb; border-radius:1rem; overflow:hidden; }
-table { width:100%; border-collapse:collapse; }
-th, td { padding:.875rem 1.25rem; text-align:left; border-bottom:1px solid #f3f4f6; vertical-align:middle; font-size:.875rem; }
-tbody tr:last-child td { border-bottom:none; }
-th { background:#f9fafb; font-size:.72rem; font-weight:600; color:#6b7280; text-transform:uppercase; letter-spacing:.04em; }
-.lote-row:hover td { background:#fafbfc; }
-.lote-num { font-weight:700; color:#111827; }
-.saldo-cel { font-weight:700; color:#059669; }
-.txt-gray { color:#9ca3af; }
-.vencendo { color:#dc2626; font-weight:600; }
+.lote-num { font-weight:700; color:var(--ds-slate-900); }
+.saldo-cel { font-weight:700; color:var(--ds-emerald-600); }
+.txt-gray { color:var(--ds-slate-400); }
+.vencendo { color:var(--ds-red-600); font-weight:600; }
 .actions-cel { text-align:right; }
 .btn-discard {
-  background:none; border:1.5px solid #fca5a5; border-radius:.5rem; cursor:pointer;
-  padding:.35rem .5rem; color:#dc2626; display:inline-flex; align-items:center;
+  background:none; border:1.5px solid var(--ds-red-300); border-radius:.5rem; cursor:pointer;
+  padding:.35rem .5rem; color:var(--ds-red-600); display:inline-flex; align-items:center;
 }
-.btn-discard:hover { background:#fee2e2; }
+.btn-discard:hover { background:var(--ds-red-100); }
 
-.skeleton-list { padding:1rem; display:flex; flex-direction:column; gap:.6rem; }
-.skeleton-row { height:52px; background:#f3f4f6; border-radius:.75rem; animation:pulse 1.5s ease infinite; }
-.skeleton { background:#e5e7eb; border-radius:.4rem; animation:pulse 1.5s ease infinite; }
+.skeleton { background:var(--ds-slate-200); border-radius:.4rem; animation:pulse 1.5s ease infinite; }
 .produto-header-skeleton { padding: 1rem 0; }
 
-.empty-section {
-  display:flex; align-items:center; gap:.5rem;
-  padding:2.5rem 1.5rem; color:#9ca3af; font-size:.875rem;
-  flex-wrap:wrap;
-}
-.btn-link {
-  display:inline-flex; align-items:center; gap:.2rem;
-  color:var(--azul-principal); background:none; border:none; cursor:pointer;
-  font-size:.85rem; font-weight:600;
-}
-
-.drawer-header { padding:1.5rem; border-bottom:1px solid #f3f4f6; display:flex; justify-content:space-between; align-items:flex-start; }
-.drawer-header-text { display: flex; flex-direction: column; gap: 0.15rem; }
-.drawer-title { font-size:1.1rem; font-weight:700; color:#111827; margin:0; }
-.drawer-subtitle { font-size: 0.8rem; color: #9ca3af; margin: 0; }
-.drawer-footer { padding:1.25rem 1.5rem; display:flex; gap:.75rem; justify-content:flex-end; border-top:1px solid #f3f4f6; }
-
 @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.5} }
-@keyframes spin { to{transform:rotate(360deg)} }
-.spin { animation:spin .8s linear infinite; }
 
-/* Mesmo padrão visual da tabela de pacientes. */
-table th, table td { padding: 1rem 1.25rem; border-bottom-color: #e5e7eb; font-size: .875rem; }
-table th { height: 44px; padding-top: 0; padding-bottom: 0; background: #f5f6f8; color: #64748b; font-size: .75rem; font-weight: 500; text-transform: none; letter-spacing: .01em; }
-.table-wrapper { overflow-x: auto; }
-table { min-width: 540px; }
+/* A aparência da tabela (cabeçalho, linhas, rolagem) vem do StockTableList. */
+.section :deep(table) { min-width: 540px; }
 </style>

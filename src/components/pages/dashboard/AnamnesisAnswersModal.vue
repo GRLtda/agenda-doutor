@@ -1,11 +1,10 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { X, Calendar, User, Save } from 'lucide-vue-next'
+import { Calendar, User, Save } from 'lucide-vue-next'
 import AnamnesisQuestionsRenderer from '@/views/public/AnamnesisQuestionsRenderer.vue'
 import { useAnamnesisStore } from '@/stores/anamnesis'
 import { useToast } from 'vue-toastification'
-import AppButton from '@/components/global/AppButton.vue'
-import SideDrawer from '@/components/global/SideDrawer.vue'
+import StepDrawer from '@/components/global/StepDrawer.vue'
 
 const props = defineProps({
   anamnesis: { type: Object, required: true },
@@ -19,6 +18,7 @@ const toast = useToast()
 
 const localAnswers = ref({})
 const isSaving = ref(false)
+const saveError = ref('')
 const resolvedTemplate = ref(null)
 
 function getTemplateId(anamnesis) {
@@ -112,8 +112,9 @@ const displayAnswers = computed(() => {
 })
 
 async function handleSave() {
+  saveError.value = ''
   if (!props.anamnesis.patient || !props.anamnesis._id) {
-    toast.error('Erro: Dados da anamnese incompletos.')
+    saveError.value = 'Esta anamnese não está vinculada a um paciente. Feche o painel e abra a anamnese de novo.'
     return
   }
 
@@ -146,23 +147,28 @@ async function handleSave() {
 
   if (result.success) {
     emit('saved', result.data)
+  } else {
+    saveError.value =
+      result.error || 'As respostas não foram salvas porque a conexão caiu. O que você preencheu continua aqui; tente de novo.'
   }
 }
 </script>
 
 <template>
-  <SideDrawer v-if="isOpen" @close="$emit('close')">
-    <template #header>
-      <header class="drawer-header">
-        <div class="header-left">
-          <h2>{{ isEditing ? 'Responder Anamnese' : 'Respostas da Anamnese' }}</h2>
-          <span class="anamnesis-title">{{ template.name || 'Sem Título' }}</span>
-        </div>
-        <button @click="$emit('close')" class="close-btn-header">
-          <X :size="24" />
-        </button>
-      </header>
-    </template>
+  <StepDrawer
+    v-if="isOpen"
+    :title="isEditing ? 'Responder anamnese' : 'Respostas da anamnese'"
+    :subtitle="template.name || 'Sem título'"
+    cancel-label="Fechar"
+    :hide-finish="!isEditing"
+    finish-label="Responder"
+    :finish-icon="Save"
+    error-title="Não foi possível salvar."
+    :loading="isSaving"
+    :error="saveError"
+    @finish="handleSave"
+    @close="$emit('close')"
+  >
 
     <template #default>
       <div class="drawer-body">
@@ -193,44 +199,11 @@ async function handleSave() {
       </div>
     </template>
 
-    <template #footer>
-      <!-- Footer for Actions -->
-      <footer v-if="isEditing" class="drawer-footer">
-        <AppButton variant="default" @click="$emit('close')" :disabled="isSaving">
-          Cancelar
-        </AppButton>
-        <AppButton variant="primary" @click="handleSave" :loading="isSaving" :disabled="isSaving">
-          <Save :size="18" v-if="!isSaving" />
-          Responder
-        </AppButton>
-      </footer>
-    </template>
-  </SideDrawer>
+  </StepDrawer>
 </template>
 
 <style scoped>
 /* Header */
-.drawer-header {
-  padding: 1.5rem;
-  border-bottom: 1px solid #f3f4f6;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.header-left h2 {
-  font-size: 1.125rem;
-  font-weight: 700;
-  color: #111827;
-  margin: 0;
-}
-
-.anamnesis-title {
-    font-size: 0.875rem;
-    color: #6b7280;
-    margin-top: 0.25rem;
-    display: block;
-}
 
 /* Body */
 .drawer-body {
@@ -242,10 +215,10 @@ async function handleSave() {
 }
 
 .info-card {
-    background-color: #f9fafb;
+    background-color: var(--ds-slate-50);
     padding: 1rem;
     border-radius: 0.5rem;
-    border: 1px solid #e5e7eb;
+    border: 1px solid var(--ds-slate-200);
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
@@ -256,7 +229,7 @@ async function handleSave() {
     align-items: center;
     gap: 0.5rem;
     font-size: 0.875rem;
-    color: #374151;
+    color: var(--ds-slate-700);
 }
 
 .questions-section {
@@ -268,15 +241,5 @@ async function handleSave() {
 :deep(.question-title) {
     font-size: 1rem;
 }
-
-.drawer-footer {
-  padding: 1.5rem;
-  border-top: 1px solid #f3f4f6;
-  display: flex;
-  justify-content: flex-end;
-  gap: 1rem;
-  background-color: #fff;
-}
-
 
 </style>

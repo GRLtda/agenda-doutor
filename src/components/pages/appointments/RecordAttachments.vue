@@ -1,16 +1,17 @@
 <script setup>
 import AppEmptyState from '@/components/global/AppEmptyState.vue'
 import AttachmentsEmptyIllustration from './AttachmentsEmptyIllustration.vue'
+import AppButton from '@/components/global/AppButton.vue'
+import AppSearchInput from '@/components/global/AppSearchInput.vue'
 import StyledMultiSelect from '@/components/global/StyledMultiSelect.vue'
-import { ref, reactive, computed, watch } from 'vue'
+import { ref, reactive, computed, watch, onBeforeUnmount } from 'vue'
 import { useRecordsStore } from '@/stores/records'
-import { Images, ImageOff, UploadCloud, X, Calendar, Trash2, LayoutGrid, Loader2, Copy, AlertTriangle, FileText, Search, CheckSquare, Download, Check } from 'lucide-vue-next'
+import { Images, ImageOff, UploadCloud, X, Calendar, Trash2, LayoutGrid, Loader2, Copy, AlertTriangle, CheckSquare, Download, Check, Plus, ChevronDown, Columns2 } from 'lucide-vue-next'
 import { useToast } from 'vue-toastification'
 import MontageEditor from './MontageEditor.vue'
 import PhotoViewerUpload from './PhotoViewerUpload.vue'
-import GalleryFolderSelect from '@/components/pages/patients/GalleryFolderSelect.vue'
-import GalleryDialog from '@/components/global/GalleryDialog.vue'
-import PatientGalleryWorkspace from '@/views/pages/pacientes/components/PatientGalleryWorkspace.vue'
+import MediaViewerModal from '@/views/pages/pacientes/components/MediaViewerModal.vue'
+import GalleryPickerModal from '@/components/pages/patients/GalleryPickerModal.vue'
 import { compressImage, MAX_IMAGE_BYTES as MAX_FILE_SIZE_BYTES, IMAGE_ACCEPT, isSupportedPhoto } from '@/utils/imageUpload'
 import { getGalleryItem } from '@/api/gallery'
 import { applyGalleryDelivery, galleryImageCandidates, recoverGalleryImage, revokeGalleryObjectUrl } from '@/utils/galleryImage'
@@ -39,16 +40,12 @@ const toast = useToast()
 const fileInput = ref(null)
 const isUploading = ref(false)
 const selectedImage = ref(null)
-const isImageLoading = ref(false)
 const showMontageEditor = ref(false)
 const isCompressing = ref(false)
 const imageLoadErrors = reactive(new Set())
 const thumbSrc = reactive({})
 const thumbFailed = new Map()
 const thumbBusy = new Set()
-const fullSrc = ref('')
-const fullFailed = new Set()
-let fullAdvancing = false
 const showPhotoViewer = ref(false)
 const pendingFiles = ref([])
 const dragDepth = ref(0)
@@ -93,8 +90,26 @@ const availableTags = computed(() => {
 const filterTags = ref([]) // ✨ Filtro de tags (Array para v-model)
 // toggleTagFilter removida (usando v-model)
 
+// Origem: foto enviada neste atendimento ou vinda da galeria do paciente.
+const originFilter = ref('all') // 'all' | 'current' | 'gallery'
+function isFromThisAppointment(attachment) {
+  return String(attachment?.appointment?._id || attachment?.appointment || '') === String(props.appointmentId)
+}
+const originCounts = computed(() => {
+  const attachments = props.record?.attachments || []
+  const current = attachments.filter(isFromThisAppointment).length
+  return { all: attachments.length, current, gallery: attachments.length - current }
+})
+const originOptions = computed(() => [
+  { value: 'all', label: 'Todas', count: originCounts.value.all },
+  { value: 'current', label: 'Deste atendimento', count: originCounts.value.current },
+  { value: 'gallery', label: 'Da galeria', count: originCounts.value.gallery },
+])
+
 const filteredAttachments = computed(() => {
   let attachments = props.record?.attachments || []
+  if (originFilter.value === 'current') attachments = attachments.filter(isFromThisAppointment)
+  else if (originFilter.value === 'gallery') attachments = attachments.filter(att => !isFromThisAppointment(att))
   const query = searchQuery.value.trim().toLowerCase()
   const activeTags = filterTags.value
 
@@ -117,6 +132,75 @@ const filteredAttachments = computed(() => {
 
   return attachments
 })
+
+// Grade agrupada por dia (mais recente primeiro).
+const groupedAttachments = computed(() => {
+  const groups = new Map()
+  const todayKey = new Date().toDateString()
+  const sorted = [...filteredAttachments.value].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0))
+  for (const attachment of sorted) {
+    const date = attachment.createdAt ? new Date(attachment.createdAt) : null
+    const key = date ? date.toDateString() : 'sem-data'
+    if (!groups.has(key)) {
+      const label = date ? formatDate(attachment.createdAt) : 'Sem data'
+      groups.set(key, { key, title: key === todayKey ? `Hoje · ${label}` : label, items: [] })
+    }
+    groups.get(key).items.push(attachment)
+  }
+  return Array.from(groups.values()).map(group => {
+    const current = group.items.filter(isFromThisAppointment).length
+    const origin = current === group.items.length ? 'Deste atendimento' : current === 0 ? 'Da galeria do paciente' : 'Deste atendimento e da galeria'
+    return { ...group, meta: `${origin} · ${group.items.length} foto${group.items.length > 1 ? 's' : ''}` }
+  })
+})
+
+// Menu "Adicionar foto": enviar do computador, escolher da galeria ou criar montagem.
+const isAddMenuOpen = ref(false)
+const addMenuRef = ref(null)
+const addButtonLabel = computed(() => {
+  if (isCompressing.value) return 'Comprimindo…'
+  if (isUploading.value || isLinking.value) return 'Enviando…'
+  if (hasReachedLimit.value) return 'Limite atingido'
+  return 'Adicionar foto'
+})
+function handleAddMenuOutside(event) {
+  if (addMenuRef.value && !addMenuRef.value.contains(event.target)) closeAddMenu()
+}
+function handleAddMenuKey(event) {
+  if (event.key === 'Escape') closeAddMenu()
+}
+function openAddMenu() {
+  if (!canUpload.value || hasReachedLimit.value) return
+  isAddMenuOpen.value = true
+  document.addEventListener('pointerdown', handleAddMenuOutside)
+  document.addEventListener('keydown', handleAddMenuKey)
+}
+function closeAddMenu() {
+  isAddMenuOpen.value = false
+  document.removeEventListener('pointerdown', handleAddMenuOutside)
+  document.removeEventListener('keydown', handleAddMenuKey)
+}
+function toggleAddMenu() {
+  if (isAddMenuOpen.value) closeAddMenu()
+  else openAddMenu()
+}
+function runAddAction(action) {
+  closeAddMenu()
+  if (action === 'upload') triggerFileUpload()
+  else if (action === 'gallery') showGalleryPicker.value = true
+  else if (action === 'montage') showMontageEditor.value = true
+}
+onBeforeUnmount(closeAddMenu)
+
+// Comparar: duas fotos selecionadas lado a lado (antes à esquerda).
+const showCompare = ref(false)
+const compareItems = computed(() => {
+  const attachments = (props.record?.attachments || []).filter(a => selectedAttachmentIds.value.has(a._id))
+  return attachments.sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0)).slice(0, 2)
+})
+function openCompare() {
+  if (selectedAttachmentIds.value.size === 2) showCompare.value = true
+}
 
 function toggleSelectionMode() {
   isSelectionMode.value = !isSelectionMode.value
@@ -153,9 +237,9 @@ async function handleBulkDelete() {
   isUploading.value = true // Reusa loading state
   let successCount = 0
   let errorCount = 0
-  
 
-  
+
+
   // Bulk Delete Otimizado
   const ids = Array.from(selectedAttachmentIds.value)
   const { success, error } = await recordsStore.deleteAttachmentsBulk(ids)
@@ -174,7 +258,7 @@ async function handleBulkDelete() {
 async function handleBulkDownload() {
   const ids = Array.from(selectedAttachmentIds.value)
   const attachments = (props.record?.attachments || []).filter(a => ids.includes(a._id))
-  
+
   if (attachments.length === 0) return
 
   const toastId = toast.info('Iniciando download...', { timeout: false })
@@ -184,21 +268,21 @@ async function handleBulkDownload() {
     for (const att of attachments) {
       try {
         const { success, blob, filename, error } = await recordsStore.downloadAttachment(att._id)
-        
+
         if (!success) throw new Error(error)
-        
+
         const url = window.URL.createObjectURL(blob)
         const a = document.createElement('a')
         a.style.display = 'none'
         a.href = url
         a.download = filename
-        
+
         document.body.appendChild(a)
         a.click()
-        
+
         window.URL.revokeObjectURL(url)
         document.body.removeChild(a)
-        
+
         // Delay para evitar bloqueio
         await new Promise(r => setTimeout(r, 500))
       } catch (err) {
@@ -221,14 +305,14 @@ function handleBulkMontage() {
   showMontageEditor.value = true
 }
 
+// Fotos do atendimento como opções da montagem (a seleção da grade já entra nos espaços).
+function montagePhoto(attachment) {
+  return { id: attachment._id, src: getOriginalImageUrl(attachment), thumb: getThumbnailImageUrl(attachment) || getOriginalImageUrl(attachment), createdAt: attachment.createdAt, tags: attachment.metadata?.tags || [] }
+}
+const montageSources = computed(() => (props.record?.attachments || []).filter(a => a.fileType !== 'pdf' && !imageLoadErrors.has(a._id)).map(montagePhoto))
 const selectedImagesForMontage = computed(() => {
   if (!isSelectionMode.value || selectedAttachmentIds.value.size === 0) return []
-  
-  // Mapeia IDs para objetos { src: url }
-  const attachments = props.record?.attachments || []
-  return attachments
-    .filter(a => selectedAttachmentIds.value.has(a._id))
-    .map(a => ({ src: getOriginalImageUrl(a) }))
+  return (props.record?.attachments || []).filter(a => selectedAttachmentIds.value.has(a._id)).map(montagePhoto)
 })
 
 const MAX_ATTACHMENTS = 40
@@ -277,7 +361,7 @@ function handleImageError(attachmentId) {
 function copyDebugInfo(attachment) {
   const metadata = attachment.metadata || {}
   const tags = metadata.tags?.join(', ') || '—'
-  
+
   const debugInfo = `=== Debug Info - Anexo ===
 ID: ${attachment._id}
 S3 Key: ${attachment.s3Key || '—'}
@@ -297,7 +381,6 @@ URL Expira em: ${attachment.expiresIn ? attachment.expiresIn + 's' : '—'}
 
   if (navigator.clipboard) {
     navigator.clipboard.writeText(debugInfo).then(() => {
-      toast.info('Informações copiadas para a área de transferência!')
     })
   } else {
     const textArea = document.createElement('textarea')
@@ -309,7 +392,6 @@ URL Expira em: ${attachment.expiresIn ? attachment.expiresIn + 's' : '—'}
     textArea.select()
     try {
       document.execCommand('copy')
-      toast.info('Informações copiadas para a área de transferência!')
     } catch (err) {
       console.error('[RecordAttachments] Erro ao copiar debug info:', err)
       toast.error('Não foi possível copiar as informações.')
@@ -319,52 +401,20 @@ URL Expira em: ${attachment.expiresIn ? attachment.expiresIn + 's' : '—'}
 }
 
 const MAX_FILE_SIZE_MB = 10
+// Visualizador: mesma tela da galeria, percorrendo as fotos na ordem da grade.
+const viewerFiles = computed(() => groupedAttachments.value.flatMap(group => group.items).filter(att => !imageLoadErrors.has(att._id)))
+const viewerIndex = computed(() => viewerFiles.value.findIndex(att => att._id === selectedImage.value?._id))
 function openImageViewer(attachment) {
-  revokeGalleryObjectUrl(fullSrc.value)
-  fullFailed.clear()
-  fullSrc.value = galleryImageCandidates(attachment, 'full')[0] || ''
-  isImageLoading.value = Boolean(fullSrc.value)
   selectedImage.value = attachment
 }
-
-function closeImageViewer() {
-  revokeGalleryObjectUrl(fullSrc.value)
-  fullSrc.value = ''
-  fullFailed.clear()
-  selectedImage.value = null
-  isImageLoading.value = false
+function stepImageViewer(direction) {
+  const target = viewerFiles.value[viewerIndex.value + direction]
+  if (target) selectedImage.value = target
 }
-
-async function onFullImageError(event) {
-  const current = fullSrc.value
-  const attribute = event?.target?.getAttribute?.('src')
-  if (!selectedImage.value || fullAdvancing || !current || (attribute && attribute !== current)) return
-  fullFailed.add(current)
-  const image = selectedImage.value
-  fullAdvancing = true
-  try {
-    const result = await recoverGalleryImage({
-      file: image,
-      failed: fullFailed,
-      prefer: 'full',
-      relabel: true,
-      refresh: () => getGalleryItem(image._id),
-    })
-    if (selectedImage.value !== image) {
-      revokeGalleryObjectUrl(result?.url)
-      return
-    }
-    if (result?.file) applyGalleryDelivery(image, result.file, image.createdAt)
-    if (result?.url) {
-      revokeGalleryObjectUrl(fullSrc.value)
-      fullSrc.value = result.url
-      isImageLoading.value = true
-      return
-    }
-    isImageLoading.value = false
-  } finally {
-    fullAdvancing = false
-  }
+// Descrição, tags e pasta editadas no visualizador valem na hora no anexo.
+function patchAttachment(id, patch) {
+  const attachment = props.record?.attachments?.find(att => att._id === id)
+  if (attachment) Object.assign(attachment, patch)
 }
 function formatDate(dateString) {
   return new Date(dateString).toLocaleDateString('pt-BR', {
@@ -416,8 +466,9 @@ async function handleFileUpload(event) {
 
   // Abre o PhotoViewer para preparar as fotos antes do upload
   pendingFiles.value = files
+  galleryFolder.value = ''
   showPhotoViewer.value = true
-  
+
 }
 
 // Processa o upload das fotos vindas do PhotoViewer
@@ -425,7 +476,7 @@ async function handlePhotoViewerUpload(photosWithMetadata) {
   if (props.disabled || isUploading.value) return
   showPhotoViewer.value = false
   pendingFiles.value = []
-  
+
   if (!photosWithMetadata?.length || !validateFiles(photosWithMetadata.map(photo => photo.file))) return
 
   isUploading.value = true
@@ -448,7 +499,7 @@ async function handlePhotoViewerUpload(photosWithMetadata) {
       let wasCompressed = false
       const label = photosWithMetadata.length > 1 ? `${index + 1} de ${photosWithMetadata.length}` : 'Aguarde enquanto enviamos seu arquivo.'
       notification.update({ title: 'Subindo arquivo', fileName: file.name, description: label, progress: index / photosWithMetadata.length * 100 })
-    
+
       // Comprimir imagens maiores que 10MB
       if (file.size > MAX_FILE_SIZE_BYTES) {
         try {
@@ -559,24 +610,73 @@ async function handleMontageComplete(file) {
       <UploadCloud :size="32" aria-hidden="true" />
       <span>Solte as imagens para enviar</span>
     </div>
+    <div class="photos-header">
+      <div class="photos-heading">
+        <h2>Fotos e anexos</h2>
+        <p>
+          {{ originCounts.current }} deste atendimento · {{ originCounts.gallery }} da galeria do paciente · até {{ MAX_ATTACHMENTS }} por atendimento.
+          <span v-if="!disabled"> Arraste imagens para qualquer parte desta área.</span>
+        </p>
+      </div>
+      <div v-if="!disabled" ref="addMenuRef" class="add-menu">
+        <button
+          type="button"
+          class="add-menu-trigger"
+          aria-haspopup="menu"
+          :aria-expanded="isAddMenuOpen"
+          :disabled="!canUpload || hasReachedLimit"
+          :title="hasReachedLimit ? `Este atendimento já tem ${MAX_ATTACHMENTS} fotos. Desvincule alguma para adicionar outra.` : undefined"
+          @click="toggleAddMenu"
+        >
+          <Loader2 v-if="isUploading || isCompressing || isLinking" :size="16" class="spin" aria-hidden="true" />
+          <AlertTriangle v-else-if="hasReachedLimit" :size="16" aria-hidden="true" />
+          <Plus v-else :size="16" aria-hidden="true" />
+          {{ addButtonLabel }}
+          <ChevronDown :size="15" class="add-menu-chevron" :class="{ 'is-open': isAddMenuOpen }" aria-hidden="true" />
+        </button>
+        <Transition name="add-menu">
+          <div v-if="isAddMenuOpen" class="add-menu-panel" role="menu">
+            <button type="button" role="menuitem" class="add-menu-item" @click="runAddAction('upload')">
+              <span class="add-menu-icon is-primary"><UploadCloud :size="16" /></span>
+              <span class="add-menu-text"><strong>Enviar do computador</strong><small>Escolha arquivos e adicione descrição e tags</small></span>
+            </button>
+            <button type="button" role="menuitem" class="add-menu-item" @click="runAddAction('gallery')">
+              <span class="add-menu-icon"><Images :size="16" /></span>
+              <span class="add-menu-text"><strong>Escolher da galeria</strong><small>Usar fotos que o paciente já tem</small></span>
+            </button>
+            <button type="button" role="menuitem" class="add-menu-item" @click="runAddAction('montage')">
+              <span class="add-menu-icon"><LayoutGrid :size="16" /></span>
+              <span class="add-menu-text"><strong>Criar montagem</strong><small>Junte de 2 a 4 fotos em uma imagem</small></span>
+            </button>
+          </div>
+        </Transition>
+      </div>
+    </div>
     <p v-if="uploadValidationError" class="upload-validation-error" role="alert">{{ uploadValidationError }}</p>
-    <div v-if="!disabled" class="attachment-folder-field"><GalleryFolderSelect v-model="galleryFolder" :patient-id="patientId" :disabled="!canUpload" label="Pasta para novas fotos" /></div>
-    <div v-if="failedUploads.length" class="upload-validation-error" role="alert">{{ failedUploads.length }} foto(s) com falha. <button :disabled="!canUpload" @click="handlePhotoViewerUpload(failedUploads)">Reenviar com falha</button></div>
+    <div v-if="failedUploads.length" class="upload-failed-banner" role="alert">
+      <AlertTriangle :size="18" aria-hidden="true" />
+      <div><strong>{{ failedUploads.length }} foto(s) não foram enviadas</strong><span>A conexão falhou durante o envio. As outras fotos ficaram salvas; as que falharam continuam prontas para reenviar.</span></div>
+      <button type="button" :disabled="!canUpload" @click="handlePhotoViewerUpload(failedUploads)">Reenviar</button>
+    </div>
     <!-- Toolbar de Filtro e Seleção -->
-    <div class="gallery-toolbar" v-if="!disabled && (record?.attachments?.length > 0 || searchQuery)">
+    <div class="gallery-toolbar" v-if="record?.attachments?.length > 0 || searchQuery">
       <div class="toolbar-main-row">
-        <div class="search-box">
-          <Search :size="16" class="search-icon" />
-          <input 
-            v-model="searchQuery" 
-            type="text" 
-            placeholder="Buscar por tag ou descrição..." 
-            class="search-input"
-          />
-          <button v-if="searchQuery" @click="searchQuery = ''" class="clear-search">
-              <X :size="14" />
-          </button>
+        <div class="origin-tabs" role="tablist" aria-label="Origem das fotos">
+          <button
+            v-for="option in originOptions"
+            :key="option.value"
+            type="button"
+            role="tab"
+            :aria-selected="originFilter === option.value"
+            :class="{ 'is-active': originFilter === option.value }"
+            @click="originFilter = option.value"
+          >{{ option.label }} · {{ option.count }}</button>
         </div>
+        <AppSearchInput
+          v-model="searchQuery"
+          class="search-box"
+          placeholder="Buscar por tag ou descrição..."
+        />
 
         <!-- Dropdown de Tags (Ao lado da busca) -->
         <StyledMultiSelect
@@ -586,17 +686,19 @@ async function handleMontageComplete(file) {
           :options="availableTags.map((tag) => ({ value: tag, label: tag }))"
           placeholder="Filtrar tags"
         />
-        
+
         <div class="toolbar-actions">
-          <button 
-            class="toolbar-btn" 
+          <AppButton
+            variant="outline"
+            size="lg"
+            class="toolbar-btn"
             :class="{ active: isSelectionMode }"
-            @click="toggleSelectionMode"
             title="Selecionar fotos"
+            @click="toggleSelectionMode"
           >
             <CheckSquare :size="18" />
             <span class="btn-label-desktop">{{ isSelectionMode ? 'Cancelar Seleção' : 'Selecionar' }}</span>
-          </button>
+          </AppButton>
         </div>
       </div>
       <!-- Removed header-tags-row -->
@@ -609,75 +711,42 @@ async function handleMontageComplete(file) {
           <span class="count-badge">{{ selectedAttachmentIds.size }}</span>
           <span class="bulk-text">selecionada(s)</span>
         </div>
-        
+
         <div class="bulk-buttons">
           <button @click="handleBulkDownload" class="bulk-btn" title="Baixar selecionadas">
             <Download :size="18" />
           </button>
-          <button 
-            @click="handleBulkMontage" 
-            class="bulk-btn" 
-            title="Criar Montagem (Máx 4)" 
+          <button
+            @click="openCompare"
+            class="bulk-btn"
+            title="Comparar lado a lado (selecione 2)"
+            :disabled="selectedAttachmentIds.size !== 2"
+          >
+            <Columns2 :size="18" />
+          </button>
+          <button
+            v-if="!disabled"
+            @click="handleBulkMontage"
+            class="bulk-btn"
+            title="Criar Montagem (Máx 4)"
             :disabled="selectedAttachmentIds.size < 2 || selectedAttachmentIds.size > 4"
           >
             <LayoutGrid :size="18" />
           </button>
-          <div class="bulk-divider"></div>
-          <button @click="handleBulkDelete" class="bulk-btn delete" title="Desvincular selecionadas">
+          <div v-if="!disabled" class="bulk-divider"></div>
+          <button v-if="!disabled" @click="handleBulkDelete" class="bulk-btn delete" title="Desvincular selecionadas">
             <Trash2 :size="18" />
           </button>
         </div>
       </div>
     </Transition>
 
-    <div v-if="!disabled || record?.attachments?.length" class="attachments-grid">
-      <!-- Botão Adicionar -->
+    <div v-if="record?.attachments?.length" class="attachment-groups">
+      <section v-for="group in groupedAttachments" :key="group.key" class="attachment-group">
+        <div class="attachment-group-head"><strong>{{ group.title }}</strong><span>{{ group.meta }}</span></div>
+        <div class="attachments-grid">
       <div
-        v-if="!disabled"
-        class="action-card"
-        :class="{ disabled: !canUpload || hasReachedLimit }"
-        @click="!hasReachedLimit && triggerFileUpload()"
-      >
-        <div v-if="hasReachedLimit" class="action-content limit-reached">
-          <AlertTriangle :size="22" />
-          <span>Limite atingido</span>
-        </div>
-        <div v-else-if="isCompressing" class="action-content">
-          <Loader2 :size="22" class="icon-loading" />
-          <span>Comprimindo...</span>
-        </div>
-        <div v-else-if="isUploading" class="action-content">
-          <UploadCloud :size="22" class="icon-loading" />
-          <span>Enviando...</span>
-        </div>
-        <div v-else class="action-content">
-          <UploadCloud :size="24" />
-          <span class="action-label">Adicionar Foto</span>
-          <span class="upload-limits">Máx: {{ MAX_ATTACHMENTS }} Fotos</span>
-        </div>
-      </div>
-
-      <button v-if="!disabled" type="button" class="action-card gallery-picker-card" :disabled="!canUpload || hasReachedLimit" @click="showGalleryPicker = true"><div class="action-content"><Images :size="24" /><span>Escolher da galeria</span><span class="upload-limits">Usar fotos já adicionadas</span></div></button>
-
-      <!-- Botão de Montagem -->
-      <div
-        v-if="!disabled"
-        class="action-card"
-        :class="{ disabled: !canUpload || hasReachedLimit }"
-        @click="canUpload && !hasReachedLimit && (showMontageEditor = true)"
-      >
-        <div v-if="hasReachedLimit" class="action-content limit-reached">
-          <AlertTriangle :size="22" />
-          <span>Limite atingido</span>
-        </div>
-        <div v-else class="action-content">
-          <LayoutGrid :size="22" />
-          <span>Montagem</span>
-        </div>
-      </div>
-
-      <div
-        v-for="attachment in filteredAttachments"
+        v-for="attachment in group.items"
         :key="attachment._id"
         class="image-card"
         :class="{ 'selection-mode': isSelectionMode, 'selected': selectedAttachmentIds.has(attachment._id) }"
@@ -694,8 +763,8 @@ async function handleMontageComplete(file) {
         <div v-if="imageLoadErrors.has(attachment._id)" class="error-placeholder">
           <ImageOff :size="28" class="error-icon" />
           <span class="error-text">Erro ao carregar</span>
-          <button 
-            class="debug-copy-btn" 
+          <button
+            class="debug-copy-btn"
             @click.stop="copyDebugInfo(attachment)"
             title="Copiar informações de debug"
           >
@@ -713,8 +782,8 @@ async function handleMontageComplete(file) {
           @error="handleThumbnailError($event, attachment)"
         />
         <div class="image-overlay">
-          <div 
-            class="image-date-chip" 
+          <div
+            class="image-date-chip"
             :title="formatDate(attachment.createdAt)"
           >
             <!-- Sempre mostra a data -->
@@ -734,6 +803,9 @@ async function handleMontageComplete(file) {
           </button>
         </div>
       </div>
+        </div>
+      </section>
+      <p v-if="!groupedAttachments.length" class="attachment-filter-empty">Nenhuma foto encontrada com esses filtros.</p>
     </div>
 
     <AppEmptyState
@@ -763,6 +835,7 @@ async function handleMontageComplete(file) {
     <MontageEditor
       :visible="showMontageEditor"
       :initial-images="selectedImagesForMontage"
+      :sources="montageSources"
       @close="showMontageEditor = false"
       @save="handleMontageComplete"
     />
@@ -773,89 +846,147 @@ async function handleMontageComplete(file) {
       :files="pendingFiles"
       :existing-count="record?.attachments?.length || 0"
       :max-attachments="MAX_ATTACHMENTS"
+      v-model:folder="galleryFolder"
+      :patient-id="patientId"
       @close="handlePhotoViewerClose"
       @upload="handlePhotoViewerUpload"
-    ><template #destination><div class="attachment-upload-destination"><GalleryFolderSelect v-model="galleryFolder" :patient-id="patientId" dark /></div></template></PhotoViewerUpload>
+    />
 
-    <GalleryDialog :open="showGalleryPicker" title="Escolher fotos da galeria" wide :busy="isLinking" @close="showGalleryPicker = false"><PatientGalleryWorkspace v-if="showGalleryPicker" :patient-id="patientId" picker :max-selection="MAX_ATTACHMENTS - (record?.attachments?.length || 0)" :excluded-ids="(record?.attachments || []).map(file => file._id)" :submitting="isLinking" @choose="attachExisting" @cancel="showGalleryPicker = false" /></GalleryDialog>
+    <GalleryPickerModal
+      :open="showGalleryPicker"
+      :patient-id="patientId"
+      :max-selection="MAX_ATTACHMENTS - (record?.attachments?.length || 0)"
+      :excluded-ids="(record?.attachments || []).map(file => file._id)"
+      :submitting="isLinking"
+      @choose="attachExisting"
+      @close="showGalleryPicker = false"
+    />
 
     <Transition name="fade">
-      <div v-if="selectedImage" class="image-viewer-overlay" @click.self="closeImageViewer">
-        <div class="viewer-layout">
-          <!-- Sidebar Metadata -->
-          <div class="viewer-sidebar" v-if="!isImageLoading && selectedImage" @click.stop>
-            <div class="sidebar-header">
-              <h3 class="sidebar-title">Detalhes da Imagem</h3>
-            </div>
-            
-            <div class="sidebar-content">
-              <!-- Info Básica -->
-              <div class="metadata-group">
-                <label class="meta-label">Data de Criação</label>
-                <div class="meta-value date-value">
-                  <Calendar :size="14" />
-                  <span>{{ formatDate(selectedImage.createdAt) }}</span>
-                </div>
-              </div>
-
-              <!-- Descrição -->
-              <div class="metadata-group">
-                <label class="meta-label">Descrição</label>
-                <div class="meta-value description-value">
-                  <template v-if="selectedImage.metadata?.description">
-                    <FileText :size="14" class="meta-icon" />
-                    <p>{{ selectedImage.metadata.description }}</p>
-                  </template>
-                  <span v-else class="empty-value">Sem descrição</span>
-                </div>
-              </div>
-              
-              <!-- Tags -->
-              <div class="metadata-group">
-                <label class="meta-label">Tags</label>
-                <div v-if="selectedImage.metadata?.tags?.length" class="tags-list">
-                  <span 
-                    v-for="tag in selectedImage.metadata.tags" 
-                    :key="tag"
-                    class="meta-tag"
-                  >
-                    {{ tag }}
-                  </span>
-                </div>
-                <span v-else class="empty-value">Sem tags</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Main Image Area -->
-          <div class="viewer-main" @click.self="closeImageViewer">
-            <button @click="closeImageViewer" class="close-button">
-              <X :size="32" />
-            </button>
-
-            <!-- Loading spinner -->
-            <div v-if="isImageLoading" class="image-loading">
-              <Loader2 :size="48" class="spinner" />
-              <span>Carregando imagem...</span>
-            </div>
-            
-            <img 
-              :src="fullSrc || getOriginalImageUrl(selectedImage)" 
-              alt="Visualização em tela cheia" 
-              class="fullscreen-image"
-              @load="isImageLoading = false"
-              @error="onFullImageError"
-            />
+      <div v-if="showCompare && compareItems.length === 2" class="compare-overlay" role="dialog" aria-modal="true" aria-label="Comparar fotos" @click.self="showCompare = false">
+        <div class="compare-panel">
+          <header class="compare-header">
+            <h3>Comparar fotos</h3>
+            <button type="button" class="compare-close" aria-label="Fechar comparação" @click="showCompare = false"><X :size="20" /></button>
+          </header>
+          <div class="compare-grid">
+            <figure v-for="(item, index) in compareItems" :key="item._id" class="compare-item" :class="{ 'is-after': index === 1 }">
+              <img :src="getOriginalImageUrl(item)" :alt="index === 0 ? 'Antes' : 'Depois'" decoding="async" />
+              <figcaption>{{ index === 0 ? 'Antes' : 'Depois' }} · {{ item.createdAt ? formatDate(item.createdAt) : 'sem data' }}<span v-if="item.metadata?.tags?.length"> · {{ item.metadata.tags.join(', ') }}</span></figcaption>
+            </figure>
           </div>
         </div>
       </div>
     </Transition>
+
+    <MediaViewerModal
+      :show="!!selectedImage"
+      :file="selectedImage"
+      :files="viewerFiles"
+      strip-label="Neste atendimento"
+      back-label="Atendimento"
+      :patient-id="patientId"
+      :readonly="disabled"
+      :has-previous="viewerIndex > 0"
+      :has-next="viewerIndex >= 0 && viewerIndex < viewerFiles.length - 1"
+      @previous="stepImageViewer(-1)"
+      @next="stepImageViewer(1)"
+      @select="openImageViewer"
+      @updated="patchAttachment"
+      @close="selectedImage = null"
+    />
   </div>
 </template>
 
 <style scoped>
-.attachment-folder-field { width: min(380px, 100%); margin-bottom: 16px; }
-.attachment-upload-destination { padding-bottom: 16px; margin-bottom: 16px; border-bottom: 1px solid #ffffff1a; }
+
+/* Cabeçalho com "Adicionar foto" (menu) na mesma linha do título */
+.photos-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+.photos-heading h2 { margin: 0; font-size: 20px; font-weight: 600; color: var(--ds-slate-900); }
+.photos-heading p { margin: 4px 0 0; color: var(--ds-slate-500); font-size: 13px; line-height: 1.5; }
+.add-menu { position: relative; flex-shrink: 0; }
+.add-menu-trigger {
+  height: 40px; padding: 0 14px 0 16px; border: none; border-radius: 8px;
+  background: linear-gradient(180deg, var(--ds-brand-400) 0%, var(--azul-principal) 100%); color: var(--branco); font-weight: 600; font-size: 14px; font-family: inherit;
+  display: flex; align-items: center; gap: 8px; cursor: pointer; box-shadow: 0 1px 2px rgb(16 24 40 / 0.05);
+  transition: filter 150ms ease, transform 150ms ease;
+}
+.add-menu-trigger:hover:not(:disabled) { filter: brightness(1.05); }
+.add-menu-trigger:active:not(:disabled) { transform: scale(0.98); }
+.add-menu-trigger:disabled { opacity: 0.6; cursor: not-allowed; }
+.add-menu-trigger:focus-visible, .add-menu-item:focus-visible, .origin-tabs button:focus-visible { outline: 2px solid var(--azul-principal); outline-offset: 2px; }
+.add-menu-chevron { transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1); }
+.add-menu-chevron.is-open { transform: rotate(180deg); }
+.add-menu-panel {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; width: 300px; padding: 6px;
+  background: var(--branco); border: 1px solid var(--ds-border); border-radius: 12px; transform-origin: top right;
+  box-shadow: 0 20px 24px -4px rgb(16 24 40 / 0.1), 0 8px 8px -4px rgb(16 24 40 / 0.04);
+}
+.add-menu-item {
+  display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 10px 12px; border: none; border-radius: 8px;
+  background: transparent; text-align: left; cursor: pointer; font-family: inherit; transition: background-color 150ms ease;
+}
+.add-menu-item:hover { background: var(--ds-slate-100); }
+.add-menu-icon { width: 32px; height: 32px; border-radius: 8px; background: var(--ds-surface-muted); color: var(--ds-slate-700); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.add-menu-icon.is-primary { background: var(--ds-indigo-50); color: var(--azul-principal); }
+.add-menu-text { display: flex; flex-direction: column; gap: 1px; }
+.add-menu-text strong { font-weight: 600; color: var(--ds-slate-900); font-size: 14px; }
+.add-menu-text small { font-size: 12px; color: var(--ds-slate-500); }
+.add-menu-enter-active { transition: opacity 160ms ease, transform 200ms cubic-bezier(0.16, 1, 0.3, 1); }
+.add-menu-leave-active { transition: opacity 120ms ease, transform 120ms ease; }
+.add-menu-enter-from, .add-menu-leave-to { opacity: 0; transform: translate3d(0, -4px, 0) scale(0.98); }
+.spin { animation: attachments-spin 1s linear infinite; }
+@keyframes attachments-spin { to { transform: rotate(360deg); } }
+
+.origin-tabs { display: flex; background: var(--ds-surface-muted); border-radius: 10px; padding: 3px; flex-shrink: 0; }
+.origin-tabs button {
+  height: 32px; padding: 0 12px; border: none; border-radius: 8px; background: transparent; color: var(--ds-slate-500);
+  font-size: 13px; font-weight: 500; font-family: inherit; cursor: pointer; white-space: nowrap; transition: background-color 150ms ease, color 150ms ease;
+}
+.origin-tabs button.is-active { background: var(--branco); color: var(--ds-slate-900); box-shadow: 0 1px 2px rgb(16 24 40 / 0.08); }
+
+.attachment-groups { display: flex; flex-direction: column; gap: 20px; }
+.attachment-group { display: flex; flex-direction: column; gap: 10px; }
+.attachment-group-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.attachment-group-head strong { font-weight: 600; color: var(--ds-slate-900); }
+.attachment-group-head span { font-size: 13px; color: var(--ds-slate-500); }
+.attachment-filter-empty { margin: 0; padding: 24px 0; color: var(--ds-slate-500); font-size: 14px; text-align: center; }
+
+.upload-failed-banner {
+  display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; margin-bottom: 16px; border-radius: 10px;
+  background: var(--ds-red-50); border: 1px solid var(--ds-red-200); color: var(--ds-red-900); font-size: 14px;
+}
+.upload-failed-banner > div { flex: 1; display: flex; flex-direction: column; gap: 2px; line-height: 1.5; }
+.upload-failed-banner button {
+  flex-shrink: 0; height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid currentColor; background: var(--branco); color: inherit;
+  font-weight: 600; font-size: 13px; font-family: inherit; cursor: pointer;
+}
+
+.compare-overlay {
+  position: fixed; inset: 0; z-index: 5000; background: rgba(15, 23, 42, 0.72); display: flex; align-items: center; justify-content: center; padding: 24px;
+}
+.compare-panel { width: min(1200px, 100%); max-height: 100%; background: var(--branco); border-radius: 16px; display: flex; flex-direction: column; overflow: hidden; }
+.compare-header { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid var(--ds-border-subtle); }
+.compare-header h3 { margin: 0; font-size: 16px; font-weight: 600; }
+.compare-close { width: 36px; height: 36px; border: none; border-radius: 8px; background: transparent; color: var(--ds-slate-500); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.compare-close:hover { background: var(--ds-slate-100); }
+.compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 16px; min-height: 0; }
+.compare-item { margin: 0; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.compare-item img { width: 100%; max-height: 70vh; object-fit: contain; border-radius: 10px; background: var(--ds-surface-muted); }
+.compare-item.is-after img { box-shadow: inset 0 0 0 2px var(--azul-principal); outline: 2px solid var(--azul-principal); outline-offset: -2px; }
+.compare-item figcaption { font-size: 13px; font-weight: 600; color: var(--ds-slate-700); }
+
+@media (max-width: 640px) {
+  .photos-header { flex-direction: column; align-items: stretch; }
+  .add-menu-trigger { width: 100%; justify-content: center; }
+  .add-menu-panel { left: 0; right: 0; width: auto; }
+  .origin-tabs { width: 100%; overflow-x: auto; }
+  .compare-grid { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .add-menu-enter-active, .add-menu-leave-active, .add-menu-chevron, .add-menu-trigger { transition: none; }
+  .spin { animation: none; }
+}
 .gallery-picker-card { background: transparent; font: inherit; width: 100%; }
 .attachment-origin { font-size: 9px; opacity: .85; }
 
@@ -877,14 +1008,14 @@ async function handleMontageComplete(file) {
   justify-content: center;
   gap: 12px;
   min-height: 150px;
-  border: 2px dashed var(--azul-principal, #6366f1);
+  border: 2px dashed var(--azul-principal);
   border-radius: 12px;
   background: rgb(239 246 255 / 95%);
-  color: var(--azul-principal, #6366f1);
+  color: var(--azul-principal);
   font-weight: 600;
   pointer-events: none;
 }
-.upload-validation-error { margin: 0 0 12px; color: #b91c1c; font-size: 13px; }
+.upload-validation-error { margin: 0 0 12px; color: var(--ds-red-700); font-size: 13px; }
 
 .attachments-empty-state {
   flex: 1;
@@ -914,8 +1045,8 @@ async function handleMontageComplete(file) {
 .action-card {
   aspect-ratio: 1 / 1;
   border-radius: 0.5rem;
-  background-color: #fafafa;
-  border: 1px solid #e5e7eb;
+  background-color: var(--ds-slate-50);
+  border: 1px solid var(--ds-slate-200);
   cursor: pointer;
   transition: all 0.15s ease;
   display: flex;
@@ -924,8 +1055,8 @@ async function handleMontageComplete(file) {
 }
 
 .action-card:hover {
-  background-color: #f5f5f5;
-  border-color: #d1d5db;
+  background-color: var(--ds-slate-100);
+  border-color: var(--ds-slate-300);
 }
 
 .action-card.disabled {
@@ -934,12 +1065,12 @@ async function handleMontageComplete(file) {
 }
 
 .action-card.disabled:hover {
-  background-color: #fafafa;
-  border-color: #e5e7eb;
+  background-color: var(--ds-slate-50);
+  border-color: var(--ds-slate-200);
 }
 
 .action-content.limit-reached {
-  color: #d97706;
+  color: var(--ds-amber-600);
 }
 
 .action-content {
@@ -947,7 +1078,7 @@ async function handleMontageComplete(file) {
   flex-direction: column;
   align-items: center;
   gap: 0.25rem;
-  color: #6b7280;
+  color: var(--ds-slate-500);
 }
 
 .action-content span {
@@ -956,11 +1087,11 @@ async function handleMontageComplete(file) {
 }
 
 .action-card:hover .action-content {
-  color: #374151;
+  color: var(--ds-slate-700);
 }
 
 .action-card.disabled:hover .action-content {
-  color: #6b7280;
+  color: var(--ds-slate-500);
 }
 
 .action-content .icon-loading {
@@ -978,13 +1109,13 @@ async function handleMontageComplete(file) {
   aspect-ratio: 1 / 1;
   border-radius: 0.5rem;
   overflow: hidden;
-  background-color: #f3f4f6;
-  border: 1px solid #e5e7eb;
+  background-color: var(--ds-slate-100);
+  border: 1px solid var(--ds-slate-200);
   transition: transform 0.2s ease;
 }
 
 .image-card {
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   cursor: default;
 }
 .image-card:hover {
@@ -1003,19 +1134,19 @@ async function handleMontageComplete(file) {
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  background-color: #fef2f2;
-  border: 1px dashed #fca5a5;
+  background-color: var(--ds-red-50);
+  border: 1px dashed var(--ds-red-300);
   border-radius: 0.5rem;
 }
 
 .error-icon {
-  color: #ef4444;
+  color: var(--ds-red-500);
 }
 
 .error-text {
   font-size: 0.75rem;
   font-weight: 500;
-  color: #b91c1c;
+  color: var(--ds-red-700);
 }
 
 .debug-copy-btn {
@@ -1030,7 +1161,7 @@ async function handleMontageComplete(file) {
   background-color: rgba(0, 0, 0, 0.1);
   border: none;
   border-radius: 4px;
-  color: #6b7280;
+  color: var(--ds-slate-500);
   cursor: pointer;
   opacity: 0;
   transition: all 0.2s ease;
@@ -1042,7 +1173,7 @@ async function handleMontageComplete(file) {
 
 .debug-copy-btn:hover {
   background-color: rgba(0, 0, 0, 0.2);
-  color: #374151;
+  color: var(--ds-slate-700);
 }
 
 /* Thumbnail com resolução visualmente reduzida */
@@ -1052,29 +1183,6 @@ async function handleMontageComplete(file) {
   object-fit: cover;
   cursor: pointer;
   /* Força renderização em baixa qualidade */
-}
-
-/* Loading spinner no viewer */
-.image-loading {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1rem;
-  color: white;
-  z-index: 10;
-}
-
-.image-loading .spinner {
-  animation: spin 1s linear infinite;
-}
-
-@keyframes spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
 }
 
 .image-overlay {
@@ -1158,221 +1266,6 @@ async function handleMontageComplete(file) {
   background-color: rgb(239, 68, 68);
 }
 
-.image-viewer-overlay {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  background-color: rgba(0, 0, 0, 0.70);
-  backdrop-filter: blur(8px);
-  z-index: 5000;
-  display: flex;
-}
-
-.viewer-layout {
-  display: flex;
-  width: 100%;
-  height: 100%;
-}
-
-/* Sidebar */
-.viewer-sidebar {
-  width: 320px;
-  background: rgba(20, 20, 20, 0.95);
-  border-right: 1px solid rgba(255, 255, 255, 0.1);
-  padding: 1.5rem;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-  color: white;
-  animation: slideRight 0.3s ease-out;
-  flex-shrink: 0;
-}
-
-@keyframes slideRight {
-  from { opacity: 0; transform: translateX(-20px); }
-  to { opacity: 1; transform: translateX(0); }
-}
-
-.sidebar-header {
-  padding-bottom: 1rem;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-}
-
-.sidebar-title {
-  font-size: 1.1rem;
-  font-weight: 600;
-  color: white;
-  margin: 0;
-}
-
-.sidebar-content {
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-}
-
-.metadata-group {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.meta-label {
-  font-size: 0.75rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: rgba(255, 255, 255, 0.5);
-}
-
-.meta-value {
-  color: rgba(255, 255, 255, 0.9);
-  font-size: 0.95rem;
-}
-
-.date-value {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.description-value {
-  line-height: 1.5;
-  display: flex;
-  gap: 0.5rem;
-}
-
-.meta-icon {
-  margin-top: 3px;
-  flex-shrink: 0;
-  color: rgba(255, 255, 255, 0.5);
-}
-
-.empty-value {
-  color: rgba(255, 255, 255, 0.3);
-  font-style: italic;
-  font-size: 0.875rem;
-}
-
-.tags-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  padding-bottom: 0.5rem;
-}
-
-.tags-list::-webkit-scrollbar {
-  height: 4px;
-}
-.tags-list::-webkit-scrollbar-track {
-  background: rgba(255, 255, 255, 0.05);
-  border-radius: 2px;
-}
-.tags-list::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.2);
-  border-radius: 2px;
-}
-.tags-list::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.3);
-}
-
-.meta-tag {
-  flex-shrink: 0;
-  white-space: nowrap;
-  text-transform: capitalize;
-  background: rgba(255, 255, 255, 0.12);
-  padding: 0.25rem 0.75rem;
-  border-radius: 9999px;
-  font-size: 0.8rem;
-  font-weight: 500;
-  color: rgba(255, 255, 255, 0.9);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  transition: all 0.2s ease;
-}
-
-.meta-tag:hover {
-  background: rgba(255, 255, 255, 0.2);
-  border-color: rgba(255, 255, 255, 0.3);
-}
-
-/* Main Area */
-.viewer-main {
-  flex: 1;
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 2rem;
-  overflow: hidden;
-}
-
-.close-button {
-  position: absolute;
-  top: 1.5rem;
-  right: 1.5rem;
-  background-color: rgba(0, 0, 0, 0.3);
-  border: none;
-  border-radius: 50%;
-  color: white;
-  cursor: pointer;
-  width: 48px;
-  height: 48px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: background-color 0.2s ease;
-  z-index: 50;
-}
-
-.close-button:hover {
-  background-color: rgba(0, 0, 0, 0.5);
-}
-
-.fullscreen-image {
-  max-width: 100%;
-  max-height: 100%;
-  object-fit: contain;
-  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
-}
-
-.fullscreen-image.placeholder {
-  filter: blur(1);
-  transform: scale(7.5);
-  opacity: 1;
-  transition: opacity 0.5s ease-out;
-  z-index: 10;
-}
-
-.fullscreen-image.main-image {
-  opacity: 0;
-  transition: opacity 0.5s ease-in;
-  z-index: 20;
-}
-
-.fullscreen-image.main-image.loaded {
-  opacity: 1;
-}
-
-/* Loading spinner */
-.image-loading {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1rem;
-  color: white;
-  z-index: 10;
-}
-
-.image-loading .spinner {
-  animation: spin 1s linear infinite;
-}
-
 .fade-enter-active,
 .fade-leave-active {
   transition: opacity 0.3s ease;
@@ -1381,26 +1274,6 @@ async function handleMontageComplete(file) {
 .fade-enter-from,
 .fade-leave-to {
   opacity: 0;
-}
-
-/* Scrollbar Sidebar */
-.viewer-sidebar::-webkit-scrollbar {
-  width: 6px;
-}
-.viewer-sidebar::-webkit-scrollbar-track {
-  background: transparent;
-}
-.viewer-sidebar::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.2);
-  border-radius: 3px;
-}
-.viewer-sidebar::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.3);
-}
-
-@keyframes slideRight {
-  from { transform: translateX(-100%); opacity: 0; }
-  to { transform: translateX(0); opacity: 1; }
 }
 
 /* Toolbar */
@@ -1434,7 +1307,7 @@ async function handleMontageComplete(file) {
 
 .upload-limits {
   font-size: 0.6rem;
-  color: #9ca3af;
+  color: var(--ds-slate-400);
   margin-top: 4px;
   text-align: center;
   width: 100%;
@@ -1445,7 +1318,7 @@ async function handleMontageComplete(file) {
 .toolbar-divider {
   width: 1px;
   height: 24px;
-  background: #e5e7eb;
+  background: var(--ds-slate-200);
 }
 
 /* Utils */
@@ -1454,67 +1327,11 @@ async function handleMontageComplete(file) {
   to { opacity: 1; transform: translateY(0); }
 }
 
-.search-box {
-  position: relative;
-  flex: 1;
-  max-width: 400px;
-  display: flex;
-  align-items: center;
-}
-
-.search-icon {
-  position: absolute;
-  left: 0.75rem;
-  color: #9ca3af;
-}
-
-.search-input {
-  width: 100%;
-  padding: 0.5rem 2.5rem 0.5rem 2.25rem;
-  border: 1px solid #d1d5db;
-  border-radius: 0.375rem;
-  font-size: 0.875rem;
-  transition: all 0.2s;
-}
-
-.search-input:focus {
-  border-color: #3b82f6;
-  outline: none;
-  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.1);
-}
-
-.clear-search {
-  position: absolute;
-  right: 0.5rem;
-  color: #9ca3af;
-  background: none;
-  border: none;
-  cursor: pointer;
-}
-
-.toolbar-btn {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.5rem 1rem;
-  border: 1px solid #e5e7eb;
-  border-radius: 0.375rem;
-  background: white;
-  color: #374151;
-  font-size: 0.875rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.toolbar-btn:hover {
-  background: #f9fafb;
-}
 
 .toolbar-btn.active {
-  background: #eff6ff;
-  border-color: #3b82f6;
-  color: #2563eb;
+  background: var(--ds-brand-75);
+  border-color: var(--ds-blue-500);
+  color: var(--azul-principal);
 }
 
 /* Bulk Actions Bar */
@@ -1523,7 +1340,7 @@ async function handleMontageComplete(file) {
   bottom: 2rem;
   left: 50%;
   transform: translateX(-50%);
-  background: #1f2937;
+  background: var(--ds-slate-800);
   color: white;
   padding: 0.75rem 1.5rem;
   border-radius: 1rem;
@@ -1543,7 +1360,7 @@ async function handleMontageComplete(file) {
 }
 
 .count-badge {
-  background: #3b82f6;
+  background: var(--ds-blue-500);
   color: white;
   font-weight: 700;
   font-size: 0.875rem;
@@ -1587,7 +1404,7 @@ async function handleMontageComplete(file) {
 }
 
 .bulk-btn.delete:hover {
-  background: #ef4444;
+  background: var(--ds-red-500);
 }
 
 .bulk-divider {
@@ -1623,8 +1440,8 @@ async function handleMontageComplete(file) {
 }
 
 .checkbox-circle.checked {
-  background: #3b82f6;
-  border-color: #3b82f6;
+  background: var(--ds-blue-500);
+  border-color: var(--ds-blue-500);
 }
 
 .image-card.selection-mode {
@@ -1632,7 +1449,7 @@ async function handleMontageComplete(file) {
 }
 
 .image-card.selected {
-  outline: 2px solid #3b82f6;
+  outline: 2px solid var(--ds-blue-500);
   outline-offset: 2px;
 }
 
@@ -1680,7 +1497,7 @@ async function handleMontageComplete(file) {
     animation: slideUp 0.3s ease-out;
     order: 2; /* Coloca sidebar abaixo da imagem */
   }
-  
+
   .viewer-main {
     width: 100%;
     flex: 1; /* Ocupa o restante do espaço */
@@ -1689,7 +1506,7 @@ async function handleMontageComplete(file) {
     order: 1; /* Imagem acima */
     min-height: 0; /* Importante para flex nested scrolling/sizing */
   }
-  
+
   @keyframes slideUp {
     from { opacity: 0; transform: translateY(20px); }
     to { opacity: 1; transform: translateY(0); }

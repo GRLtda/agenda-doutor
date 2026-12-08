@@ -7,10 +7,11 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useEstoqueStore } from '@/stores/estoque'
 import { useToast } from 'vue-toastification'
-import { Plus, Search, Package, Eye, Pencil, Trash2, SlidersHorizontal, X, Check, LoaderCircle, FlaskConical, Tag, AlertTriangle } from 'lucide-vue-next'
+import { Plus, Package, Eye, Pencil, Trash2, SlidersHorizontal, Check, FlaskConical, Tag, AlertTriangle } from 'lucide-vue-next'
 import AppButton from '@/components/global/AppButton.vue'
+import AppSearchInput from '@/components/global/AppSearchInput.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
-import SideDrawer from '@/components/global/SideDrawer.vue'
+import StepDrawer from '@/components/global/StepDrawer.vue'
 import EstoqueFormProduto from '@/components/estoque/EstoqueFormProduto.vue'
 
 // Ações aparecem só com a permissão do cargo (docs/permissoes.md).
@@ -28,6 +29,7 @@ const page = ref(1)
 const listError = ref('')
 const showDrawer = ref(false)
 const isSaving = ref(false)
+const submitError = ref('')
 const produtoForm = ref(novoProdutoVazio())
 
 const categorias = ['Preenchimento', 'Toxina Botulínica', 'Skinbooster', 'Fio', 'Anestésico', 'Material cirúrgico', 'Descartáveis', 'Outros']
@@ -75,8 +77,9 @@ function fecharDrawer() {
 
 async function salvar() {
   if (isSaving.value) return
-  if (!produtoForm.value.nome?.trim()) { toast.error('O nome do produto é obrigatório.'); return }
-  if (!produtoForm.value.unidadeMedida) { toast.error('Selecione a unidade de medida.'); return }
+  submitError.value = ''
+  if (!produtoForm.value.nome?.trim()) { submitError.value = 'Informe o nome do produto.'; return }
+  if (!produtoForm.value.unidadeMedida) { submitError.value = 'Escolha a unidade de medida do produto.'; return }
   isSaving.value = true
   try {
     const isEdit = !!produtoForm.value._id
@@ -88,7 +91,7 @@ async function salvar() {
       toast.success(isEdit ? 'Produto atualizado!' : 'Produto criado com sucesso!')
       fecharDrawer()
     } else {
-      toast.error(result.error || 'Erro ao salvar produto.')
+      submitError.value = result.error || 'O produto não foi salvo porque a conexão caiu. Tente de novo.'
     }
   } finally {
     isSaving.value = false
@@ -146,18 +149,15 @@ function irParaPagina(p) {
 
     <StockTableList :loading="store.loadingProdutos" :error="listError" :empty="store.produtos.length === 0" empty-title="Nenhum produto encontrado" :empty-text="temFiltrosAtivos ? 'Tente ajustar os filtros.' : 'Comece cadastrando o primeiro insumo.'" :columns="6" :page="page" :meta="store.produtosMeta" :limit="20" @retry="carregar" @page-change="irParaPagina">
       <template #filters>
-    <div class="filtros-bar">
-      <div class="search-wrapper">
-        <Search :size="16" class="search-icon" />
-        <input
-          class="search-input"
-          type="text"
-          placeholder="Buscar produto..."
-          v-model="busca"
-          aria-label="Buscar produto"
-          @keyup.enter="aplicarFiltros"
-        />
-      </div>
+    <div class="filtros-bar ds-toolbar">
+      <AppSearchInput
+        v-model="busca"
+        class="search-wrapper"
+        placeholder="Buscar produto..."
+        aria-label="Buscar produto"
+        @enter="aplicarFiltros"
+        @clear="aplicarFiltros"
+      />
 
       <div style="width: 270px">
         <StyledSelect
@@ -177,7 +177,7 @@ function irParaPagina(p) {
         </StyledSelect>
       </div>
 
-      <AppButton variant="outline" class="clear-filters" :disabled="!temFiltrosAtivos" @click="limparFiltros">Limpar</AppButton>
+      <AppButton variant="outline" size="lg" class="clear-filters" :disabled="!temFiltrosAtivos" @click="limparFiltros">Limpar</AppButton>
     </div>
       </template>
       <!-- Desktop -->
@@ -327,33 +327,21 @@ function irParaPagina(p) {
     </StockTableList>
 
     <!-- Drawer de Formulário -->
-    <SideDrawer v-if="showDrawer" @close="fecharDrawer">
-      <template #header>
-        <div class="drawer-header">
-          <div class="drawer-header-text">
-            <h2 class="drawer-title">{{ produtoForm._id ? 'Editar Produto' : 'Novo Produto' }}</h2>
-            <p class="drawer-subtitle">
-              {{ produtoForm._id ? 'Ajuste detalhes e níveis de alerta deste item' : 'Cadastre um novo item do catálogo' }}
-            </p>
-            <span v-if="produtoForm._id" class="drawer-id">ID #{{ produtoForm._id.slice(-6).toUpperCase() }}</span>
-          </div>
-          <button @click="fecharDrawer" class="close-btn-header"><X :size="22" /></button>
-        </div>
-      </template>
+    <StepDrawer
+      v-if="showDrawer"
+      :title="produtoForm._id ? 'Editar produto' : 'Novo produto'"
+      :subtitle="produtoForm._id ? 'Ajuste detalhes e níveis de alerta deste item.' : 'Cadastre um novo item do catálogo.'"
+      :finish-label="produtoForm._id ? 'Salvar' : 'Criar produto'"
+      error-title="Não foi possível salvar."
+      :loading="isSaving"
+      :error="submitError"
+      @finish="salvar"
+      @close="fecharDrawer"
+    >
 
       <EstoqueFormProduto v-model="produtoForm" />
 
-      <template #footer>
-        <div class="drawer-footer">
-          <AppButton variant="default" @click="fecharDrawer"><X :size="16" /> Cancelar</AppButton>
-          <AppButton variant="secondary" @click="salvar" :disabled="isSaving">
-            <LoaderCircle v-if="isSaving" :size="16" class="spin" />
-            <Check v-else :size="16" />
-            {{ produtoForm._id ? 'Salvar' : 'Criar' }}
-          </AppButton>
-        </div>
-      </template>
-    </SideDrawer>
+    </StepDrawer>
   </div>
 </template>
 
@@ -379,37 +367,8 @@ function irParaPagina(p) {
   margin-bottom:1rem;
 }
 .search-wrapper {
-  position: relative;
   flex: 1;
   min-width: 200px;
-}
-.search-icon {
-  position: absolute;
-  left: 0.75rem;
-  top: 50%;
-  transform: translateY(-50%);
-  color: #9ca3af;
-}
-.search-input {
-  width: 100%;
-  padding: 0.6rem 0.875rem 0.6rem 2.25rem;
-  border: 1.5px solid #e5e7eb;
-  border-radius: 0.75rem;
-  font-size: 0.875rem;
-  outline: none;
-  transition: border-color .2s;
-}
-.search-input:focus { border-color: var(--azul-principal); }
-
-.filter-select {
-  padding: 0.6rem 0.875rem;
-  border: 1.5px solid #e5e7eb;
-  border-radius: 0.75rem;
-  font-size: 0.875rem;
-  color: #374151;
-  background: #fff;
-  cursor: pointer;
-  outline: none;
 }
 
 /* Table */
@@ -420,12 +379,12 @@ table { width: 100%; border-collapse: collapse; }
 th, td {
   padding: 0.875rem 1.25rem;
   text-align: left;
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid var(--ds-slate-200);
   vertical-align: middle;
 }
 tbody tr:last-child td { border-bottom: none; }
 th {
-  background: #f9fafb;
+  background: var(--ds-slate-50);
   color: var(--cinza-texto);
   font-size: 0.72rem;
   text-transform: uppercase;
@@ -437,20 +396,20 @@ th {
 .actions-header .th-content { justify-content: flex-end; }
 
 .produto-row { cursor: pointer; transition: background .15s; }
-.produto-row:hover td { background: #f9fafb; }
+.produto-row:hover td { background: var(--ds-slate-50); }
 
 .nome-wrapper { display: flex; flex-direction: column; gap: .2rem; }
-.nome { font-weight: 600; color: #111827; }
-.fabricante { font-size: .78rem; color: #9ca3af; }
-.txt-gray { color: #6b7280; font-size: .875rem; }
+.nome { font-weight: 600; color: var(--ds-slate-900); }
+.fabricante { font-size: .78rem; color: var(--ds-slate-400); }
+.txt-gray { color: var(--ds-slate-500); font-size: .875rem; }
 
 .tag-unidade {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
   padding: .15rem .55rem;
-  background: #e0f2fe;
-  color: #0369a1;
+  background: var(--ds-sky-100);
+  color: var(--ds-sky-700);
   border-radius: .4rem;
   font-size: .72rem;
   font-weight: 700;
@@ -460,8 +419,8 @@ th {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  background: #f0fdf4;
-  color: #16a34a;
+  background: var(--ds-green-50);
+  color: var(--ds-green-600);
   padding: .15rem .55rem;
   border-radius: .4rem;
   font-size: .72rem;
@@ -473,14 +432,14 @@ th {
   align-items: center;
   gap: 0.35rem;
   padding: 0.35rem 0.65rem;
-  background: #fff7ed;
-  border: 1px solid #fed7aa;
-  color: #c2410c;
+  background: var(--ds-orange-50);
+  border: 1px solid var(--ds-orange-200);
+  color: var(--ds-orange-700);
   border-radius: 0.5rem;
   font-size: 0.75rem;
   font-weight: 600;
 }
-.alerta-icon { color: #ea580c; }
+.alerta-icon { color: var(--ds-orange-600); }
 
 .badge {
   display: inline-flex;
@@ -491,8 +450,8 @@ th {
   font-weight: 700;
   text-transform: uppercase;
 }
-.badge--ativo { background: #dcfce7; color: #15803d; }
-.badge--inativo { background: #f3f4f6; color: #6b7280; }
+.badge--ativo { background: var(--ds-green-100); color: var(--ds-green-700); }
+.badge--inativo { background: var(--ds-slate-100); color: var(--ds-slate-500); }
 
 /* Actions */
 .actions-cell { text-align: right; }
@@ -502,7 +461,7 @@ th {
 .btn-primary-sm {
   display: inline-flex; align-items: center; gap: .4rem;
   padding: .5rem 1.1rem; border-radius: .75rem; border: none;
-  background: var(--azul-principal); color: #fff;
+  background: var(--azul-principal); color: var(--branco);
   font-size: .875rem; font-weight: 600; cursor: pointer;
 }
 
@@ -516,8 +475,8 @@ th {
 .produto-card {
   display: flex; flex-direction: column; gap: 0.75rem;
   padding: 1.25rem;
-  background: #fff;
-  border: 1px solid #e5e7eb;
+  background: var(--branco);
+  border: 1px solid var(--ds-slate-200);
   border-radius: 1rem;
   box-shadow: 0 1px 3px rgba(0,0,0,0.05);
   cursor: pointer;
@@ -537,26 +496,18 @@ th {
   display: flex; justify-content: space-between; align-items: center;
   margin-top: 0.5rem;
   padding-top: 0.75rem;
-  border-top: 1px dashed #e5e7eb;
+  border-top: 1px dashed var(--ds-slate-200);
 }
 
 /* Paginação */
 
 /* Drawer */
-.drawer-header { padding: 1.5rem; border-bottom: 1px solid #f3f4f6; display:flex; justify-content:space-between; align-items:flex-start; }
-.drawer-header-text { display: flex; flex-direction: column; gap: 0.15rem; }
-.drawer-title { font-size:1.1rem; font-weight:700; color:#111827; margin:0; }
-.drawer-subtitle { font-size: 0.8rem; color: #9ca3af; margin: 0; }
-.drawer-id { font-size:.75rem; color:#6b7280; background:#f3f4f6; padding:.15rem .5rem; border-radius:4px; display:inline-block; margin-top:.25rem; }
-.drawer-footer { padding:1.25rem 1.5rem; display:flex; gap:.75rem; justify-content:flex-end; border-top:1px solid #f3f4f6; }
 
 /* Animations */
 .fade-enter-active, .fade-leave-active { transition: opacity .15s, transform .15s; }
 .fade-enter-from, .fade-leave-to { opacity:0; transform:translateY(-4px); }
 
 @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.5} }
-@keyframes spin  { to{transform:rotate(360deg)} }
-.spin { animation: spin .8s linear infinite; }
 
 @media (max-width: 768px) {
   .desktop-only { display: none; }

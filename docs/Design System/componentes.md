@@ -10,33 +10,78 @@ Estrutura atual, conforme [Sidebar.vue](../../src/components/layout/Sidebar.vue)
   alta de 11px (Gestão, Marketing…); recolhida, o título vira divisória.
 - Link: 14px peso 500, cor `#525866`, raio 8px; hover `#F0F2F5` com texto azul
   e deslocamento de 2px; ativo `#EEF2FF`, azul, peso 600.
-- Indicador deslizante azul de 3px à esquerda do item ativo.
+- Barra azul de 3px (60% da altura, centralizada) à esquerda do item ativo, desenhada
+  como `::before` do próprio item, igual à sidebar do atendimento. Ela é fixa no
+  item, sem deslizar nem medir posição por JavaScript, então não atrasa ao abrir
+  ou fechar submenus, recolher a sidebar ou rolar a lista. Não recrie o antigo
+  indicador flutuante.
 - Submenu com linha guia vertical e item ativo com borda esquerda azul.
 - Rodapé com a marca Agenda Doutor e a versão.
+
+### Submenu flutuante (sidebar recolhida)
+
+Recolhida (72px), a lista não tem espaço para abrir os subitens embaixo do pai
+(Prontuário, Financeiro, Marketing, Estoque). Nesse estado, o item com subitens abre
+um **painel flutuante ao lado da sidebar**, com o nome da categoria em caixa alta
+(11px, cinza) e os subitens com ícone de 18px e texto, no mesmo desenho do item da lista
+(14px peso 500; hover cinza claro com texto azul; rota atual em azul claro, peso 600).
+O painel é branco, com borda `--ds-slate-200`, raio `--ds-radius-md`, sombra
+`--ds-shadow-lg` e entrada de 150ms (fade com 6px de deslocamento; sem animação com
+`prefers-reduced-motion`). Se a categoria tiver alerta (bolinha vermelha do WhatsApp em
+Marketing), a bolinha aparece também no título do painel.
+
+Comportamento:
+
+- **Abrir:** passar o mouse no item pai, tocar nele ou usar Enter/Espaço (o foco vai para
+  o primeiro subitem). Passar de um pai para outro troca o conteúdo do mesmo painel.
+- **Fechar:** 150ms depois de o mouse sair do item e do painel (tempo para chegar ao painel;
+  há uma faixa transparente de 8px entre a sidebar e o card que mantém o hover), Esc
+  (devolve o foco ao item pai), clique ou toque fora, clicar num subitem, trocar de rota,
+  rolar a lista, redimensionar a janela ou expandir a sidebar.
+- **Posição:** alinhado ao topo do item pai; se passaria do fim da tela, sobe até caber
+  (margem de 12px) e rola por dentro se a tela for baixa demais.
+- **Só na web:** no celular (até 1024px) a sidebar já é o menu em tela cheia, com o
+  submenu na própria lista; o painel não abre. Expandida, o clique no pai continua abrindo
+  o submenu na lista.
+- **Implementação:** `Teleport` para o `body`, com posição fixa, porque a sidebar e a
+  lista têm `overflow` e cortariam o painel. O `Teleport` fica dentro do `<aside>` para a
+  sidebar continuar com uma única raiz (o layout repassa `class` a ela). Itens sem
+  subitens continuam só com o `title` com o nome.
+- **Acessibilidade:** o item pai é `role="button"` focável, com `aria-haspopup="menu"`,
+  `aria-expanded` e `aria-label`; o painel é `role="menu"` com `role="menuitem"` nos links.
+
+Como testar: `npm run test:sidebar` (comportamento) e `npm run dev:sidebar-preview`
+(prévia isolada em `http://127.0.0.1:5188/`, com a sidebar real e rotas simuladas;
+`?recolhida=0` abre expandida e `?erro-whatsapp=1` mostra o alerta em Marketing).
 
 Quando o conteúdo usar o canvas `--ds-canvas`, a sidebar ganha
 `border-right: 1px solid var(--ds-border)` para manter um limite nítido.
 
 ## Botões
 
-**Visual atual do componente, sem alterações.** Use sempre o
+**Visual atual do componente; raio e alturas seguem os tokens de [Controles](controles.md).** Use sempre o
 [AppButton](../../src/components/global/AppButton.vue); não crie botão com
-estilo local.
+estilo local. Ao lado de campos, use `size="lg"` (44px, como o campo).
 
 | Variante | Visual | Uso |
 | --- | --- | --- |
 | `primary` | Gradiente `#5B8BF7` → `--azul-principal`, texto branco, sombra leve; hover clareia e sobe 1px | Ação principal da tela ou do drawer |
-| `secondary` | Verde `#10B981`; hover `#059669` e sobe 1px | Confirmar, concluir |
-| `outline` | Branco, borda `#E5E7EB`, sombra mínima; hover `#F9FAFB` e borda `#D1D5DB` | Ações secundárias com destaque (Editar, Exportar) |
-| `default` | Cinza `#F3F4F6`, borda `#E5E7EB`, texto `#374151` | Cancelar, Voltar |
+| `secondary` | Gradiente verde `#34D399` → `#10B981`, mesmo anel, brilho e hover (clareia e sobe 1px) do `primary` | Confirmar, concluir |
+| `outline` | Branco, borda `#E2E8F0`, sombra mínima; hover `#F9FAFB` e borda `#CBD5E1` | Ações secundárias com destaque (Editar, Exportar) |
+| `default` | Cinza `#F1F5F9`, borda `#E2E8F0`, texto `#334155` | Cancelar, Voltar |
 | `ghost` | Transparente, texto azul; hover `#EFF6FF` | Ação discreta, link de ação |
-| `warning` | Âmbar `#F59E0B`; hover `#D97706` | Ação que exige atenção |
-| `dangerous` | Vermelho `#EF4444`; hover `#DC2626` | Excluir, cancelar atendimento |
+| `warning` | Gradiente âmbar `#FBBF24` → `#F59E0B`, receita do `primary` | Ação que exige atenção |
+| `dangerous` | Gradiente vermelho `#F87171` → `#EF4444`, receita do `primary` | Excluir, cancelar atendimento |
+
+Os quatro botões coloridos (`primary`, `secondary`, `warning`, `dangerous`) usam a mesma
+receita: gradiente vertical do tom 400 para o 500, anel de 1px, brilho interno e hover
+que clareia e sobe 1px. Só mudam as duas cores (`--btn-top`/`--btn-bottom` em
+`AppButton.vue`). Nunca volte a cor sólida em uma variante colorida.
 
 | Propriedade | Valor |
 | --- | --- |
-| Raio | 8px (`--ds-radius-sm`) |
-| Altura sm / md / lg | 32 / 38 / 48px |
+| Raio | 10px (`--ds-radius-control`), o mesmo dos campos |
+| Altura sm / md / lg | 32 / 40 / 44px (`--ds-control-height-*`) |
 | Fonte | peso 500; 14px / 15.2px / 16px |
 | Foco | `outline: 2px solid var(--azul-principal)` com `outline-offset: 2px` |
 | Carregamento | `loading`: spinner central, conteúdo invisível, clique bloqueado |
@@ -62,11 +107,11 @@ estrutura (veja [Regras de layout](../regras-layout.md)).
 
 | Parte | Visual |
 | --- | --- |
-| Contêiner | Branco, borda `1px solid #E5E7EB`, raio 16px, `overflow: hidden`; filtros no topo com fundo branco e padding `1rem 1.25rem`. |
+| Contêiner | Branco, borda `1px solid #E2E8F0`, raio 16px, `overflow: hidden`; filtros no topo com fundo branco e padding `1rem 1.25rem`. |
 | Cabeçalho | Fixo (`sticky`), 44px de altura, fundo `#F5F6F8`, texto 12px peso 500 `#64748B`. |
-| Linhas | Padding `1rem 1.25rem`, divisória `#E5E7EB`, texto 14px; hover e selecionada `#F0F4FC`. |
+| Linhas | Padding `1rem 1.25rem`, divisória `#E2E8F0`, texto 14px; hover e selecionada `#F0F4FC`. |
 | Pessoa | Avatar circular de 40px com a inicial em `--azul-principal` peso 600 sobre fundo azul claro `#EEF2FF` (ou a foto). Ao lado, o nome em peso 600 `--preto` e a linha secundária em `--cinza-texto`. Profissional usa avatar de 30px. |
-| Valor ausente | Pill cinza `#F3F4F6`, raio 6px, texto 13px ("Sem atendimento"). |
+| Valor ausente | Pill cinza `#F1F5F9`, raio 6px, texto 13px ("Sem atendimento"). |
 | Ações | Última coluna, alinhada à direita, 70px. |
 | Seleção | [Checkbox](../../src/components/ui/checkbox/Checkbox.vue) na primeira coluna, 48px. |
 
@@ -81,7 +126,7 @@ claro e borda do mesmo tom:
 | Status | Texto | Fundo | Borda |
 | --- | --- | --- | --- |
 | Pendente | `#B45309` | `#FFFBEB` | `#FDE68A` |
-| Confirmado | `#1D4ED8` | `#EFF6FF` | `#BFDBFE` |
+| Confirmado | `#0046CC` | `#EFF6FF` | `#BFDBFE` |
 | Em atendimento | `#15803D` | `#F0FDF4` | `#BBF7D0` + pulso `pulse-live` |
 | Realizado | `#047857` | `#ECFDF5` | `#A7F3D0` |
 | Não compareceu | `#B91C1C` | `#FEF2F2` | `#FECACA` |
@@ -96,5 +141,19 @@ O texto sempre nomeia o status; a cor só reforça.
 | Dropdown / menu | `--ds-surface`, borda `--ds-border`, raio `--ds-radius-md`, `--ds-shadow-md`, padding 4px; itens com raio `--ds-radius-sm` e hover `--ds-surface-muted`; ação destrutiva em `--ds-text-danger`. |
 | Tooltip | Fundo `#0F172A`, texto branco 12px, raio `--ds-radius-xs`. |
 | Toast | Borda `--ds-border`, raio `--ds-radius-md`, `--ds-shadow-lg`. |
-| Drawer | Raio `--ds-radius-xl` no desktop, `--ds-shadow-lg`. |
+| Drawer | Raio `--ds-radius-xl` no desktop, `--ds-shadow-lg`. Sempre o `StepDrawer`, com uma ou mais etapas (veja abaixo). |
 | Modal | Raio `--ds-radius-xl`, `--ds-shadow-xl`, sem borda, sobre `--ds-overlay`; rodapé em `--ds-surface-subtle` com as ações à direita. |
+
+## Sidebar com etapas (`StepDrawer`)
+
+Modelo interativo, web e celular: [modelo-sidebar-etapas.html](modelo-sidebar-etapas.html).
+Contrato e regras: [Sidebar com etapas](../sidebar-etapas.md).
+
+| Parte | Regra |
+| --- | --- |
+| Título | 20px, peso 600, **sem ícone**; subtítulo 14px em `--ds-slate-500`; informação opcional à direita (desce para uma linha no celular). |
+| Fechar | Web: só o círculo de fora do `SideDrawer`. Celular (até 768px): só o X de 36px dentro do cabeçalho. Nunca os dois. |
+| Etapas | Barras de 4px de mesma largura: concluída `--ds-emerald-500`, atual `--azul-principal`, futura `--ds-border`. Nome “N. Nome” e resumo vivo (resumo só na web). |
+| Rodapé | Voltar (Cancelar na etapa 1) na ponta esquerda; Continuar (ação final na última) na ponta direita; 0 a 2 botões do meio centralizados, secundários, com ícone. Web 40px, celular 44px. |
+| Celular | Voltar só ícone; 1 botão do meio com ícone e nome curto, 2 só com ícone; Continuar ocupa o resto. |
+| Erro de envio | Faixa vermelha acima dos botões com o motivo; o botão final vira “Tentar finalizar de novo”. Sem toast. |

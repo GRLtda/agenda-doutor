@@ -2,6 +2,81 @@
 
 A aba Galeria agora permite upload direto, pastas personalizadas e integração com os anexos dos atendimentos. Contratos, regras de preservação e verificação em [Galeria dos pacientes](galeria-pacientes.md).
 
+## Cabeçalho das abas
+
+Toda aba de Detalhes do paciente começa com o mesmo cabeçalho, o componente
+`PatientTabHeader` ([PatientTabHeader.vue](../src/components/pages/pacientes/PatientTabHeader.vue)):
+**ícone** (20px, azul) ao lado do **título** (16px, peso 600) e um **subtítulo curto**
+(13px, cinza) embaixo, alinhado ao texto do título. Botões da aba entram no slot `actions`,
+à direita (no celular quebram para a linha de baixo). O título e o ícone das abas que já
+os tinham não mudaram; ganharam só o subtítulo. Subtítulo tem até 70 caracteres e termina
+em ponto.
+
+| Aba | Título (ícone) | Subtítulo |
+| --- | --- | --- |
+| Detalhes | Detalhes do paciente (prancheta) | Dados pessoais, endereço e atendimentos recentes. |
+| Anamneses | Anamneses (arquivo) | Fichas respondidas, pendentes e expiradas do paciente. |
+| Histórico | Histórico de Atendimentos (relógio) | Atendimentos anteriores deste paciente. |
+| Procedimentos | Procedimentos Realizados (estetoscópio) | Procedimentos registrados para o paciente e seus valores. |
+| Anotações | Anotações (balão) | Registre e consulte observações sobre o paciente. |
+| Orçamentos | Orçamentos (recibo) | Propostas de valores para o paciente e o andamento de cada uma. |
+| Planejamento Facial | Planejamento Facial (seringa) | Marque no rosto onde cada procedimento será aplicado. |
+| Termos | Termos de Consentimento (assinatura) | Termos enviados ao paciente e se já foram assinados. |
+| Galeria | Galeria (pasta) | Fotos, evolução e documentos em um só lugar. |
+
+- Em **Detalhes** e **Anotações** o cabeçalho fica acima das seções/colunas, que mantêm
+  seus próprios títulos. Em **Planejamento Facial** ele fica acima do planejador, que
+  preenche o restante da altura do cartão.
+- As Anotações usadas no atendimento (`compact-mode`) **não** mostram o cabeçalho.
+- O `PatientTabHeader` **não define margem inferior** (a versão inicial tinha 1,5rem, que
+  foi removida do componente). Hoje o conteúdo de cada aba começa colado no cabeçalho;
+  se o espaço for desejado, defina-o no componente (um ponto só) em vez de em cada aba.
+- Para uma aba nova, use `PatientTabHeader`; não monte título à mão. Rode
+  `npm run test:patients` (`tests/patient-tabs-header.spec.js`) e, para ver as abas e a
+  galeria no navegador sem login, `npm run dev:abas-paciente-preview`
+  (`http://127.0.0.1:5189/`; `?aba=termos` abre outra aba, `?vazio=1` a galeria vazia).
+
+## Tabelas de Anamneses e Termos
+
+As abas **Anamneses** e **Termos** listam os registros em **tabela**, não em cards. As duas
+usam o mesmo componente, `PatientRecordsTable`
+([PatientRecordsTable.vue](../src/components/pages/pacientes/PatientRecordsTable.vue)), feito sobre o
+`AppTableList` (`hide-header`) com o visual das tabelas de modelos
+([TemplatesTable.vue](../src/components/pages/configuracoes/TemplatesTable.vue)):
+
+- **Sem seleção em lote.** Nenhuma das abas tem ação em massa, então a tabela **não usa
+  `selectable`**: não há coluna de caixas nem barra de seleção. Se uma ação em lote
+  surgir um dia, aí sim habilite `selectable` junto com a ação; seleção sem ação não entra.
+- **Colunas** por prop `columns` (`key`, `label`, `hideOnMobile`, `skeletonWidth`); o conteúdo de
+  cada célula vem do slot `cell-<key>`. A primeira coluna quebra de linha; no celular (até
+  768px) as colunas marcadas com `hideOnMobile` somem e a coluna de ações fica fixa à direita.
+- **Ações da linha** no menu de três pontos (`AppDropdownActions`), pelo slot `row-actions`
+  (`{ item, close }`). A prop `rowHasActions(item)` esconde o menu quando a linha não tem
+  ação, e `rowClickable(item)` + evento `row-click` dão o atalho de clicar na linha (a
+  mesma ação continua no menu, para teclado).
+- **Carregando** mostra linhas de esqueleto (`AppSkeleton`) com `aria-busy`; **vazio** usa
+  `AppEmptyState` e o slot `empty-action` (botão de criar/aplicar).
+- A **situação** é o selo `PatientStatusBadge`
+  ([PatientStatusBadge.vue](../src/components/pages/pacientes/PatientStatusBadge.vue)), com `tone`
+  `success` (verde), `warning` (âmbar) ou `neutral` (cinza) e ícone opcional.
+
+| Aba | Colunas | Ações no menu |
+| --- | --- | --- |
+| Termos (`PatientConsentTermsTab`) | Termo, Enviado em (some no celular), Situação (Pendente/Assinado) | Ver termo; Copiar link (só Pendente com link) |
+| Anamneses (`PatientAnamnesesTable`) | Anamnese, Situação (Respondida/Pendente/Expirada), Data (some no celular) | Respondida: Ver respostas, Baixar PDF · Pendente: Copiar link de resposta · Expirada: nenhuma |
+
+- Termos: clicar na linha abre o termo. O recarregar e **Enviar Termo** ficam no cabeçalho.
+- Anamneses: respondidas, pendentes e (sob demanda) expiradas ficam em **uma tabela só**. O cabeçalho tem **Aplicar Anamnese** (abre o painel de aplicar) ao lado do recarregar. As
+  expiradas ficam escondidas até **Mostrar expiradas (n)**, no cabeçalho, ao lado do botão de
+  recarregar. A data aparece curta (dd/mm/aaaa): a respondida mostra só a data, a pendente
+  "Vence em …" e a expirada "Expirou em …". Clicar numa linha respondida abre as
+  respostas. Sem nenhuma anamnese, o estado vazio traz **Aplicar Anamnese**. A tela
+  (`PatientDetailView`) continua dona do modal de respostas, do PDF e do link; a tabela só
+  emite `view`, `download-pdf`, `copy-link` e `assign`.
+- Teste: `npm run test:patients` (`tests/patient-records-table.spec.js`). Para ver no
+  navegador sem login, `npm run dev:abas-paciente-preview` (`?aba=termos` ou `?aba=anamneses`;
+  `?vazio=1` lista vazia; `?lento=1` demora a resposta para ver o esqueleto).
+
 Enquanto o paciente é consultado e ainda não há dados, a tela usa `AppSkeleton`
 no lugar do texto de carregamento: avatar, nome, contato, ações, navegação de abas
 e campos das seções. O skeleton reutiliza o layout final, com navegação lateral em

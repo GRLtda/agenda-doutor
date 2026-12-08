@@ -7,9 +7,10 @@ import { ptBR } from 'date-fns/locale'
 import { useRouter, useRoute } from 'vue-router'
 import { useToast } from 'vue-toastification'
 import { useDebounceFn } from '@vueuse/core'
-import { AlertCircle, CheckCircle, Download, Eye, FileSignature, Filter, Link as LinkIcon, LoaderCircle, Phone, Search, Send, XCircle } from 'lucide-vue-next'
+import { AlertCircle, CheckCircle, Download, Eye, FileSignature, Filter, Link as LinkIcon, LoaderCircle, Phone, Send, XCircle } from 'lucide-vue-next'
 import { useConsentTermsStore } from '@/stores/consent-terms'
 import PatientPhoneDisplay from '@/components/global/PatientPhoneDisplay.vue'
+import AppSearchInput from '@/components/global/AppSearchInput.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
 import ViewConsentTermModal from '@/components/pages/pacientes/modals/ViewConsentTermModal.vue'
 
@@ -146,10 +147,6 @@ function changePage(newPage) {
   }
 }
 
-function clearSearch() {
-  searchFilter.value = ''
-  handleSearchInput()
-}
 </script>
 
 <template>
@@ -170,27 +167,14 @@ function clearSearch() {
       </div>
 
       <div class="header-actions">
-        <StyledSelect v-model="selectedStatus" :options="statusOptions" class="status-filter">
-          <template #prefix>
-            <div class="prefix-slot">
-              <Filter :size="14" />
-            </div>
-          </template>
-        </StyledSelect>
+        <StyledSelect v-model="selectedStatus" :options="statusOptions" class="status-filter" prefix="Status:" :prefix-icon="Filter" />
 
-        <div class="search-bar">
-          <Search :size="18" class="search-icon" />
-          <input
-            v-model="searchFilter"
-            type="text"
-            placeholder="Buscar por paciente ou modelo..."
-            class="search-input"
-            @input="handleSearchInput"
-          />
-          <button v-if="searchFilter" class="clear-search" @click="clearSearch">
-            <XCircle :size="16" />
-          </button>
-        </div>
+        <AppSearchInput
+          v-model="searchFilter"
+          class="search-bar"
+          placeholder="Buscar por paciente ou modelo..."
+          @update:model-value="handleSearchInput"
+        />
       </div>
     </header>
 
@@ -348,14 +332,14 @@ function clearSearch() {
 .page-title {
   font-size: 2rem;
   font-weight: 700;
-  color: #1e293b;
+  color: var(--ds-slate-800);
   margin: 0;
   line-height: 1.2;
 }
 
 .page-subtitle {
   font-size: 0.95rem;
-  color: #64748b;
+  color: var(--ds-slate-500);
   margin: 0.25rem 0 0;
 }
 
@@ -373,53 +357,12 @@ function clearSearch() {
 .prefix-slot {
   display: flex;
   align-items: center;
-  color: #64748b;
+  color: var(--ds-slate-500);
   margin-right: 0.25rem;
 }
 
 .search-bar {
-  position: relative;
   width: 320px;
-}
-
-.search-icon {
-  position: absolute;
-  left: 1rem;
-  top: 50%;
-  transform: translateY(-50%);
-  color: #94a3b8;
-}
-
-.search-input {
-  width: 100%;
-  padding: 0.625rem 2.5rem;
-  background: #ffffff;
-  border: 1px solid #cbd5e1;
-  border-radius: 0.5rem;
-  font-size: 0.875rem;
-  color: #334155;
-  transition: all 0.2s;
-}
-
-.search-input:focus {
-  outline: none;
-  border-color: var(--azul-principal);
-  box-shadow: 0 0 0 3px rgba(59, 131, 246, 0.1);
-}
-
-.clear-search {
-  position: absolute;
-  right: 1rem;
-  top: 50%;
-  transform: translateY(-50%);
-  color: #94a3b8;
-  background: none;
-  border: none;
-  cursor: pointer;
-}
-
-.clear-search:hover {
-  color: #ef4444;
 }
 
 .list-wrapper {
@@ -432,19 +375,19 @@ function clearSearch() {
   align-items: center;
   justify-content: center;
   padding: 4rem;
-  color: #64748b;
+  color: var(--ds-slate-500);
   gap: 1rem;
 }
 
 .empty-icon-wrapper {
-  color: #cbd5e1;
+  color: var(--ds-slate-300);
   margin-bottom: 0.5rem;
 }
 
 .empty-state h3 {
   font-size: 1.125rem;
   font-weight: 600;
-  color: #334155;
+  color: var(--ds-slate-700);
   margin: 0;
 }
 
@@ -455,8 +398,8 @@ function clearSearch() {
 }
 
 .term-card {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
+  background: var(--branco);
+  border: 1px solid var(--ds-slate-200);
   border-radius: 1rem;
   display: flex;
   flex-direction: column;
@@ -466,7 +409,7 @@ function clearSearch() {
 
 .term-card:hover {
   box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
-  border-color: #cbd5e1;
+  border-color: var(--ds-slate-300);
 }
 
 .card-header {
@@ -474,7 +417,7 @@ function clearSearch() {
   justify-content: space-between;
   align-items: flex-start;
   padding: 1.25rem;
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid var(--ds-slate-100);
 }
 
 .patient-info.clickable {
@@ -489,14 +432,14 @@ function clearSearch() {
 }
 
 .patient-info.clickable:hover {
-  background-color: #f8fafc;
+  background-color: var(--ds-slate-50);
 }
 
 .patient-avatar {
   width: 40px;
   height: 40px;
   background: var(--azul-principal);
-  color: #ffffff;
+  color: var(--branco);
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -508,7 +451,7 @@ function clearSearch() {
 .patient-name {
   font-size: 1rem;
   font-weight: 600;
-  color: #1e293b;
+  color: var(--ds-slate-800);
   margin: 0 0 0.125rem 0;
   white-space: nowrap;
   overflow: hidden;
@@ -522,7 +465,7 @@ function clearSearch() {
   align-items: center;
   gap: 0.25rem;
   font-size: 0.8125rem;
-  color: #64748b;
+  color: var(--ds-slate-500);
 }
 
 .status-badge {
@@ -534,21 +477,21 @@ function clearSearch() {
 }
 
 .status-badge.pending {
-  background-color: #fff7ed;
-  color: #c2410c;
-  border: 1px solid #ffedd5;
+  background-color: var(--ds-orange-50);
+  color: var(--ds-orange-700);
+  border: 1px solid var(--ds-orange-100);
 }
 
 .status-badge.expired {
-  background-color: #fef2f2;
-  color: #b91c1c;
-  border: 1px solid #fee2e2;
+  background-color: var(--ds-red-50);
+  color: var(--ds-red-700);
+  border: 1px solid var(--ds-red-100);
 }
 
 .status-badge.signed {
-  background-color: #f0fdf4;
-  color: #15803d;
-  border: 1px solid #dcfce7;
+  background-color: var(--ds-green-50);
+  color: var(--ds-green-700);
+  border: 1px solid var(--ds-green-100);
 }
 
 .card-body {
@@ -568,12 +511,12 @@ function clearSearch() {
 }
 
 .info-label {
-  color: #64748b;
+  color: var(--ds-slate-500);
   flex-shrink: 0;
 }
 
 .info-value {
-  color: #1e293b;
+  color: var(--ds-slate-800);
   text-align: right;
 }
 
@@ -582,25 +525,25 @@ function clearSearch() {
 }
 
 .text-green-500 {
-  color: #22c55e;
+  color: var(--ds-green-500);
 }
 
 .text-green-600 {
-  color: #16a34a;
+  color: var(--ds-green-600);
 }
 
 .text-orange-600 {
-  color: #ea580c;
+  color: var(--ds-orange-600);
 }
 
 .text-red-500 {
-  color: #ef4444;
+  color: var(--ds-red-500);
 }
 
 .card-action {
   padding: 1rem 1.25rem;
-  background-color: #f8fafc;
-  border-top: 1px solid #f1f5f9;
+  background-color: var(--ds-slate-50);
+  border-top: 1px solid var(--ds-slate-100);
 }
 
 .action-btn,
@@ -621,14 +564,14 @@ function clearSearch() {
 }
 
 .copy-btn {
-  background-color: #ffffff;
-  border: 1px solid #e2e8f0;
-  color: #475569;
+  background-color: var(--branco);
+  border: 1px solid var(--ds-slate-200);
+  color: var(--ds-slate-600);
 }
 
 .copy-btn:hover:not(:disabled) {
-  background-color: #f1f5f9;
-  border-color: #cbd5e1;
+  background-color: var(--ds-slate-100);
+  border-color: var(--ds-slate-300);
 }
 
 .disabled {
@@ -644,26 +587,26 @@ function clearSearch() {
 
 .icon-action {
   height: 38px;
-  border: 1px solid #e2e8f0;
-  background: #ffffff;
-  color: #475569;
+  border: 1px solid var(--ds-slate-200);
+  background: var(--branco);
+  color: var(--ds-slate-600);
   cursor: pointer;
 }
 
 .icon-action:hover:not(:disabled) {
-  background: #f1f5f9;
-  border-color: #cbd5e1;
+  background: var(--ds-slate-100);
+  border-color: var(--ds-slate-300);
 }
 
 .icon-action.primary {
   background: var(--azul-principal);
-  color: #ffffff;
+  color: var(--branco);
   border-color: transparent;
 }
 
 .icon-action.success {
-  background: #16a34a;
-  color: #ffffff;
+  background: var(--ds-green-600);
+  color: var(--branco);
   border-color: transparent;
 }
 

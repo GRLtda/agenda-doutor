@@ -2,10 +2,10 @@
 import { ref, onMounted, onBeforeUnmount, computed, watch } from 'vue'
 import { useConsentTermsStore } from '@/stores/consent-terms'
 import { useToast } from 'vue-toastification'
-import { X, FileSignature } from 'lucide-vue-next'
-import SideDrawer from '@/components/global/SideDrawer.vue'
-import AppButton from '@/components/global/AppButton.vue'
+import StepDrawer from '@/components/global/StepDrawer.vue'
 import FormInput from '@/components/global/FormInput.vue'
+import StyledMultiSelect from '@/components/global/StyledMultiSelect.vue'
+import { useProceduresStore } from '@/stores/procedures'
 import EditorToolbar from '@/components/shared/EditorToolbar.vue'
 
 // TipTap imports
@@ -70,10 +70,16 @@ const consentTermsStore = useConsentTermsStore()
 const toast = useToast()
 
 const isLoading = ref(false)
+const submitError = ref('')
 const templateName = ref('')
 const activeTab = ref('variables') // 'variables' ou 'formatting'
 
 const isEditMode = computed(() => !!props.templateIdToEdit)
+
+// Procedimentos que pedem este termo: no atendimento ele aparece como "Sugerido".
+const proceduresStore = useProceduresStore()
+const linkedProcedures = ref([])
+const procedureOptions = computed(() => proceduresStore.procedures.map((p) => ({ value: p._id, label: p.name })))
 
 // Tags disponíveis para inserção
 const availableTags = [
@@ -126,9 +132,11 @@ const editor = useEditor({
 
 onMounted(async () => {
   isLoading.value = true
+  if (proceduresStore.procedures.length === 0) proceduresStore.fetchProcedures()
   try {
     if (props.templateToDuplicate) {
       templateName.value = `${props.templateToDuplicate.name} (Cópia)`
+      linkedProcedures.value = (props.templateToDuplicate.procedures || []).map(String)
       // Aguarda o editor estar pronto
       setTimeout(() => {
         if (editor.value) {
@@ -139,6 +147,7 @@ onMounted(async () => {
       const template = await consentTermsStore.fetchTemplateById(props.templateIdToEdit)
       if (template) {
         templateName.value = template.name
+        linkedProcedures.value = (template.procedures || []).map(String)
         setTimeout(() => {
           if (editor.value) {
             editor.value.commands.setContent(processContent(template.content) || '')
@@ -185,6 +194,7 @@ function focusEditor() {
 }
 
 async function handleSubmit() {
+  submitError.value = ''
   if (!templateName.value.trim()) {
     toast.error('O nome do modelo é obrigatório.')
     return
@@ -201,6 +211,7 @@ async function handleSubmit() {
     const payload = {
       name: templateName.value.trim(),
       content: cleanContentForSave(content),
+      procedures: linkedProcedures.value,
     }
 
     if (isEditMode.value) {
@@ -212,8 +223,7 @@ async function handleSubmit() {
     }
     emit('close')
   } catch (error) {
-    const errorMessage = error.response?.data?.message || error.message || 'Erro ao salvar modelo.'
-    toast.error(errorMessage)
+    submitError.value = error.response?.data?.message || 'O modelo não foi salvo porque a conexão caiu. Seu texto continua aqui; tente de novo.'
   } finally {
     isLoading.value = false
   }
@@ -221,25 +231,17 @@ async function handleSubmit() {
 </script>
 
 <template>
-  <SideDrawer @close="emit('close')" size="xl">
-    <template #header>
-      <div class="drawer-header">
-        <div class="header-left">
-          <div class="title-row">
-            <FileSignature :size="24" class="header-icon" />
-            <h2>{{ isEditMode ? 'Editar Modelo' : 'Novo Modelo de Termo' }}</h2>
-          </div>
-          <p class="subtitle">
-            Crie um modelo de termo de consentimento com texto formatado e variáveis dinâmicas.
-          </p>
-        </div>
-        <div class="header-right">
-          <button @click="emit('close')" class="mobile-close-btn">
-            <X :size="24" />
-          </button>
-        </div>
-      </div>
-    </template>
+  <StepDrawer
+    size="xl"
+    :title="isEditMode ? 'Editar modelo' : 'Novo modelo de termo'"
+    subtitle="Crie um modelo de termo de consentimento com texto formatado e variáveis dinâmicas."
+    :finish-label="isEditMode ? 'Salvar alterações' : 'Criar modelo'"
+    error-title="Não foi possível salvar."
+    :loading="isLoading"
+    :error="submitError"
+    @finish="handleSubmit"
+    @close="emit('close')"
+  >
 
     <!-- Loading State -->
     <div v-if="isLoading" class="loading-state">
@@ -254,6 +256,16 @@ async function handleSubmit() {
         label="Nome do Modelo"
         placeholder="Ex: Termo de Consentimento para Procedimentos Estéticos"
       />
+
+      <div class="procedures-link">
+        <StyledMultiSelect
+          v-model="linkedProcedures"
+          label="Procedimentos que pedem este termo"
+          :options="procedureOptions"
+          placeholder="Nenhum (opcional)"
+        />
+        <p class="procedures-link-hint">No atendimento, o termo aparece como “Sugerido” quando um destes procedimentos está na consulta.</p>
+      </div>
 
       <div class="editor-section">
         <div class="editor-container">
@@ -287,64 +299,16 @@ async function handleSubmit() {
       </div>
     </div>
 
-    <template #footer>
-      <div class="drawer-footer">
-        <AppButton variant="default" @click="emit('close')">
-          Cancelar
-        </AppButton>
-        <AppButton variant="primary" @click="handleSubmit" :loading="isLoading">
-          <span v-if="isEditMode">Salvar Alterações</span>
-          <span v-else>Criar Modelo</span>
-        </AppButton>
-      </div>
-    </template>
-  </SideDrawer>
+  </StepDrawer>
 </template>
 
 <style scoped>
-.drawer-header {
-  padding: 1.5rem;
-  border-bottom: 1px solid #e5e7eb;
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-}
-
-.header-left {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-
-.title-row {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.header-icon {
-  color: var(--azul-principal);
-}
 
 h2 {
   font-size: 1.25rem;
   font-weight: 600;
   color: var(--preto);
   margin: 0;
-}
-
-.subtitle {
-  color: var(--cinza-texto);
-  font-size: 0.875rem;
-  margin: 0;
-}
-
-.mobile-close-btn {
-  display: none;
-  background: none;
-  border: none;
-  cursor: pointer;
-  color: var(--cinza-texto);
 }
 
 .mb-4 {
@@ -377,7 +341,7 @@ h2 {
   flex: 1;
   display: flex;
   flex-direction: column;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--ds-slate-300);
   border-radius: 0.75rem;
   overflow: hidden;
   background-color: var(--branco);
@@ -421,7 +385,7 @@ h2 {
 }
 
 .rich-editor-content :deep(.variable-tag) {
-  background-color: #eef2ff;
+  background-color: var(--ds-indigo-50);
   color: var(--azul-principal);
   padding: 0.125rem 0.375rem;
   border-radius: 0.25rem;
@@ -434,7 +398,7 @@ h2 {
 }
 
 .rich-editor-content :deep(.variable-tag.ProseMirror-selectednode) {
-  background-color: #dbeafe; /* Azul um pouco mais escuro para indicar seleção */
+  background-color: var(--ds-brand-100); /* Azul um pouco mais escuro para indicar seleção */
   color: var(--azul-principal) !important; /* Força a cor do texto */
   outline: 1px solid var(--azul-principal);
 }
@@ -481,8 +445,8 @@ h2 {
 }
 
 .rich-editor-content :deep(.ProseMirror code) {
-  background-color: #f3f4f6;
-  color: #c026d3; /* Roxo para destacar código */
+  background-color: var(--ds-slate-100);
+  color: var(--ds-fuchsia-600); /* Roxo para destacar código */
   padding: 0.125rem 0.25rem;
   border-radius: 0.25rem;
   font-family: 'Fira Code', 'Consolas', monospace;
@@ -491,8 +455,8 @@ h2 {
 
 /* Tags Panel - Layout Horizontal */
 .tags-panel {
-  background: #f9fafb;
-  border: 1px solid #e5e7eb;
+  background: var(--ds-slate-50);
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.75rem;
   padding: 0.75rem 1rem;
 }
@@ -526,7 +490,7 @@ h2 {
   align-items: center;
   padding: 0.375rem 0.625rem;
   background: var(--branco);
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.5rem;
   cursor: pointer;
   transition: border-color 0.2s, background-color 0.2s;
@@ -534,7 +498,7 @@ h2 {
 
 .tag-button-compact:hover {
   border-color: var(--azul-principal);
-  background-color: #eef2ff;
+  background-color: var(--ds-indigo-50);
 }
 
 .tag-button-compact .tag-code {
@@ -547,7 +511,7 @@ h2 {
   font-family: 'Fira Code', 'Consolas', monospace;
   font-size: 0.75rem;
   color: var(--azul-principal);
-  background: #eef2ff;
+  background: var(--ds-indigo-50);
   padding: 0.125rem 0.375rem;
   border-radius: 0.25rem;
 }
@@ -555,14 +519,6 @@ h2 {
 .tag-label {
   font-size: 0.75rem;
   color: var(--cinza-texto);
-}
-
-.drawer-footer {
-  padding: 1.5rem;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1rem;
-  border-top: 1px solid #f3f4f6;
 }
 
 /* Loading State */
@@ -589,9 +545,6 @@ h2 {
 }
 
 @media (max-width: 768px) {
-  .mobile-close-btn {
-    display: block;
-  }
 
   .editor-section {
     display: flex;
@@ -618,4 +571,6 @@ h2 {
     min-height: 250px;
   }
 }
+.procedures-link { display: flex; flex-direction: column; gap: 0.375rem; }
+.procedures-link-hint { margin: 0; font-size: 0.75rem; color: var(--ds-slate-500); }
 </style>

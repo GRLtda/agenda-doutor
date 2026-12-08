@@ -50,7 +50,7 @@ describe('sem checagem solta de cargo', () => {
 
 describe('telas-chave mantêm as guardas (caso de referência e ações sensíveis)', () => {
   const cases: Array<[string, RegExp[]]> = [
-    ['components/pages/dashboard/AppointmentDetailsModal.vue', [/status === 'Confirmado' && can\('atendimentos\.iniciar'\)/, /can\('atendimentos\.cancelar'\)/, /v-if="can\('atendimentos\.delete'\)"/, /can\('atendimentos\.remarcar'\)/]],
+    ['components/pages/dashboard/AppointmentDetailsModal.vue', [/status === 'Confirmado'\) return !can\('atendimentos\.iniciar'\)/, /can\('atendimentos\.cancelar'\)/, /canDelete = computed\(\(\) => can\('atendimentos\.delete'\)\)/, /can\('atendimentos\.remarcar'\)/]],
     ['views/pages/atendimentos/AppointmentsView.vue', [/v-if="can\('atendimentos\.iniciar'\)" @click\.stop="goToAppointmentPage\(appt\)"/, /can\('atendimentos\.cancelar'\)/]],
     ['views/pages/atendimentos/InProgressAppointmentView.vue', [/liaStore\.isAvailable && can\('prontuarios\.refinar_ia'\)/, /permission: 'prontuarios\.view'/, /permission: 'prontuarios\.anexos'/]],
     ['views/pages/pacientes/PatientDetailView.vue', [/allowedPatientTabs\(allPatientTabs, permissionsStore\)/, /activeTab === 'history' && can\('prontuarios\.view'\)/, /v-if="can\('pacientes\.edit'\)"/]],

@@ -1,5 +1,10 @@
 # Estados vazios das telas
 
+Tutoriais e buscas sem resultado usam `AppEmptyState` e
+[`tutorials-empty.svg`](../src/assets/illustrations/tutorials-empty.svg), na mesma
+família visual. Sem link cadastrado, a aula aparece como "Em breve"; detalhes em
+[Tutoriais](tutoriais.md).
+
 Padrão canônico do CRM para novos estados vazios e migração gradual dos existentes. Referência aprovada: [Imagens e anexos do atendimento](atendimento.md#imagens-e-anexos-sem-fotos) e [SVG de anexos](../src/assets/illustrations/attachments-empty.svg). A fila abaixo é um levantamento do código; não significa que as telas já foram convertidas.
 
 ## Layout e conteúdo

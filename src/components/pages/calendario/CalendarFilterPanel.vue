@@ -168,12 +168,12 @@ function handleToggleStatus(status) {
 .sidebar-title {
   font-size: 0.75rem;
   font-weight: 600;
-  color: #6b7280; /* Gray 500 */
+  color: var(--ds-slate-500); /* Gray 500 */
   /* text-transform: uppercase; */
   letter-spacing: 0.05em;
   margin: 0;
   padding-bottom: 0.5rem;
-  border-bottom: 1px solid #f3f4f6;
+  border-bottom: 1px solid var(--ds-slate-100);
 }
 
 /* Custom Select New */
@@ -183,11 +183,11 @@ function handleToggleStatus(status) {
     width: 1.125rem;
     height: 1.125rem;
     border-radius: 0.25rem;
-    border: 1px solid #d1d5db;
+    border: 1px solid var(--ds-slate-300);
     display: flex;
     align-items: center;
     justify-content: center;
-    background-color: #fff;
+    background-color: var(--branco);
     transition: all 0.2s;
     color: white;
 }
@@ -217,13 +217,13 @@ function handleToggleStatus(status) {
 }
 
 .status-checkbox-item:hover {
-  background-color: #f9fafb;
+  background-color: var(--ds-slate-50);
 }
 
 .status-label {
   flex: 1;
   font-size: 0.875rem;
-  color: #4b5563;
+  color: var(--ds-slate-600);
 }
 
 .status-dot {
@@ -233,16 +233,16 @@ function handleToggleStatus(status) {
 }
 
 /* Cores dos status no filtro */
-.status-dot.bg-blue-100 { background-color: #3b82f6; } /* Agendado */
-.status-dot.bg-yellow-100 { background-color: #eab308; } /* Confirmado */
-.status-dot.bg-green-100 { background-color: #22c55e; } /* Realizado */
-.status-dot.bg-red-100 { background-color: #ef4444; } /* Cancelado */
-.status-dot.bg-purple-100 { background-color: #a855f7; } /* Em Atendimento */
+.status-dot.bg-blue-100 { background-color: var(--ds-blue-500); } /* Agendado */
+.status-dot.bg-yellow-100 { background-color: var(--ds-yellow-500); } /* Confirmado */
+.status-dot.bg-green-100 { background-color: var(--ds-green-500); } /* Realizado */
+.status-dot.bg-red-100 { background-color: var(--ds-red-500); } /* Cancelado */
+.status-dot.bg-purple-100 { background-color: var(--ds-purple-500); } /* Em Atendimento */
 
 /* View Switcher */
 .view-switcher {
     display: flex;
-    background-color: #f3f4f6;
+    background-color: var(--ds-slate-100);
     padding: 0.25rem;
     border-radius: 0.5rem;
     gap: 0.25rem;
@@ -252,7 +252,7 @@ function handleToggleStatus(status) {
     padding: 0.5rem;
     font-size: 0.875rem;
     font-weight: 500;
-    color: #6b7280;
+    color: var(--ds-slate-500);
     background: transparent;
     border: none;
     border-radius: 0.375rem;
@@ -260,7 +260,7 @@ function handleToggleStatus(status) {
     transition: all 0.2s;
 }
 .view-btn.active {
-    background-color: #fff;
+    background-color: var(--branco);
     color: var(--azul-principal);
     box-shadow: 0 1px 2px rgba(0,0,0,0.05);
     font-weight: 600;
@@ -280,7 +280,7 @@ function handleToggleStatus(status) {
 }
 :deep(.dp__calendar_header_item) {
     font-weight: 500;
-    color: #6b7280;
+    color: var(--ds-slate-500);
 }
 :deep(.dp__range_end), :deep(.dp__range_start), :deep(.dp__active_date) {
     background-color: var(--azul-principal) !important;

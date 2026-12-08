@@ -78,13 +78,17 @@ export const useClinicStore = defineStore('clinic', () => {
     currentClinic.value = clinicData
   }
 
-  async function createClinic(clinicData) {
+  // `refresh: false` evita recarregar o /me quando outra chamada logo em seguida
+  // já vai recarregar (ex.: criar a clínica e depois enviar a foto no onboarding).
+  async function createClinic(clinicData, { refresh = true } = {}) {
     try {
       const response = await apiCreateClinic(clinicData)
       setClinic(response.data)
 
-      const authStore = useAuthStore()
-      await authStore.fetchUser()
+      if (refresh) {
+        const authStore = useAuthStore()
+        await authStore.fetchUser()
+      }
 
       return { success: true, data: response.data }
     } catch (error) {
@@ -93,13 +97,13 @@ export const useClinicStore = defineStore('clinic', () => {
     }
   }
 
-  async function updateClinicDetails(clinicData) {
+  async function updateClinicDetails(clinicData, { refresh = true } = {}) {
     try {
       const response = await apiUpdateClinic(clinicData)
       setClinic(response.data)
 
       const authStore = useAuthStore()
-      if (authStore.user) {
+      if (refresh && authStore.user) {
         await authStore.fetchUser()
       }
 
@@ -110,7 +114,7 @@ export const useClinicStore = defineStore('clinic', () => {
     }
   }
 
-  async function uploadLogo(formData) {
+  async function uploadLogo(formData, { refresh = true } = {}) {
     try {
       const response = await apiCreateClinicLogo(formData) // Fix import name below
       // A API /clinics/logo retorna signedUrl
@@ -120,8 +124,10 @@ export const useClinicStore = defineStore('clinic', () => {
         currentClinic.value.logoUrl = logoUrl
       }
 
-      const authStore = useAuthStore()
-      await authStore.fetchUser()
+      if (refresh) {
+        const authStore = useAuthStore()
+        await authStore.fetchUser()
+      }
 
       return { success: true, data: { logoUrl } }
     } catch (error) {
@@ -157,7 +163,8 @@ export const useClinicStore = defineStore('clinic', () => {
       return { success: true, data: response.data }
     } catch (error) {
       console.error('Erro ao criar sessão do portal:', error)
-      return { success: false, error: error.response?.data?.message || 'Erro ao acessar portal' }
+      // `rawError` permite à tela usar o contrato de erros (src/utils/onboardingErrors.js).
+      return { success: false, error: error.response?.data?.message || 'Erro ao acessar portal', rawError: error }
     }
   }
 

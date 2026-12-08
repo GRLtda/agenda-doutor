@@ -3,8 +3,6 @@ import { ref, onMounted, computed, watch } from 'vue'
 import { usePatientNotesStore } from '@/stores/patientNotes'
 import { useAuthStore } from '@/stores/auth'
 import { useToast } from 'vue-toastification'
-import { Marked } from 'marked'
-const marked = new Marked()
 import { useEditor, EditorContent } from '@tiptap/vue-3'
 import StarterKit from '@tiptap/starter-kit'
 import Underline from '@tiptap/extension-underline'
@@ -12,17 +10,15 @@ import { Markdown } from 'tiptap-markdown'
 import EditorToolbar from '@/components/shared/EditorToolbar.vue'
 import {
   Plus,
-  Pin,
-  PinOff,
-  Trash2,
   MessageSquare,
   Send,
-  Calendar,
   Quote,
   Layout,
   ArrowLeft
 } from 'lucide-vue-next'
 import AppButton from '@/components/global/AppButton.vue'
+import PatientTabHeader from '@/components/pages/pacientes/PatientTabHeader.vue'
+import PatientNoteCard from '@/components/pages/pacientes/PatientNoteCard.vue'
 
 const props = defineProps({
   patientId: {
@@ -130,34 +126,17 @@ async function handleTogglePin(note) {
   }
 }
 
-function formatDate(dateString) {
-  return new Date(dateString).toLocaleDateString('pt-BR', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit'
-  })
-}
-
-// Function to render content: Always use marked for consistent Markdown rendering
-function renderContent(content) {
-  if (!content) return ''
-
-  try {
-    // Tiptap with markdown extension saves clean markdown.
-    // marked is now the instance of Marked()
-    const html = marked.parse(content)
-    return html
-  } catch (err) {
-    console.error('Marked parsing error:', err)
-    return content
-  }
-}
 </script>
 
 <template>
   <div class="patient-notes-redesign" :class="{ 'is-compact': compactMode }">
+    <PatientTabHeader
+      v-if="!compactMode"
+      :icon="MessageSquare"
+      title="Anotações"
+      subtitle="Registre e consulte observações sobre o paciente."
+    />
+
     <!-- Main Content Grid -->
     <div class="notes-grid">
 
@@ -185,42 +164,13 @@ function renderContent(content) {
           tag="div"
           class="notes-feed"
         >
-          <div
+          <PatientNoteCard
             v-for="note in sortedNotes"
             :key="note._id"
-            class="note-card"
-            :class="{ 'pinned': note.isPinned }"
-          >
-            <div v-if="note.isPinned" class="pinned-indicator">
-              <Pin :size="12" /> FIXADO
-            </div>
-
-            <div class="note-header">
-              <div class="note-author">
-                <div class="author-avatar">{{ note.author?.name?.charAt(0) }}</div>
-                <div class="author-details">
-                  <span class="author-name">{{ note.author?.nickname || note.author?.name }}</span>
-                  <span class="note-date"><Calendar :size="12" /> {{ formatDate(note.createdAt) }}</span>
-                </div>
-              </div>
-              <div class="note-actions">
-                <button
-                  @click="handleTogglePin(note)"
-                  class="action-btn"
-                  :title="note.isPinned ? 'Desafixar' : 'Fixar'"
-                  :class="{ 'active': note.isPinned }"
-                >
-                  <PinOff v-if="note.isPinned" :size="18" />
-                  <Pin v-else :size="18" />
-                </button>
-                <button @click="handleDeleteNote(note._id)" class="action-btn delete" title="Excluir">
-                  <Trash2 :size="18" />
-                </button>
-              </div>
-            </div>
-
-            <div class="note-content prose" v-html="renderContent(note.content)"></div>
-          </div>
+            :note="note"
+            @toggle-pin="handleTogglePin"
+            @delete="handleDeleteNote"
+          />
           <div
             key="sentinel"
             ref="loadMoreSentinel"
@@ -351,7 +301,7 @@ function renderContent(content) {
 
 .patient-notes-redesign.is-compact .mobile-add-btn {
     margin-left: auto;
-    background: #e0f2fe;
+    background: var(--ds-sky-100);
     width: 32px;
     height: 32px;
     align-items: center;
@@ -404,7 +354,7 @@ function renderContent(content) {
   background: none;
   border: none;
   color: var(--azul-principal);
-  background-color: #e0e7ff;
+  background-color: var(--ds-indigo-100);
   cursor: pointer;
   padding: 0.25rem;
   border-radius: 50%;
@@ -421,7 +371,7 @@ function renderContent(content) {
   /* Push add button to right */
   .mobile-add-btn {
     margin-left: auto;
-    background: #e0f2fe; /* Light blue background for visibility */
+    background: var(--ds-sky-100); /* Light blue background for visibility */
     width: 32px;
     height: 32px;
   }
@@ -439,7 +389,7 @@ function renderContent(content) {
   align-items: center;
   gap: 0.75rem;
   padding-bottom: 0.5rem;
-  border-bottom: 2px solid #f1f5f9;
+  border-bottom: 2px solid var(--ds-slate-100);
   flex-shrink: 0; /* Header não encolhe */
 }
 
@@ -462,8 +412,8 @@ function renderContent(content) {
 }
 
 .count-badge {
-  background: #e2e8f0;
-  color: #475569;
+  background: var(--ds-slate-200);
+  color: var(--ds-slate-600);
   padding: 0.1rem 0.6rem;
   border-radius: 20px;
   font-size: 0.8rem;
@@ -488,140 +438,19 @@ function renderContent(content) {
   width: 6px;
 }
 .notes-feed::-webkit-scrollbar-track {
-  background: #f1f5f9;
+  background: var(--ds-slate-100);
   border-radius: 10px;
 }
 .notes-feed::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: var(--ds-slate-300);
   border-radius: 10px;
-}
-
-.note-card {
-  background: white;
-  border-radius: 12px;
-  padding: 1.25rem;
-  border: 1px solid #e2e8f0;
-  position: relative;
-  transition: all 0.2s;
-  box-shadow: 0 2px 4px rgba(0,0,0,0.02);
-}
-
-.note-card:hover {
-  border-color: #cbd5e1;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.05);
-}
-
-.note-card.pinned {
-  border: 1px solid #3b82f6; /* Borda completa mas fina */
-  background: #f0f7ff;
-}
-
-.pinned-indicator {
-  position: absolute;
-  top: 0;
-  right: 2rem;
-  background: #3b82f6;
-  color: white;
-  padding: 2px 8px;
-  font-size: 0.65rem;
-  font-weight: 800;
-  border-bottom-left-radius: 6px;
-  border-bottom-right-radius: 6px;
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  letter-spacing: 0.05em;
-  box-shadow: 0 2px 4px rgba(59, 130, 246, 0.2);
-}
-
-.note-header {
-  display: flex;
-  justify-content: space-between;
-  margin-bottom: 1rem;
-}
-
-.note-author {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.author-avatar {
-  width: 36px;
-  height: 36px;
-  background: #f1f5f9;
-  color: #475569;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: bold;
-  border: 1px solid #e2e8f0;
-}
-
-.author-details {
-  display: flex;
-  flex-direction: column;
-}
-
-.author-name {
-  font-weight: 600;
-  color: #1e293b;
-  font-size: 0.95rem;
-}
-
-.note-date {
-  font-size: 0.75rem;
-  color: #94a3b8;
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-}
-
-.note-actions {
-  display: flex;
-  gap: 0.25rem;
-}
-
-.action-btn {
-  background: none;
-  border: none;
-  padding: 0.4rem;
-  border-radius: 6px;
-  color: #94a3b8;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.title-icon {
-  color: var(--azul-principal);
-}
-
-.action-btn:hover {
-  background: #f1f5f9;
-  color: #3b82f6;
-}
-
-.action-btn.active {
-  color: #3b82f6;
-}
-
-.action-btn.delete:hover {
-  background: #fee2e2;
-  color: #ef4444;
-}
-
-.note-content {
-  color: #334155;
-  line-height: 1.5;
-  font-size: 0.95rem;
 }
 
 /* Editor Column */
 .editor-container-card {
   background: white;
   border-radius: 12px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--ds-slate-200);
   overflow: hidden;
   box-shadow: 0 4px 15px rgba(0,0,0,0.05);
   display: flex;
@@ -630,8 +459,8 @@ function renderContent(content) {
 
 .editor-user-info {
   padding: 1rem 1.25rem;
-  background: #f8fafc;
-  border-bottom: 1px solid #f1f5f9;
+  background: var(--ds-slate-50);
+  border-bottom: 1px solid var(--ds-slate-100);
   display: flex;
   align-items: center;
   gap: 0.75rem;
@@ -640,7 +469,7 @@ function renderContent(content) {
 .editor-user-info .user-avatar {
   width: 28px;
   height: 28px;
-  background: #3b82f6;
+  background: var(--ds-blue-500);
   color: white;
   border-radius: 50%;
   display: flex;
@@ -652,7 +481,7 @@ function renderContent(content) {
 
 .user-label {
   font-size: 0.85rem;
-  color: #64748b;
+  color: var(--ds-slate-500);
 }
 
 .tiptap-editor-wrapper {
@@ -668,7 +497,7 @@ function renderContent(content) {
   max-height: none; /* Remove limitação fixa, usa o espaço do pai */
   cursor: text;
   overflow-y: auto;
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid var(--ds-slate-100);
 }
 
 /* Tiptap specific resets and live preview */
@@ -681,7 +510,7 @@ function renderContent(content) {
 :deep(.ProseMirror strong),
 :deep(.ProseMirror b) {
   font-weight: 800 !important;
-  color: #000 !important;
+  color: var(--ds-black) !important;
 }
 
 :deep(.ProseMirror em),
@@ -693,12 +522,12 @@ function renderContent(content) {
 :deep(.ProseMirror s),
 :deep(.ProseMirror strike) {
   text-decoration: line-through !important;
-  color: #94a3b8 !important;
+  color: var(--ds-slate-400) !important;
 }
 
 :deep(.ProseMirror code) {
-  background: #f1f5f9 !important;
-  color: #1e293b !important; /* Cor mais neutra, removendo o vermelho */
+  background: var(--ds-slate-100) !important;
+  color: var(--ds-slate-800) !important; /* Cor mais neutra, removendo o vermelho */
   padding: 0.2rem 0.4rem !important;
   border-radius: 4px !important;
   font-family: monospace !important;
@@ -708,14 +537,14 @@ function renderContent(content) {
 :deep(.ProseMirror p.is-editor-empty:first-child::before) {
   content: "Comece a escrever aqui...";
   float: left;
-  color: #adb5bd;
+  color: var(--ds-slate-400);
   pointer-events: none;
   height: 0;
 }
 
 .hint {
   font-size: 0.75rem;
-  color: #94a3b8;
+  color: var(--ds-slate-400);
   flex: 1;
   min-width: 0;
 }
@@ -748,16 +577,16 @@ function renderContent(content) {
 }
 
 .tips-card {
-  background: #f0f9ff;
+  background: var(--ds-slate-100);
   border-radius: 12px;
   padding: 1.25rem;
-  border: 1px solid #bae6fd;
+  border: 1px solid var(--ds-sky-200);
   display: flex;
   gap: 1rem;
 }
 
 .tip-icon {
-  color: #0369a1;
+  color: var(--ds-sky-700);
   background: white;
   width: 36px;
   height: 36px;
@@ -770,33 +599,33 @@ function renderContent(content) {
 
 .tip-content h4 {
   margin: 0 0 0.25rem;
-  color: #0c4a6e;
+  color: var(--ds-sky-900);
   font-size: 0.9rem;
   font-weight: 700;
 }
 
 .tip-content p {
   margin: 0;
-  color: #075985;
+  color: var(--ds-sky-800);
   font-size: 0.85rem;
   line-height: 1.4;
 }
 
 /* Prose/Markdown styling inside feed */
-.prose :deep(h1), .prose :deep(h2), .prose :deep(h3) { margin-top: 0.75rem; margin-bottom: 0.4rem; color: #1e293b; font-weight: 700; }
+.prose :deep(h1), .prose :deep(h2), .prose :deep(h3) { margin-top: 0.75rem; margin-bottom: 0.4rem; color: var(--ds-slate-800); font-weight: 700; }
 .prose :deep(h1) { font-size: 1.25rem; }
 .prose :deep(h2) { font-size: 1.1rem; }
 .prose :deep(h3) { font-size: 1rem; }
 .prose :deep(p) { margin-bottom: 0.5rem; }
 .prose :deep(ul), .prose :deep(ol) { margin-left: 1.25rem; margin-bottom: 0.5rem; }
 .prose :deep(li) { margin-bottom: 0.25rem; }
-.prose :deep(blockquote) { border-left: 4px solid #e2e8f0; padding-left: 1rem; color: #64748b; font-style: italic; }
-.prose :deep(strong), .prose :deep(b) { font-weight: 800 !important; color: #000 !important; display: inline !important; }
+.prose :deep(blockquote) { border-left: 4px solid var(--ds-slate-200); padding-left: 1rem; color: var(--ds-slate-500); font-style: italic; }
+.prose :deep(strong), .prose :deep(b) { font-weight: 800 !important; color: var(--ds-black) !important; display: inline !important; }
 .prose :deep(em), .prose :deep(i) { font-style: italic !important; display: inline !important; }
-.prose :deep(del), .prose :deep(s), .prose :deep(strike) { text-decoration: line-through !important; color: #94a3b8 !important; }
+.prose :deep(del), .prose :deep(s), .prose :deep(strike) { text-decoration: line-through !important; color: var(--ds-slate-400) !important; }
 .prose :deep(code) {
-  background: #f1f5f9 !important;
-  color: #1e293b !important; /* Cor mais neutra aqui também */
+  background: var(--ds-slate-100) !important;
+  color: var(--ds-slate-800) !important; /* Cor mais neutra aqui também */
   padding: 0.2rem 0.4rem !important;
   border-radius: 4px !important;
   font-family: monospace !important;
@@ -807,9 +636,9 @@ function renderContent(content) {
 .empty-notes {
   text-align: center;
   padding: 3rem 1rem;
-  background: #f8fafc;
+  background: var(--ds-slate-50);
   border-radius: 12px;
-  border: 2px dashed #e2e8f0;
+  border: 2px dashed var(--ds-slate-200);
 }
 
 .empty-icon {
@@ -822,11 +651,11 @@ function renderContent(content) {
 
 .empty-notes h4 {
   margin: 0 0 0.5rem;
-  color: #475569;
+  color: var(--ds-slate-600);
 }
 
 .empty-notes p {
-  color: #94a3b8;
+  color: var(--ds-slate-400);
   font-size: 0.9rem;
 }
 
@@ -835,12 +664,12 @@ function renderContent(content) {
   flex-direction: column;
   align-items: center;
   padding: 3rem;
-  color: #64748b;
+  color: var(--ds-slate-500);
 }
 
 .loader {
-  border: 3px solid #f3f3f3;
-  border-top: 3px solid #3b82f6;
+  border: 3px solid var(--ds-slate-100);
+  border-top: 3px solid var(--ds-blue-500);
   border-radius: 50%;
   width: 24px;
   height: 24px;
@@ -865,13 +694,13 @@ function renderContent(content) {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  color: #64748b;
+  color: var(--ds-slate-500);
   font-size: 0.85rem;
 }
 
 .mini-loader {
-  border: 2px solid #f3f3f3;
-  border-top: 2px solid #3b82f6;
+  border: 2px solid var(--ds-slate-100);
+  border-top: 2px solid var(--ds-blue-500);
   border-radius: 50%;
   width: 16px;
   height: 16px;

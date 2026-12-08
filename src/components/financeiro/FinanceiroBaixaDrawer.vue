@@ -1,8 +1,7 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
-import { Banknote, CalendarDays, CheckCircle2, CreditCard, StickyNote, X } from 'lucide-vue-next'
-import SideDrawer from '@/components/global/SideDrawer.vue'
-import AppButton from '@/components/global/AppButton.vue'
+import { Banknote, CalendarDays, CheckCircle2, CreditCard, StickyNote } from 'lucide-vue-next'
+import StepDrawer from '@/components/global/StepDrawer.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
 import { localDateForApi } from '@/utils/financialDate'
 
@@ -154,19 +153,16 @@ watch(() => props.conta, resetForm, { immediate: true })
 </script>
 
 <template>
-  <SideDrawer size="md" @close="$emit('close')">
-    <template #header>
-      <div class="drawer-header">
-        <div class="header-copy">
-          <span class="eyebrow">{{ settledLabel }}</span>
-          <h2>{{ actionLabel }}</h2>
-          <p>{{ conta.title }}</p>
-        </div>
-        <button type="button" class="mobile-close-btn" @click="$emit('close')">
-          <X :size="20" />
-        </button>
-      </div>
-    </template>
+  <StepDrawer
+    size="md"
+    :title="actionLabel"
+    :subtitle="conta.title"
+    :finish-label="actionLabel"
+    :finish-icon="CheckCircle2"
+    :loading="loading"
+    @finish="submit"
+    @close="$emit('close')"
+  >
 
     <form class="finance-form" @submit.prevent="submit">
       <section class="payment-hero">
@@ -243,60 +239,14 @@ watch(() => props.conta, resetForm, { immediate: true })
       </div>
     </form>
 
-    <template #footer>
-      <div class="drawer-footer">
-        <AppButton variant="default" @click="$emit('close')">Fechar</AppButton>
-        <AppButton variant="primary" :loading="loading" @click="submit">
-          <CheckCircle2 :size="16" />
-          {{ actionLabel }}
-        </AppButton>
-      </div>
-    </template>
-  </SideDrawer>
+  </StepDrawer>
 </template>
 
 <style scoped>
-.drawer-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 1.5rem;
-  border-bottom: 1px solid #eef2f7;
-  background: #ffffff;
-  overflow: hidden;
-  position: relative;
-}
 
-.header-copy,
-.mobile-close-btn {
-  position: relative;
-  z-index: 1;
-}
 
-.eyebrow {
-  color: #047857;
-  display: block;
-  font-size: 0.72rem;
-  font-weight: 800;
-  letter-spacing: 0;
-  margin-bottom: 0.2rem;
-  text-transform: uppercase;
-}
 
-.drawer-header h2 {
-  margin: 0;
-  font-family: var(--fonte-titulo);
-  font-size: 1.15rem;
-  font-weight: 700;
-  color: var(--preto);
-}
 
-.drawer-header p {
-  margin: 0.25rem 0 0;
-  color: #64748b;
-  font-size: 0.9rem;
-}
 
 .finance-form {
   display: flex;
@@ -309,12 +259,12 @@ watch(() => props.conta, resetForm, { immediate: true })
   flex-direction: column;
   gap: 0.85rem;
   padding: 1rem;
-  border: 1px solid #bbf7d0;
+  border: 1px solid var(--ds-green-200);
   border-radius: 0.9rem;
   animation: success-card-on 1.45s ease-out both;
   background:
     radial-gradient(90% 90% at 16% 0%, rgba(187, 247, 208, 0.82) 0%, rgba(240, 253, 244, 0.55) 48%, transparent 82%),
-    #ffffff;
+    var(--branco);
   box-shadow: 0 10px 26px rgba(34, 197, 94, 0.08);
 }
 
@@ -331,13 +281,13 @@ watch(() => props.conta, resetForm, { immediate: true })
   width: 42px;
   height: 42px;
   border-radius: 0.8rem;
-  color: #047857;
-  background: #dcfce7;
+  color: var(--ds-emerald-700);
+  background: var(--ds-green-100);
   box-shadow: inset 0 0 0 1px rgba(34, 197, 94, 0.16);
 }
 
 .payment-hero span {
-  color: #64748b;
+  color: var(--ds-slate-500);
   font-size: 0.82rem;
   font-weight: 650;
 }
@@ -345,7 +295,7 @@ watch(() => props.conta, resetForm, { immediate: true })
 .payment-hero strong {
   display: block;
   margin-top: 0.08rem;
-  color: #111827;
+  color: var(--ds-slate-900);
   font-size: 1.42rem;
   font-weight: 750;
   font-variant-numeric: tabular-nums;
@@ -356,13 +306,13 @@ watch(() => props.conta, resetForm, { immediate: true })
   height: 8px;
   overflow: hidden;
   border-radius: 999px;
-  background: #e8f5ee;
+  background: var(--ds-emerald-50);
 }
 
 .progress-fill {
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, #10b981 0%, #34d399 100%);
+  background: linear-gradient(90deg, var(--ds-emerald-500) 0%, var(--ds-emerald-400) 100%);
   transition: width 0.35s ease;
 }
 
@@ -373,7 +323,7 @@ watch(() => props.conta, resetForm, { immediate: true })
 }
 
 .payment-hero__meta span {
-  color: #64748b;
+  color: var(--ds-slate-500);
   font-size: 0.78rem;
   font-weight: 700;
 }
@@ -397,7 +347,7 @@ watch(() => props.conta, resetForm, { immediate: true })
   gap: 0.38rem;
   font-size: 0.875rem;
   font-weight: 600;
-  color: #374151;
+  color: var(--ds-slate-700);
 }
 
 .baixa-select :deep(.form-label) {
@@ -405,13 +355,9 @@ watch(() => props.conta, resetForm, { immediate: true })
   align-items: center;
   min-height: 1.25rem;
   margin-bottom: 0.5rem;
-  color: #374151;
+  color: var(--ds-slate-700);
   font-size: 0.875rem;
   font-weight: 600;
-}
-
-.baixa-select :deep(.select-button) {
-  min-height: 44px;
 }
 
 .amount-input-wrapper {
@@ -419,9 +365,9 @@ watch(() => props.conta, resetForm, { immediate: true })
   align-items: center;
   width: 100%;
   min-height: 44px;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--ds-slate-300);
   border-radius: 0.75rem;
-  background: #fff;
+  background: var(--branco);
   padding: 0 0.85rem;
   transition: border-color 0.2s, box-shadow 0.2s;
 }
@@ -432,16 +378,16 @@ watch(() => props.conta, resetForm, { immediate: true })
 }
 
 .amount-input-wrapper.has-error {
-  border-color: #ef4444;
+  border-color: var(--ds-red-500);
 }
 
 .amount-input-wrapper.has-error:focus-within {
-  border-color: #ef4444;
+  border-color: var(--ds-red-500);
   box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.12);
 }
 
 .amount-input-wrapper span {
-  color: #6b7280;
+  color: var(--ds-slate-500);
   flex-shrink: 0;
   font-size: 0.84rem;
   font-weight: 600;
@@ -453,7 +399,7 @@ watch(() => props.conta, resetForm, { immediate: true })
   flex: 1;
   border: 0;
   background: transparent;
-  color: #111827;
+  color: var(--ds-slate-900);
   font-size: 0.95rem;
   min-height: 42px;
   outline: none;
@@ -461,7 +407,7 @@ watch(() => props.conta, resetForm, { immediate: true })
 }
 
 .field-error {
-  color: #dc2626;
+  color: var(--ds-red-600);
   font-size: 0.78rem;
   font-weight: 600;
   margin-top: -0.18rem;
@@ -470,10 +416,10 @@ watch(() => props.conta, resetForm, { immediate: true })
 .form-group > input,
 .form-group > textarea {
   width: 100%;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--ds-slate-300);
   border-radius: 0.75rem;
-  background: #fff;
-  color: #111827;
+  background: var(--branco);
+  color: var(--ds-slate-900);
   font-size: 0.95rem;
   min-height: 44px;
   padding: 0 0.85rem;
@@ -492,15 +438,6 @@ watch(() => props.conta, resetForm, { immediate: true })
   box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
 }
 
-.drawer-footer {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1rem;
-  padding: 1.5rem;
-  border-top: 1px solid #f3f4f6;
-  background: #fff;
-  width: 100%;
-}
 
 @keyframes success-card-on {
   0% { filter: saturate(0.75); opacity: 0.72; }
@@ -509,8 +446,7 @@ watch(() => props.conta, resetForm, { immediate: true })
 }
 
 @media (max-width: 520px) {
-  .form-grid,
-  .drawer-footer {
+  .form-grid {
     grid-template-columns: 1fr;
   }
 

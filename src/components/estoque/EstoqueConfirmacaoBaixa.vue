@@ -132,7 +132,7 @@ function formatarData(iso) {
 }
 
 .modal {
-  background: #fff;
+  background: var(--branco);
   border-radius: 1.25rem;
   width: 100%;
   max-width: 540px;
@@ -147,19 +147,19 @@ function formatarData(iso) {
   justify-content: space-between;
   align-items: flex-start;
   padding: 1.5rem;
-  border-bottom: 1px solid #f3f4f6;
+  border-bottom: 1px solid var(--ds-slate-100);
 }
 
 .modal-title {
   font-size: 1.1rem;
   font-weight: 700;
-  color: #111827;
+  color: var(--ds-slate-900);
   margin: 0 0 0.25rem;
 }
 
 .modal-subtitle {
   font-size: 0.8rem;
-  color: #9ca3af;
+  color: var(--ds-slate-400);
   margin: 0;
 }
 
@@ -168,13 +168,13 @@ function formatarData(iso) {
   border: none;
   cursor: pointer;
   padding: 0.25rem;
-  color: #6b7280;
+  color: var(--ds-slate-500);
   border-radius: 0.5rem;
   display: flex;
   align-items: center;
 }
 
-.close-btn:hover { background: #f3f4f6; }
+.close-btn:hover { background: var(--ds-slate-100); }
 
 .modal-body {
   flex: 1;
@@ -195,15 +195,15 @@ function formatarData(iso) {
 }
 
 .alert--warning {
-  background: #fffbeb;
-  border: 1px solid #fde68a;
-  color: #92400e;
+  background: var(--ds-amber-50);
+  border: 1px solid var(--ds-amber-200);
+  color: var(--ds-amber-800);
 }
 
 .alert p { margin: 0; }
 
 .produto-item {
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 1rem;
   overflow: hidden;
 }
@@ -213,7 +213,7 @@ function formatarData(iso) {
   justify-content: space-between;
   align-items: flex-start;
   padding: 0.875rem 1rem;
-  background: #f9fafb;
+  background: var(--ds-slate-50);
   flex-wrap: wrap;
   gap: 0.5rem;
 }
@@ -221,7 +221,7 @@ function formatarData(iso) {
 .produto-nome {
   font-weight: 700;
   font-size: 0.95rem;
-  color: #111827;
+  color: var(--ds-slate-900);
 }
 
 .produto-meta {
@@ -231,24 +231,24 @@ function formatarData(iso) {
   font-size: 0.8rem;
 }
 
-.qtd-label, .saldo-label { color: #9ca3af; }
+.qtd-label, .saldo-label { color: var(--ds-slate-400); }
 .qtd-valor {
   font-weight: 700;
-  color: #111827;
-  background: #e5e7eb;
+  color: var(--ds-slate-900);
+  background: var(--ds-slate-200);
   padding: 0.1rem 0.4rem;
   border-radius: 0.35rem;
 }
 .saldo-valor {
   font-weight: 700;
-  color: #059669;
-  background: #d1fae5;
+  color: var(--ds-emerald-600);
+  background: var(--ds-emerald-100);
   padding: 0.1rem 0.4rem;
   border-radius: 0.35rem;
 }
 .saldo--insuficiente {
-  color: #dc2626;
-  background: #fee2e2;
+  color: var(--ds-red-600);
+  background: var(--ds-red-100);
 }
 
 .insuf-badge {
@@ -256,8 +256,8 @@ function formatarData(iso) {
   align-items: center;
   gap: 0.35rem;
   padding: 0.4rem 1rem;
-  background: #fee2e2;
-  color: #b91c1c;
+  background: var(--ds-red-100);
+  color: var(--ds-red-700);
   font-size: 0.78rem;
   font-weight: 600;
 }
@@ -274,8 +274,8 @@ function formatarData(iso) {
   justify-content: space-between;
   align-items: center;
   padding: 0.5rem 0.75rem;
-  background: #fff;
-  border: 1px solid #f3f4f6;
+  background: var(--branco);
+  border: 1px solid var(--ds-slate-100);
   border-radius: 0.6rem;
   font-size: 0.82rem;
 }
@@ -286,20 +286,20 @@ function formatarData(iso) {
   gap: 0.15rem;
 }
 
-.lote-num { font-weight: 700; color: #374151; }
-.lote-data { color: #9ca3af; font-size: 0.75rem; }
+.lote-num { font-weight: 700; color: var(--ds-slate-700); }
+.lote-data { color: var(--ds-slate-400); font-size: 0.75rem; }
 
 .lote-debitado {
   display: flex;
   align-items: center;
   gap: 0.3rem;
 }
-.debitado-label { color: #9ca3af; }
-.debitado-valor { font-weight: 700; color: #7c3aed; }
+.debitado-label { color: var(--ds-slate-400); }
+.debitado-valor { font-weight: 700; color: var(--ds-violet-600); }
 
 .modal-footer {
   padding: 1.25rem 1.5rem;
-  border-top: 1px solid #f3f4f6;
+  border-top: 1px solid var(--ds-slate-100);
   display: flex;
   gap: 0.75rem;
   justify-content: flex-end;
@@ -321,14 +321,14 @@ function formatarData(iso) {
 .btn:disabled { opacity: 0.5; pointer-events: none; }
 
 .btn--cancel {
-  background: #f3f4f6;
-  color: #374151;
+  background: var(--ds-slate-100);
+  color: var(--ds-slate-700);
 }
-.btn--cancel:hover { background: #e5e7eb; }
+.btn--cancel:hover { background: var(--ds-slate-200); }
 
 .btn--confirm {
   background: var(--azul-principal);
-  color: #fff;
+  color: var(--branco);
 }
 .btn--confirm:hover { filter: brightness(1.1); }
 

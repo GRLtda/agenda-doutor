@@ -1,25 +1,17 @@
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
 import {
-  X,
   Save,
-  Receipt,
   Plus,
   Trash2,
   CreditCard,
   FileText,
   Calendar,
-  User,
-  ArrowRight,
-  ArrowLeft,
-  Check,
-  FileSignature
 } from 'lucide-vue-next'
 import AppButton from '@/components/global/AppButton.vue'
-import SideDrawer from '@/components/global/SideDrawer.vue'
+import StepDrawer from '@/components/global/StepDrawer.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
 import FormInput from '@/components/global/FormInput.vue'
-import Stepper from '@/components/pages/onboarding/Stepper.vue'
 import { useProceduresStore } from '@/stores/procedures'
 import { useBudgetsStore } from '@/stores/budgets'
 import { useToast } from 'vue-toastification'
@@ -45,11 +37,11 @@ const isLoading = ref(false)
 
 // Stepper Configuration
 const currentStep = ref(1)
-const steps = [
-  { name: 'Identificação', icon: User, subtitle: 'Dados Básicos' },
-  { name: 'Procedimentos', icon: FileText, subtitle: 'Serviços' },
-  { name: 'Pagamento', icon: CreditCard, subtitle: 'Conclusão' },
-]
+const steps = computed(() => [
+  { label: 'Identificação', description: budgetName.value.trim() || 'Dados básicos' },
+  { label: 'Procedimentos', description: `${selectedProcedures.value.length} ${selectedProcedures.value.length === 1 ? 'item' : 'itens'}` },
+  { label: 'Pagamento', description: 'Conclusão' },
+])
 
 // Form State
 const budgetName = ref('')
@@ -214,29 +206,17 @@ function removePaymentMethod(index) {
   paymentMethods.value.splice(index, 1)
 }
 
-// Stepper Navigation
-function nextStep() {
-  if (currentStep.value === 1) {
-    if (!budgetName.value.trim()) {
-      toast.warning('Digite um nome para o orçamento.')
-      return
-    }
-  } else if (currentStep.value === 2) {
-    if (selectedProcedures.value.length === 0) {
-      toast.warning('Adicione pelo menos um procedimento.')
-      return
-    }
+// Bloqueia o Continuar da etapa (StepDrawer :before-next). Devolve false para ficar na etapa.
+function validateStep(step) {
+  if (step === 1 && !budgetName.value.trim()) {
+    toast.warning('Digite um nome para o orçamento.')
+    return false
   }
-
-  if (currentStep.value < steps.length) {
-    currentStep.value++
+  if (step === 2 && selectedProcedures.value.length === 0) {
+    toast.warning('Adicione pelo menos um procedimento.')
+    return false
   }
-}
-
-function prevStep() {
-  if (currentStep.value > 1) {
-    currentStep.value--
-  }
+  return true
 }
 
 // Submit
@@ -300,31 +280,21 @@ watch(globalDiscountPercentage, (val) => {
 </script>
 
 <template>
-  <SideDrawer @close="$emit('close')" size="xl">
-    <template #header>
-      <div class="drawer-header">
-        <div class="header-content">
-          <h2 class="drawer-title">
-            <div class="header-icon">
-              <FileSignature :size="24" />
-            </div>
-            {{ budget ? 'Editar Orçamento' : 'Novo Orçamento' }}
-          </h2>
-          <p class="drawer-description">
-            {{ budget ? 'Edite as informações do orçamento abaixo.' : 'Preencha as informações para criar um novo orçamento.' }}
-          </p>
-        </div>
-        <button @click="$emit('close')" class="close-btn-header">
-          <X :size="24" />
-        </button>
-      </div>
-    </template>
-
+  <!-- Cabeçalho, etapas e rodapé vêm do padrão: docs/sidebar-etapas.md -->
+  <StepDrawer
+    v-model:step="currentStep"
+    size="xl"
+    :title="budget ? 'Editar orçamento' : 'Novo orçamento'"
+    :subtitle="budget ? 'Edite as informações do orçamento.' : 'Preencha as informações para criar o orçamento.'"
+    :steps="steps"
+    :finish-label="budget ? 'Salvar alterações' : 'Criar orçamento'"
+    :finish-icon="Save"
+    :loading="isLoading"
+    :before-next="validateStep"
+    @finish="handleSubmit"
+    @close="$emit('close')"
+  >
     <div class="drawer-body-content">
-      <div class="stepper-wrapper">
-        <Stepper :steps="steps" :currentStep="currentStep" />
-      </div>
-
       <!-- Step 1: Identificação -->
       <div v-show="currentStep === 1" class="step-content">
         <div class="form-section">
@@ -630,38 +600,10 @@ watch(globalDiscountPercentage, (val) => {
       </div>
     </div>
 
-    <template #footer>
-      <div class="drawer-footer space-between step-navigation-footer">
-        <!-- Botão Esquerdo (Cancelar ou Voltar) -->
-        <AppButton
-          variant="default"
-          @click="currentStep === 1 ? $emit('close') : prevStep()"
-        >
-          <component :is="currentStep === 1 ? X : ArrowLeft" :size="18" />
-          {{ currentStep === 1 ? 'Cancelar' : 'Voltar' }}
-        </AppButton>
-
-        <!-- Botão Direito (Próximo ou Salvar) -->
-        <AppButton
-          variant="primary"
-          @click="currentStep === 3 ? handleSubmit() : nextStep()"
-          :loading="isLoading"
-          :disabled="isLoading"
-        >
-          <component :is="currentStep === 3 ? Save : ArrowRight" :size="18" />
-          {{ currentStep === 3 ? (budget ? 'Salvar Alterações' : 'Criar Orçamento') : 'Próximo' }}
-        </AppButton>
-      </div>
-    </template>
-  </SideDrawer>
+  </StepDrawer>
 </template>
 
 <style scoped>
-.stepper-wrapper {
-  margin-bottom: 1rem;
-  padding: 0.5rem 0;
-}
-
 .step-content {
   display: flex;
   flex-direction: column;
@@ -672,47 +614,6 @@ watch(globalDiscountPercentage, (val) => {
 @keyframes fadeIn {
   from { opacity: 0; transform: translateY(5px); }
   to { opacity: 1; transform: translateY(0); }
-}
-
-.drawer-header {
-  padding: 1.5rem;
-  border-bottom: 1px solid #f3f4f6;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.drawer-title {
-  font-size: 1.125rem;
-  font-weight: 700;
-  color: #111827;
-  margin: 0;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.close-btn-header {
-  display: none;
-}
-
-.header-content {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-
-.header-icon {
-  color: var(--azul-principal);
-  display: flex;
-  align-items: center;
-}
-
-.drawer-description {
-  font-size: 0.875rem;
-  color: #6b7280;
-  margin: 0;
-  margin-left: 2rem;
 }
 
 /* Hide number input spinners */
@@ -747,7 +648,7 @@ input[type=number] {
 .section-title {
   font-size: 0.875rem;
   font-weight: 600;
-  color: #374151;
+  color: var(--ds-slate-700);
   margin: 0;
   display: flex;
   align-items: center;
@@ -773,7 +674,7 @@ input[type=number] {
 .form-label {
   font-size: 0.8125rem;
   font-weight: 600;
-  color: #374151;
+  color: var(--ds-slate-700);
   display: flex;
   align-items: center;
   gap: 0.375rem;
@@ -784,7 +685,7 @@ input[type=number] {
 }*/
 
 .required-asterisk {
-  color: #dc2626;
+  color: var(--ds-red-600);
 }
 
 
@@ -798,7 +699,7 @@ input[type=number] {
   background: none;
   border: none;
   font-size: 0.75rem;
-  color: var(--azul-principal, #3b82f6);
+  color: var(--azul-principal);
   cursor: pointer;
   font-weight: 500;
   padding: 0;
@@ -810,9 +711,9 @@ input[type=number] {
 
 .global-discount-section {
   padding: 1rem;
-  border: 1px solid #dbe7ff;
+  border: 1px solid var(--ds-brand-100);
   border-radius: 0.75rem;
-  background: #f8fbff;
+  background: var(--ds-slate-50);
 }
 
 .global-discount-input {
@@ -835,26 +736,26 @@ input[type=number] {
 
 .form-hint {
   margin: 0.5rem 0 0;
-  color: #64748b;
+  color: var(--ds-slate-500);
   font-size: 0.75rem;
 }
 
 .discount-detail {
-  color: #b91c1c;
+  color: var(--ds-red-700);
   font-size: 0.8125rem;
 }
 
 .form-input,
 .form-textarea {
   padding: 0.75rem 1rem;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--ds-slate-300);
   border-radius: 0.75rem;
   font-size: 0.9375rem;
   transition: all 0.2s ease;
   font-family: inherit;
   width: 100%;
-  color: #111827;
-  background-color: #fff;
+  color: var(--ds-slate-900);
+  background-color: var(--branco);
 }
 
 .form-input {
@@ -864,7 +765,7 @@ input[type=number] {
 .form-input:focus,
 .form-textarea:focus {
   outline: none;
-  border-color: var(--azul-principal, #3b82f6);
+  border-color: var(--azul-principal);
   box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
 }
 
@@ -882,7 +783,7 @@ input[type=number] {
 .prefix {
   position: absolute;
   left: 1rem;
-  color: #6b7280;
+  color: var(--ds-slate-500);
   pointer-events: none;
   font-weight: 500;
 }
@@ -890,7 +791,7 @@ input[type=number] {
 .suffix {
   position: absolute;
   right: 1rem;
-  color: #6b7280;
+  color: var(--ds-slate-500);
   pointer-events: none;
   font-weight: 500;
 }
@@ -900,13 +801,13 @@ input[type=number] {
 }
 
 .add-procedure-form {
-  background: #f9fafb;
+  background: var(--ds-slate-50);
   border-radius: 0.75rem;
   padding: 1rem;
   display: flex;
   flex-direction: column;
   gap: 1rem;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
 }
 
 
@@ -915,11 +816,11 @@ input[type=number] {
   display: flex;
   justify-content: space-between;
   font-size: 0.8125rem;
-  color: #6b7280;
+  color: var(--ds-slate-500);
 }
 
 .preview-row.final {
-  color: #111827;
+  color: var(--ds-slate-900);
   font-weight: 600;
 }
 
@@ -944,9 +845,9 @@ input[type=number] {
   justify-content: space-between;
   align-items: center;
   padding: 0.75rem 1rem;
-  background: #f9fafb;
+  background: var(--ds-slate-50);
   border-radius: 0.75rem;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
 }
 
 .proc-info {
@@ -960,7 +861,7 @@ input[type=number] {
 
 .proc-name {
   font-weight: 600;
-  color: #111827;
+  color: var(--ds-slate-900);
   font-size: 0.9375rem;
   white-space: nowrap;
   overflow: hidden;
@@ -969,15 +870,15 @@ input[type=number] {
 
 .proc-details {
   font-size: 0.75rem;
-  color: #6b7280;
+  color: var(--ds-slate-500);
   display: flex;
   align-items: center;
   gap: 0.5rem;
 }
 
 .discount-badge {
-  background: #fef2f2;
-  color: #dc2626;
+  background: var(--ds-red-50);
+  color: var(--ds-red-600);
   padding: 0.125rem 0.375rem;
   border-radius: 0.25rem;
   font-size: 0.6875rem;
@@ -992,20 +893,20 @@ input[type=number] {
 
 .original-price {
   font-size: 0.8125rem;
-  color: #9ca3af;
+  color: var(--ds-slate-400);
   text-decoration: line-through;
 }
 
 .final-price {
   font-weight: 700;
-  color: #111827;
+  color: var(--ds-slate-900);
   font-size: 0.9375rem;
 }
 
 .remove-btn {
   background: none;
   border: none;
-  color: #9ca3af;
+  color: var(--ds-slate-400);
   cursor: pointer;
   padding: 0.375rem;
   border-radius: 0.375rem;
@@ -1016,28 +917,28 @@ input[type=number] {
 }
 
 .remove-btn:hover {
-  color: #dc2626;
-  background: #fef2f2;
+  color: var(--ds-red-600);
+  background: var(--ds-red-50);
 }
 
 .empty-list {
   padding: 1rem;
   text-align: center;
-  color: #9ca3af;
+  color: var(--ds-slate-400);
   font-size: 0.875rem;
-  background: #f9fafb;
+  background: var(--ds-slate-50);
   border-radius: 0.75rem;
-  border: 1px dashed #d1d5db;
+  border: 1px dashed var(--ds-slate-300);
 }
 
 .totals-section {
-  background: #fff;
+  background: var(--branco);
   border-radius: 0.75rem;
   padding: 1rem 1.25rem;
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
 }
 
 .totals-section.sticky-footer {
@@ -1045,8 +946,8 @@ input[type=number] {
   bottom: 0;
   z-index: 10;
   margin-top: auto;
-  background: #fff;
-  border: 1px solid #e5e7eb;
+  background: var(--branco);
+  border: 1px solid var(--ds-slate-200);
 }
 
 .totals-section.sticky-footer .total-row {
@@ -1054,8 +955,8 @@ input[type=number] {
 }
 
 .totals-section.summary {
-  background: #fff;
-  border: 1px solid #e5e7eb;
+  background: var(--branco);
+  border: 1px solid var(--ds-slate-200);
 }
 
 .mb-4 {
@@ -1066,19 +967,19 @@ input[type=number] {
   display: flex;
   justify-content: space-between;
   font-size: 0.9375rem;
-  color: #6b7280;
+  color: var(--ds-slate-500);
 }
 
 .total-row.discount {
-  color: #dc2626;
+  color: var(--ds-red-600);
 }
 
 /* Style for non-sticky divider */
 .total-row.final {
-  border-top: 1px solid #e5e7eb;
+  border-top: 1px solid var(--ds-slate-200);
   padding-top: 0.5rem;
   font-weight: 700;
-  color: #111827;
+  color: var(--ds-slate-900);
   font-size: 1.125rem;
   margin-top: 0.25rem;
 }
@@ -1108,10 +1009,10 @@ input[type=number] {
 
 /* Fix values-preview to be sticky at the bottom of the container if needed */
 .values-preview {
-  background: #fff;
+  background: var(--branco);
   padding: 0.75rem;
   border-radius: 0.5rem;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   gap: 0.25rem;
   /* Sticky positioning */
   position: sticky;

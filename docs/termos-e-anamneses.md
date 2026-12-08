@@ -20,6 +20,10 @@ inválida/grande, simular conexão perdida e respostas 403/409/413/500/503,
 confirmar mensagem persistente e nova tentativa. Teste das mensagens:
 `node --test tests/consent-signature-error.test.js`.
 
+Quando a página está dentro do iframe de “Neste aparelho”, depois de assinar ela
+avisa a janela do CRM com `postMessage({ type: 'agenda:consent-signed', token })`,
+só para a mesma origem. Veja [Aplicar termo](atendimento.md#aplicar-termo).
+
 ### Testes automatizados
 
 Execute `npm run test:consent` em `crm-clinica`. O comando roda o teste de
@@ -53,6 +57,32 @@ Para verificar, abra os dois modais com WhatsApp conectado e desconectado:
 não deve aparecer toast de status na abertura, e a opção de notificação deve
 respeitar a disponibilidade da conexão. Na tela de conexão, confirme que o
 aviso de sucesso continua aparecendo após conectar.
+
+O painel de aplicar termo (modelos sugeridos, canais, QR code e linha do tempo)
+está em [Aplicar termo](atendimento.md#aplicar-termo). A sugestão depende de ligar
+o modelo a procedimentos em Configurações › Termos.
+
+## Modelos em tabela
+
+Em Configurações › Termos e Configurações › Anamneses, os modelos aparecem em tabela
+([TemplatesTable](../src/components/pages/configuracoes/TemplatesTable.vue)), no mesmo
+padrão de [Pacientes](listagem-pacientes.md): caixa de seleção por linha e no cabeçalho,
+linha clicável (abre a edição) e menu de três pontos com Editar, Duplicar e Excluir.
+
+- **Colunas:** Nome e Ações em ambas. Termos: Status, Criado em e Atualizado em (as datas
+  somem no celular). Anamneses: Perguntas.
+- **Seleção em lote:** ao marcar linhas, a barra de seleção do `AppTableList` mostra
+  uma cápsula que flutua sobre a tela, centralizada no rodapé da janela (não fica presa à tabela
+  nem ao modal), com "N modelos selecionados", "Limpar seleção" e o botão azul "Ações ▾" com
+  "Excluir modelos". A barra vem de [AppTableSelectionBar](componentes-compartilhados.md#apptableselectionbar)
+  e flutua por padrão (também aceita `top`, `bottom` e `inline` em `selection-position`).
+- **Exclusão:** sempre pede confirmação ([AppConfirmDialog](componentes-compartilhados.md)),
+  apaga um a um pelas rotas já existentes e avisa o resultado ("2 modelos excluídos."; se
+  algum falhar, quantos não puderam ser excluídos). Nenhuma rota nova na API.
+- **Estados:** carregamento com linhas de esqueleto e lista vazia com botão "Criar novo modelo".
+
+Para verificar: marque dois modelos, abra "Ações" e exclua; confira a confirmação, o aviso e
+que a seleção some. Para ver a tabela sem login, use `npm run dev:controles`.
 
 ## Listagens
 
@@ -89,7 +119,7 @@ O teste `tests/consent-anamnesis-renderer.spec.js` (roda em `npm run test:consen
 
 O paciente responde a anamnese e assina o termo em outra tela, e a ficha aberta não é avisada sozinha. Por isso há um botão só com ícone (seta circular) para recarregar:
 
-- **Anamneses → Respondidas:** à direita do título. Chama `fetchAnamnesisForPatient(id, { keepList: true })`.
+- **Anamneses:** no cabeçalho, ao lado de "Mostrar expiradas". Chama `fetchAnamnesisForPatient(id, { keepList: true })`.
 - **Termos:** à esquerda de "Enviar Termo". Chama `fetchTermsForPatient(id, { keepList: true })`.
 
-Durante a carga e a recarga, as listas de Respondidas, Pendentes e Termos mostram `AppSkeleton` com a forma das linhas (sem spinner nem texto "Carregando"). Com `keepList`, se a busca falhar a lista anterior é mantida, com toast explicando o motivo. O ícone gira e o botão fica desabilitado enquanto carrega, evitando cliques repetidos. Ao abrir um termo ("Ver"), o drawer mostra skeleton do título, status, texto e assinatura até o termo chegar. Teste: `tests/consent-terms-reload.spec.js` (`npm run test:consent`).
+Durante a carga e a recarga, as tabelas de Anamneses e Termos (`PatientRecordsTable`) mostram linhas de `AppSkeleton` (sem spinner nem texto "Carregando"). Com `keepList`, se a busca falhar a lista anterior é mantida, com toast explicando o motivo. O ícone gira e o botão fica desabilitado enquanto carrega, evitando cliques repetidos. Ao abrir um termo ("Ver"), o drawer mostra skeleton do título, status, texto e assinatura até o termo chegar. Teste: `tests/consent-terms-reload.spec.js` (`npm run test:consent`).

@@ -31,6 +31,13 @@ const processQueue = (error, token = null) => {
 
 // Lista de URLs que não devem passar pelo interceptor de refresh
 const AUTH_URLS = ['/v2/auth/login', '/v2/auth/refresh', '/v2/auth/logout']
+const isPasswordRecovery = error => /\/auth\/(?:forgot-password|reset-password)(?:[?#]|$)/.test(error.config?.url || '')
+function captureApiError(error) {
+  // Axios embeds request bodies: recovery errors must never send codes/passwords to Sentry.
+  if (isPasswordRecovery(error)) {
+    Sentry.captureException(new Error('Falha na recuperação de senha'), { tags: { operation: 'password-recovery', status: error.response?.status || 'network' } })
+  } else Sentry.captureException(error)
+}
 
 // --- Interceptador de Requisição ---
 apiClient.interceptors.request.use(async (config) => {
@@ -118,8 +125,9 @@ apiClient.interceptors.response.use(
       // O WhatsApp é um serviço externo: se a API respondeu (ex.: 502 porque o provedor está
       // desligado), o sistema está no ar e a própria tela do WhatsApp mostra o aviso.
       const isWhatsappProviderFailure = Boolean(error.response) && /\/whatsapp\//.test(originalRequest?.url || '')
-      if (!isWhatsappProviderFailure) reportApiFailure(error)
-      Sentry.captureException(error)
+      const isEmailProviderFailure = isPasswordRecovery(error) && error.response?.data?.error?.code === 'EMAIL_UNAVAILABLE'
+      if (!isWhatsappProviderFailure && !isEmailProviderFailure) reportApiFailure(error)
+      captureApiError(error)
       return Promise.reject(error)
     }
 
@@ -189,7 +197,7 @@ apiClient.interceptors.response.use(
       layoutStore.openSubscriptionModal()
     }
 
-    Sentry.captureException(error)
+    captureApiError(error)
     return Promise.reject(error)
   }
 )

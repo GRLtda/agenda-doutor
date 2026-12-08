@@ -11,6 +11,7 @@ import {
   Trash2,
 } from 'lucide-vue-next'
 import AppButton from '@/components/global/AppButton.vue'
+import AppSearchInput from '@/components/global/AppSearchInput.vue'
 import TemplateEditor from '@/components/pages/marketing/TemplateEditor.vue'
 import { useCrmTemplatesStore } from '@/stores/crmTemplates'
 
@@ -142,17 +143,14 @@ async function handleDelete(templateId) {
       </div>
 
       <div class="header-actions">
-        <label class="template-search">
-          <Search :size="17" aria-hidden="true" />
-          <input
-            v-model="searchQuery"
-            type="search"
-            placeholder="Buscar modelo..."
-            aria-label="Buscar modelo"
-          />
-        </label>
+        <AppSearchInput
+          v-model="searchQuery"
+          class="template-search"
+          placeholder="Buscar modelo..."
+          aria-label="Buscar modelo"
+        />
 
-        <AppButton v-if="can('marketing.edit')" variant="primary" class="create-template-button" @click="openCreateEditor">
+        <AppButton v-if="can('marketing.edit')" variant="primary" size="lg" class="create-template-button" @click="openCreateEditor">
           <FilePlus2 :size="16" />
           Criar Novo Modelo
         </AppButton>
@@ -294,7 +292,7 @@ async function handleDelete(templateId) {
 .templates-page {
   width: 100%;
   min-height: 0;
-  color: #0f172a;
+  color: var(--ds-slate-900);
 }
 
 /* Keep this page isolated from legacy template-card styles still used in settings tabs. */
@@ -305,7 +303,6 @@ async function handleDelete(templateId) {
 }
 
 .templates-page.message-templates-page .header-actions,
-.templates-page.message-templates-page .template-search,
 .templates-page.message-templates-page .card-header,
 .templates-page.message-templates-page .card-footer {
   display: flex;
@@ -345,7 +342,7 @@ async function handleDelete(templateId) {
 
 .title {
   margin: 0 0 0.25rem;
-  color: #0f172a;
+  color: var(--ds-slate-900);
   font-size: 2rem;
   font-weight: 700;
   letter-spacing: 0;
@@ -366,36 +363,7 @@ async function handleDelete(templateId) {
 }
 
 .template-search {
-  display: flex;
-  align-items: center;
-  gap: 0.55rem;
   width: 280px;
-  height: 38px;
-  padding: 0 0.8rem;
-  border: 1px solid #e5e7eb;
-  border-radius: 0.5rem;
-  background: #fff;
-  color: #94a3b8;
-  transition: border-color 0.18s ease, box-shadow 0.18s ease;
-}
-
-.template-search:focus-within {
-  border-color: #93c5fd;
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
-}
-
-.template-search input {
-  width: 100%;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: #0f172a;
-  font-family: var(--fonte-principal);
-  font-size: 0.9rem;
-}
-
-.template-search input::placeholder {
-  color: #94a3b8;
 }
 
 .templates-grid {
@@ -411,10 +379,10 @@ async function handleDelete(templateId) {
   flex-direction: column;
   overflow: visible;
   padding: 1rem;
-  border: 1px solid #e8edf4;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.85rem;
   outline: none;
-  background: #fff;
+  background: var(--branco);
   cursor: pointer;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.025), 0 12px 28px rgba(15, 23, 42, 0.028);
   transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
@@ -422,7 +390,7 @@ async function handleDelete(templateId) {
 
 .template-card:hover,
 .template-card:focus-visible {
-  border-color: #bfdbfe;
+  border-color: var(--ds-brand-200);
   box-shadow: 0 8px 22px rgba(15, 23, 42, 0.07);
   transform: translateY(-1px);
 }
@@ -450,7 +418,7 @@ async function handleDelete(templateId) {
   min-width: 0;
   margin: 0;
   overflow: hidden;
-  color: #0f172a;
+  color: var(--ds-slate-900);
   font-size: 0.98rem;
   font-weight: 700;
   line-height: 1.3;
@@ -464,8 +432,8 @@ async function handleDelete(templateId) {
   min-height: 23px;
   padding: 0 0.5rem;
   border-radius: 999px;
-  background: #ecfdf5;
-  color: #047857;
+  background: var(--ds-emerald-50);
+  color: var(--ds-emerald-700);
   font-size: 0.67rem;
   font-weight: 700;
   white-space: nowrap;
@@ -488,19 +456,19 @@ async function handleDelete(templateId) {
   border: 0;
   border-radius: 0.5rem;
   background: transparent;
-  color: #64748b;
+  color: var(--ds-slate-500);
   cursor: pointer;
   transition: color 0.18s ease, background 0.18s ease;
 }
 
 .icon-button:hover {
-  background: #f1f5f9;
-  color: #0f172a;
+  background: var(--ds-slate-100);
+  color: var(--ds-slate-900);
 }
 
 .delete-button:hover {
-  background: #fef2f2;
-  color: #dc2626;
+  background: var(--ds-red-50);
+  color: var(--ds-red-600);
 }
 
 .message-preview {
@@ -508,14 +476,14 @@ async function handleDelete(templateId) {
   flex-direction: column;
   margin-top: 0.30rem;
   padding: 0.75rem 0.8rem;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.6rem;
-  background: #f8fafc;
+  background: var(--ds-slate-50);
 }
 
 .preview-label {
   margin-bottom: 0.35rem;
-  color: #94a3b8;
+  color: var(--ds-slate-400);
   font-size: 0.64rem;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -524,7 +492,7 @@ async function handleDelete(templateId) {
 
 .message-preview h3 {
   margin: 0 0 0.3rem;
-  color: #1e293b;
+  color: var(--ds-slate-800);
   font-size: 0.82rem;
   font-weight: 700;
 }
@@ -533,7 +501,7 @@ async function handleDelete(templateId) {
   display: -webkit-box;
   margin: 0;
   overflow: hidden;
-  color: #475569;
+  color: var(--ds-slate-600);
   font-size: 0.79rem;
   line-height: 1.45;
   overflow-wrap: anywhere;
@@ -544,7 +512,7 @@ async function handleDelete(templateId) {
 .message-footer {
   margin-top: auto;
   padding-top: 0.4rem;
-  color: #94a3b8;
+  color: var(--ds-slate-400);
   font-size: 0.69rem;
 }
 
@@ -557,7 +525,7 @@ async function handleDelete(templateId) {
 }
 
 .usage-label {
-  color: #94a3b8;
+  color: var(--ds-slate-400);
   font-size: 0.64rem;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -577,11 +545,11 @@ async function handleDelete(templateId) {
   min-height: 26px;
   max-width: 100%;
   padding: 0 0.55rem;
-  border: 1px solid #bfdbfe;
+  border: 1px solid var(--ds-brand-200);
   border-radius: 0.45rem;
   overflow: hidden;
-  background: #eff6ff;
-  color: #1d4ed8;
+  background: var(--ds-brand-75);
+  color: var(--ds-brand-700);
   font-size: 0.68rem;
   font-weight: 650;
   text-overflow: ellipsis;
@@ -589,14 +557,14 @@ async function handleDelete(templateId) {
 }
 
 .usage-pill small {
-  color: #16a34a;
+  color: var(--ds-green-600);
   font-size: 0.58rem;
   font-weight: 750;
   text-transform: uppercase;
 }
 
 .unused-label {
-  color: #94a3b8;
+  color: var(--ds-slate-400);
   font-size: 0.72rem;
 }
 
@@ -607,13 +575,13 @@ async function handleDelete(templateId) {
   gap: 0.75rem;
   margin-top: auto;
   padding-top: 0.75rem;
-  border-top: 1px solid #edf2f7;
-  color: #94a3b8;
+  border-top: 1px solid var(--ds-slate-100);
+  color: var(--ds-slate-400);
   font-size: 0.66rem;
 }
 
 .variables-summary {
-  color: #64748b;
+  color: var(--ds-slate-500);
   font-weight: 650;
 }
 
@@ -624,21 +592,21 @@ async function handleDelete(templateId) {
   z-index: 30;
   width: 260px;
   padding: 0.9rem;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.7rem;
-  background: #fff;
+  background: var(--branco);
   cursor: default;
   box-shadow: 0 16px 36px rgba(15, 23, 42, 0.15);
 }
 
 .delete-confirmation strong {
-  color: #0f172a;
+  color: var(--ds-slate-900);
   font-size: 0.85rem;
 }
 
 .delete-confirmation p {
   margin: 0.35rem 0 0.8rem;
-  color: #64748b;
+  color: var(--ds-slate-500);
   font-size: 0.75rem;
   line-height: 1.4;
 }
@@ -656,9 +624,9 @@ async function handleDelete(templateId) {
   align-items: center;
   justify-content: center;
   padding: 2rem;
-  border: 1px dashed #d7dee8;
+  border: 1px dashed var(--ds-slate-300);
   border-radius: 0.85rem;
-  background: #fff;
+  background: var(--branco);
   text-align: center;
 }
 
@@ -674,13 +642,13 @@ async function handleDelete(templateId) {
   height: 48px;
   margin-bottom: 1rem;
   border-radius: 50%;
-  background: #eff6ff;
-  color: #2563eb;
+  background: var(--ds-brand-75);
+  color: var(--azul-principal);
 }
 
 .empty-state h2 {
   margin: 0;
-  color: #0f172a;
+  color: var(--ds-slate-900);
   font-size: 1.05rem;
   font-weight: 700;
 }
@@ -688,7 +656,7 @@ async function handleDelete(templateId) {
 .empty-state p {
   max-width: 430px;
   margin: 0.4rem 0 1.2rem;
-  color: #64748b;
+  color: var(--ds-slate-500);
   font-size: 0.85rem;
   line-height: 1.5;
 }
@@ -701,7 +669,7 @@ async function handleDelete(templateId) {
 
 .skeleton {
   border-radius: 0.5rem;
-  background: #e8edf4;
+  background: var(--ds-slate-200);
   animation: pulse 1.5s ease-in-out infinite;
 }
 

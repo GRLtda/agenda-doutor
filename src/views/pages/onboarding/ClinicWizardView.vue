@@ -1,15 +1,16 @@
 <script setup>
-import { computed, ref, onMounted, onUnmounted } from 'vue'
+import { computed, ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import AuthCard from '@/components/pages/autenticacao/AuthCard.vue'
-import Stepper from '@/components/pages/onboarding/Stepper.vue'
+import OnboardingShell from '@/components/pages/onboarding/OnboardingShell.vue'
 import StepCreateClinic from '@/components/pages/onboarding/steps/StepCreateClinic.vue'
 import StepWorkingHours from '@/components/pages/onboarding/steps/StepWorkingHours.vue'
 import StepSubscription from '@/components/pages/onboarding/steps/StepSubscription.vue'
-import ClinicLogo from '@/components/global/ClinicLogo.vue'
+import StepReady from '@/components/pages/onboarding/steps/StepReady.vue'
 import PaymentSuccess from '@/components/pages/onboarding/PaymentSuccess.vue'
-import { Building, Clock, CheckCircle, Sparkles } from 'lucide-vue-next'
+import { AlertCircle, Building, Clock, CheckCircle } from 'lucide-vue-next'
 import { useAuthStore } from '@/stores/auth'
+import { resumeStep } from '@/utils/onboardingResume'
+import { openSupportChat } from '@/utils/onboardingErrors'
 
 const router = useRouter()
 const route = useRoute()
@@ -18,6 +19,10 @@ const currentStep = ref(1)
 const subscriptionStatus = ref(null)
 const isCheckingPayment = ref(false)
 const isPreparingPlans = ref(false)
+// Retorno do checkout: 'canceled' (fechou a Stripe) ou 'declined' (cartão recusado).
+const returnState = ref(null)
+// Falha ao carregar a conta (sem conexão/servidor): mostra "Falha ao carregar os planos".
+const loadFailed = ref(false)
 
 const activeSubscriptionStatuses = ['active', 'trialing', 'lifetime', 'past_due']
 
@@ -29,6 +34,7 @@ const steps = [
 
 const clinic = computed(() => authStore.user?.clinic || null)
 const isPaymentSuccessReturn = computed(() => route.query.payment === 'success')
+const paymentIssue = computed(() => authStore.user?.paymentIssue || null)
 const hasActiveSubscription = computed(() => {
   const status = subscriptionStatus.value || clinic.value?.subscriptionStatus
   if (activeSubscriptionStatuses.includes(status)) {
@@ -70,6 +76,8 @@ function previousStep() {
 
 async function syncOnboardingStep() {
   isCheckingPayment.value = true
+  loadFailed.value = false
+  const canceledReturn = route.query.payment === 'canceled'
   try {
     const maxAttempts = isPaymentSuccessReturn.value ? 4 : 1
 
@@ -77,6 +85,8 @@ async function syncOnboardingStep() {
       await authStore.fetchUser()
       subscriptionStatus.value = authStore.user?.clinic?.subscriptionStatus || null
 
+      // Cartão recusado: não espera a confirmação, que nunca virá.
+      if (paymentIssue.value) break
       if (!authStore.user?.clinic || hasActiveSubscription.value || attempt === maxAttempts - 1) {
         break
       }
@@ -84,8 +94,21 @@ async function syncOnboardingStep() {
       await new Promise((resolve) => setTimeout(resolve, 1000))
     }
 
+    // Sem dados da conta por falha de conexão/servidor: não presume clínica ausente.
+    if (authStore.sessionValidationUnavailable && !authStore.user?.clinic) {
+      loadFailed.value = true
+      return
+    }
+
     if (!authStore.user?.clinic) {
       currentStep.value = 1
+      return
+    }
+
+    // Pagamento recusado (retorno do checkout ou assinatura em atraso no cadastro).
+    if (paymentIssue.value && (isPaymentSuccessReturn.value || canceledReturn)) {
+      returnState.value = 'declined'
+      currentStep.value = 4
       return
     }
 
@@ -99,10 +122,23 @@ async function syncOnboardingStep() {
       return
     }
 
-    currentStep.value = isPaymentSuccessReturn.value ? 5 : 4
+    if (canceledReturn) {
+      returnState.value = 'canceled'
+      // O aviso não deve voltar num recarregamento.
+      router.replace({ query: { ...route.query, payment: undefined } })
+    }
+
+    if (isPaymentSuccessReturn.value) currentStep.value = 5
+    else if (canceledReturn) currentStep.value = 4
+    // Recarregou no meio: volta para os horários se ainda não foram salvos.
+    else currentStep.value = resumeStep(authStore.user.clinic)
   } finally {
     isCheckingPayment.value = false
   }
+}
+
+function openSupport() {
+  openSupportChat()
 }
 
 function goToDashboard() {
@@ -116,364 +152,104 @@ async function refreshPaymentStatus() {
   subscriptionStatus.value = authStore.user?.clinic?.subscriptionStatus || null
 }
 
+// Os dados já foram recarregados ao salvar os horários: não chama o /me de novo
+// nem espera um tempo artificial antes de mostrar os planos.
 async function finishOnboarding() {
-  isPreparingPlans.value = true
-
-  try {
-    await authStore.fetchUser()
-    subscriptionStatus.value = authStore.user?.clinic?.subscriptionStatus || null
-
-    if (hasActiveSubscription.value) {
-      await router.push('/')
-      return
-    }
-
-    prepareTimeout = window.setTimeout(() => {
-      currentStep.value = 4
-      isPreparingPlans.value = false
-    }, 2000)
-  } catch {
-    prepareTimeout = window.setTimeout(() => {
-      currentStep.value = 4
-      isPreparingPlans.value = false
-    }, 2000)
+  subscriptionStatus.value = authStore.user?.clinic?.subscriptionStatus || null
+  if (hasActiveSubscription.value) {
+    isPreparingPlans.value = true
+    await router.push('/')
+    return
   }
+  currentStep.value = 4
 }
 
-const currentQuoteIndex = ref(0)
-const quotes = [
-  'Falta pouco para sua rotina automatizada',
-  'Gestão simplificada e eficiente para sua clínica',
-  'Tecnologia que transforma o seu dia a dia',
-]
 
-let quoteInterval
-let prepareTimeout
+onMounted(syncOnboardingStep)
 
-onMounted(() => {
-  syncOnboardingStep()
-
-  quoteInterval = setInterval(() => {
-    currentQuoteIndex.value = (currentQuoteIndex.value + 1) % quotes.length
-  }, 5000)
-})
-
-onUnmounted(() => {
-  clearInterval(quoteInterval)
-  clearTimeout(prepareTimeout)
+// Prévia ao vivo da clínica (painel à direita): enquanto a pessoa digita vem do
+// formulário; nas demais etapas, da clínica já salva.
+const livePreview = ref(null)
+const preview = computed(() => {
+  if (currentStep.value === 1 && livePreview.value) return livePreview.value
+  const c = clinic.value || {}
+  return { name: c.name, responsibleName: c.responsibleName, address: c.address || {}, photoUrl: c.logoUrl || '' }
 })
 
 const imageUrl = new URL('@/assets/clinic2.webp', import.meta.url).href
+const secondImageUrl = new URL('@/assets/clinic1.webp', import.meta.url).href
 </script>
 
 <template>
   <StepSubscription
-    v-if="currentStep === 4 && !isCheckingPayment"
+    v-if="currentStep === 4 && !isCheckingPayment && !loadFailed"
     :installation-fee-charged="installationFeeCharged"
+    :return-state="returnState"
     @back="previousStep"
+    @dashboard="goToDashboard"
   />
 
   <PaymentSuccess
-    v-else-if="currentStep === 5 && !isCheckingPayment"
+    v-else-if="currentStep === 5 && !isCheckingPayment && !loadFailed"
     :confirmed="hasActiveSubscription"
     :trialing="(subscriptionStatus || clinic?.subscriptionStatus) === 'trialing'"
     :campaign-trial="authStore.user?.signupCampaignTrial || null"
     :user-name="authStore.user?.name || ''"
+    :clinic-name="clinic?.name || ''"
     @refresh="refreshPaymentStatus"
     @dashboard="goToDashboard"
     @navigate="(target) => router.push(target)"
   />
 
-  <AuthCard v-else :image-url="imageUrl" panel-width="large" class="onboarding-auth-card">
-    <template #image-content>
-      <div class="brand-logo">
-        <ClinicLogo size="120px" />
+  <OnboardingShell
+    v-else
+    :steps="steps"
+    :current-step="Math.min(currentStep, steps.length)"
+    :preview="preview"
+    :image-url="imageUrl"
+    :second-image-url="secondImageUrl"
+    :celebrate="currentStep === 3 && !isCheckingPayment"
+  >
+    <div v-if="loadFailed" class="ob-fail" role="alert">
+      <span class="ob-fail-ico"><AlertCircle :size="26" aria-hidden="true" /></span>
+      <strong>Não foi possível carregar os planos.</strong>
+      <p>Não conseguimos buscar as informações da sua conta agora. Os dados da clínica continuam salvos; tente de novo em instantes.</p>
+      <div class="ob-fail-act">
+        <button type="button" class="ob-notice-btn" :disabled="isCheckingPayment" @click="syncOnboardingStep">Tentar novamente</button>
+        <button type="button" class="ob-notice-btn" @click="openSupport">Falar com o suporte</button>
       </div>
-      <div class="testimonial-overlay">
-        <Transition name="fade" mode="out-in">
-          <p :key="currentQuoteIndex" class="quote">"{{ quotes[currentQuoteIndex] }}"</p>
-        </Transition>
-      </div>
-    </template>
-
-    <template #title>
-      <Stepper :steps="steps" :currentStep="Math.min(currentStep, steps.length)" />
-    </template>
-
-    <div class="step-content-wrapper">
-      <div v-if="isCheckingPayment" class="skeleton-state" aria-label="Carregando onboarding">
-        <div class="skeleton skeleton-title"></div>
-        <div class="skeleton-row">
-          <div class="skeleton skeleton-card"></div>
-          <div class="skeleton skeleton-card"></div>
-          <div class="skeleton skeleton-card"></div>
-        </div>
-        <div class="skeleton-bottom">
-          <div class="skeleton skeleton-panel"></div>
-          <div class="skeleton skeleton-panel small"></div>
-        </div>
-      </div>
-
-      <Transition name="step-slide" mode="out-in">
-        <div :key="currentStep" class="step-transition-frame">
-          <div v-if="currentStep === 1 && !isCheckingPayment">
-            <StepCreateClinic @success="nextStep" />
-          </div>
-
-          <div v-else-if="currentStep === 2 && !isCheckingPayment">
-            <StepWorkingHours @success="nextStep" />
-          </div>
-
-          <div v-else-if="currentStep === 3 && !isCheckingPayment" class="text-content thanks-stage">
-            <Transition name="step-slide" mode="out-in">
-              <div v-if="!isPreparingPlans" key="thanks" class="thanks-card">
-                <div class="success-icon-wrapper">
-                  <Sparkles :size="42" />
-                </div>
-                <span class="thanks-kicker">Configuração concluída</span>
-                <h2>Obrigado!</h2>
-                <p>
-                  Sua clínica já tem o básico pronto. Vamos preparar o ambiente para liberar o
-                  acesso ao painel com o plano ideal para sua equipe.
-                </p>
-
-                <button @click="finishOnboarding" class="auth-button">Ir para painel</button>
-              </div>
-
-              <div v-else key="preparing" class="preparing-card">
-                <ClinicLogo size="150px" />
-                <div class="preparing-loader" aria-hidden="true"></div>
-                <h2>Estamos preparando tudo</h2>
-                <p>Organizando sua clínica e carregando as opções finais para continuar.</p>
-              </div>
-            </Transition>
-          </div>
-        </div>
-      </Transition>
     </div>
-  </AuthCard>
+
+    <div v-else-if="isCheckingPayment" class="ob-skeleton" aria-busy="true" aria-label="Carregando onboarding">
+      <div class="ob-sk" style="height: 40px; width: 78%"></div>
+      <div class="ob-sk" style="height: 16px; width: 92%"></div>
+      <div class="ob-sk" style="height: 120px"></div>
+      <div class="ob-sk" style="height: 220px"></div>
+    </div>
+
+    <Transition v-else name="step-slide" mode="out-in">
+      <StepCreateClinic v-if="currentStep === 1" key="s1" @success="nextStep" @preview="livePreview = $event" />
+      <StepWorkingHours v-else-if="currentStep === 2" key="s2" @success="nextStep" @back="currentStep = 1" />
+      <StepReady v-else-if="currentStep === 3" key="s3" :preparing="isPreparingPlans" @continue="finishOnboarding" @back="currentStep = 2" />
+    </Transition>
+  </OnboardingShell>
 </template>
 
 <style scoped>
-.fade-enter-active,
-.fade-leave-active {
-  transition: opacity 0.5s ease;
-}
+.ob-skeleton { display: flex; flex-direction: column; gap: 16px; }
+.ob-fail { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px; padding: 44px 24px; border: 1px dashed var(--ds-slate-300); border-radius: 20px; background: rgba(255, 255, 255, 0.8); }
+.ob-fail-ico { width: 56px; height: 56px; border-radius: 16px; background: var(--ds-red-50); color: var(--ds-red-600); display: flex; align-items: center; justify-content: center; }
+.ob-fail strong { font-size: 20px; }
+.ob-fail p { margin: 0; max-width: 44ch; color: var(--ds-slate-500); font-size: 15px; line-height: 1.5; }
+.ob-fail-act { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 6px; color: var(--azul-principal); }
 
-.fade-enter-from,
-.fade-leave-to {
-  opacity: 0;
-}
-
-.brand-logo {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: 1.5rem;
-  font-weight: 700;
-}
-
-.testimonial-overlay {
-  margin-bottom: 2rem;
-  min-height: 120px;
-  display: flex;
-  align-items: flex-end;
-}
-
-.quote {
-  font-size: 1.75rem;
-  font-weight: 600;
-  line-height: 1.3;
-  color: white;
-  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-  margin: 0;
-}
-
-.step-content-wrapper {
-  margin-top: 1rem;
-  min-height: 520px;
-  position: relative;
-}
-
-.step-transition-frame {
-  width: 100%;
-}
-
+/* Troca de etapa: só opacity/transform */
 .step-slide-enter-active,
 .step-slide-leave-active {
   transition:
     opacity 0.22s ease,
     transform 0.22s ease;
 }
-
-.step-slide-enter-from {
-  opacity: 0;
-  transform: translateY(10px);
-}
-
-.step-slide-leave-to {
-  opacity: 0;
-  transform: translateY(-8px);
-}
-
-.onboarding-auth-card :deep(.form-panel) {
-  /* "safe" evita cortar o topo quando as mensagens de erro aumentam o formulário. */
-  align-items: safe center;
-  height: 100vh;
-  height: 100dvh;
-  min-height: 0;
-  overflow-x: hidden;
-  overflow-y: auto;
-  padding: 1rem 1.5rem;
-}
-
-.onboarding-auth-card :deep(.form-content) {
-  max-width: 760px;
-}
-
-.onboarding-auth-card :deep(.content-title) {
-  margin-bottom: 0.85rem;
-}
-
-.skeleton-state {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
-.skeleton {
-  animation: shimmer 1.25s ease-in-out infinite;
-  background: linear-gradient(90deg, #f3f4f6 25%, #e5e7eb 37%, #f3f4f6 63%);
-  background-size: 400% 100%;
-  border-radius: 8px;
-}
-
-.skeleton-title {
-  height: 34px;
-  width: 56%;
-}
-
-.skeleton-row,
-.skeleton-bottom {
-  display: grid;
-  gap: 0.75rem;
-}
-
-.skeleton-row {
-  grid-template-columns: repeat(3, 1fr);
-}
-
-.skeleton-bottom {
-  grid-template-columns: 1fr 0.9fr;
-}
-
-.skeleton-card {
-  height: 154px;
-}
-
-.skeleton-panel {
-  height: 230px;
-}
-
-.skeleton-panel.small {
-  height: 230px;
-}
-
-@keyframes shimmer {
-  0% {
-    background-position: 100% 0;
-  }
-
-  100% {
-    background-position: 0 0;
-  }
-}
-
-.text-content {
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-
-.thanks-stage {
-  min-height: 430px;
-  justify-content: center;
-}
-
-.thanks-card,
-.preparing-card {
-  align-items: center;
-  display: flex;
-  flex-direction: column;
-  max-width: 460px;
-}
-
-.thanks-kicker {
-  color: var(--azul-principal);
-  font-size: 0.78rem;
-  font-weight: 800;
-  margin-bottom: 0.45rem;
-}
-
-.preparing-loader {
-  animation: spin 0.9s linear infinite;
-  border: 3px solid #e5e7eb;
-  border-top-color: var(--azul-principal);
-  border-radius: 999px;
-  height: 34px;
-  margin: 1.5rem 0 1rem;
-  width: 34px;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.success-icon-wrapper {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 72px;
-  height: 72px;
-  background-color: #eef2ff;
-  color: var(--azul-principal);
-  border-radius: 50%;
-  margin-bottom: 1rem;
-}
-
-h2 {
-  font-size: 1.6rem;
-  font-weight: 700;
-  margin-bottom: 0.5rem;
-}
-
-p {
-  color: var(--cinza-texto);
-  line-height: 1.6;
-  max-width: 450px;
-  margin-bottom: 1.25rem;
-}
-
-.auth-button {
-  display: inline-block;
-  text-decoration: none;
-  max-width: 300px;
-  width: 100%;
-  padding: 0.875rem;
-  border-radius: 0.75rem;
-  border: none;
-  background-color: var(--azul-principal);
-  color: var(--branco);
-  font-size: 1rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color 0.3s ease;
-}
-
-.auth-button:hover {
-  background-color: var(--azul-escuro);
-}
+.step-slide-enter-from { opacity: 0; transform: translateY(10px); }
+.step-slide-leave-to { opacity: 0; transform: translateY(-8px); }
 </style>

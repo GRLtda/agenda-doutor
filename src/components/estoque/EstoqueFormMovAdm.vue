@@ -188,20 +188,20 @@ const opcoesLotes = computed(() =>
 .label {
   font-size: 0.875rem;
   font-weight: 600;
-  color: #374151;
+  color: var(--ds-slate-700);
 }
 
 .required {
-  color: #ef4444;
+  color: var(--ds-red-500);
 }
 
 .input {
   padding: 0.625rem 0.875rem;
-  border: 1.5px solid #e5e7eb;
+  border: 1.5px solid var(--ds-slate-200);
   border-radius: 0.75rem;
   font-size: 0.9rem;
-  color: #111827;
-  background-color: #fff;
+  color: var(--ds-slate-900);
+  background-color: var(--branco);
   transition: border-color 0.2s;
   outline: none;
   width: 100%;
@@ -213,7 +213,7 @@ const opcoesLotes = computed(() =>
 }
 
 .input--error {
-  border-color: #ef4444 !important;
+  border-color: var(--ds-red-500) !important;
 }
 
 .input--error:focus {
@@ -221,7 +221,7 @@ const opcoesLotes = computed(() =>
 }
 
 .error-msg {
-  color: #ef4444;
+  color: var(--ds-red-500);
   font-size: 0.75rem;
   font-weight: 500;
   margin-top: -0.2rem;
@@ -234,7 +234,7 @@ const opcoesLotes = computed(() =>
 
 .hint {
   font-size: 0.78rem;
-  color: #9ca3af;
+  color: var(--ds-slate-400);
   margin: 0;
 }
 
@@ -246,32 +246,32 @@ const opcoesLotes = computed(() =>
 
 .motivo-btn {
   padding: 0.6rem 0.5rem;
-  border: 1.5px solid #e5e7eb;
+  border: 1.5px solid var(--ds-slate-200);
   border-radius: 0.75rem;
   font-size: 0.85rem;
   font-weight: 500;
   cursor: pointer;
-  background: #fff;
-  color: #374151;
+  background: var(--branco);
+  color: var(--ds-slate-700);
   transition: all 0.15s ease;
   text-align: center;
 }
 
 .motivo-btn:hover {
   border-color: var(--azul-principal);
-  background: #eff6ff;
-  color: #1d4ed8;
+  background: var(--ds-brand-75);
+  color: var(--ds-brand-700);
 }
 
 .motivo-btn--active {
   border-color: var(--azul-principal);
-  background: #eff6ff;
-  color: #1d4ed8;
+  background: var(--ds-brand-75);
+  color: var(--ds-brand-700);
   font-weight: 700;
 }
 
 .motivo-btn--error {
-  border-color: #fca5a5;
+  border-color: var(--ds-red-300);
 }
 
 .warning-box {
@@ -279,11 +279,11 @@ const opcoesLotes = computed(() =>
   align-items: flex-start;
   gap: 0.5rem;
   padding: 0.75rem 1rem;
-  background: #fff7ed;
-  border: 1px solid #fed7aa;
+  background: var(--ds-orange-50);
+  border: 1px solid var(--ds-orange-200);
   border-radius: 0.75rem;
   font-size: 0.82rem;
-  color: #c2410c;
+  color: var(--ds-orange-700);
   line-height: 1.5;
 }
 </style>

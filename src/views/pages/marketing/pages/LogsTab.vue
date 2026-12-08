@@ -377,7 +377,7 @@ function getPatientInitial(log) {
 
 .btn-secondary {
   background: var(--branco);
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--ds-slate-300);
   height: 40px;
   padding: 0 1rem;
   border-radius: 0.7rem;
@@ -386,13 +386,13 @@ function getPatientInitial(log) {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  color: #334155;
+  color: var(--ds-slate-700);
   transition: all 0.2s ease;
 }
 
 .btn-secondary:hover {
-  background-color: #f9fafb;
-  border-color: #cbd5e1;
+  background-color: var(--ds-slate-50);
+  border-color: var(--ds-slate-300);
 }
 
 .btn-filters {
@@ -404,8 +404,8 @@ function getPatientInitial(log) {
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 1rem;
   padding: 1rem;
-  background-color: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background-color: var(--ds-slate-50);
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.9rem;
 }
 
@@ -446,7 +446,7 @@ function getPatientInitial(log) {
 
 .table-wrapper {
   background-color: var(--branco);
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 1rem;
   overflow: hidden;
 }
@@ -466,7 +466,7 @@ th,
 td {
   padding: 0.75rem 1rem;
   text-align: left;
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid var(--ds-slate-200);
   vertical-align: middle;
   font-size: 0.875rem;
 }
@@ -476,8 +476,8 @@ tbody tr:last-child td {
 }
 
 th {
-  background-color: #f8fafc;
-  color: #64748b;
+  background-color: var(--ds-slate-50);
+  color: var(--ds-slate-500);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -492,7 +492,7 @@ th {
 }
 
 .log-row:hover {
-  background-color: #f8fafc;
+  background-color: var(--ds-slate-50);
 }
 
 .state-cell {
@@ -536,7 +536,7 @@ th {
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background-color: #eef2ff;
+  background-color: var(--ds-indigo-50);
   color: var(--azul-principal);
   display: flex;
   align-items: center;
@@ -560,7 +560,7 @@ th {
   overflow: hidden;
   text-overflow: ellipsis;
   transition: color 0.2s ease;
-  color: #0f172a;
+  color: var(--ds-slate-900);
 }
 
 .patient-name.clickable {
@@ -573,7 +573,7 @@ th {
 
 .patient-phone {
   display: block;
-  color: #64748b;
+  color: var(--ds-slate-500);
   font-size: 0.8rem;
 }
 
@@ -587,12 +587,12 @@ th {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  color: #1e293b;
+  color: var(--ds-slate-800);
 }
 
 .trigger-details {
   display: block;
-  color: #64748b;
+  color: var(--ds-slate-500);
   font-size: 0.74rem;
   font-family: monospace;
   white-space: nowrap;
@@ -614,14 +614,14 @@ th {
   max-height: calc(1.45em * 2);
   margin: 0;
   font-size: 0.82rem;
-  color: #4b5563;
+  color: var(--ds-slate-600);
 }
 
 .date-cell {
   width: 13%;
   white-space: nowrap;
   font-size: 0.8rem;
-  color: #4b5563;
+  color: var(--ds-slate-600);
 }
 
 .status-cell {
@@ -645,23 +645,23 @@ th {
 }
 
 .status--success {
-  background-color: #dcfce7;
-  color: #16a34a;
+  background-color: var(--ds-green-100);
+  color: var(--ds-green-600);
 }
 
 .status--error {
-  background-color: #fee2e2;
-  color: #dc2626;
+  background-color: var(--ds-red-100);
+  color: var(--ds-red-600);
 }
 
 .status--sending {
-  background-color: #fefce8;
-  color: #a16207;
+  background-color: var(--ds-yellow-50);
+  color: var(--ds-yellow-700);
 }
 
 .status--pending {
-  background-color: #eff6ff;
-  color: #2563eb;
+  background-color: var(--ds-brand-75);
+  color: var(--azul-principal);
 }
 
 .btn-icon {
@@ -677,21 +677,21 @@ th {
 }
 
 .btn-icon.error-icon {
-  color: #ef4444;
+  color: var(--ds-red-500);
 }
 
 .btn-icon:hover {
-  background-color: #f3f4f6;
+  background-color: var(--ds-slate-100);
 }
 
 .read-receipt {
-  color: #16a34a;
+  color: var(--ds-green-600);
   display: inline-flex;
   align-items: center;
 }
 
 .text-muted {
-  color: #94a3b8;
+  color: var(--ds-slate-400);
   font-size: 0.8rem;
 }
 
@@ -701,7 +701,7 @@ th {
 
 .mobile-state {
   padding: 1.25rem;
-  color: #64748b;
+  color: var(--ds-slate-500);
   font-size: 0.9rem;
   text-align: center;
   display: flex;
@@ -711,9 +711,9 @@ th {
 }
 
 .mobile-log-card {
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.85rem;
-  background: #ffffff;
+  background: var(--branco);
   padding: 1rem 0.95rem;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
 }
@@ -724,7 +724,7 @@ th {
   justify-content: space-between;
   gap: 0.6rem;
   padding-bottom: 0.65rem;
-  border-bottom: 1px solid #edf2f7;
+  border-bottom: 1px solid var(--ds-slate-100);
 }
 
 .mobile-log-top .patient-info {
@@ -759,9 +759,9 @@ th {
 .mobile-log-row {
   margin-top: 0.6rem;
   padding: 0.6rem 0.7rem;
-  border: 1px solid #e7edf4;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.65rem;
-  background: #f8fafc;
+  background: var(--ds-slate-50);
   display: flex;
   flex-direction: column;
   gap: 0.15rem;
@@ -770,7 +770,7 @@ th {
 .mobile-log-label {
   display: block;
   font-size: 0.68rem;
-  color: #94a3b8;
+  color: var(--ds-slate-400);
   text-transform: uppercase;
   letter-spacing: 0.04em;
   margin-bottom: 0;
@@ -778,7 +778,7 @@ th {
 
 .mobile-log-value {
   font-size: 0.86rem;
-  color: #1e293b;
+  color: var(--ds-slate-800);
 }
 
 .mobile-log-row .trigger-name {
@@ -804,7 +804,7 @@ th {
 .mobile-log-content {
   margin: 0;
   font-size: 0.82rem;
-  color: #475569;
+  color: var(--ds-slate-600);
   display: -webkit-box;
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
@@ -814,7 +814,7 @@ th {
 .mobile-log-footer {
   margin-top: 0.75rem;
   padding-top: 0.65rem;
-  border-top: 1px solid #edf2f7;
+  border-top: 1px solid var(--ds-slate-100);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -822,7 +822,7 @@ th {
 
 .mobile-log-date {
   font-size: 0.78rem;
-  color: #64748b;
+  color: var(--ds-slate-500);
 }
 
 @media (max-width: 980px) {

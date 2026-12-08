@@ -205,7 +205,7 @@ defineExpose({ focusField })
   text-align: left;
 }
 .form-label {
-  color: #374151;
+  color: var(--ds-slate-700);
   display: block;
   font-size: 0.875rem;
   font-weight: 500;
@@ -214,7 +214,7 @@ defineExpose({ focusField })
 .custom-date-trigger {
   align-items: center;
   background-color: var(--branco);
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.75rem;
   cursor: pointer;
   display: flex;
@@ -236,16 +236,16 @@ defineExpose({ focusField })
   outline: none;
 }
 .custom-date-trigger.has-error {
-  border-color: #ef4444;
+  border-color: var(--ds-red-500);
 }
 .custom-date-trigger.has-error:focus {
   box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.2);
 }
 .placeholder-text {
-  color: #9ca3af;
+  color: var(--ds-slate-400);
 }
 .error-message {
-  color: #ef4444;
+  color: var(--ds-red-500);
   display: block;
   font-size: 0.75rem;
   font-weight: 500;
@@ -270,12 +270,12 @@ defineExpose({ focusField })
 }
 
 .ddi-notification-card {
-  background: #ffffff;
-  border: 1px solid #e4e4e7;
+  background: var(--branco);
+  border: 1px solid var(--ds-slate-200);
   border-radius: 12px;
   bottom: calc(100% + 12px);
   box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
-  color: #18181b;
+  color: var(--ds-black);
   left: 50%;
   padding: 20px 16px;
   position: absolute;
@@ -286,9 +286,9 @@ defineExpose({ focusField })
 }
 
 .card-badge {
-  background: #0ea5e9;
+  background: var(--ds-sky-500);
   border-radius: 20px;
-  color: #fff;
+  color: var(--branco);
   display: inline-block;
   font-size: 0.7rem;
   font-weight: 600;
@@ -297,22 +297,22 @@ defineExpose({ focusField })
 }
 
 .card-title {
-  color: #18181b;
+  color: var(--ds-black);
   font-size: 0.95rem;
   font-weight: 600;
   margin: 0 0 8px 0;
 }
 
 .card-description {
-  color: #52525b;
+  color: var(--ds-slate-600);
   font-size: 0.8rem;
   line-height: 1.4;
   margin: 0 0 12px 0;
 }
 
 .card-footer {
-  border-top: 1px solid #f4f4f5;
-  color: #71717a;
+  border-top: 1px solid var(--ds-slate-100);
+  color: var(--ds-slate-500);
   font-size: 0.7rem;
   margin-top: 4px;
   padding-top: 8px;
@@ -321,7 +321,7 @@ defineExpose({ focusField })
 .close-btn {
   background: none;
   border: none;
-  color: #a1a1aa;
+  color: var(--ds-slate-400);
   cursor: pointer;
   font-size: 1.5rem;
   line-height: 0.5;
@@ -333,15 +333,15 @@ defineExpose({ focusField })
 }
 
 .close-btn:hover {
-  color: #52525b;
+  color: var(--ds-slate-600);
 }
 
 .arrow-down {
   border-left: 6px solid transparent;
   border-right: 6px solid transparent;
-  border-top: 6px solid #ffffff;
+  border-top: 6px solid var(--branco);
   bottom: -6px;
-  filter: drop-shadow(0 1px 0 #e4e4e7);
+  filter: drop-shadow(0 1px 0 var(--ds-slate-200));
   height: 0;
   left: 50%;
   position: absolute;

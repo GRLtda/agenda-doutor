@@ -87,6 +87,12 @@ export default defineConfig({
       'vue-toastification': path.resolve(__dirname, './src/lib/sonnerToastification.js'),
     },
   },
+  // Dependências usadas só dentro de telas carregadas sob demanda (ex.: atendimento em andamento).
+  // Sem pré-otimização, o Vite as descobre tarde, recria o cache e a tela falha ao carregar
+  // com "Unhandled error during execution of async component loader".
+  optimizeDeps: {
+    include: ['@tiptap/extension-bubble-menu', 'html-to-image'],
+  },
   build: {
     chunkSizeWarningLimit: 1000,
   },

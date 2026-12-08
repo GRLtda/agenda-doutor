@@ -51,7 +51,7 @@ describe('menu lateral', () => {
     const keys = keysOf('medico').filter((k) => !k.startsWith('financeiro.'))
     expect(texts(build(keys))).not.toContain('Financeiro')
   })
-  it('sem nada liberado, o menu fica vazio (nenhuma seção)', () => {
-    expect(build([])).toEqual([])
+  it('sem nada liberado, só sobra a seção aberta a qualquer membro (Aprender)', () => {
+    expect(build([]).map((section) => section.title)).toEqual(['Aprender'])
   })
 })

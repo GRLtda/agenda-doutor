@@ -24,22 +24,22 @@ defineEmits(['select', 'view-appointment', 'create-attendance', 'delete', 'photo
   </article>
 </template>
 <style scoped>
-.patient-card { flex-shrink: 0; padding: .875rem; border: 1px solid #e5e7eb; border-radius: 12px; background: var(--branco, #fff); font-size: .8125rem; transition: background-color 150ms, border-color 150ms; }
-.patient-card.selected { border-color: var(--azul-principal, #0057ff); background: #edf3ff; }
+.patient-card { flex-shrink: 0; padding: .875rem; border: 1px solid var(--ds-slate-200); border-radius: 12px; background: var(--branco); font-size: .8125rem; transition: background-color 150ms, border-color 150ms; }
+.patient-card.selected { border-color: var(--azul-principal); background: var(--ds-brand-75); }
 .card-header { display: flex; align-items: center; gap: .625rem; }
 .identity { display: flex; flex-direction: column; min-width: 0; flex: 1; gap: .25rem; }
 .identity a { font-weight: 600; color: var(--preto); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.identity > span { color: #64748b; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .75rem; }
-.avatar { width: 36px; height: 36px; flex-shrink: 0; border-radius: 50%; overflow: hidden; display: flex; align-items: center; justify-content: center; background: #eef2ff; color: var(--azul-principal); font-weight: 600; }
+.identity > span { color: var(--ds-slate-500); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .75rem; }
+.avatar { width: 36px; height: 36px; flex-shrink: 0; border-radius: 50%; overflow: hidden; display: flex; align-items: center; justify-content: center; background: var(--ds-indigo-50); color: var(--azul-principal); font-weight: 600; }
 .avatar img { width: 100%; height: 100%; object-fit: cover; }
 .small { width: 26px; height: 26px; font-size: .7rem; }
-.contact { margin: .875rem 0; color: #64748b; }
-.card-dates { display: grid; gap: .75rem; border-top: 1px solid #eef0f3; padding-top: .75rem; }
+.contact { margin: .875rem 0; color: var(--ds-slate-500); }
+.card-dates { display: grid; gap: .75rem; border-top: 1px solid var(--ds-slate-100); padding-top: .75rem; }
 .card-dates > div { display: flex; flex-direction: column; gap: .25rem; }
-.label { color: #64748b; font-size: .7rem; }
+.label { color: var(--ds-slate-500); font-size: .7rem; }
 .appointment-link { display: inline-flex; align-items: center; gap: .5rem; text-align: left; color: var(--azul-principal); background: transparent; border: 1px solid transparent; border-radius: 8px; padding: .5rem; margin-left: -.5rem; cursor: pointer; transition: background-color 150ms, border-color 150ms; }
-.appointment-link:hover, .appointment-link:focus-visible { background: #edf3ff; border-color: #dce6fa; }
+.appointment-link:hover, .appointment-link:focus-visible { background: var(--ds-brand-75); border-color: var(--ds-indigo-100); }
 .appointment-link:disabled { opacity: .5; }
-.professional { display: flex; align-items: center; gap: .5rem; margin-top: .875rem; color: #64748b; }
+.professional { display: flex; align-items: center; gap: .5rem; margin-top: .875rem; color: var(--ds-slate-500); }
 @media (prefers-reduced-motion: reduce) { .patient-card { transition: none; } }
 </style>

@@ -231,19 +231,19 @@ const totalBirthdays = computed(() => birthdayPatients.value.length)
   align-items: center;
   gap: 0.5rem;
   background: var(--branco);
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--ds-slate-200);
   padding: 0.5rem 1rem;
   border-radius: 0.5rem;
   font-size: 0.875rem;
   font-weight: 500;
-  color: #475569;
+  color: var(--ds-slate-600);
   cursor: pointer;
   transition: all 0.2s;
   width: fit-content;
 }
 
 .btn-back:hover {
-  background: #f8fafc;
+  background: var(--ds-slate-50);
   color: var(--azul-principal);
   border-color: var(--azul-principal);
 }
@@ -255,19 +255,19 @@ const totalBirthdays = computed(() => birthdayPatients.value.length)
   background: var(--branco);
   padding: 1.5rem;
   border-radius: 1rem;
-  border: 1px solid #f1f5f9;
+  border: 1px solid var(--ds-slate-100);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
 }
 
 .header-icon {
   width: 56px;
   height: 56px;
-  background: linear-gradient(135deg, #fdf2f8 0%, #fce7f3 100%);
+  background: linear-gradient(135deg, var(--ds-pink-50) 0%, var(--ds-pink-100) 100%);
   border-radius: 12px;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #ec4899;
+  color: var(--ds-pink-500);
   flex-shrink: 0;
 }
 
@@ -278,14 +278,14 @@ const totalBirthdays = computed(() => birthdayPatients.value.length)
 .page-title {
   font-size: 1.5rem;
   font-weight: 700;
-  color: #1e293b;
+  color: var(--ds-slate-800);
   margin: 0;
   line-height: 1.2;
 }
 
 .page-subtitle {
   font-size: 0.875rem;
-  color: #64748b;
+  color: var(--ds-slate-500);
   margin: 0.25rem 0 0 0;
 }
 
@@ -299,12 +299,12 @@ const totalBirthdays = computed(() => birthdayPatients.value.length)
   padding: 4rem 2rem;
   background: var(--branco);
   border-radius: 1rem;
-  border: 1px solid #f1f5f9;
+  border: 1px solid var(--ds-slate-100);
   gap: 1rem;
 }
 
 .loading-state {
-  color: #94a3b8;
+  color: var(--ds-slate-400);
 }
 
 .animate-spin {
@@ -318,30 +318,30 @@ const totalBirthdays = computed(() => birthdayPatients.value.length)
 }
 
 .empty-state {
-  color: #64748b;
+  color: var(--ds-slate-500);
 }
 
 .empty-icon {
   width: 80px;
   height: 80px;
-  background: #f8fafc;
+  background: var(--ds-slate-50);
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #94a3b8;
+  color: var(--ds-slate-400);
 }
 
 .empty-state h3 {
   font-size: 1.25rem;
   font-weight: 600;
-  color: #334155;
+  color: var(--ds-slate-700);
   margin: 0;
 }
 
 .empty-state p {
   font-size: 0.875rem;
-  color: #64748b;
+  color: var(--ds-slate-500);
   margin: 0;
 }
 
@@ -354,7 +354,7 @@ const totalBirthdays = computed(() => birthdayPatients.value.length)
 
 .birthday-card {
   background: var(--branco);
-  border: 1px solid #f1f5f9;
+  border: 1px solid var(--ds-slate-100);
   border-radius: 1rem;
   overflow: hidden;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
@@ -371,8 +371,8 @@ const totalBirthdays = computed(() => birthdayPatients.value.length)
   justify-content: space-between;
   align-items: center;
   padding: 1.25rem;
-  border-bottom: 1px solid #f1f5f9;
-  background: linear-gradient(135deg, #fdf2f8 0%, #fce7f3 50%, #ffffff 100%);
+  border-bottom: 1px solid var(--ds-slate-100);
+  background: linear-gradient(135deg, var(--ds-pink-50) 0%, var(--ds-pink-100) 50%, var(--branco) 100%);
 }
 
 .patient-info {
@@ -397,7 +397,7 @@ const totalBirthdays = computed(() => birthdayPatients.value.length)
 .patient-avatar {
   width: 48px;
   height: 48px;
-  background: linear-gradient(135deg, #ec4899 0%, #db2777 100%);
+  background: linear-gradient(135deg, var(--ds-pink-500) 0%, var(--ds-pink-600) 100%);
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -417,7 +417,7 @@ const totalBirthdays = computed(() => birthdayPatients.value.length)
 .patient-name {
   font-size: 1rem;
   font-weight: 600;
-  color: #1e293b;
+  color: var(--ds-slate-800);
   margin: 0;
 }
 
@@ -426,30 +426,30 @@ const totalBirthdays = computed(() => birthdayPatients.value.length)
   align-items: center;
   gap: 0.5rem;
   font-size: 0.875rem;
-  color: #64748b;
+  color: var(--ds-slate-500);
 }
 
 .age-badge {
-  background: #fdf2f8;
-  color: #ec4899;
+  background: var(--ds-pink-50);
+  color: var(--ds-pink-500);
   padding: 0.125rem 0.5rem;
   border-radius: 99px;
   font-size: 0.75rem;
   font-weight: 600;
-  border: 1px solid #fbcfe8;
+  border: 1px solid var(--ds-pink-200);
 }
 
 .birthday-badge {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  background: #fdf2f8;
-  color: #ec4899;
+  background: var(--ds-pink-50);
+  color: var(--ds-pink-500);
   padding: 0.5rem 1rem;
   border-radius: 99px;
   font-size: 0.875rem;
   font-weight: 600;
-  border: 1px solid #fbcfe8;
+  border: 1px solid var(--ds-pink-200);
 }
 
 .card-body {
@@ -468,12 +468,12 @@ const totalBirthdays = computed(() => birthdayPatients.value.length)
 .info-icon {
   width: 32px;
   height: 32px;
-  background: #f8fafc;
+  background: var(--ds-slate-50);
   border-radius: 0.5rem;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #64748b;
+  color: var(--ds-slate-500);
   flex-shrink: 0;
 }
 
@@ -487,14 +487,14 @@ const totalBirthdays = computed(() => birthdayPatients.value.length)
 .info-label {
   font-size: 0.75rem;
   font-weight: 600;
-  color: #94a3b8;
+  color: var(--ds-slate-400);
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
 
 .info-value {
   font-size: 0.875rem;
-  color: #1e293b;
+  color: var(--ds-slate-800);
   font-weight: 500;
 }
 

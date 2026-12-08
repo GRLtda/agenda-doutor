@@ -3,11 +3,10 @@ import { ref, onMounted, computed } from 'vue'
 import { useConsentTermsStore } from '@/stores/consent-terms'
 import { downloadConsentTermPdf, sendConsentTermPdf } from '@/api/consent-terms'
 import { useToast } from 'vue-toastification'
-import SideDrawer from '@/components/global/SideDrawer.vue'
-import AppButton from '@/components/global/AppButton.vue'
+import StepDrawer from '@/components/global/StepDrawer.vue'
+import StepDrawerAction from '@/components/global/StepDrawerAction.vue'
 import AppSkeleton from '@/components/global/AppSkeleton.vue'
 import {
-  FileSignature, 
   Clock, 
   CheckCircle2, 
   MapPin, 
@@ -15,7 +14,6 @@ import {
   Calendar,
   Download,
   Send,
-  X 
 } from 'lucide-vue-next'
 import { marked } from 'marked'
 
@@ -121,27 +119,22 @@ async function handleSendPdf() {
 </script>
 
 <template>
-  <SideDrawer @close="emit('close')" size="lg">
-    <template #header>
-      <div class="drawer-header">
-        <div class="header-left">
-          <div class="title-row">
-            <FileSignature :size="24" class="header-icon" />
-            <h2 v-if="!isLoading">{{ term?.template?.name || 'Termo de Consentimento' }}</h2>
-            <AppSkeleton v-else width="12rem" height="1.5rem" />
-          </div>
-          <div v-if="!isLoading" class="status-badge" :class="{ signed: isSigned, pending: !isSigned }">
-            <CheckCircle2 v-if="isSigned" :size="14" />
-            <Clock v-else :size="14" />
-            {{ term?.status }}
-          </div>
-          <AppSkeleton v-else width="5.5rem" height="1.625rem" border-radius="9999px" />
-        </div>
-        <button @click="emit('close')" class="close-btn">
-          <X :size="24" />
-        </button>
-      </div>
+  <StepDrawer
+    size="lg"
+    :title="isLoading ? 'Termo de consentimento' : term?.template?.name || 'Termo de consentimento'"
+    :subtitle="isLoading ? '' : term?.status || ''"
+    cancel-label="Fechar"
+    :hide-finish="!isSigned"
+    finish-label="Baixar PDF"
+    :finish-icon="Download"
+    :loading="isDownloading"
+    @finish="handleDownloadPdf"
+    @close="emit('close')"
+  >
+    <template v-if="isSigned" #footer-middle>
+      <StepDrawerAction :icon="Send" :label="isSending ? 'Enviando…' : 'Enviar ao paciente'" short-label="Enviar" :disabled="isSending || isDownloading" @click="handleSendPdf" />
     </template>
+
 
     <!-- Carregando: skeleton com a forma do termo e da assinatura -->
     <div v-if="isLoading" class="drawer-content" role="status" aria-label="Carregando termo" aria-busy="true">
@@ -208,60 +201,10 @@ async function handleSendPdf() {
       </div>
     </div>
 
-    <template #footer>
-      <div class="drawer-footer">
-        <AppButton 
-          v-if="isSigned" 
-          @click="handleDownloadPdf" 
-          variant="primary" 
-          :loading="isDownloading"
-          style="width: 100%"
-        >
-          <Download :size="18" />
-          Baixar PDF
-        </AppButton>
-        <AppButton 
-          v-if="isSigned" 
-          @click="handleSendPdf" 
-          variant="success" 
-          :loading="isSending"
-          style="width: 100%"
-        >
-          <Send :size="18" />
-          Enviar ao Paciente
-        </AppButton>
-        <AppButton @click="emit('close')" variant="default" style="width: 100%">
-          Fechar
-        </AppButton>
-      </div>
-    </template>
-  </SideDrawer>
+  </StepDrawer>
 </template>
 
 <style scoped>
-.drawer-header {
-  padding: 1.5rem;
-  border-bottom: 1px solid #e5e7eb;
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-}
-
-.header-left {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.title-row {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.header-icon {
-  color: var(--azul-principal);
-}
 
 h2 {
   font-size: 1.25rem;
@@ -270,39 +213,9 @@ h2 {
   margin: 0;
 }
 
-.status-badge {
-  display: flex;
-  align-items: center;
-  gap: 0.375rem;
-  padding: 0.25rem 0.75rem;
-  border-radius: 9999px;
-  font-size: 0.75rem;
-  font-weight: 500;
-  width: fit-content;
-}
-
-.status-badge.signed {
-  color: #059669;
-  background: #d1fae5;
-}
-
-.status-badge.pending {
-  color: #d97706;
-  background: #fef3c7;
-}
-
-.close-btn {
-  background: none;
-  border: none;
-  cursor: pointer;
-  color: var(--cinza-texto);
-  padding: 0.25rem;
-}
-
-
 .term-content {
-  background: #fafafa;
-  border: 1px solid #e5e7eb;
+  background: var(--ds-slate-50);
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.75rem;
   padding: 1.5rem;
   line-height: 1.7;
@@ -312,14 +225,14 @@ h2 {
 .term-content :deep(h1) {
   font-size: 1.5rem;
   font-weight: 700;
-  color: #111827;
+  color: var(--ds-slate-900);
   margin-bottom: 1rem;
 }
 
 .term-content :deep(h2) {
   font-size: 1.25rem;
   font-weight: 600;
-  color: #111827;
+  color: var(--ds-slate-900);
   margin-top: 1.5rem;
   margin-bottom: 0.75rem;
 }
@@ -327,19 +240,19 @@ h2 {
 .term-content :deep(h3) {
   font-size: 1.1rem;
   font-weight: 600;
-  color: #111827;
+  color: var(--ds-slate-900);
   margin-top: 1rem;
   margin-bottom: 0.5rem;
 }
 
 .term-content :deep(p) {
   margin-bottom: 1rem;
-  color: #374151;
+  color: var(--ds-slate-700);
 }
 
 .term-content :deep(strong) {
   font-weight: 700;
-  color: #111827;
+  color: var(--ds-slate-900);
 }
 
 .term-content :deep(em) {
@@ -360,13 +273,13 @@ h2 {
 
 .term-content :deep(li) {
   margin-bottom: 0.25rem;
-  color: #374151;
+  color: var(--ds-slate-700);
   line-height: 1.6;
 }
 
 .signature-section {
   background: var(--branco);
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.75rem;
   padding: 1.5rem;
 }
@@ -379,8 +292,8 @@ h2 {
 }
 
 .signature-display {
-  background: #f9fafb;
-  border: 1px dashed #d1d5db;
+  background: var(--ds-slate-50);
+  border: 1px dashed var(--ds-slate-300);
   border-radius: 0.5rem;
   padding: 1rem;
   margin-bottom: 1rem;
@@ -409,7 +322,7 @@ h2 {
 }
 
 .info-item .check-icon {
-  color: #10b981;
+  color: var(--ds-emerald-500);
 }
 
 .pending-notice {
@@ -418,24 +331,16 @@ h2 {
   align-items: center;
   gap: 0.75rem;
   padding: 2rem;
-  background: #fef3c7;
-  border: 1px solid #fde68a;
+  background: var(--ds-amber-100);
+  border: 1px solid var(--ds-amber-200);
   border-radius: 0.75rem;
-  color: #92400e;
+  color: var(--ds-amber-800);
   text-align: center;
 }
 
 .pending-notice p {
   margin: 0;
   font-size: 0.875rem;
-}
-
-.drawer-footer {
-  padding: 1.5rem;
-  border-top: 1px solid #f3f4f6;
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
 }
 
 /* Skeleton de carregamento */

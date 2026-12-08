@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterView, useRoute, useRouter } from 'vue-router'
 import Sidebar from '@/components/layout/Sidebar.vue'
 import TopBar from '@/components/layout/TopBar.vue'
@@ -11,6 +11,8 @@ import PaymentErrorBanner from '@/components/layout/PaymentErrorBanner.vue'
 import LiaChatDrawer from '@/components/lia/LiaChatDrawer.vue'
 import LiaLauncher from '@/components/lia/LiaLauncher.vue'
 import RetrospectiveOverlay from '@/features/retrospective/components/RetrospectiveOverlay.vue'
+import AttendanceHost from '@/components/pages/atendimentos/session/AttendanceHost.vue'
+import { useAttendanceSessionStore } from '@/stores/attendanceSession'
 import { useRetrospectiveOpener } from '@/features/retrospective/composables/useRetrospectiveOpener'
 import { useLayoutStore } from '@/stores/layout'
 import { useAuthStore } from '@/stores/auth'
@@ -27,6 +29,10 @@ const clinicStore = useClinicStore()
 const liaStore = useLiaStore()
 const toast = useToast()
 const retrospective = useRetrospectiveOpener()
+const attendanceSession = useAttendanceSessionStore()
+
+// Saiu da área logada (logout, sessão expirada): o atendimento minimizado não pode sobreviver.
+onBeforeUnmount(() => attendanceSession.close())
 
 const isMobileSidebarOpen = ref(false)
 const isAppointmentModalOpen = ref(false)
@@ -197,6 +203,7 @@ watch(
     <LiaChatDrawer v-if="liaStore.isAvailable" :open="liaStore.isOpen" @close="liaStore.isOpen = false" />
     <LiaLauncher />
     <RetrospectiveOverlay :open="retrospective.isOpen.value" @close="retrospective.close" />
+    <AttendanceHost />
 
     <Transition name="sidebar-overlay-fade">
       <div
@@ -220,7 +227,9 @@ watch(
   display: flex;
   flex: 1;
   overflow: hidden;
-  background-color: #fafbfc;
+  /* Mesma cor da sidebar e da TopBar: o fundo do conteúdo é do .main-content (com o raio dele),
+     para o canto arredondado não mostrar um quadrado de outra cor atrás da curva. */
+  background-color: var(--ds-surface);
 }
 
 .main-panel {
@@ -235,8 +244,9 @@ watch(
   flex: 1;
   /* Folga no fim para o botão flutuante da Lia nunca cobrir o último botão da página. */
   padding: 1.5rem 1.5rem 5.5rem;
-  border-radius: 1rem 0 0 0rem;
-  border: 1px solid #e5e7eb;
+  border-radius: 1rem 0 0 0;
+  border: 1px solid var(--ds-slate-200);
+  background-color: var(--ds-surface-subtle);
   overflow-y: auto;
 }
 

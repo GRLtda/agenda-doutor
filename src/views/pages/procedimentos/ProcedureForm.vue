@@ -113,13 +113,13 @@ const resizeTextarea = (event) => {
 .section-title {
   font-size: 1rem;
   font-weight: 600;
-  color: #111827;
+  color: var(--ds-slate-900);
   margin: 0;
 }
 
 .section-card {
-  background-color: #fff;
-  border: 1px solid #e5e7eb;
+  background-color: var(--branco);
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.75rem;
   padding: 1.25rem;
   display: flex;
@@ -136,13 +136,13 @@ const resizeTextarea = (event) => {
 .form-label {
   font-size: 0.875rem;
   font-weight: 600;
-  color: #374151;
+  color: var(--ds-slate-700);
 }
 
 .sub-label {
   font-size: 0.75rem;
   font-weight: 500;
-  color: #6b7280;
+  color: var(--ds-slate-500);
   margin-bottom: 0.25rem;
   display: block;
 }
@@ -151,19 +151,19 @@ const resizeTextarea = (event) => {
 .form-textarea,
 .form-select {
   padding: 0.75rem 1rem;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--ds-slate-300);
   border-radius: 0.75rem;
   font-size: 1rem;
   transition: all 0.2s ease;
   font-family: inherit;
   width: 100%;
-  color: #111827;
-  background-color: #fff;
+  color: var(--ds-slate-900);
+  background-color: var(--branco);
 }
 
 .form-input::placeholder,
 .form-textarea::placeholder {
-  color: #9ca3af;
+  color: var(--ds-slate-400);
 }
 
 .form-input:focus,

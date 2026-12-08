@@ -65,17 +65,17 @@ function close() {
   max-height: calc(100dvh - 40px);
   margin: auto;
   padding: 0;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 16px;
-  background: #fff;
-  color: #1e293b;
-  box-shadow: 0 24px 80px #0f172a30;
+  background: var(--branco);
+  color: var(--ds-slate-800);
+  box-shadow: 0 24px 80px color-mix(in srgb, var(--ds-slate-900) 19%, transparent);
 }
 .gallery-dialog.wide {
   width: min(1100px, calc(100vw - 32px));
 }
 .gallery-dialog::backdrop {
-  background: #0f172a88;
+  background: color-mix(in srgb, var(--ds-slate-900) 53%, transparent);
   backdrop-filter: blur(3px);
 }
 header {
@@ -84,7 +84,7 @@ header {
   justify-content: space-between;
   gap: 16px;
   padding: 18px 22px;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--ds-slate-200);
 }
 h2 {
   margin: 0;
@@ -92,7 +92,7 @@ h2 {
 }
 header button {
   border: 0;
-  background: #f1f5f9;
+  background: var(--ds-slate-100);
   border-radius: 8px;
   padding: 6px;
   cursor: pointer;
@@ -103,7 +103,7 @@ header button {
 :deep(button:focus-visible),
 :deep(input:focus-visible),
 :deep(select:focus-visible) {
-  outline: 2px solid var(--azul-principal, #2563eb);
+  outline: 2px solid var(--azul-principal);
   outline-offset: 2px;
 }
 @media (max-width: 640px) {

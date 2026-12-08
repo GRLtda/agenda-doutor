@@ -11,7 +11,7 @@ Exemplo visual na seção Gráficos da [vitrine](vitrine.html#graficos).
 | `--ds-chart-3` | `#10B981` | Positivo (recebido, pago) |
 | `--ds-chart-4` | `#F59E0B` | Atenção (pendente, parcial) |
 | `--ds-chart-5` | `#94A3B8` | Outros, sem categoria |
-| `--ds-chart-grid` | `#EEF1F5` | Linhas de grade horizontais |
+| `--ds-chart-grid` | `#F1F5F9` | Linhas de grade horizontais |
 | `--ds-chart-axis` | `#64748B` | Texto dos eixos e da legenda |
 
 Use as cores nessa ordem. Mais de cinco séries viram "Outros" ou um gráfico

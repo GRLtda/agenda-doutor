@@ -91,6 +91,10 @@ const RAW_SECTIONS = (hasWhatsappAlert: boolean): SidebarSection[] => [
       },
     ],
   },
+  {
+    title: 'Aprender',
+    links: [{ icon: 'video', text: 'Tutoriais', to: '/ajuda' }], // anyMember: sem permissão de módulo
+  },
 ]
 
 const allowed = (link: SidebarLink, deps: SidebarDeps): boolean => {

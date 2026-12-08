@@ -36,7 +36,7 @@ const router = useRouter();
   justify-content: center;
   min-height: 100vh;
   text-align: center;
-  background-color: #f9fafb;
+  background-color: var(--ds-slate-50);
   padding: 1rem;
 }
 .content {
@@ -67,7 +67,7 @@ const router = useRouter();
 .error-note {
   margin-top: 1rem;
   max-width: 400px;
-  color: #9ca3af; /* Cinza mais claro */
+  color: var(--ds-slate-400); /* Cinza mais claro */
   font-size: 0.875rem;
 }
 .actions-wrapper {
@@ -97,10 +97,10 @@ const router = useRouter();
 }
 .btn-secondary {
   background-color: var(--branco);
-  color: #374151;
-  border: 1px solid #d1d5db;
+  color: var(--ds-slate-700);
+  border: 1px solid var(--ds-slate-300);
 }
 .btn-secondary:hover {
-  background-color: #f9fafb;
+  background-color: var(--ds-slate-50);
 }
 </style>

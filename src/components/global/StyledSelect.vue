@@ -12,6 +12,10 @@ const props = defineProps({
   placeholder: { type: String, default: 'Selecione' },
   disabled: { type: Boolean, default: false },
   dark: { type: Boolean, default: false },
+  // Prefixo padrão dos seletores de filtro ("Status:", "Profissional:"): quem lê vê o que está filtrando
+  // sem abrir a lista. Use sempre que o seletor não tiver um <label> acima. O slot #prefix continua valendo.
+  prefix: { type: String, default: '' },
+  prefixIcon: { type: [Object, Function], default: null },
   dropdownMinWidth: { type: Number, default: 0 },
   dropdownDirection: {
     type: String,
@@ -191,7 +195,7 @@ defineExpose({
       <button
         ref="selectButtonRef"
         type="button"
-        class="select-button"
+        class="select-button ds-control"
         role="combobox"
         aria-haspopup="listbox"
         :aria-label="label || placeholder"
@@ -199,12 +203,16 @@ defineExpose({
         :disabled="disabled"
         :aria-controls="isOpen ? listId : undefined"
         :aria-activedescendant="isOpen && activeIndex >= 0 ? `${listId}-option-${activeIndex}` : undefined"
-        :class="{ 'has-error': !!error }"
+        :class="{ 'has-error': !!error, 'is-open': isOpen }"
         @click="isOpen = !isOpen"
         @keydown="handleKeydown"
       >
         <div class="flex items-center overflow-hidden w-full gap-2">
-          <slot name="prefix"></slot>
+          <slot name="prefix">
+            <span v-if="prefix" class="select-prefix">
+              <component :is="prefixIcon" v-if="prefixIcon" :size="14" aria-hidden="true" />{{ prefix }}
+            </span>
+          </slot>
           <div v-if="selectedImage || hasImages" class="avatar-wrapper">
             <img v-if="selectedImage" :src="selectedImage" class="select-avatar" alt="" />
             <div v-else-if="hasImages && selectedOption" class="select-avatar-placeholder">
@@ -221,14 +229,14 @@ defineExpose({
       </button>
 
       <Teleport :to="dropdownTarget">
-        <Transition name="fade">
+        <Transition name="ds-menu">
           <ul
             v-if="isOpen"
             ref="optionsListRef"
             :id="listId"
             role="listbox"
             :aria-label="label || placeholder"
-            class="options-list"
+            class="options-list ds-scroll"
             :class="{ 'opens-upward': isDropdownUpward, 'is-positioned': isPositioned, 'is-dark': dark }"
             :style="dropdownStyle"
           >
@@ -275,12 +283,11 @@ defineExpose({
 </template>
 
 <style scoped>
-.select-button:disabled { opacity: .5; cursor: not-allowed; }
-.is-dark .form-label { color: #b7bec9; }
-.is-dark .select-button, .options-list.is-dark { background: #202124; border-color: #414349; color: #f1f5f9; }
-.options-list.is-dark .option-item:hover, .options-list.is-dark .option-item.is-active { background: #32353a; }
-.is-dark .arrow-icon { color: #b7bec9; }
-.option-item.is-active { background-color: #f3f4f6; }
+.is-dark .form-label { color: var(--ds-slate-300); }
+.is-dark .select-button, .options-list.is-dark { background: var(--ds-slate-800); border-color: var(--ds-slate-700); color: var(--ds-slate-100); }
+.options-list.is-dark .option-item:hover, .options-list.is-dark .option-item.is-active { background: var(--ds-slate-800); }
+.is-dark .arrow-icon { color: var(--ds-slate-300); }
+.option-item.is-active { background-color: var(--ds-slate-100); }
 .form-group {
   text-align: left;
 }
@@ -293,7 +300,7 @@ defineExpose({
   font-size: 0.875rem;
 }
 .required-asterisk {
-  color: #ef4444;
+  color: var(--ds-red-500);
   margin-left: 0.25rem;
 }
 .styled-select {
@@ -305,56 +312,52 @@ defineExpose({
   justify-content: space-between;
   align-items: center;
   width: 100%;
-  min-height: 44px;
-  padding: 0 0.875rem;
-  background-color: var(--branco);
-  border: 1px solid #d1d5db;
-  border-radius: 0.75rem;
+  padding: 0 var(--ds-control-padding-x);
+  /* Borda, fundo, raio, altura, hover, foco, erro: .ds-control (controls.css). */
   font-size: 0.95rem;
   line-height: 1.2;
   cursor: pointer;
   text-align: left;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
 }
-.select-button.has-error {
-  border-color: #ef4444;
-}
-.select-button:focus,
-.select-button:focus-visible {
-  outline: none;
-  border-color: var(--azul-principal);
-  box-shadow: 0 0 0 3px rgba(59, 131, 246, 0.1);
+/* Prefixo padrão (prop prefix). Telas com #prefix próprio continuam usando o estilo local delas. */
+.select-prefix {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-shrink: 0;
+  color: var(--ds-slate-500);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
 }
 .arrow-icon {
-  color: #6b7281;
+  color: var(--ds-control-icon);
   transition: transform 0.2s ease;
 }
 .arrow-icon.is-open {
   transform: rotate(180deg);
 }
 .options-list {
-  --dropdown-offset: -5px;
   position: fixed;
   max-height: 200px;
-  overflow-y: auto;
   background-color: var(--branco);
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.75rem;
   box-shadow: 0 10px 24px rgba(15, 23, 42, 0.12);
   z-index: 50000;
   padding: 0.375rem;
   list-style: none;
   margin: 0;
-  opacity: 0;
+  /* Escondido com visibility (e não opacity) até posicionar: opacity aqui venceria a saída .ds-menu. */
+  visibility: hidden;
   pointer-events: none;
 }
 .options-list.is-positioned {
-  opacity: 1;
+  visibility: visible;
   pointer-events: auto;
 }
 .options-list.opens-upward {
-  --dropdown-offset: 5px;
+  --ds-menu-shift: 8px;
 }
 .option-item {
   padding: 0.75rem 0.875rem;
@@ -367,11 +370,11 @@ defineExpose({
   flex: 1;
 }
 .option-item:hover {
-  background-color: #f3f4f6;
+  background-color: var(--ds-slate-100);
 }
 .no-options {
   padding: 0.75rem;
-  color: #6b7280;
+  color: var(--ds-slate-500);
   text-align: center;
   font-size: 0.875rem;
 }
@@ -379,14 +382,14 @@ defineExpose({
   position: sticky;
   bottom: 0;
   z-index: 1;
-  background: #fff;
+  background: var(--branco);
   margin-top: 0.25rem;
   padding-top: 0.5rem;
-  border-top: 1px solid #e5e7eb;
+  border-top: 1px solid var(--ds-slate-200);
   list-style: none;
 }
 .error-message {
-  color: #ef4444;
+  color: var(--ds-red-500);
   display: block;
   font-size: 0.75rem;
   font-weight: 500;
@@ -401,23 +404,14 @@ defineExpose({
   opacity: 0;
   transform: translateY(-5px);
 }
-.fade-enter-active,
-.fade-leave-active {
-  transition: opacity 0.2s ease, transform 0.2s ease;
-}
-.fade-enter-from,
-.fade-leave-to {
-  opacity: 0;
-  transform: translateY(var(--dropdown-offset));
-}
 
 .select-avatar {
   width: 30px;
   height: 30px;
   border-radius: 50%;
   object-fit: cover;
-  background-color: #f3f4f6;
-  border: 1px solid #e5e7eb;
+  background-color: var(--ds-slate-100);
+  border: 1px solid var(--ds-slate-200);
 }
 
 .avatar-wrapper {
@@ -431,8 +425,8 @@ defineExpose({
   width: 30px;
   height: 30px;
   border-radius: 50%;
-  background-color: #eff6ff; /* Azul bem claro */
-  color: #2563eb; /* Azul vibrante */
+  background-color: var(--ds-brand-75); /* Azul bem claro */
+  color: var(--azul-principal); /* Azul vibrante */
   display: flex;
   align-items: center;
   justify-content: center;
@@ -442,7 +436,7 @@ defineExpose({
 }
 
 .option-icon {
-  color: #4b5563;
+  color: var(--ds-slate-600);
   flex-shrink: 0;
 }
 

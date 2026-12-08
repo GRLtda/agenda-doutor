@@ -4,8 +4,9 @@ import AppDateRangePicker from '@/components/global/AppDateRangePicker.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useToast } from 'vue-toastification'
-import { AlertTriangle, ArrowDownCircle, Ban, CheckCircle2, CircleDashed, Clock3, Pencil, Plus, Search, SlidersHorizontal, Trash2, Users, X } from 'lucide-vue-next'
+import { AlertTriangle, ArrowDownCircle, Ban, CheckCircle2, CircleDashed, Clock3, Pencil, Plus, SlidersHorizontal, Trash2, Users, X } from 'lucide-vue-next'
 import AppButton from '@/components/global/AppButton.vue'
+import AppSearchInput from '@/components/global/AppSearchInput.vue'
 import AppPagination from '@/components/global/AppPagination.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
 import SearchableSelect from '@/components/global/SearchableSelect.vue'
@@ -17,6 +18,7 @@ import FinanceiroBaixaDrawer from '@/components/financeiro/FinanceiroBaixaDrawer
 import FinanceiroResumoDrawer from '@/components/financeiro/FinanceiroResumoDrawer.vue'
 import FinanceSummaryCard from '@/components/financeiro/FinanceSummaryCard.vue'
 import { useFinanceiroStore } from '@/stores/financeiro'
+import { useFinanceiroProfessionals } from '@/composables/useFinanceiroProfessionals'
 import { usePatientsStore } from '@/stores/patients'
 import { formatFinancialDate, localDateForApi } from '@/utils/financialDate'
 
@@ -34,9 +36,11 @@ const toast = useToast()
 const route = useRoute()
 const router = useRouter()
 const financeiroStore = useFinanceiroStore()
+const { professionalOptions, showProfessionalFilter } = useFinanceiroProfessionals()
 const patientsStore = usePatientsStore()
 
 const filters = reactive({
+  professionalId: '',
   status: '',
   search: '',
   dueStart: '',
@@ -216,6 +220,7 @@ function queriesAreEqual(current, next) {
 
 function applyQueryToFilters() {
   const query = route.query
+  filters.professionalId = queryStringValue(query.professionalId)
   const dueStart = queryStringValue(query.dueStart, formatDateForApi(startOfMonthDate()))
   const dueEnd = queryStringValue(query.dueEnd, formatDateForApi(endOfMonthDate()))
 
@@ -242,6 +247,7 @@ function buildQueryFromFilters() {
   }
 
   if (filters.status) query.status = filters.status
+  if (filters.professionalId) query.professionalId = filters.professionalId
   if (filters.search) query.search = filters.search
   if (filters.page > 1) query.page = String(filters.page)
   if (filters.limit !== 20) query.limit = String(filters.limit)
@@ -424,6 +430,7 @@ function load() {
     sort: filters.sort,
   }
   if (filters.status) params.status = filters.status
+  if (filters.professionalId) params.professionalId = filters.professionalId
   if (filters.search) params.search = filters.search
   if (filters.dueStart) params.dueStart = filters.dueStart
   if (filters.dueEnd) params.dueEnd = filters.dueEnd
@@ -475,6 +482,7 @@ function handleTextSearch() {
 }
 
 function clearFilters() {
+  filters.professionalId = ''
   filters.status = ''
   filters.search = ''
   selectedPatientId.value = null
@@ -654,6 +662,15 @@ watch(() => route.query, () => {
 
     <div class="filtros-bar">
       <StyledSelect
+        v-if="showProfessionalFilter"
+        v-model="filters.professionalId"
+        class="professional-filter"
+        :options="professionalOptions"
+        placeholder="Profissional"
+        prefix="Profissional:"
+        @update:model-value="applyFilters"
+      />
+      <StyledSelect
         v-model="filters.status"
         class="status-filter"
         :options="statusOptions"
@@ -678,16 +695,14 @@ watch(() => route.query, () => {
         empty-label="Busque por paciente ou título"
         @search="handlePatientSearch"
       />
-      <div v-else class="search-box">
-        <Search :size="16" />
-        <input
-          v-model="filters.search"
-          type="search"
-          placeholder="Busque por fornecedor ou título"
-          @input="handleTextSearch"
-          @keydown.enter="applyFilters"
-        />
-      </div>
+      <AppSearchInput
+        v-else
+        v-model="filters.search"
+        class="search-box"
+        placeholder="Busque por fornecedor ou título"
+        @update:model-value="handleTextSearch"
+        @enter="applyFilters"
+      />
 
       <AppDateRangePicker
         class="period-picker"
@@ -695,10 +710,10 @@ watch(() => route.query, () => {
         @update:model-value="onRangeChange"
       />
 
-      <button class="btn-clear" type="button" @click="clearFilters">
+      <AppButton variant="outline" size="lg" class="btn-clear" @click="clearFilters">
         <X :size="16" />
         Limpar
-      </button>
+      </AppButton>
     </div>
 
     <div class="table-wrapper" :class="{ 'is-loading': financeiroStore.loadingContas && financeiroStore.contas.length > 0 }">
@@ -884,6 +899,12 @@ watch(() => route.query, () => {
 </template>
 
 <style scoped>
+.professional-filter {
+  flex: 1 1 220px;
+  min-width: 0;
+  margin: 0;
+}
+
 .finance-page {
   display: flex;
   flex-direction: column;
@@ -891,7 +912,7 @@ watch(() => route.query, () => {
   min-height: 0;
   height: calc(100vh - 7.5rem);
   overflow: hidden;
-  color: #0f172a;
+  color: var(--ds-slate-900);
 }
 
 .page-header {
@@ -911,13 +932,13 @@ watch(() => route.query, () => {
   font-size: clamp(1.45rem, 1.3vw + 1rem, 2rem);
   font-weight: 650;
   line-height: 1.12;
-  color: #0f172a;
+  color: var(--ds-slate-900);
   letter-spacing: 0;
 }
 
 .subtitle {
   margin: 0.35rem 0 0;
-  color: #64748b;
+  color: var(--ds-slate-500);
   font-size: 0.92rem;
   font-weight: 400;
   max-width: 680px;
@@ -1035,10 +1056,10 @@ watch(() => route.query, () => {
   display: flex;
   align-items: center;
   gap: 0.65rem;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   padding: 0.7rem;
-  background: #fff;
-  border: 1px solid #e8edf4;
+  background: var(--branco);
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.85rem;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.025);
 }
@@ -1048,39 +1069,22 @@ watch(() => route.query, () => {
   margin: 0;
 }
 
-.search-box,
-.btn-clear {
-  min-height: 40px;
-  border: 1px solid #e5eaf1;
-  border-radius: 0.75rem;
-  background: #fff;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.025);
-}
-
 .status-filter {
   flex: 0 0 270px;
-}
-
-.status-filter :deep(.select-button) {
-  min-height: 40px;
-  border-color: #e5eaf1;
-  border-radius: 0.75rem;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.025);
-  font-size: 0.9rem;
 }
 
 .select-prefix {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  color: #64748b;
+  color: var(--ds-slate-500);
   font-size: 0.86rem;
   font-weight: 600;
   white-space: nowrap;
 }
 
 .select-prefix svg {
-  color: #94a3b8;
+  color: var(--ds-slate-400);
 }
 
 .patient-filter {
@@ -1090,19 +1094,6 @@ watch(() => route.query, () => {
 
 .patient-filter :deep(.form-label) {
   display: none;
-}
-
-.patient-filter :deep(.input-wrapper) {
-  min-height: 40px;
-  border-color: #e5eaf1;
-  border-radius: 0.75rem;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.025);
-}
-
-.patient-filter :deep(.input-wrapper:focus-within),
-.patient-filter :deep(.input-wrapper.is-open) {
-  border-color: #93c5fd;
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.08);
 }
 
 .patient-filter :deep(.select-input) {
@@ -1120,41 +1111,8 @@ watch(() => route.query, () => {
 }
 
 .search-box {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
   min-width: 280px;
   flex: 1;
-  padding: 0 0.85rem;
-  color: #94a3b8;
-}
-
-.search-box input {
-  width: 100%;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: #0f172a;
-  font-size: 0.9rem;
-  font-family: var(--fonte-principal);
-}
-
-.btn-clear {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.4rem;
-  padding: 0 0.85rem;
-  color: #64748b;
-  font-size: 0.86rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: border-color 0.18s ease, color 0.18s ease;
-}
-
-.btn-clear:hover {
-  border-color: #cbd5e1;
-  color: #0f172a;
 }
 
 .table-wrapper {
@@ -1165,7 +1123,7 @@ watch(() => route.query, () => {
   height: min(100%, calc(100vh - 25.5rem));
   max-height: calc(100vh - 25.5rem);
   background-color: var(--branco);
-  border: 1px solid #e8edf4;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.85rem;
   overflow: hidden;
   position: relative;
@@ -1191,28 +1149,28 @@ watch(() => route.query, () => {
 }
 
 .status-pill--open {
-  color: #2563eb;
-  background: #dbeafe;
+  color: var(--azul-principal);
+  background: var(--ds-brand-100);
 }
 
 .status-pill--partial {
-  color: #b45309;
-  background: #fef3c7;
+  color: var(--ds-amber-700);
+  background: var(--ds-amber-100);
 }
 
 .status-pill--paid {
-  color: #047857;
-  background: #d1fae5;
+  color: var(--ds-emerald-700);
+  background: var(--ds-emerald-100);
 }
 
 .status-pill--overdue {
-  color: #dc2626;
-  background: #fee2e2;
+  color: var(--ds-red-600);
+  background: var(--ds-red-100);
 }
 
 .status-pill--canceled {
-  color: #64748b;
-  background: #f1f5f9;
+  color: var(--ds-slate-500);
+  background: var(--ds-slate-100);
 }
 
 .table-wrapper.is-loading {
@@ -1235,7 +1193,7 @@ th,
 td {
   padding: 0.72rem 1.1rem;
   text-align: left;
-  border-bottom: 1px solid #edf2f7;
+  border-bottom: 1px solid var(--ds-slate-100);
   vertical-align: middle;
   white-space: nowrap;
   font-size: 0.88rem;
@@ -1246,7 +1204,7 @@ tbody tr:last-child td {
 }
 
 tbody tr:hover td {
-  background: #fbfdff;
+  background: var(--branco);
 }
 
 .table-row--clickable {
@@ -1254,7 +1212,7 @@ tbody tr:hover td {
 }
 
 .table-row--clickable:hover td {
-  background: #f8fbff;
+  background: var(--ds-slate-50);
 }
 
 .mobile-card--clickable {
@@ -1263,7 +1221,7 @@ tbody tr:hover td {
 }
 
 .mobile-card--clickable:hover {
-  border-color: #cbd5e1;
+  border-color: var(--ds-slate-300);
   box-shadow: 0 8px 20px rgba(15, 23, 42, 0.06);
   transform: translateY(-1px);
 }
@@ -1272,8 +1230,8 @@ th {
   position: sticky;
   top: 0;
   z-index: 1;
-  background-color: #fbfcfe;
-  color: #64748b;
+  background-color: var(--ds-slate-50);
+  color: var(--ds-slate-500);
   font-size: 0.7rem;
   font-weight: 650;
   text-transform: uppercase;
@@ -1286,12 +1244,12 @@ th.actions-header {
 }
 
 .table-date {
-  color: #475569;
+  color: var(--ds-slate-600);
   font-variant-numeric: tabular-nums;
 }
 
 .table-money {
-  color: #0f172a;
+  color: var(--ds-slate-900);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -1309,14 +1267,14 @@ th.actions-header {
 }
 
 .party-cell strong {
-  color: #0f172a;
+  color: var(--ds-slate-900);
   font-size: 0.93rem;
   font-weight: 650;
   line-height: 1.2;
 }
 
 .party-cell span {
-  color: #64748b;
+  color: var(--ds-slate-500);
   font-size: 0.84rem;
 }
 
@@ -1333,7 +1291,7 @@ th.actions-header {
 }
 
 .mobile-card {
-  border: 1px solid #e8edf4;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.85rem;
   padding: 0.9rem;
   display: flex;
@@ -1358,14 +1316,14 @@ th.actions-header {
 }
 
 .mobile-card-header strong {
-  color: #0f172a;
+  color: var(--ds-slate-900);
   font-size: 0.94rem;
   font-weight: 650;
   line-height: 1.2;
 }
 
 .mobile-card-header span {
-  color: #64748b;
+  color: var(--ds-slate-500);
   font-size: 0.84rem;
 }
 
@@ -1378,7 +1336,7 @@ th.actions-header {
 .mobile-card-grid span {
   display: flex;
   flex-direction: column;
-  color: #94a3b8;
+  color: var(--ds-slate-400);
   font-size: 0.72rem;
   font-weight: 700;
   gap: 0.18rem;
@@ -1387,7 +1345,7 @@ th.actions-header {
 }
 
 .mobile-card-grid strong {
-  color: #0f172a;
+  color: var(--ds-slate-900);
   font-size: 0.9rem;
   font-weight: 650;
   text-transform: none;
@@ -1397,9 +1355,9 @@ th.actions-header {
 .whitespace-nowrap { white-space: nowrap; }
 .font-medium { font-weight: 500; }
 .font-semibold { font-weight: 600; }
-.text-emerald-600 { color: #059669 !important; }
-.text-red-600 { color: #dc2626 !important; }
-.text-slate-500 { color: #64748b !important; }
+.text-emerald-600 { color: var(--ds-emerald-600) !important; }
+.text-red-600 { color: var(--ds-red-600) !important; }
+.text-slate-500 { color: var(--ds-slate-500) !important; }
 .ml-auto { margin-left: auto; }
 .p-0 { padding: 0 !important; }
 .border-0 { border: 0 !important; }

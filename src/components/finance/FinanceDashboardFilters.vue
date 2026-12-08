@@ -242,7 +242,7 @@ const cancelCustomMode = () => {
   align-items: center;
   gap: 0.5rem;
   background-color: var(--branco);
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.7rem;
   padding: 0.5rem 1rem;
   cursor: pointer;
@@ -261,12 +261,12 @@ const cancelCustomMode = () => {
 }
 
 .filter-icon {
-  color: #64748b;
+  color: var(--ds-slate-500);
 }
 
 .unified-filter-trigger:hover {
-  background-color: #f8fafc;
-  border-color: #cbd5e1;
+  background-color: var(--ds-slate-50);
+  border-color: var(--ds-slate-300);
 }
 
 .period-label {
@@ -284,7 +284,7 @@ const cancelCustomMode = () => {
   padding: 0 0.28rem;
   border-radius: 999px;
   background: var(--azul-principal);
-  color: #ffffff;
+  color: var(--branco);
   font-size: 0.68rem;
   font-weight: 700;
   display: inline-flex;
@@ -316,7 +316,7 @@ const cancelCustomMode = () => {
   width: 28px;
   height: 28px;
   border-radius: 0.55rem;
-  background: #eff6ff;
+  background: var(--ds-brand-75);
   color: var(--azul-principal);
   display: flex;
   align-items: center;
@@ -333,14 +333,14 @@ const cancelCustomMode = () => {
 .mobile-sheet-title {
   font-size: 0.98rem;
   font-weight: 500;
-  color: #0f172a;
+  color: var(--ds-slate-900);
   margin: 0;
 }
 
 .mobile-sheet-subtitle {
   font-size: 0.76rem;
   font-weight: 400;
-  color: #64748b;
+  color: var(--ds-slate-500);
   margin: 0;
 }
 
@@ -365,7 +365,7 @@ const cancelCustomMode = () => {
   font-weight: 500;
   letter-spacing: 0.01em;
   text-transform: none;
-  color: #64748b;
+  color: var(--ds-slate-500);
 }
 
 .mobile-doctor-select {
@@ -392,10 +392,10 @@ const cancelCustomMode = () => {
   max-width: 100%;
   overflow: hidden;
   gap: 0.35rem;
-  border: 1px solid #e2e8f0;
-  background: #f8fafc;
+  border: 1px solid var(--ds-slate-200);
+  background: var(--ds-slate-50);
   border-radius: 0.7rem;
-  color: #475569;
+  color: var(--ds-slate-600);
   font-size: 0.84rem;
   font-weight: 500;
   padding: 0.6rem 0.45rem;
@@ -417,13 +417,13 @@ const cancelCustomMode = () => {
 
 .mobile-period-btn.active {
   border-color: var(--azul-principal);
-  background: #eff6ff;
+  background: var(--ds-brand-75);
   color: var(--azul-principal);
 }
 
 .custom-period-section {
-  background-color: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background-color: var(--ds-slate-50);
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.85rem;
   padding: 0.75rem;
   overflow: visible;
@@ -459,18 +459,18 @@ const cancelCustomMode = () => {
 }
 
 .mobile-filter-secondary {
-  border-color: #cbd5e1;
-  background: #ffffff;
-  color: #475569;
+  border-color: var(--ds-slate-300);
+  background: var(--branco);
+  color: var(--ds-slate-600);
 }
 
 .mobile-filter-primary {
   background: var(--azul-principal);
-  color: #ffffff;
+  color: var(--branco);
 }
 
 .mobile-filter-primary:disabled {
-  background-color: #cbd5e1;
+  background-color: var(--ds-slate-300);
   cursor: not-allowed;
 }
 

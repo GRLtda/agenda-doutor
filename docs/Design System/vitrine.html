@@ -19,13 +19,13 @@
   /* Fundações v2 (tokens.css) */
   --ds-canvas: #f6f8fb;
   --ds-surface: #ffffff;
-  --ds-surface-subtle: #f9fafc;
-  --ds-surface-muted: #f1f4f8;
+  --ds-surface-subtle: #f8fafc;
+  --ds-surface-muted: #f1f5f9;
   --ds-surface-brand: #eef2ff;
-  --ds-border-subtle: #eef1f5;
-  --ds-border: #e6eaf0;
-  --ds-border-control: #e5e7eb;
-  --ds-border-control-hover: #d1d5db;
+  --ds-border-subtle: #f1f5f9;
+  --ds-border: #e2e8f0;
+  --ds-border-control: #e2e8f0;
+  --ds-border-control-hover: #cbd5e1;
   --ds-border-focus: var(--azul-principal);
   --ds-border-danger: #ef4444;
   --ds-text: #0f172a;
@@ -39,6 +39,12 @@
   --ds-radius-lg: 14px;
   --ds-radius-xl: 18px;
   --ds-radius-full: 9999px;
+  --ds-radius-control: 10px;
+  --ds-control-height-sm: 32px;
+  --ds-control-height-md: 40px;
+  --ds-control-height-lg: 44px;
+  --ds-border-control: #e2e8f0;
+  --ds-border-control-hover: #cbd5e1;
   --ds-shadow-xs: 0 1px 2px rgb(16 24 40 / 0.04);
   --ds-shadow-sm: 0 1px 2px rgb(16 24 40 / 0.05), 0 1px 3px rgb(16 24 40 / 0.06);
   --ds-shadow-md: 0 4px 8px -2px rgb(16 24 40 / 0.08), 0 2px 4px -2px rgb(16 24 40 / 0.04);
@@ -60,7 +66,7 @@
   --ds-chart-3: #10b981;
   --ds-chart-4: #f59e0b;
   --ds-chart-5: #94a3b8;
-  --ds-chart-grid: #eef1f5;
+  --ds-chart-grid: #f1f5f9;
   --ds-chart-axis: #64748b;
   --font: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --mono: 'DM Mono', 'SF Mono', Consolas, monospace;
@@ -81,21 +87,22 @@ svg.i { width: 18px; height: 18px; flex-shrink: 0; fill: none; stroke: currentCo
 .sidebar { position: sticky; top: 0; display: flex; flex-direction: column; width: 240px; height: 100dvh; padding: 1rem; background: #fff; border-right: 1px solid var(--ds-border); border-top-right-radius: 1rem; flex-shrink: 0; }
 .sb-header { display: flex; align-items: center; gap: .75rem; padding: .5rem; border-radius: .5rem; margin-bottom: 1.5rem; cursor: pointer; }
 .sb-header:hover { background: #edf0f4; }
-.clinic-logo { width: 32px; height: 32px; border-radius: .375rem; background: #eef2ff; color: var(--azul-principal); display: grid; place-items: center; font-weight: 700; border: 1px solid #e5e7eb; }
+.clinic-logo { width: 32px; height: 32px; border-radius: .375rem; background: #eef2ff; color: var(--azul-principal); display: grid; place-items: center; font-weight: 700; border: 1px solid #e2e8f0; }
 .clinic-name { font-size: 1rem; font-weight: 600; color: var(--preto); flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sb-nav { position: relative; flex: 1; overflow-y: auto; }
-.sb-indicator { position: absolute; left: 0; width: 3px; background: var(--azul-principal); border-radius: 0 2px 2px 0; transform: scaleY(.6); }
-.sb-title { font-size: .6875rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: #9ca3af; padding: .5rem .75rem .375rem; margin-top: .25rem; }
+.sb-title { font-size: .6875rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: #94a3b8; padding: .5rem .75rem .375rem; margin-top: .25rem; }
 .sb-links { list-style: none; margin: 0 0 .25rem; padding: 0; display: flex; flex-direction: column; gap: .25rem; }
 .nav-link { display: flex; align-items: center; gap: .75rem; padding: .5rem .75rem; border-radius: .5rem; color: #525866; font-weight: 500; font-size: .875rem; text-decoration: none; transition: background-color .25s var(--ds-ease), color .2s, padding-left .2s var(--ds-ease); }
 .nav-link:hover { background: #f0f2f5; color: var(--azul-principal); padding-left: .875rem; }
+.nav-link { position: relative; }
 .nav-link.active { background: #eef2ff; color: var(--azul-principal); font-weight: 600; }
+.nav-link.active::before { content: ''; position: absolute; left: 0; top: 20%; height: 60%; width: 3px; background: var(--azul-principal); border-radius: 0 2px 2px 0; }
 .nav-link .grow { flex: 1; }
-.submenu { list-style: none; margin: 0 0 0 1.5rem; padding: 0; border-left: 1px solid #e5e7eb; }
-.submenu a { display: flex; align-items: center; gap: .75rem; padding: .5rem .75rem .5rem 1rem; margin-left: -1px; border-left: 2px solid transparent; color: #6b7280; font-size: .8125rem; text-decoration: none; }
+.submenu { list-style: none; margin: 0 0 0 1.5rem; padding: 0; border-left: 1px solid #e2e8f0; }
+.submenu a { display: flex; align-items: center; gap: .75rem; padding: .5rem .75rem .5rem 1rem; margin-left: -1px; border-left: 2px solid transparent; color: #64748b; font-size: .8125rem; text-decoration: none; }
 .submenu a:hover { color: var(--preto); }
 .submenu a.active { color: var(--azul-principal); font-weight: 500; background: #f9fafb; border-left-color: var(--azul-principal); }
-.submenu svg.i { width: 16px; height: 16px; color: #9ca3af; }
+.submenu svg.i { width: 16px; height: 16px; color: #94a3b8; }
 .submenu a.active svg.i { color: var(--azul-principal); }
 .sb-brand { display: flex; align-items: center; gap: .75rem; padding: .75rem 1rem 0; border-top: 1px solid var(--ds-border-subtle); }
 .brand-mark { width: 24px; height: 24px; border-radius: 6px; background: linear-gradient(180deg, #5b8bf7, var(--azul-principal)); }
@@ -147,28 +154,28 @@ section.block { display: flex; flex-direction: column; gap: 16px; scroll-margin-
 /* Botões — variantes do AppButton */
 .btn-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 /* AppButton — valores idênticos ao componente */
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; height: 38px; padding: 0 1.25rem; border-radius: .5rem; font-family: inherit; font-weight: 500; font-size: .95rem; border: 1px solid transparent; cursor: pointer; transition: all .2s ease; white-space: nowrap; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; height: var(--ds-control-height-md); padding: 0 1.25rem; border-radius: var(--ds-radius-control); font-family: inherit; font-weight: 500; font-size: .95rem; border: 1px solid transparent; cursor: pointer; transition: all .2s ease; white-space: nowrap; }
 .btn:focus-visible { outline: 2px solid var(--azul-principal); outline-offset: 2px; }
 .btn svg.i { width: 16px; height: 16px; }
-.btn.sm { height: 32px; padding: 0 .75rem; font-size: .875rem; }
-.btn.lg { height: 48px; padding: 0 1.5rem; font-size: 1rem; }
-.btn.default { background: #f3f4f6; color: #374151; border-color: #e5e7eb; }
-.btn.default:hover { background: #e5e7eb; color: #111827; }
-.btn.default:active { background: #d1d5db; }
+.btn.sm { height: var(--ds-control-height-sm); padding: 0 .75rem; font-size: .875rem; }
+.btn.lg { height: var(--ds-control-height-lg); padding: 0 1.5rem; font-size: 1rem; }
+.btn.default { background: #f1f5f9; color: #334155; border-color: #e2e8f0; }
+.btn.default:hover { background: #e2e8f0; color: #0F172A; }
+.btn.default:active { background: #cbd5e1; }
 .btn.primary { background: linear-gradient(180deg, #5b8bf7 0%, var(--azul-principal) 100%); color: #fff; box-shadow: 0 1px 2px 0 rgba(0,0,0,.05), 0 0 0 1px rgba(59,130,246,.1), inset 0 1px 0 0 rgba(255,255,255,.1); }
 .btn.primary:hover { background: linear-gradient(180deg, #6ba0f9 0%, #468bf7 100%); transform: translateY(-1px); box-shadow: 0 4px 6px -1px rgba(0,0,0,.1), 0 2px 4px -1px rgba(0,0,0,.06); }
-.btn.secondary { background: #10b981; color: #fff; }
-.btn.secondary:hover { background: #059669; transform: translateY(-1px); box-shadow: 0 4px 6px -1px rgba(0,0,0,.1); }
-.btn.dangerous { background: #ef4444; color: #fff; }
-.btn.dangerous:hover { background: #dc2626; transform: translateY(-1px); box-shadow: 0 4px 6px -1px rgba(0,0,0,.1); }
-.btn.warning { background: #f59e0b; color: #fff; }
-.btn.warning:hover { background: #d97706; transform: translateY(-1px); box-shadow: 0 4px 6px -1px rgba(0,0,0,.1); }
+.btn.secondary { background: linear-gradient(180deg, #34d399 0%, #10b981 100%); color: #fff; box-shadow: 0 1px 2px 0 rgba(0,0,0,.05), 0 0 0 1px color-mix(in srgb, #10b981 10%, transparent), inset 0 1px 0 0 rgba(255,255,255,.1); }
+.btn.secondary:hover { background: linear-gradient(180deg, #34d399 0%, #34d399 100%); transform: translateY(-1px); box-shadow: 0 4px 6px -1px rgba(0,0,0,.1), 0 2px 4px -1px rgba(0,0,0,.06); }
+.btn.dangerous { background: linear-gradient(180deg, #f87171 0%, #ef4444 100%); color: #fff; box-shadow: 0 1px 2px 0 rgba(0,0,0,.05), 0 0 0 1px color-mix(in srgb, #ef4444 10%, transparent), inset 0 1px 0 0 rgba(255,255,255,.1); }
+.btn.dangerous:hover { background: linear-gradient(180deg, #f87171 0%, #f87171 100%); transform: translateY(-1px); box-shadow: 0 4px 6px -1px rgba(0,0,0,.1), 0 2px 4px -1px rgba(0,0,0,.06); }
+.btn.warning { background: linear-gradient(180deg, #fbbf24 0%, #f59e0b 100%); color: #fff; box-shadow: 0 1px 2px 0 rgba(0,0,0,.05), 0 0 0 1px color-mix(in srgb, #f59e0b 10%, transparent), inset 0 1px 0 0 rgba(255,255,255,.1); }
+.btn.warning:hover { background: linear-gradient(180deg, #fbbf24 0%, #fbbf24 100%); transform: translateY(-1px); box-shadow: 0 4px 6px -1px rgba(0,0,0,.1), 0 2px 4px -1px rgba(0,0,0,.06); }
 .btn.ghost { background: transparent; color: var(--azul-principal); padding: 0 .5rem; }
 .btn.ghost:hover { background: #eff6ff; }
 .btn.ghost:active { background: #dbeafe; }
-.btn.outline { background: #fff; color: #374151; border-color: #e5e7eb; box-shadow: 0 1px 2px 0 rgba(0,0,0,.05); }
-.btn.outline:hover { background: #f9fafb; border-color: #d1d5db; color: #111827; }
-.btn.outline:active { background: #f3f4f6; }
+.btn.outline { background: #fff; color: #334155; border-color: #e2e8f0; box-shadow: 0 1px 2px 0 rgba(0,0,0,.05); }
+.btn.outline:hover { background: #f9fafb; border-color: #cbd5e1; color: #0F172A; }
+.btn.outline:active { background: #f1f5f9; }
 .btn:active { transform: translateY(0) !important; }
 .btn[disabled] { opacity: .6; cursor: not-allowed; transform: none !important; }
 .btn .spin { width: 16px; height: 16px; border: 2px solid rgb(255 255 255 / .45); border-top-color: #fff; border-radius: 50%; animation: spin 0.8s linear infinite; }
@@ -177,6 +184,13 @@ section.block { display: flex; flex-direction: column; gap: 16px; scroll-margin-
 .btn-meta:first-of-type { border-top: 0; }
 .btn-meta > span { font-size: 12px; color: var(--ds-text-muted); font-weight: 500; }
 
+/* Linha de filtros: todos os controles com a mesma altura, raio e borda */
+.demo-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.demo-grow { flex: 1 1 260px; }
+.demo-select { display: inline-flex; align-items: center; justify-content: space-between; gap: 10px; height: var(--ds-control-height-lg); padding: 0 .875rem; font: inherit; font-size: .95rem; color: var(--preto); background: #fff; border: 1px solid var(--ds-border-control); border-radius: var(--ds-radius-control); box-shadow: var(--ds-shadow-xs); cursor: pointer; transition: border-color .2s ease, box-shadow .2s ease; }
+.demo-select:hover { border-color: var(--ds-border-control-hover); }
+.demo-select:focus-visible { outline: none; border-color: var(--azul-principal); box-shadow: var(--ds-ring); }
+.demo-select svg.i { width: 16px; height: 16px; color: var(--ds-text-subtle); }
 /* Inputs — estados da referência */
 .states { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 28px 40px; padding: 24px; }
 .state { display: grid; grid-template-columns: 74px 1fr; gap: 14px; align-items: center; }
@@ -189,20 +203,21 @@ section.block { display: flex; flex-direction: column; gap: 16px; scroll-margin-
 .control > svg.i.lead { position: absolute; left: 12px; width: 16px; height: 16px; color: var(--ds-text-subtle); pointer-events: none; }
 .control > .trail { position: absolute; right: 12px; display: grid; place-items: center; }
 /* FormInput — valores idênticos ao componente */
-.input { width: 100%; padding: .75rem 1rem; font: inherit; font-size: 1rem; line-height: 1.5; color: var(--preto); background: #fff; border: 1px solid #e5e7eb; border-radius: .75rem; transition: border-color .2s ease, box-shadow .2s ease; }
-.input::placeholder { color: #9ca3af; }
+.input { width: 100%; height: var(--ds-control-height-lg); padding: 0 1rem; font: inherit; font-size: 1rem; line-height: 1.5; color: var(--preto); background: #fff; border: 1px solid var(--ds-border-control); border-radius: var(--ds-radius-control); box-shadow: var(--ds-shadow-xs); transition: border-color .2s ease, box-shadow .2s ease; }
+.input:hover:not(:disabled):not(.is-error):not(:focus) { border-color: var(--ds-border-control-hover); }
+.input::placeholder { color: #94a3b8; }
 .input.with-lead { padding-left: 2.5rem; }
 .input.with-trail { padding-right: 2.5rem; }
 .input:focus, .input.is-focus { outline: none; border-color: var(--azul-principal); box-shadow: 0 0 0 3px rgba(59, 130, 246, .3); }
 .input.is-error { border-color: #ef4444; }
 .input.is-error:focus, .input.is-error.is-focus { box-shadow: 0 0 0 3px rgba(239, 68, 68, .2); }
-.input:disabled { background: #f3f4f6; color: #9ca3af; cursor: not-allowed; }
+.input:disabled { background: #f1f5f9; color: #94a3b8; cursor: not-allowed; }
 .help { font-size: .8125rem; color: var(--cinza-texto, #6b7281); }
 .error-msg { display: flex; align-items: center; gap: 6px; font-size: .75rem; font-weight: 500; color: #ef4444; margin-top: -2px; }
 .error-msg svg.i { width: 14px; height: 14px; }
 .err-icon { width: 18px; height: 18px; color: #ef4444; }
 /* StyledSelect (representação estática) */
-select.input { appearance: none; padding: 0 2.25rem 0 .875rem; height: 46px; border-color: #d1d5db; box-shadow: 0 1px 2px rgba(15, 23, 42, .04); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; }
+select.input { appearance: none; padding: 0 2.25rem 0 .875rem; height: 46px; border-color: #cbd5e1; box-shadow: 0 1px 2px rgba(15, 23, 42, .04); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; }
 select.input:focus { box-shadow: 0 0 0 3px rgba(59, 131, 246, .1); }
 /* Textarea: cresce sozinha, sem redimensionamento manual */
 textarea.input { display: block; min-height: calc(3 * 1.5em + 1.5rem + 2px); max-height: 240px; resize: none; overflow-y: auto; field-sizing: content; }
@@ -211,9 +226,9 @@ textarea.input { display: block; min-height: calc(3 * 1.5em + 1.5rem + 2px); max
 .choice-col { display: flex; flex-direction: column; gap: 14px; }
 .check { display: flex; align-items: center; gap: 10px; font-size: .875rem; font-weight: 500; color: var(--ds-text-secondary); cursor: pointer; }
 /* Checkbox do FormInput */
-.check { display: flex; align-items: center; gap: .75rem; font-size: .875rem; font-weight: 500; color: #374151; cursor: pointer; }
-.check:hover { color: #111827; }
-.check input { appearance: none; margin: 0; width: 1.25rem; height: 1.25rem; border: 2px solid #e5e7eb; border-radius: 6px; background: #fff; display: grid; place-items: center; transition: all .2s cubic-bezier(.4,0,.2,1); cursor: pointer; flex-shrink: 0; }
+.check { display: flex; align-items: center; gap: .75rem; font-size: .875rem; font-weight: 500; color: #334155; cursor: pointer; }
+.check:hover { color: #0F172A; }
+.check input { appearance: none; margin: 0; width: 1.25rem; height: 1.25rem; border: 2px solid #e2e8f0; border-radius: 6px; background: #fff; display: grid; place-items: center; transition: all .2s cubic-bezier(.4,0,.2,1); cursor: pointer; flex-shrink: 0; }
 .check input:hover { border-color: var(--azul-principal); }
 .check input:focus-visible { outline: 2px solid var(--azul-principal); outline-offset: 2px; }
 .check input:checked { background: var(--azul-principal); border-color: var(--azul-principal); }
@@ -221,12 +236,12 @@ textarea.input { display: block; min-height: calc(3 * 1.5em + 1.5rem + 2px); max
 .check input[type="radio"] { border-radius: 50%; }
 .check input[type="radio"]:checked { background: #fff; border-width: 6px; }
 .check input[type="radio"]:checked::after { display: none; }
-.check input:disabled { background: #f3f4f6; border-color: #d1d5db; cursor: not-allowed; }
-.check:has(input:disabled) { color: #9ca3af; cursor: not-allowed; }
+.check input:disabled { background: #f1f5f9; border-color: #cbd5e1; cursor: not-allowed; }
+.check:has(input:disabled) { color: #94a3b8; cursor: not-allowed; }
 /* Switch: 56×32, polegar 24px */
-.switch { display: flex; align-items: flex-start; gap: .75rem; font-size: .875rem; color: #374151; cursor: pointer; }
+.switch { display: flex; align-items: flex-start; gap: .75rem; font-size: .875rem; color: #334155; cursor: pointer; }
 .switch > span { padding-top: 5px; }
-.switch input { appearance: none; margin: 0; position: relative; width: 56px; height: 32px; border-radius: 9999px; background: #d1d5db; transition: background-color .2s ease-in-out; cursor: pointer; flex-shrink: 0; }
+.switch input { appearance: none; margin: 0; position: relative; width: 56px; height: 32px; border-radius: 9999px; background: #cbd5e1; transition: background-color .2s ease-in-out; cursor: pointer; flex-shrink: 0; }
 .switch input::after { content: ''; position: absolute; left: 4px; bottom: 4px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px 0 rgba(0,0,0,.1), 0 1px 2px 0 rgba(0,0,0,.06); transition: transform .2s ease-in-out; }
 .switch input:checked { background: var(--azul-principal); }
 .switch input:checked::after { transform: translateX(24px); }
@@ -238,7 +253,7 @@ textarea.input { display: block; min-height: calc(3 * 1.5em + 1.5rem + 2px); max
 .badge { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: var(--ds-radius-full); font-size: 12px; font-weight: 500; border: 1px solid transparent; white-space: nowrap; }
 .badge .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .b-pendente { background: #fffbeb; color: #b45309; border-color: #fde68a; }
-.b-confirmado { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
+.b-confirmado { background: #eff6ff; color: #0046cc; border-color: #bfdbfe; }
 .b-iniciado { background: #f0fdf4; color: #15803d; border-color: #bbf7d0; animation: pulse-live 1.5s ease-in-out infinite; }
 .b-realizado { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
 .b-faltou { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
@@ -268,16 +283,16 @@ textarea.input { display: block; min-height: calc(3 * 1.5em + 1.5rem + 2px); max
 .table-wrap { overflow-x: auto; }
 /* Tabela — padrão da listagem de Pacientes (AppTableList) */
 table { width: 100%; border-collapse: collapse; min-width: 640px; }
-th { text-align: left; height: 44px; font-size: .75rem; font-weight: 500; letter-spacing: .01em; color: #64748b; background: #f5f6f8; padding: 0 1.25rem; box-shadow: inset 0 -1px #e5e7eb; white-space: nowrap; }
-td { padding: 1rem 1.25rem; border-bottom: 1px solid #e5e7eb; font-size: .875rem; color: var(--preto); vertical-align: middle; white-space: nowrap; }
+th { text-align: left; height: 44px; font-size: .75rem; font-weight: 500; letter-spacing: .01em; color: #64748b; background: #f5f6f8; padding: 0 1.25rem; box-shadow: inset 0 -1px #e2e8f0; white-space: nowrap; }
+td { padding: 1rem 1.25rem; border-bottom: 1px solid #e2e8f0; font-size: .875rem; color: var(--preto); vertical-align: middle; white-space: nowrap; }
 tr:last-child td { border-bottom: 0; }
 tbody tr:hover td { background: #f0f4fc; }
-.table-v1 { border: 1px solid #e5e7eb; border-radius: 1rem; box-shadow: none; }
+.table-v1 { border: 1px solid #e2e8f0; border-radius: 1rem; box-shadow: none; }
 .table-v1 .avatar { width: 40px; height: 40px; font-size: .95rem; background: #eef2ff; color: var(--azul-principal); }
 .table-v1 .pt { gap: .75rem; }
 .table-v1 .pt strong { color: var(--preto); font-size: .875rem; }
 .table-v1 .pt div span { color: var(--cinza-texto, #6b7281); font-size: .8125rem; }
-.empty-value { color: #6b7281; background: #f3f4f6; border-radius: 6px; padding: .3rem .5rem; font-size: .8125rem; }
+.empty-value { color: #6b7281; background: #f1f5f9; border-radius: 6px; padding: .3rem .5rem; font-size: .8125rem; }
 .pt { display: flex; align-items: center; gap: 10px; }
 .avatar { width: 32px; height: 32px; border-radius: 50%; background: var(--ds-surface-brand); color: var(--azul-principal); display: grid; place-items: center; font-weight: 600; font-size: 12px; flex-shrink: 0; }
 .pt strong { display: block; color: var(--ds-text); font-weight: 600; font-size: 13.5px; }
@@ -425,7 +440,7 @@ tbody tr:hover td { background: #f0f4fc; }
 
 .ds-enter { animation: enter-up var(--ds-duration-slow) var(--ds-ease-out) both; animation-delay: calc(min(var(--i, 0), 8) * var(--ds-stagger)); }
 @keyframes enter-up { from { opacity: 0; transform: translateY(6px); } }
-.skel { height: 14px; border-radius: 6px; background: linear-gradient(90deg, #f1f4f8 0%, #f8fafc 50%, #f1f4f8 100%); background-size: 200% 100%; animation: shimmer 1.2s linear infinite; }
+.skel { height: 14px; border-radius: 6px; background: linear-gradient(90deg, #f1f5f9 0%, #f8fafc 50%, #f1f5f9 100%); background-size: 200% 100%; animation: shimmer 1.2s linear infinite; }
 @keyframes shimmer { to { background-position: -200% 0; } }
 .skel-row { display: grid; grid-template-columns: 32px 1fr 80px; gap: 12px; align-items: center; padding: 12px 20px; border-top: 1px solid var(--ds-border-subtle); }
 .skel-row:first-child { border-top: 0; }
@@ -508,7 +523,6 @@ tbody tr:hover td { background: #f0f4fc; }
       <svg class="i" style="color:#6b7281"><use href="#i-more"/></svg>
     </div>
     <nav class="sb-nav">
-      <div class="sb-indicator" style="top:44px;height:37px"></div>
       <ul class="sb-links">
         <li><a class="nav-link" href="#fundacoes"><svg class="i"><use href="#i-grid"/></svg><span>Resumo</span></a></li>
         <li><a class="nav-link active" href="#botoes"><svg class="i"><use href="#i-cal"/></svg><span>Calendário</span></a></li>
@@ -518,7 +532,7 @@ tbody tr:hover td { background: #f0f4fc; }
       <ul class="sb-links">
         <li><a class="nav-link" href="#composicoes"><svg class="i"><use href="#i-users"/></svg><span>Pacientes</span></a></li>
         <li>
-          <a class="nav-link" href="#composicoes"><svg class="i"><use href="#i-clip"/></svg><span class="grow">Prontuário</span><svg class="i" style="width:16px;height:16px;color:#9ca3af;transform:rotate(180deg)"><use href="#i-down"/></svg></a>
+          <a class="nav-link" href="#composicoes"><svg class="i"><use href="#i-clip"/></svg><span class="grow">Prontuário</span><svg class="i" style="width:16px;height:16px;color:#94a3b8;transform:rotate(180deg)"><use href="#i-down"/></svg></a>
           <ul class="submenu">
             <li><a class="active" href="#composicoes"><svg class="i"><use href="#i-clip"/></svg>Anamneses</a></li>
             <li><a href="#composicoes"><svg class="i"><use href="#i-file"/></svg>Termos</a></li>
@@ -526,7 +540,7 @@ tbody tr:hover td { background: #f0f4fc; }
           </ul>
         </li>
         <li><a class="nav-link" href="#camadas"><svg class="i"><use href="#i-steth"/></svg><span>Procedimentos</span></a></li>
-        <li><a class="nav-link" href="#camadas"><svg class="i"><use href="#i-dollar"/></svg><span class="grow">Financeiro</span><svg class="i" style="width:16px;height:16px;color:#9ca3af"><use href="#i-down"/></svg></a></li>
+        <li><a class="nav-link" href="#camadas"><svg class="i"><use href="#i-dollar"/></svg><span class="grow">Financeiro</span><svg class="i" style="width:16px;height:16px;color:#94a3b8"><use href="#i-down"/></svg></a></li>
       </ul>
       <div class="sb-title">Marketing</div>
       <ul class="sb-links">
@@ -547,7 +561,7 @@ tbody tr:hover td { background: #f0f4fc; }
         <p>Padrão visual do Agenda Doutor: sidebar, paleta, botões, campos e tabela dos componentes atuais, mais grid, superfícies, sombras, gráficos, animações e as regras de uso dos componentes existentes.</p>
       </div>
       <nav class="toc" aria-label="Seções">
-        <a href="#fundacoes">Fundações</a><a href="#grid">Grid</a><a href="#tipografia">Tipografia</a><a href="#icones">Ícones</a><a href="#botoes">Botões</a><a href="#formularios">Formulários</a><a href="#status">Status</a><a href="#composicoes">Composições</a><a href="#graficos">Gráficos</a><a href="#camadas">Camadas</a><a href="#animacoes">Animações</a><a href="#acessibilidade">Acessibilidade</a><a href="#regras">Regras</a><a href="#referencias">Referências</a>
+        <a href="#fundacoes">Fundações</a><a href="#grid">Grid</a><a href="#tipografia">Tipografia</a><a href="#icones">Ícones</a><a href="#botoes">Botões</a><a href="#formularios">Formulários</a><a href="#controles">Controles</a><a href="#status">Status</a><a href="#composicoes">Composições</a><a href="#graficos">Gráficos</a><a href="#camadas">Camadas</a><a href="#sidebar-etapas">Sidebar com etapas</a><a href="#animacoes">Animações</a><a href="#acessibilidade">Acessibilidade</a><a href="#regras">Regras</a><a href="#referencias">Referências</a>
       </nav>
     </header>
 
@@ -558,23 +572,24 @@ tbody tr:hover td { background: #f0f4fc; }
       <div class="grid g4">
         <div class="swatch"><div class="chip" style="background:var(--ds-canvas)"></div><div><strong>Canvas</strong><code>--ds-canvas #F6F8FB</code></div></div>
         <div class="swatch"><div class="chip" style="background:var(--ds-surface)"></div><div><strong>Superfície</strong><code>--ds-surface #FFFFFF</code></div></div>
-        <div class="swatch"><div class="chip" style="background:var(--ds-surface-subtle)"></div><div><strong>Superfície sutil</strong><code>--ds-surface-subtle #F9FAFC</code></div></div>
-        <div class="swatch"><div class="chip" style="background:var(--ds-surface-muted)"></div><div><strong>Superfície neutra</strong><code>--ds-surface-muted #F1F4F8</code></div></div>
+        <div class="swatch"><div class="chip" style="background:var(--ds-surface-subtle)"></div><div><strong>Superfície sutil</strong><code>--ds-surface-subtle #F8FAFC</code></div></div>
+        <div class="swatch"><div class="chip" style="background:var(--ds-surface-muted)"></div><div><strong>Superfície neutra</strong><code>--ds-surface-muted #F1F5F9</code></div></div>
       </div>
       <div class="card card-pad grid g4">
-        <div class="swatch"><div class="line-demo" style="border:1px solid var(--ds-border-subtle)">Divisória</div><code>--ds-border-subtle #EEF1F5</code><span class="caption">Linhas, cabeçalhos internos</span></div>
-        <div class="swatch"><div class="line-demo" style="border:1px solid var(--ds-border)">Card</div><code>--ds-border #E6EAF0</code><span class="caption">Cards, painéis, menus</span></div>
-        <div class="swatch"><div class="line-demo" style="border:1px solid var(--ds-border-control)">Controle</div><code>--ds-border-control #E5E7EB</code><span class="caption">FormInput e botão outline (v1)</span></div>
-        <div class="swatch"><div class="line-demo" style="border:1px solid var(--ds-border-control-hover)">Hover</div><code>--ds-border-control-hover #D1D5DB</code><span class="caption">Hover do botão outline (v1)</span></div>
+        <div class="swatch"><div class="line-demo" style="border:1px solid var(--ds-border-subtle)">Divisória</div><code>--ds-border-subtle #F1F5F9</code><span class="caption">Linhas, cabeçalhos internos</span></div>
+        <div class="swatch"><div class="line-demo" style="border:1px solid var(--ds-border)">Card</div><code>--ds-border #E2E8F0</code><span class="caption">Cards, painéis, menus</span></div>
+        <div class="swatch"><div class="line-demo" style="border:1px solid var(--ds-border-control)">Controle</div><code>--ds-border-control #E2E8F0</code><span class="caption">FormInput e botão outline (v1)</span></div>
+        <div class="swatch"><div class="line-demo" style="border:1px solid var(--ds-border-control-hover)">Hover</div><code>--ds-border-control-hover #CBD5E1</code><span class="caption">Hover do botão outline (v1)</span></div>
       </div>
     </section>
 
     <section class="block">
       <div class="block-head"><h2>Raios</h2>
-        <p>Botões (8px), campos (12px) e tabela (16px) mantêm os raios atuais. A escala vale para superfícies novas.</p></div>
+        <p>Botões e campos usam o mesmo raio (10px, <code>--ds-radius-control</code>); a tabela (16px) mantém o raio atual. A escala vale para superfícies novas.</p></div>
       <div class="card card-pad radius-row">
         <div class="radius-item"><div class="radius-box" style="border-radius:6px"></div><code>xs · 6px</code><span class="caption">Badge, tooltip</span></div>
-        <div class="radius-item"><div class="radius-box" style="border-radius:8px"></div><code>sm · 8px</code><span class="caption">Botão (v1), item de menu</span></div>
+        <div class="radius-item"><div class="radius-box" style="border-radius:8px"></div><code>sm · 8px</code><span class="caption">Item de menu, chip</span></div>
+        <div class="radius-item"><div class="radius-box" style="border-radius:10px"></div><code>control · 10px</code><span class="caption">Botão, campo, select, busca, período</span></div>
         <div class="radius-item"><div class="radius-box" style="border-radius:12px"></div><code>md · 12px</code><span class="caption">Input e select (v1)</span></div>
         <div class="radius-item"><div class="radius-box" style="border-radius:14px"></div><code>lg · 14px</code><span class="caption">Card, tabela</span></div>
         <div class="radius-item"><div class="radius-box" style="border-radius:18px"></div><code>xl · 18px</code><span class="caption">Modal, drawer</span></div>
@@ -702,7 +717,7 @@ tbody tr:hover td { background: #f0f4fc; }
     <!-- Botões -->
     <section class="block" id="botoes">
       <div class="block-head"><h2>Botões</h2><span class="tag keep">componente existente</span>
-        <p>Idênticos ao <code>AppButton</code>: sete variantes, raio 8px, alturas 32/38/48px e outline azul de 2px no foco. Use sempre o componente; nunca crie botão com estilo local.</p></div>
+        <p>Idênticos ao <code>AppButton</code>: sete variantes, raio 10px (o mesmo dos campos), alturas 32/40/44px e outline azul de 2px no foco. Use sempre o componente; nunca crie botão com estilo local.</p></div>
       <div class="card">
         <div class="btn-meta"><span>Variantes</span>
           <div class="btn-row">
@@ -718,8 +733,8 @@ tbody tr:hover td { background: #f0f4fc; }
         <div class="btn-meta"><span>Tamanhos</span>
           <div class="btn-row">
             <button class="btn primary sm" type="button">sm · 32px</button>
-            <button class="btn primary" type="button">md · 38px</button>
-            <button class="btn primary lg" type="button">lg · 48px</button>
+            <button class="btn primary" type="button">md · 40px</button>
+            <button class="btn primary lg" type="button">lg · 44px</button>
           </div>
         </div>
         <div class="btn-meta"><span>Estados</span>
@@ -742,7 +757,7 @@ tbody tr:hover td { background: #f0f4fc; }
     <!-- Formulários -->
     <section class="block" id="formularios">
       <div class="block-head"><h2>Campos de texto</h2><span class="tag keep">componente existente</span>
-        <p>Idênticos ao <code>FormInput</code>: borda #E5E7EB, raio 12px, fonte 16px, azul com halo no foco, vermelho com mensagem abaixo no erro. Nunca use input nativo: use FormInput, PasswordInput, CurrencyInput ou PhoneInputWithDDI.</p></div>
+        <p>Idênticos ao <code>FormInput</code>: borda #E2E8F0, raio 12px, fonte 16px, azul com halo no foco, vermelho com mensagem abaixo no erro. Nunca use input nativo: use FormInput, PasswordInput, CurrencyInput ou PhoneInputWithDDI.</p></div>
       <div class="card states">
         <div class="state"><span class="state-tag">Default</span><div class="field"><label class="label" for="s1">Nome do paciente</label><input class="input" id="s1" placeholder="Ex.: Maria Souza"></div></div>
         <div class="state"><span class="state-tag">Filled</span><div class="field"><label class="label" for="s2">Nome do paciente</label><input class="input" id="s2" value="Maria Souza"></div></div>
@@ -758,6 +773,32 @@ tbody tr:hover td { background: #f0f4fc; }
           <span class="error-msg" id="s9e">Use o formato nome@dominio.com.</span></div></div>
       </div>
       <p class="caption">Clique nos campos para ver o foco real. O erro fica no próprio campo e some quando a pessoa volta a editar; nunca use toast para ele.</p>
+      <div class="card card-pad" style="margin-top:16px">
+        <span class="label" id="otp-demo-label">Código de verificação · VerificationCodeInput</span>
+        <div role="group" aria-labelledby="otp-demo-label" style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;max-width:368px;margin-top:8px">
+          <input class="input" aria-label="Dígito 1 de 6" value="1" readonly style="padding:0;text-align:center;aspect-ratio:1;min-height:44px;font-size:22px;font-weight:600">
+          <input class="input" aria-label="Dígito 2 de 6" value="2" readonly style="padding:0;text-align:center;aspect-ratio:1;min-height:44px;font-size:22px;font-weight:600">
+          <input class="input" aria-label="Dígito 3 de 6" value="3" readonly style="padding:0;text-align:center;aspect-ratio:1;min-height:44px;font-size:22px;font-weight:600">
+          <input class="input" aria-label="Dígito 4 de 6" value="4" readonly style="padding:0;text-align:center;aspect-ratio:1;min-height:44px;font-size:22px;font-weight:600">
+          <input class="input" aria-label="Dígito 5 de 6" value="5" readonly style="padding:0;text-align:center;aspect-ratio:1;min-height:44px;font-size:22px;font-weight:600">
+          <input class="input" aria-label="Dígito 6 de 6" value="6" readonly style="padding:0;text-align:center;aspect-ratio:1;min-height:44px;font-size:22px;font-weight:600">
+        </div>
+        <p class="caption">Prévia visual. No produto, reutilize VerificationCodeInput para digitação, colagem, autofill e correção por teclado.</p>
+      </div>
+    </section>
+
+    <section class="block" id="controles">
+      <div class="block-head"><h2>Controles lado a lado</h2><span class="tag keep">AppSearchInput · StyledSelect · AppButton</span></div>
+      <div class="card card-pad" style="display:flex;flex-direction:column;gap:14px">
+        <p class="help" style="margin:0">Busca, select, período e botões na mesma linha: 44px, raio 10px, borda <code>#E2E8F0</code>, fundo branco. Botão ao lado de campo usa <code>size="lg"</code>.</p>
+        <div class="demo-toolbar">
+          <div class="control demo-grow"><svg class="i lead"><use href="#i-search"/></svg><input class="input with-lead" placeholder="Nome, CPF, telefone ou e-mail" aria-label="Buscar paciente"></div>
+          <button class="demo-select" type="button"><span>Todos os profissionais</span><svg class="i"><use href="#i-down"/></svg></button>
+          <button class="demo-select" type="button"><span>01/12 – 31/12/2026</span><svg class="i"><use href="#i-cal"/></svg></button>
+          <button class="btn outline lg" type="button">Limpar</button>
+          <button class="btn primary lg" type="button">Novo paciente</button>
+        </div>
+      </div>
     </section>
 
     <section class="block">
@@ -815,7 +856,7 @@ tbody tr:hover td { background: #f0f4fc; }
           <ul class="agenda-list">
             <li class="agenda-item"><span class="agenda-time">08:00<small>30 min</small></span><span class="agenda-bar" style="background:#047857"></span><span class="agenda-who"><strong>Carlos Mendes</strong><span>Retorno · Dra. Ana Lima</span></span><span class="badge b-realizado"><span class="dot"></span>Realizado</span></li>
             <li class="agenda-item"><span class="agenda-time">09:00<small>50 min</small></span><span class="agenda-bar" style="background:#22c55e"></span><span class="agenda-who"><strong>Juliana Prado</strong><span>Limpeza de pele · Dra. Ana Lima</span></span><span class="badge b-iniciado"><span class="dot"></span>Em atendimento</span></li>
-            <li class="agenda-item"><span class="agenda-time">10:30<small>30 min</small></span><span class="agenda-bar" style="background:#1d4ed8"></span><span class="agenda-who"><strong>Roberto Alves</strong><span>Primeira consulta · Dr. Paulo Reis</span></span><span class="badge b-confirmado"><span class="dot"></span>Confirmado</span></li>
+            <li class="agenda-item"><span class="agenda-time">10:30<small>30 min</small></span><span class="agenda-bar" style="background:#0046cc"></span><span class="agenda-who"><strong>Roberto Alves</strong><span>Primeira consulta · Dr. Paulo Reis</span></span><span class="badge b-confirmado"><span class="dot"></span>Confirmado</span></li>
             <li class="agenda-item"><span class="agenda-time">11:15<small>45 min</small></span><span class="agenda-bar" style="background:#f59e0b"></span><span class="agenda-who"><strong>Fernanda Costa</strong><span>Toxina botulínica · Dra. Ana Lima</span></span><span class="badge b-pendente"><span class="dot"></span>Pendente</span></li>
           </ul>
         </div>
@@ -833,7 +874,7 @@ tbody tr:hover td { background: #f0f4fc; }
       <div class="block-head" style="margin-top:8px"><h2>Tabela</h2><span class="tag keep">componente existente</span>
         <p>Padrão da listagem de Pacientes com AppTableList: cabeçalho cinza fixo, avatar com a inicial em azul sobre fundo azul claro, nome em destaque, hover azulado e ações à direita.</p></div>
       <div class="card table-v1" style="overflow:hidden">
-        <div class="card-head" style="padding:1rem 1.25rem;border-bottom:1px solid #e5e7eb"><div class="control" style="width:min(100%,320px)"><svg class="i lead"><use href="#i-search"/></svg><input class="input with-lead" id="tbl-busca" placeholder="Buscar paciente" aria-label="Buscar paciente"></div><button class="btn primary" type="button"><svg class="i"><use href="#i-plus"/></svg>Novo paciente</button></div>
+        <div class="card-head" style="padding:1rem 1.25rem;border-bottom:1px solid #e2e8f0"><div class="control" style="width:min(100%,320px)"><svg class="i lead"><use href="#i-search"/></svg><input class="input with-lead" id="tbl-busca" placeholder="Buscar paciente" aria-label="Buscar paciente"></div><button class="btn primary" type="button"><svg class="i"><use href="#i-plus"/></svg>Novo paciente</button></div>
         <div class="table-wrap">
           <table>
             <thead><tr><th>Paciente</th><th>Telefone</th><th>Último atendimento</th><th>Próximo atendimento</th><th style="text-align:right">Ações</th></tr></thead>
@@ -917,6 +958,15 @@ tbody tr:hover td { background: #f0f4fc; }
             </div>
           </div>
         </div>
+      </div>
+    </section>
+
+    <!-- Sidebar com etapas -->
+    <section class="block" id="sidebar-etapas">
+      <div class="block-head"><h2>Sidebar com etapas</h2><span class="tag keep">StepDrawer</span>
+        <p>Toda sidebar usa o mesmo componente (com uma ou mais etapas, ou só de leitura): título sem ícone, barras de etapa de 4px, X de fechar dentro do cabeçalho só no celular (na web só o círculo de fora), Voltar e Continuar nas pontas e até 2 botões no meio.</p></div>
+      <div class="card card-pad" style="display:flex;flex-direction:column;gap:12px">
+        <p style="margin:0">Abra o <a href="modelo-sidebar-etapas.html">modelo interativo</a> para ver web e celular lado a lado, mudar etapas, botões do meio, informação à direita e faixa de erro. Contrato e regras: <code>docs/sidebar-etapas.md</code>.</p>
       </div>
     </section>
 
@@ -1023,7 +1073,7 @@ tbody tr:hover td { background: #f0f4fc; }
         <p>A interface é usada o dia todo por recepção e profissionais de saúde: leitura rápida, alvos confortáveis e mensagens que dizem o que fazer.</p></div>
       <div class="rules">
         <div class="card rule do"><h4><svg class="i"><use href="#i-check"/></svg>Contraste AA</h4><p>Texto ≥ 4.5:1 sobre o fundo. <code>--ds-text-muted</code> passa em branco e no canvas; <code>--ds-text-subtle</code> só em placeholder e ícone auxiliar.</p></div>
-        <div class="card rule do"><h4><svg class="i"><use href="#i-check"/></svg>Alvos de toque</h4><p>Botão md de 38px e FormInput com cerca de 50px; itens de menu com pelo menos 40px. Botão de ícone de 32px precisa de área de 40px no celular.</p></div>
+        <div class="card rule do"><h4><svg class="i"><use href="#i-check"/></svg>Alvos de toque</h4><p>Botão md de 40px, lg e campos de 44px; itens de menu com pelo menos 40px. Botão de ícone de 32px precisa de área de 40px no celular.</p></div>
         <div class="card rule do"><h4><svg class="i"><use href="#i-check"/></svg>Movimento reduzido</h4><p>Com <code>prefers-reduced-motion</code>, a celebração mostra só a cor final e as transições viram fade de 120ms.</p></div>
         <div class="card rule do"><h4><svg class="i"><use href="#i-check"/></svg>Leitor de tela</h4><p>Toast em <code>role="status"</code>; erro de campo com <code>aria-invalid</code> e <code>aria-describedby</code>; ícone sozinho com <code>aria-label</code>.</p></div>
       </div>

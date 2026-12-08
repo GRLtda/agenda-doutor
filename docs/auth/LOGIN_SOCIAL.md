@@ -47,7 +47,7 @@ Lista os provedores configurados (+ qualquer já conectado). Por cartão:
 - Cartão: logo, nome, badge **Conectado** (verde) / **Não conectado** (neutro), skeleton ao carregar, `AppEmptyState` sem provedores, aviso de instabilidade com ícone.
 - **Último método de acesso** (sem senha e só este provedor): botão primário **Definir senha** (emite `go-security`) e explicação em tom de atenção (não de erro).
 - **Confirmação de identidade:** usuário com senha → formulário inline pedindo a senha (erro no campo); sem senha → passa de novo pelo provedor já conectado e retoma a ação ao voltar (`sessionStorage`: `oauth_pending_action`, `oauth_result`).
-- Mensagem de resultado inline (sucesso/erro). Nota fixa: avisamos por notificação/WhatsApp a cada conexão.
+- Mensagem de resultado inline (sucesso/erro). Avisos de conexão/desconexão são enviados por notificação interna/push e e-mail; ver [Recuperação por e-mail](../recuperacao-senha.md).
 Evento: `go-security`.
 
 ### `OAuthCallbackView`
@@ -79,8 +79,9 @@ Tratamento de erros (nunca toast; textos sem termos técnicos):
 | Mensagem da API sobre a senha | No campo "Nova senha" |
 | Conexão caiu (sem resposta) | Aviso de erro no cartão, mantendo o que foi digitado |
 | 429 (muitos pedidos) | Aviso de atenção no cartão |
-| Falha do servidor / WhatsApp | Aviso de erro no cartão |
-| Sucesso | Aviso verde ("Senha definida." ou "Senha redefinida."); o perfil é recarregado e o cartão passa ao modo Redefinir |
+| Falha do servidor / envio de e-mail | Aviso de erro no cartão |
+| Primeira senha | Aviso verde; o perfil é recarregado e o cartão passa ao modo Redefinir |
+| Redefinição de senha existente | Sessões antigas são revogadas e a sessão local volta ao login |
 
 `authStore.requestPasswordReset` e `performPasswordReset` agora devolvem também `status` (HTTP) para a tela separar erro de campo de falha geral; o status não aparece na tela. A prévia (`npm run dev:oauth-preview`, seção 7) mostra o `ProfileView` real em cada um desses estados.
 

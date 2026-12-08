@@ -98,7 +98,7 @@ async function handleUpdateHours() {
   align-items: flex-end;
   margin-top: 2rem;
   padding-top: 2rem;
-  border-top: 1px solid #e5e7eb;
+  border-top: 1px solid var(--ds-slate-200);
   gap: 2rem;
 }
 
@@ -106,7 +106,7 @@ async function handleUpdateHours() {
   display: flex;
   flex-direction: row;
   gap: 1.5rem;
-  background-color: #eef2ff;
+  background-color: var(--ds-indigo-50);
   padding: 1.5rem;
   border-radius: 1rem;
   flex-grow: 1;
@@ -124,7 +124,7 @@ async function handleUpdateHours() {
 }
 .summary-label {
   font-size: 0.875rem;
-  color: #60a5fa;
+  color: var(--ds-blue-400);
 }
 .summary-value {
   font-size: 1.25rem;
@@ -138,7 +138,7 @@ async function handleUpdateHours() {
   align-items: center;
   gap: 1.5rem;
   padding-top: 1.5rem;
-  border-top: 1px solid #dbeafe;
+  border-top: 1px solid var(--ds-brand-100);
 }
 
 .extra-options-section :deep(.switch-container) {
@@ -150,7 +150,7 @@ async function handleUpdateHours() {
 }
 
 .extra-options-section :deep(.switch-label) {
-  color: #1e3a8a;
+  color: var(--ds-blue-900);
 }
 
 .action-wrapper {
@@ -160,11 +160,11 @@ async function handleUpdateHours() {
   flex-shrink: 0;
 }
 .success-message {
-  color: #10b981;
+  color: var(--ds-emerald-500);
   font-weight: 500;
 }
 .success-message {
-  color: #10b981;
+  color: var(--ds-emerald-500);
   font-weight: 500;
 }
 

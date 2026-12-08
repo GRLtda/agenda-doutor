@@ -10,8 +10,7 @@ import PatientsListView from '../views/pages/pacientes/PatientsListView.vue'
 import CreatePatientView from '../views/pages/pacientes/CreatePatientView.vue'
 import PatientDetailView from '../views/pages/pacientes/PatientDetailView.vue'
 import AppointmentsView from '../views/pages/atendimentos/AppointmentsView.vue'
-import InProgressAppointmentView from '../views/pages/atendimentos/InProgressAppointmentView.vue'
-import AjudaView from '../views/pages/ajuda/AjudaView.vue'
+import { useAttendanceSessionStore } from '@/stores/attendanceSession'
 import AnamnesesListView from '../views/pages/anamneses/AnamnesesListView.vue'
 import BirthdayPatientsView from '../views/pages/resumo/BirthdayPatientsView.vue'
 
@@ -149,8 +148,8 @@ const dashboardRoutes = [
       {
         path: 'ajuda',
         name: 'ajuda',
-        component: AjudaView,
-        meta: { anyMember: true },
+        component: () => import('../views/pages/ajuda/AjudaView.vue'),
+        meta: { anyMember: true, title: 'Tutoriais e ajuda' },
       },
       {
         path: 'atendimentos',
@@ -161,8 +160,14 @@ const dashboardRoutes = [
       {
         path: 'atendimentos/:appointmentId/patient/:patientId',
         name: 'atendimento-em-andamento',
-        component: InProgressAppointmentView,
+        // A tela em si vive no AttendanceHost (DefaultLayout) para poder ser
+        // minimizada sem desmontar. Esta rota só abre/restaura a sessão.
+        // Ver docs/atendimento.md#minimizar-o-atendimento
+        component: () => import('../views/pages/atendimentos/AttendanceRouteView.vue'),
         meta: { permission: 'atendimentos.iniciar', title: 'Em Atendimento', layout: { noPadding: true, fullscreen: true } },
+        beforeEnter: (to, from) => {
+          useAttendanceSessionStore().open(to.params, from)
+        },
       },
       {
         path: 'marketing/mensagens',

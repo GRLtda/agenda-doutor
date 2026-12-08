@@ -1,100 +1,112 @@
 <script setup>
 import { usePermissions } from '@/composables/usePermissions'
-import { ref, onMounted, onBeforeUnmount, computed, watch, nextTick } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+// Tela do atendimento em andamento. Fica montada no AttendanceHost (DefaultLayout)
+// para poder ser minimizada sem perder o editor, o salvamento e o cronômetro.
+// Documentação: docs/atendimento.md
+import { ref, onMounted, onBeforeUnmount, computed, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { getAttendance, updateAppointment } from '@/api/appointments'
 import AppSkeleton from '@/components/global/AppSkeleton.vue'
+import StepDrawer from '@/components/global/StepDrawer.vue'
 import { useAppointmentsStore } from '@/stores/appointments'
 import { useRecordsStore } from '@/stores/records'
 import { usePatientsStore } from '@/stores/patients'
 import { useAnamnesisStore } from '@/stores/anamnesis'
-import { useProceduresStore } from '@/stores/procedures' // ✨ Import Store
+import { useProceduresStore } from '@/stores/procedures'
+import { usePatientNotesStore } from '@/stores/patientNotes'
 import { useLayoutStore } from '@/stores/layout'
-import { useEditor, EditorContent} from '@tiptap/vue-3'
+import { useAuthStore } from '@/stores/auth'
+import { useAttendanceSessionStore, formatElapsed } from '@/stores/attendanceSession'
+import {
+  describeAttendanceLoadError,
+  describeRecordSaveError,
+  describeCheckoutError,
+  nextRetryDelay,
+} from '@/utils/attendanceErrors'
+import { useEditor, EditorContent } from '@tiptap/vue-3'
 import StarterKit from '@tiptap/starter-kit'
 import Underline from '@tiptap/extension-underline'
 import BubbleMenuExtension from '@tiptap/extension-bubble-menu'
 
 import EditorToolbar from '@/components/shared/EditorToolbar.vue'
-import StyledSelect from '@/components/global/StyledSelect.vue'
-import AppButton from '@/components/global/AppButton.vue'
-import RecordAttachments from '@/components/pages/appointments/RecordAttachments.vue'
 import RecordRefineButton from '@/components/pages/appointments/RecordRefineButton.vue'
 import RecordRefinementReview from '@/components/pages/appointments/RecordRefinementReview.vue'
 import { useLiaStore } from '@/stores/lia'
-import SaveStatusIndicator from '@/components/shared/SaveStatusIndicator.vue'
+import StyledSelect from '@/components/global/StyledSelect.vue'
+import AppButton from '@/components/global/AppButton.vue'
+import RecordAttachments from '@/components/pages/appointments/RecordAttachments.vue'
 import AnamnesisAnswersModal from '@/components/pages/dashboard/AnamnesisAnswersModal.vue'
+import AttendanceOverview from '@/components/pages/atendimentos/AttendanceOverview.vue'
 
 import {
-  User,
-  Calendar,
-  Stethoscope,
+  LayoutDashboard,
   FileText,
   Image,
-  Paperclip,
   ChevronRight,
-  Clock,
-  ArrowLeft,
-  FlaskConical,
-  FilePlus2,
-  Pill,
-  LoaderCircle,
+  LogOut,
   Menu,
   X,
-  Phone,
-  Mail,
-  MessageCircle,
-  ExternalLink,
+  Check,
+  Clock,
+  RotateCcw,
+  Syringe,
+  ScanFace,
+  FileSignature,
+  AlertCircle,
+  WifiOff,
+  Info,
+  Minimize2,
+  PanelLeftClose,
+  PanelLeftOpen,
+  LoaderCircle,
   ChevronDown,
-  ChevronUp,
-  Trash2, // ✨ Ícone
-  CheckCircle2,
-  Pencil,
-  Plus, // ✨ Import Plus icon
-  Syringe, // ✨ Import Syringe icon for procedures
-  FileSignature, // ✨ Import FileSignature icon for consent terms
-  Send, // ✨ Import Send icon for anamnesis
-  RotateCcw, // ✨ Import RotateCcw icon for reopening
+  ExternalLink,
+  CalendarDays,
+  Stethoscope,
 } from 'lucide-vue-next'
 import { useToast } from 'vue-toastification'
 
-import AddProcedureModal from '@/components/modals/AddProcedureModal.vue' // ✨ Import Modal
-import CheckoutModal from '@/components/modals/CheckoutModal.vue' // ✨ Import Checkout Modal
-import ImportBudgetModal from '@/components/modals/ImportBudgetModal.vue' // ✨ Import Budget Modal
+import CheckoutModal from '@/components/modals/CheckoutModal.vue'
 import CreateAppointmentModal from '@/components/pages/dashboard/CreateAppointmentModal.vue'
-import AttendanceConsentTermsTab from '@/components/pages/atendimentos/AttendanceConsentTermsTab.vue' // ✨ Import Consent Terms Tab
-import AssignAnamnesisModal from '@/components/pages/pacientes/modals/AssignAnamnesisModal.vue' // ✨ Import Anamnesis Modal
-import AttendanceProceduresTab from '@/components/pages/atendimentos/AttendanceProceduresTab.vue' // ✨ Import Procedures Tab
-import PatientNotesTab from '@/components/pages/pacientes/PatientNotesTab.vue' // ✨ Import Patient Notes Tab
-import PatientPhoneDisplay from '@/components/global/PatientPhoneDisplay.vue'
+import AttendanceConsentTermsTab from '@/components/pages/atendimentos/AttendanceConsentTermsTab.vue'
+import AssignAnamnesisModal from '@/components/pages/pacientes/modals/AssignAnamnesisModal.vue'
+import AttendanceProceduresTab from '@/components/pages/atendimentos/AttendanceProceduresTab.vue'
+import PatientNotesTab from '@/components/pages/pacientes/PatientNotesTab.vue'
 import FacialPlanningHofTab from '@/components/pages/pacientes/FacialPlanningHofTab.vue'
 
-// Ações aparecem só com a permissão do cargo (docs/permissoes.md).
-const { can } = usePermissions()
+const props = defineProps({
+  appointmentId: { type: String, required: true },
+  patientId: { type: String, required: true },
+})
 
-const route = useRoute()
 const router = useRouter()
 const appointmentsStore = useAppointmentsStore()
 const recordsStore = useRecordsStore()
 const patientsStore = usePatientsStore()
 const anamnesisStore = useAnamnesisStore()
-const proceduresStore = useProceduresStore() // ✨ Initialize Store
+const proceduresStore = useProceduresStore()
+const notesStore = usePatientNotesStore()
 const layoutStore = useLayoutStore()
+const authStore = useAuthStore()
+const session = useAttendanceSessionStore()
 const toast = useToast()
 
-let debounceTimeout = null
-
-const appointmentId = route.params.appointmentId
-const patientId = route.params.patientId
+const appointmentId = props.appointmentId
+const patientId = props.patientId
+const DRAFT_KEY = `attendance-draft:${appointmentId}`
 
 const appointment = ref(null)
 const patient = ref(null)
-const activeTab = ref('patient-info')
+const summary = ref(null)
+const activeTab = ref('overview')
 const selectedModel = ref(null)
-const isViewMode = ref()
+const isViewMode = ref(false)
 const isLoadingData = ref(true)
-const loadError = ref('')
+const loadError = ref(null)
 let isUnmounted = false
+
+// Ações aparecem só com a permissão do cargo (docs/permissoes.md).
+const { can } = usePermissions()
 
 const isMobile = ref(false)
 const isKeyboardOpen = ref(false)
@@ -102,59 +114,42 @@ const mobileToolbarStyle = ref({})
 const isSidebarOpen = ref(false)
 
 const currentRecord = computed(() => recordsStore.currentRecord)
-const saveStatus = ref('idle')
-const lastSaved = ref(null)
+const clinicName = computed(() => authStore.user?.clinic?.name || 'Clínica')
+const isOwnSession = computed(() => session.appointmentId === appointmentId)
 
-// ✨ Sliding Indicator Logic
-const sideMenuRef = ref(null)
-const indicatorStyle = ref({
-  top: '0px',
-  height: '0px',
-  opacity: 0
-})
+// ---------- Navegação lateral ----------
+// Lista única, sem rótulos de seção.
+// Abas do atendimento por permissão; sem a permissão a aba nem aparece.
+const menuItems = computed(() => [
+  { id: 'overview', label: 'Visão geral', icon: LayoutDashboard, permission: 'atendimentos.iniciar' },
+  { id: 'record', label: 'Prontuário', icon: FileText, permission: 'prontuarios.view' },
+  { id: 'procedures', label: 'Procedimentos', icon: Syringe, permission: 'atendimentos.finalizar' },
+  { id: 'facial-planning', label: 'Planejamento facial', icon: ScanFace, permission: 'planejamento_facial.view' },
+  { id: 'consent-terms', label: 'Termos', icon: FileSignature, permission: 'termos.view' },
+  { id: 'images', label: 'Fotos e anexos', icon: Image, permission: 'prontuarios.anexos' },
+].filter((item) => can(item.permission)))
+watch(menuItems, (items) => {
+  if (!items.some((item) => item.id === activeTab.value) && items[0]) activeTab.value = items[0].id
+}, { immediate: true })
+const isCollapsed = computed(() => layoutStore.isSidebarCollapsed && !isMobile.value)
 
-const updateIndicator = () => {
-  nextTick(() => {
-    if (!sideMenuRef.value) return
-
-    // Find active button
-    const activeBtn = sideMenuRef.value.querySelector('.is-active')
-
-    if (activeBtn) {
-      const navRect = sideMenuRef.value.getBoundingClientRect()
-      const btnRect = activeBtn.getBoundingClientRect()
-
-      indicatorStyle.value = {
-        top: `${btnRect.top - navRect.top}px`,
-        height: `${btnRect.height}px`,
-        opacity: 1
-      }
-    } else {
-      indicatorStyle.value = { ...indicatorStyle.value, opacity: 0 }
-    }
-  })
+function selectTab(id) {
+  activeTab.value = id
+  isSidebarOpen.value = false
 }
 
-// Watch activeTab to update indicator
-watch(activeTab, () => {
-  updateIndicator()
+// O widget minimizado pode pedir para voltar direto numa aba (ex.: prontuário).
+watch(() => session.requestedTab, (tab) => {
+  if (!tab || !isOwnSession.value) return
+  activeTab.value = tab
+  session.requestedTab = null
 }, { immediate: true })
 
-// Update on resize too
-const handleResize = () => {
-  updateIndicator()
-  handleViewportChange()
-}
-
-// ✨ State for "See More" functionality
-const showAllPending = ref(false)
-const showAllAnswered = ref(false)
-
-// ✨ State for Anamnesis Modal
+// ---------- Anamneses ----------
 const selectedAnamnesis = ref(null)
 const showAnamnesisModal = ref(false)
-const isEditingAnamnesis = ref(false) // ✨ New state
-const anamnesisTab = ref('pending') // 'pending' | 'answered'
+const isEditingAnamnesis = ref(false)
+const showAssignAnamnesisModal = ref(false)
 
 function openAnamnesisModal(anamnesis, editMode = false) {
   selectedAnamnesis.value = anamnesis
@@ -165,190 +160,288 @@ function openAnamnesisModal(anamnesis, editMode = false) {
 async function handleAnamnesisSaved(updatedData) {
   isEditingAnamnesis.value = false
   await anamnesisStore.fetchAnamnesisForPatient(patientId)
-
   if (selectedAnamnesis.value) {
     const refreshed = anamnesisStore.patientAnamneses.find(
       (anamnesis) => anamnesis._id === (updatedData?._id || selectedAnamnesis.value._id),
     )
-
-    selectedAnamnesis.value = refreshed
-      ? { ...refreshed }
-      : { ...selectedAnamnesis.value, ...updatedData }
+    selectedAnamnesis.value = refreshed ? { ...refreshed } : { ...selectedAnamnesis.value, ...updatedData }
   }
 }
 
-// ✨ Procedure Management State
-const showAddProcedureModal = ref(false)
-const isAddingProcedure = ref(false)
-
-// ✨ Checkout State
-const showCheckoutModal = ref(false)
-const isProcessingCheckout = ref(false)
-
-// ✨ Return Appointment State
-const showReturnAppointmentModal = ref(false)
-const returnAppointmentInitialData = ref(null)
-
-// ✨ Import Budget State
-const showImportBudgetModal = ref(false)
-
-// ✨ Send Anamnesis Modal State
-const showAssignAnamnesisModal = ref(false)
-
 async function handleAnamnesisAssigned() {
-  // Recarregar anamneses do paciente
   await anamnesisStore.fetchAnamnesisForPatient(patientId)
 }
 
-async function handleDeleteProcedure(procedure) {
-  if (!confirm('Tem certeza que deseja remover este procedimento?')) {
-    return
-  }
-
-  // ✨ FIX: Use recordsStore instead of patientsStore because we are effectively editing the Record
-  // The procedure ID here corresponds to the subdocument in the Record, not the Patient document
-  const result = await recordsStore.removeProcedureFromRecord(currentRecord.value._id, procedure._id)
-
-  if (result.success) {
-      toast.success('Procedimento removido com sucesso!')
-      // Record is automatically updated via store
-  } else {
-    toast.error(result.error || 'Erro ao remover procedimento')
-  }
-}
-
-async function handleAddProcedure(payload) {
-  isAddingProcedure.value = true
-  try {
-    const result = await recordsStore.addProcedureToRecord(payload)
-
-    if (result.success) {
-      toast.success('Procedimento adicionado com sucesso!')
-      showAddProcedureModal.value = false
-      // Refresh record to get updated procedures
-      await recordsStore.fetchRecordByAppointmentId(appointmentId)
-    } else {
-      toast.error(result.error || 'Erro ao adicionar procedimento.')
+// ---------- Notas (gaveta com a tela completa de notas) ----------
+const showNotesDrawer = ref(false)
+function closeNotesDrawer() {
+  showNotesDrawer.value = false
+  // A gaveta já buscou as notas: atualiza o resumo sem nova chamada.
+  if (summary.value && notesStore.notes.length) {
+    const ordered = [...notesStore.notes]
+    summary.value = {
+      ...summary.value,
+      notes: ordered.slice(0, 5).map((note) => ({ _id: note._id, content: note.content, isPinned: !!note.isPinned, createdAt: note.createdAt })),
+      hasMoreNotes: ordered.length > 5 || Boolean(notesStore.pagination?.hasMore),
     }
-  } catch (error) {
-    console.error(error)
-    toast.error('Erro inesperado ao adicionar procedimento.')
-  } finally {
-    isAddingProcedure.value = false
+  } else if (summary.value) {
+    summary.value = { ...summary.value, notes: [], hasMoreNotes: false }
   }
 }
 
-// ✨ Handle Budget Import
-async function handleBudgetImported() {
-  // Refresh record to get updated procedures from imported budget
-  await recordsStore.fetchRecordByAppointmentId(appointmentId)
-  toast.success('Procedimentos do orçamento adicionados!')
-}
+// ---------- Checkout / retorno ----------
+const showCheckoutModal = ref(false)
+const isProcessingCheckout = ref(false)
+const checkoutError = ref('')
+const isFinishing = ref(false)
+const showReturnAppointmentModal = ref(false)
+const returnAppointmentInitialData = ref(null)
 
-// Cronômetro
-const elapsedTimeInSeconds = ref(0)
-const timerInterval = ref(null)
-const formattedElapsedTime = computed(() => {
-  const hours = Math.floor(elapsedTimeInSeconds.value / 3600)
-  const minutes = Math.floor((elapsedTimeInSeconds.value % 3600) / 60)
-  const seconds = elapsedTimeInSeconds.value % 60
-  if (hours > 0) {
-    return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(
-      seconds,
-    ).padStart(2, '0')}`
-  }
-  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
+// ---------- Horários e cronômetro ----------
+const timeFmt = (value) => (value ? new Date(value).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '')
+const scheduledMinutes = computed(() => {
+  if (!appointment.value?.startTime || !appointment.value?.endTime) return 0
+  return Math.max(0, Math.round((new Date(appointment.value.endTime) - new Date(appointment.value.startTime)) / 60000))
+})
+// "Mariana Couto Ferreira · atendimento de hoje, 14:00" no painel de adicionar procedimento.
+const procedureDrawerSubtitle = computed(() => {
+  if (!patient.value?.name || !appointment.value?.startTime) return patient.value?.name || ''
+  const start = new Date(appointment.value.startTime)
+  const today = start.toDateString() === new Date().toDateString()
+  const day = today ? 'atendimento de hoje' : `atendimento de ${start.toLocaleDateString('pt-BR')}`
+  return `${patient.value.name} · ${day}, ${timeFmt(appointment.value.startTime)}`
+})
+const scheduledLabel = computed(() => appointment.value ? `${timeFmt(appointment.value.startTime)} – ${timeFmt(appointment.value.endTime)}` : '')
+const startedLabel = computed(() => (appointment.value?.startedAt ? timeFmt(appointment.value.startedAt) : session.startedAtMs && isOwnSession.value ? timeFmt(session.startedAtMs) : '—'))
+const elapsedSeconds = computed(() => (isOwnSession.value ? session.elapsedSeconds : 0))
+const elapsedLabel = computed(() => formatElapsed(elapsedSeconds.value))
+const timerProgress = computed(() => (scheduledMinutes.value ? Math.min(1, elapsedSeconds.value / (scheduledMinutes.value * 60)) : 0))
+const isOvertime = computed(() => scheduledMinutes.value > 0 && elapsedSeconds.value > scheduledMinutes.value * 60)
+const isNearEnd = computed(() => !isOvertime.value && scheduledMinutes.value > 0 && scheduledMinutes.value * 60 - elapsedSeconds.value <= 300)
+const RING = 94.25
+const ringOffset = computed(() => RING * (1 - timerProgress.value))
+const remainingShort = computed(() => {
+  if (!scheduledMinutes.value) return 'sem duração prevista'
+  const diff = Math.round((scheduledMinutes.value * 60 - elapsedSeconds.value) / 60)
+  if (diff > 0) return `faltam ${diff} min`
+  if (diff === 0) return 'no horário'
+  return `+${Math.abs(diff)} min`
+})
+const remainingLong = computed(() => {
+  if (!scheduledMinutes.value) return 'Sem duração prevista no agendamento'
+  const diff = Math.round((scheduledMinutes.value * 60 - elapsedSeconds.value) / 60)
+  if (diff > 0) return `Faltam ${diff} min dos ${scheduledMinutes.value} agendados`
+  if (diff === 0) return 'No horário previsto de término'
+  return `${Math.abs(diff)} min além dos ${scheduledMinutes.value} agendados`
 })
 
-// ✨ Get procedures from current record
-const currentAppointmentProcedures = computed(() => {
-  if (!currentRecord.value || !currentRecord.value.procedures) return []
-  return currentRecord.value.procedures
+// Painel do relógio: tocar no cronômetro abre os detalhes do atendimento
+// (horários, salvamento, minimizar). No celular é onde ficam as informações que
+// não cabem no topo. Fecha ao tocar fora, no relógio de novo ou com Esc.
+const isSessionSheetOpen = ref(false)
+function toggleSessionSheet() { isSessionSheetOpen.value = !isSessionSheetOpen.value }
+function closeSessionSheet() { isSessionSheetOpen.value = false }
+// A barra do topo escurece junto com a tela enquanto a camada escura (scrim) existe. Ao fechar, ela
+// só volta a ficar acima do scrim quando ele termina de sumir (250ms); sem isso, a barra "acendia"
+// em branco de uma vez enquanto o resto da tela ainda clareava aos poucos.
+const isTopbarDimmed = ref(false)
+let dimTimer = null
+watch(isSessionSheetOpen, (open) => {
+  clearTimeout(dimTimer)
+  if (open) { isTopbarDimmed.value = true; return }
+  dimTimer = setTimeout(() => { isTopbarDimmed.value = false }, 280)
+})
+onBeforeUnmount(() => clearTimeout(dimTimer))
+const sheetSaveLabel = computed(() => {
+  if (saveStatus.value === 'error') return { tone: 'error', text: 'Não salvo' }
+  if (saveStatus.value === 'offline') return { tone: 'offline', text: 'Neste aparelho' }
+  if (saveStatus.value === 'saving') return { tone: 'muted', text: 'Salvando…' }
+  if (lastSaved.value) return { tone: 'ok', text: `Salvo às ${timeFmt(lastSaved.value)}` }
+  return { tone: 'muted', text: 'Sem alterações' }
+})
+function onGlobalKeydown(event) {
+  if (event.key !== 'Escape') return
+  if (isSessionSheetOpen.value) { closeSessionSheet(); return }
+  if (isSidebarOpen.value) isSidebarOpen.value = false
+}
+onMounted(() => window.addEventListener('keydown', onGlobalKeydown))
+onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
+
+const finishedDuration = computed(() => {
+  const a = appointment.value
+  if (!a?.startedAt || !a?.finishedAt) return ''
+  const minutes = Math.round((new Date(a.finishedAt) - new Date(a.startedAt)) / 60000)
+  return minutes > 0 ? `${minutes} min` : ''
 })
 
-const recordModels = ref([
-  { label: 'Anamnese Geral', value: 'anamnese-geral' },
-  { label: 'Retorno', value: 'retorno' },
-  { label: 'Avaliação Inicial', value: 'avaliacao-inicial' },
-])
-
-function getAnamnesisTemplateName(anamnesis) {
-  return (
-    anamnesis?.template?.name ||
-    anamnesis?.templateName ||
-    anamnesis?.template?.title ||
-    'Anamnese Sem Título'
-  )
+function patientAgeYears(birthDate) {
+  if (!birthDate) return null
+  const birth = new Date(birthDate)
+  const today = new Date()
+  let age = today.getFullYear() - birth.getFullYear()
+  const m = today.getMonth() - birth.getMonth()
+  if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) age--
+  return age
 }
+// Card da paciente na sidebar
+const patientLine = computed(() => {
+  const parts = []
+  const age = patientAgeYears(patient.value?.birthDate)
+  if (age !== null) parts.push(`${age} anos`)
+  if (appointment.value?.isReturn) parts.push('Retorno')
+  return parts.join(' · ')
+})
+const appointmentDayLabel = computed(() => {
+  if (!appointment.value?.startTime) return 'Agendado'
+  const day = new Date(appointment.value.startTime)
+  if (day.toDateString() === new Date().toDateString()) return 'Hoje'
+  return day.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
+})
+const appointmentTypeLabel = computed(() => appointment.value?.type || '')
+const topbarSubtitle = computed(() => {
+  const parts = []
+  const age = patientAgeYears(patient.value?.birthDate)
+  if (age !== null) parts.push(`${age} anos`)
+  if (appointment.value?.isReturn) parts.push('Retorno')
+  if (appointment.value?.type) parts.push(appointment.value.type)
+  return parts.join(' · ')
+})
 
-// ✨ FUNÇÃO ATUALIZADA PARA CALCULAR A POSIÇÃO CORRETA EM TEMPO REAL ✨
+// ---------- Teclado virtual (barra do editor no celular) ----------
 const handleViewportChange = () => {
   const isNowMobile = window.innerWidth <= 768
   isMobile.value = isNowMobile
-
   if (isNowMobile && window.visualViewport) {
     const viewport = window.visualViewport
-    const windowHeight = window.innerHeight
-    // Calcula a altura do teclado, considerando também a rolagem da página
-    const keyboardHeight = windowHeight - (viewport.height + viewport.offsetTop)
-
-    const isKeyboardUp = keyboardHeight > 100 // Uma tolerância para evitar falsos positivos
-
-    if (isKeyboardOpen.value !== isKeyboardUp) {
-      isKeyboardOpen.value = isKeyboardUp
-    }
-
-    if (isKeyboardUp) {
-      // Quando o teclado está aberto, movemos a barra para cima
-      mobileToolbarStyle.value = {
-        transform: `translateY(-${keyboardHeight}px)`,
-        visibility: 'visible',
-      }
-    } else {
-      // Quando o teclado está fechado, escondemos a barra
-      mobileToolbarStyle.value = {
-        transform: 'translateY(100%)',
-        visibility: 'hidden',
-      }
-    }
+    const keyboardHeight = window.innerHeight - (viewport.height + viewport.offsetTop)
+    const isKeyboardUp = keyboardHeight > 100
+    if (isKeyboardOpen.value !== isKeyboardUp) isKeyboardOpen.value = isKeyboardUp
+    mobileToolbarStyle.value = isKeyboardUp
+      ? { transform: `translateY(-${keyboardHeight}px)`, visibility: 'visible' }
+      : { transform: 'translateY(100%)', visibility: 'hidden' }
   } else {
-    // Comportamento padrão para desktop ou navegadores sem suporte
     isKeyboardOpen.value = false
-    mobileToolbarStyle.value = {
-      transform: 'translateY(100%)',
-      visibility: 'hidden',
+    mobileToolbarStyle.value = { transform: 'translateY(100%)', visibility: 'hidden' }
+  }
+}
+
+// ---------- Salvamento do prontuário ----------
+// Estados: idle | saving | saved | error | offline. Rascunho local em
+// localStorage até o servidor confirmar. Ver docs/atendimento.md#salvamento-do-prontuário
+const saveStatus = ref('idle')
+const lastSaved = ref(null)
+const saveError = ref(null)
+const draftRestored = ref(false)
+let debounceTimeout = null
+let draftTimeout = null
+let retryTimeout = null
+let retryAttempt = 0
+let savingPromise = null
+let saveAgain = false
+
+watch(saveStatus, (value) => {
+  if (isOwnSession.value) session.saveState = value
+})
+
+function writeDraft(content) {
+  try {
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({ content, at: Date.now() }))
+  } catch { /* armazenamento cheio ou modo privado: segue só com o servidor */ }
+}
+function readDraft() {
+  try {
+    const value = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null')
+    return value && typeof value.content === 'string' ? value : null
+  } catch {
+    return null
+  }
+}
+function clearDraft() {
+  try { localStorage.removeItem(DRAFT_KEY) } catch { /* nada a limpar */ }
+}
+
+function clearRetry() {
+  clearTimeout(retryTimeout)
+  retryTimeout = null
+}
+
+function scheduleRetry() {
+  clearRetry()
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return // volta no evento "online"
+  retryTimeout = setTimeout(() => { autoSave() }, nextRetryDelay(retryAttempt))
+  retryAttempt++
+}
+
+async function autoSave(contentOverride) {
+  if (isViewMode.value || loadError.value || isLoadingData.value) return
+  if (savingPromise) {
+    saveAgain = true
+    return savingPromise
+  }
+  const content = contentOverride ?? editor.value?.getHTML()
+  if (content == null) return
+  if (recordsStore.currentRecord && recordsStore.currentRecord.content === content) {
+    saveStatus.value = 'saved'
+    saveError.value = null
+    clearDraft()
+    return
+  }
+
+  clearRetry()
+  saveStatus.value = 'saving'
+  savingPromise = (async () => {
+    const recordId = recordsStore.currentRecord?._id
+    const recordData = { patientId, appointmentId, content }
+    const result = recordId
+      ? await recordsStore.updateRecord(recordId, recordData)
+      : await recordsStore.createRecord(recordData)
+
+    if (result.success) {
+      retryAttempt = 0
+      saveError.value = null
+      saveStatus.value = 'saved'
+      lastSaved.value = new Date()
+      if (editor.value?.getHTML() === content) clearDraft()
+      return
+    }
+    const info = describeRecordSaveError(result.cause, { at: timeFmt(new Date()) })
+    saveError.value = info
+    saveStatus.value = info.state
+    if (info.retryable) scheduleRetry()
+  })()
+
+  try {
+    await savingPromise
+  } finally {
+    savingPromise = null
+    if (saveAgain && !isUnmounted) {
+      saveAgain = false
+      await autoSave()
     }
   }
 }
 
-async function autoSave() {
-  let recordId = recordsStore.currentRecord?._id
-  const content = editor.value.getHTML()
+function retrySaveNow() {
+  retryAttempt = 0
+  clearRetry()
+  autoSave()
+}
 
-  if (recordsStore.currentRecord && recordsStore.currentRecord.content === content) {
-    saveStatus.value = 'saved'
-    return
-  }
+const hasUnsavedChanges = computed(() => ['saving', 'error', 'offline'].includes(saveStatus.value))
 
-  const recordData = {
-    patientId: patientId,
-    appointmentId: appointmentId,
-    content: content,
+function handleOnline() {
+  if (saveStatus.value === 'offline' || saveStatus.value === 'error') retrySaveNow()
+}
+function handleOffline() {
+  if (saveStatus.value === 'saving' || debounceTimeout) {
+    saveStatus.value = 'offline'
+    saveError.value = describeRecordSaveError(null)
   }
-
-  let result
-  if (recordId) {
-    result = await recordsStore.updateRecord(recordId, recordData)
-  } else {
-    result = await recordsStore.createRecord(recordData)
-  }
-
-  if (result.success) {
-    saveStatus.value = 'saved'
-    lastSaved.value = new Date()
-  } else {
-    saveStatus.value = 'error'
-  }
+}
+function handleBeforeUnload(event) {
+  if (!hasUnsavedChanges.value) return
+  event.preventDefault()
+  event.returnValue = ''
 }
 
 // --- Refinar com IA: a Lia só melhora a escrita; a pessoa decide se aceita ---
@@ -420,122 +513,140 @@ function rejectRefinement() {
 const editor = useEditor({
   content: '',
   extensions: [StarterKit, Underline, BubbleMenuExtension],
-  editorProps: {
-    attributes: {
-      class: 'prose focus:outline-none max-w-none',
-    },
-  },
-  onUpdate() {
+  editorProps: { attributes: { class: 'prose focus:outline-none max-w-none' } },
+  onUpdate({ editor: instance }) {
     if (isViewMode.value || isLoadingData.value || loadError.value) return
-
-    saveStatus.value = 'saving'
+    if (saveStatus.value !== 'offline') saveStatus.value = 'saving'
+    clearTimeout(draftTimeout)
+    draftTimeout = setTimeout(() => writeDraft(instance.getHTML()), 300)
     clearTimeout(debounceTimeout)
     debounceTimeout = setTimeout(() => {
+      debounceTimeout = null
       autoSave()
     }, 1500)
   },
 })
 
-const patientAge = computed(() => {
-  if (patient.value && patient.value.birthDate) {
-    const birthDate = new Date(patient.value.birthDate)
-    const today = new Date()
-    let age = today.getFullYear() - birthDate.getFullYear()
-    const m = today.getMonth() - birthDate.getMonth()
-    if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
-      age--
-    }
-    return `${age} anos`
+const saveBanner = computed(() => {
+  if (!saveError.value || saveStatus.value === 'saved' || saveStatus.value === 'saving') return null
+  return {
+    tone: saveStatus.value === 'offline' ? 'warning' : 'error',
+    icon: saveStatus.value === 'offline' ? WifiOff : AlertCircle,
+    title: saveError.value.title,
+    message: saveError.value.message,
+    action: saveStatus.value === 'offline' ? null : 'Tentar salvar agora',
   }
-  return 'N/A'
 })
 
+// ---------- Carregamento ----------
 async function loadAttendance() {
   isLoadingData.value = true
-  loadError.value = ''
+  loadError.value = null
+  draftRestored.value = false
   recordsStore.currentRecord = null
   try {
     const { data } = await getAttendance(appointmentId)
     if (isUnmounted) return
-    if (String(data.patient._id) !== String(patientId)) {
-      throw new Error('O paciente não corresponde ao atendimento solicitado.')
+    if (String(data.patient?._id) !== String(patientId)) {
+      throw Object.assign(new Error('patient mismatch'), { code: 'ATTENDANCE_PATIENT_MISMATCH' })
     }
     patient.value = data.patient
     patientsStore.selectedPatient = data.patient
     appointment.value = data.appointment
+    summary.value = data.summary || null
     recordsStore.currentRecord = data.record
     anamnesisStore.patientAnamneses = data.anamneses
     proceduresStore.procedures = data.procedures
 
-  isViewMode.value = appointment.value.status === 'Realizado'
+    isViewMode.value = appointment.value.status === 'Realizado'
 
-  // A escrita mantém a rota auditada existente, sem recarregar agenda e dashboard.
-  if (!isViewMode.value && appointment.value.status !== 'Iniciado') {
-    await updateAppointment(appointmentId, { status: 'Iniciado' })
-    if (isUnmounted) return
-    appointment.value.status = 'Iniciado'
-    appointmentsStore.updateLocalStatus(appointmentId, 'Iniciado')
-  }
+    // Marca como iniciado pela rota auditada; a API grava startedAt na primeira vez.
+    if (!isViewMode.value && appointment.value.status !== 'Iniciado') {
+      const { data: updated } = await updateAppointment(appointmentId, { status: 'Iniciado' })
+      if (isUnmounted) return
+      appointment.value = { ...appointment.value, status: 'Iniciado', startedAt: updated?.startedAt || appointment.value.startedAt }
+      appointmentsStore.updateLocalStatus(appointmentId, 'Iniciado')
+    }
 
-  if (isViewMode.value) {
-    editor.value.setEditable(false)
-  }
+    editor.value.setEditable(!isViewMode.value)
+    const serverContent = currentRecord.value?.content || ''
+    editor.value.commands.setContent(serverContent, false)
+    if (currentRecord.value) {
+      saveStatus.value = 'saved'
+      lastSaved.value = new Date(currentRecord.value.updatedAt)
+    } else {
+      saveStatus.value = 'idle'
+    }
 
-  if (currentRecord.value) {
-    editor.value.commands.setContent(currentRecord.value.content)
-    saveStatus.value = 'saved'
-    lastSaved.value = new Date(currentRecord.value.updatedAt)
-  } else {
-    const defaultRecordContent = ``
-    editor.value.commands.setContent(defaultRecordContent)
-    saveStatus.value = 'idle'
-  }
+    // Rascunho local mais novo que o servidor (queda de conexão, aba fechada).
+    const draft = readDraft()
+    const serverAt = currentRecord.value?.updatedAt ? new Date(currentRecord.value.updatedAt).getTime() : 0
+    if (draft && !isViewMode.value && draft.content !== serverContent && draft.at > serverAt) {
+      editor.value.commands.setContent(draft.content, false)
+      draftRestored.value = true
+    } else if (draft) {
+      clearDraft()
+    }
 
-  if (!isViewMode.value) {
-    elapsedTimeInSeconds.value = currentRecord.value?.durationInSeconds || 0
-    timerInterval.value = setInterval(() => {
-      elapsedTimeInSeconds.value++
-    }, 1000)
-  }
-
+    if (isOwnSession.value) {
+      session.summary = {
+        patientName: patient.value.name || '',
+        subtitle: [appointment.value.isReturn ? 'Retorno' : appointment.value.type, scheduledLabel.value].filter(Boolean).join(' · '),
+        scheduledMinutes: scheduledMinutes.value,
+      }
+      if (isViewMode.value) session.stopTicker()
+      else session.setTiming(appointment.value.startedAt)
+    }
   } catch (error) {
-    loadError.value = error.response?.data?.message || error.response?.data?.error?.message || error.message || 'Não foi possível carregar o atendimento.'
+    loadError.value = describeAttendanceLoadError(error)
   } finally {
     isLoadingData.value = false
   }
-  await nextTick()
-  updateIndicator()
+  if (draftRestored.value) autoSave()
 }
 
 onMounted(() => {
   loadAttendance()
-
-  // ✨ ADICIONAR "ESCUTADORES" DE EVENTO MAIS ROBUSTOS ✨
-  window.addEventListener('resize', handleResize)
+  window.addEventListener('resize', handleViewportChange)
+  window.addEventListener('online', handleOnline)
+  window.addEventListener('offline', handleOffline)
+  window.addEventListener('beforeunload', handleBeforeUnload)
   if (window.visualViewport) {
-    window.visualViewport.addEventListener('resize', handleResize)
+    window.visualViewport.addEventListener('resize', handleViewportChange)
     window.visualViewport.addEventListener('scroll', handleViewportChange)
   }
-
-  // Initial update
-  setTimeout(updateIndicator, 100)
-  handleViewportChange() // Verificação inicial
+  handleViewportChange()
 })
 
 onBeforeUnmount(() => {
-  isUnmounted = true
-  editor.value?.destroy()
-  if (timerInterval.value) {
-    clearInterval(timerInterval.value)
+  // Troca de atendimento ou saída: envia o que ainda não foi salvo (o rascunho local cobre falhas).
+  if (!isViewMode.value && !loadError.value && editor.value && (debounceTimeout || hasUnsavedChanges.value)) {
+    const content = editor.value.getHTML()
+    writeDraft(content)
+    clearTimeout(debounceTimeout)
+    debounceTimeout = null
+    autoSave(content)
   }
-
-  // ✨ REMOVER "ESCUTADORES" DE EVENTO ✨
-  window.removeEventListener('resize', handleResize)
+  isUnmounted = true
+  clearTimeout(draftTimeout)
+  clearRetry()
+  editor.value?.destroy()
+  window.removeEventListener('resize', handleViewportChange)
+  window.removeEventListener('online', handleOnline)
+  window.removeEventListener('offline', handleOffline)
+  window.removeEventListener('beforeunload', handleBeforeUnload)
   if (window.visualViewport) {
-    window.visualViewport.removeEventListener('resize', handleResize)
+    window.visualViewport.removeEventListener('resize', handleViewportChange)
     window.visualViewport.removeEventListener('scroll', handleViewportChange)
   }
 })
+
+// ---------- Modelos do prontuário ----------
+const recordModels = ref([
+  { label: 'Anamnese Geral', value: 'anamnese-geral' },
+  { label: 'Retorno', value: 'retorno' },
+  { label: 'Avaliação Inicial', value: 'avaliacao-inicial' },
+])
 
 function loadModel(modelValue) {
   let content = ''
@@ -562,46 +673,66 @@ function loadModel(modelValue) {
   }
   editor.value.commands.setContent(content)
   saveStatus.value = 'saving'
+  writeDraft(content)
   clearTimeout(debounceTimeout)
-  debounceTimeout = setTimeout(autoSave, 500)
+  debounceTimeout = setTimeout(() => {
+    debounceTimeout = null
+    autoSave()
+  }, 500)
 }
 
+const focusEditor = () => {
+  if (editor.value && !editor.value.isFocused) editor.value.commands.focus()
+}
+
+// ---------- Finalizar, minimizar, sair ----------
 async function saveAndFinish() {
-  if (!appointment.value) {
-    toast.error('Erro ao finalizar: Dados do agendamento não encontrados.')
+  if (!appointment.value) return
+  isFinishing.value = true
+  try {
+    clearTimeout(debounceTimeout)
+    debounceTimeout = null
+    await autoSave()
+  } finally {
+    isFinishing.value = false
+  }
+  if (saveStatus.value === 'error' || saveStatus.value === 'offline') {
+    // O aviso no topo já explica o motivo; leva o médico até o prontuário.
+    activeTab.value = 'record'
     return
   }
-
-
-
-  // Salvar o prontuário antes de abrir o modal de checkout
-  clearTimeout(debounceTimeout)
-  await autoSave()
-
-  if (saveStatus.value === 'error') {
-    toast.error('Não foi possível salvar as últimas alterações. Tente novamente.')
-    return
-  }
-
-  // Abrir modal de checkout
+  checkoutError.value = ''
   showCheckoutModal.value = true
 }
 
-function openReturnAppointmentModal() {
-  if (!patientId) {
-    toast.error('Paciente não encontrado para agendar retorno.')
+function minimizeAttendance() {
+  isSessionSheetOpen.value = false
+  isSidebarOpen.value = false
+  session.minimize()
+  router.push(session.returnRoute || '/atendimentos')
+}
+
+async function leaveAttendance() {
+  if (debounceTimeout) {
+    clearTimeout(debounceTimeout)
+    debounceTimeout = null
+    await autoSave()
+  }
+  if (hasUnsavedChanges.value && !window.confirm('As últimas alterações do prontuário ainda não foram salvas no servidor. Elas continuam guardadas neste navegador e serão enviadas quando você abrir o atendimento de novo. Sair mesmo assim?')) {
     return
   }
+  session.close()
+  router.push('/atendimentos')
+}
 
+function openReturnAppointmentModal() {
   showCheckoutModal.value = false
-
   returnAppointmentInitialData.value = {
     patient: patient.value?._id || patientId,
     doctor: appointment.value?.doctor?._id || appointment.value?.doctor || null,
     notes: '',
     _mode: 'reschedule',
   }
-
   showReturnAppointmentModal.value = true
 }
 
@@ -610,119 +741,62 @@ function closeReturnAppointmentModal() {
   returnAppointmentInitialData.value = null
 }
 
-function handleReturnAppointmentSaved() {
-  closeReturnAppointmentModal()
-}
-
-// ✨ Handle Checkout Confirmation
 async function handleCheckoutConfirm(checkoutData) {
   isProcessingCheckout.value = true
-
+  checkoutError.value = ''
   try {
     const result = await patientsStore.checkout(checkoutData)
-
     if (result.success) {
       toast.success('Atendimento finalizado com sucesso!')
       showCheckoutModal.value = false
+      clearDraft()
+      session.close()
       router.push('/atendimentos')
     } else {
-      toast.error(result.error || 'Erro ao processar checkout.')
+      checkoutError.value = describeCheckoutError(result.cause || { response: { status: 400, data: { message: result.error } } })
     }
   } catch (error) {
-    console.error('Erro no checkout:', error)
-    toast.error('Erro inesperado ao finalizar atendimento.')
+    checkoutError.value = describeCheckoutError(error)
   } finally {
     isProcessingCheckout.value = false
   }
 }
 
-
-// Abas do atendimento por permissão; sem a permissão a aba nem aparece.
-const menuItems = computed(() => [
-  { id: 'patient-info', label: 'Informações', icon: User, permission: 'pacientes.view' },
-  { id: 'record', label: 'Prontuario', icon: FileText, permission: 'prontuarios.view' },
-  { id: 'facial-planning', label: 'Planejamento Facial', icon: Syringe, permission: 'planejamento_facial.view' },
-  { id: 'procedures', label: 'Procedimentos', icon: Syringe, permission: 'atendimentos.finalizar' },
-  { id: 'consent-terms', label: 'Termos', icon: FileSignature, permission: 'termos.view' },
-  { id: 'images', label: 'Imagens e Anexos', icon: Image, permission: 'prontuarios.anexos' },
-].filter((item) => can(item.permission)))
-watch(menuItems, (items) => {
-  if (!items.some((item) => item.id === activeTab.value) && items[0]) activeTab.value = items[0].id
-}, { immediate: true })
-
-const formatCurrency = (value) => {
-  return new Intl.NumberFormat('pt-BR', {
-    style: 'currency',
-    currency: 'BRL',
-  }).format(value)
-}
-
-const formatDate = (dateString) => {
-  if (!dateString) return ''
-  return new Date(dateString).toLocaleDateString('pt-BR')
-}
-
-const focusEditor = () => {
-  if (editor.value && !editor.value.isFocused) {
-    editor.value.commands.focus()
-  }
-}
-
 async function reopenAppointment() {
-  if (!confirm('Deseja reabrir este atendimento? Isso permitirá alterá-lo novamente.')) {
-    return
-  }
-
+  if (!confirm('Deseja reabrir este atendimento? Isso permitirá alterá-lo novamente.')) return
   try {
     isLoadingData.value = true
     const result = await appointmentsStore.updateAppointmentStatus(appointmentId, 'Iniciado')
-
-    if (result.success) {
-      toast.success('Atendimento reaberto!')
-
-      // Reset timer if it was stopped
-      if (timerInterval.value) {
-        clearInterval(timerInterval.value)
-      }
-
-      timerInterval.value = setInterval(() => {
-        elapsedTimeInSeconds.value++
-      }, 1000)
-
-      // Reload data to ensure everything is consistent
-      const [appointmentResult] = await Promise.all([
-        appointmentsStore.fetchAppointmentById(appointmentId),
-        recordsStore.fetchRecordByAppointmentId(appointmentId)
-      ])
-
-      if (appointmentResult.success) {
-        appointment.value = appointmentResult.data
-        isViewMode.value = false
-        editor.value.setEditable(true)
-      }
-    } else {
-      toast.error(result.error || 'Erro ao reabrir atendimento.')
+    if (!result.success) {
+      toast.error(result.error || 'Não foi possível reabrir o atendimento. Tente novamente.')
+      return
     }
-  } catch (error) {
-    console.error('Erro ao reabrir atendimento:', error)
-    toast.error('Erro ao reabrir atendimento. Tente novamente.')
+    toast.success('Atendimento reaberto!')
+    const [appointmentResult] = await Promise.all([
+      appointmentsStore.fetchAppointmentById(appointmentId),
+      recordsStore.fetchRecordByAppointmentId(appointmentId),
+    ])
+    if (appointmentResult.success) {
+      appointment.value = appointmentResult.data
+      isViewMode.value = false
+      editor.value.setEditable(true)
+      if (isOwnSession.value) session.setTiming(appointment.value.startedAt)
+    }
+  } catch {
+    toast.error('Não foi possível reabrir o atendimento. Confira a internet e tente novamente.')
   } finally {
     isLoadingData.value = false
   }
 }
 
 function openPatientProfile() {
-  const routeData = router.resolve({
-    name: 'detalhes-paciente',
-    params: { id: patientId }
-  })
-  window.open(routeData.href, '_blank')
+  const routeData = router.resolve({ name: 'detalhes-paciente', params: { id: patientId } })
+  window.open(routeData.href, '_blank', 'noopener')
 }
-
 </script>
 
 <template>
-  <div class="in-progress-appointment-layout" :aria-busy="isLoadingData">
+  <div class="att-shell" :class="{ 'is-collapsed': isCollapsed }" :aria-busy="isLoadingData">
     <RecordRefinementReview
       v-if="refinement"
       :original-content="refinement.originalContent"
@@ -731,500 +805,325 @@ function openPatientProfile() {
       @accept="acceptRefinement"
       @reject="rejectRefinement"
     />
-    <AddProcedureModal
-      v-if="showAddProcedureModal"
-      :appointment-id="appointmentId"
-      :is-loading="isAddingProcedure"
-      @close="showAddProcedureModal = false"
-      @save="handleAddProcedure"
-    />
-
     <CheckoutModal
       v-if="showCheckoutModal"
       :procedures="currentRecord?.procedures || []"
       :patient-id="patientId"
       :appointment-id="appointmentId"
-      :patient-name="currentRecord?.patient?.name || 'Paciente'"
-      :appointment-date="currentRecord?.appointmentDate || new Date().toLocaleDateString('pt-BR')"
-      :appointment-time="currentRecord?.appointmentTime || '00:00'"
+      :patient-name="patient?.name || 'Paciente'"
+      :appointment-date="appointment ? new Date(appointment.startTime).toLocaleDateString('pt-BR') : ''"
+      :appointment-time="appointment ? timeFmt(appointment.startTime) : ''"
       :is-loading="isProcessingCheckout"
+      :submit-error="checkoutError"
       @close="showCheckoutModal = false"
       @schedule-return="openReturnAppointmentModal"
       @confirm="handleCheckoutConfirm"
-    />
-
-    <ImportBudgetModal
-      v-if="showImportBudgetModal"
-      :patient-id="patientId"
-      :appointment-id="appointmentId"
-      @close="showImportBudgetModal = false"
-      @imported="handleBudgetImported"
+      @dismiss-error="checkoutError = ''"
     />
 
     <CreateAppointmentModal
       v-if="showReturnAppointmentModal"
       :initial-data="returnAppointmentInitialData"
       @close="closeReturnAppointmentModal"
-      @saved="handleReturnAppointmentSaved"
+      @saved="closeReturnAppointmentModal"
     />
 
-    <div v-if="isSidebarOpen" @click="isSidebarOpen = false" class="sidebar-overlay"></div>
+    <Transition name="att-fade">
+      <div v-if="isSidebarOpen" class="att-overlay" @click="isSidebarOpen = false"></div>
+    </Transition>
 
-    <aside class="left-sidebar" :class="{ 'is-mobile-open': isSidebarOpen }">
-      <button @click="isSidebarOpen = false" class="mobile-close-btn">
-        <X :size="24" />
-      </button>
-
-      <div v-if="isLoadingData" class="patient-card" role="status" aria-label="Carregando paciente">
-        <div class="patient-card-identity" aria-hidden="true">
-          <AppSkeleton width="40px" height="40px" />
-          <div class="patient-card-skeleton patient-card-contact">
-            <AppSkeleton width="70%" height="18px" />
-            <AppSkeleton height="12px" />
+    <!-- Sidebar no mesmo estilo da sidebar padrão da plataforma -->
+    <nav class="att-sidebar" :class="{ 'is-mobile-open': isSidebarOpen }" aria-label="Seções do atendimento">
+      <!-- Paciente e agendamento no lugar do nome da clínica -->
+      <div class="att-patient-card" :class="{ 'is-collapsed': isCollapsed }">
+        <button type="button" class="att-icon-btn att-mobile-close" aria-label="Fechar menu do atendimento" @click="isSidebarOpen = false">
+          <X :size="18" />
+        </button>
+        <template v-if="isLoadingData">
+          <div class="att-pc-row" aria-hidden="true">
+            <AppSkeleton width="40px" height="40px" />
+            <div v-if="!isCollapsed" class="att-topbar-skeleton"><AppSkeleton width="120px" height="14px" /><AppSkeleton width="80px" height="12px" /></div>
           </div>
-        </div>
-        <div class="patient-details patient-card-skeleton" aria-hidden="true">
-          <AppSkeleton v-for="item in 3" :key="item" height="14px" />
+        </template>
+        <template v-else-if="patient">
+          <button
+            type="button"
+            class="att-pc-row att-pc-patient"
+            :title="isCollapsed ? `${patient.name} · abrir perfil` : 'Abrir perfil em nova aba'"
+            @click="openPatientProfile"
+          >
+            <span class="att-pc-avatar" aria-hidden="true">{{ patient.name?.charAt(0) }}</span>
+            <span v-if="!isCollapsed" class="att-pc-names">
+              <strong>{{ patient.name }}</strong>
+              <span>{{ patientLine }}</span>
+            </span>
+          </button>
+          <template v-if="!isCollapsed && appointment">
+            <div class="att-pc-divider" aria-hidden="true"></div>
+            <dl class="att-pc-appt">
+              <div><dt><CalendarDays :size="14" aria-hidden="true" />{{ appointmentDayLabel }}</dt><dd>{{ scheduledLabel }}</dd></div>
+              <div v-if="appointmentTypeLabel"><dt><Stethoscope :size="14" aria-hidden="true" />Tipo</dt><dd :title="appointmentTypeLabel">{{ appointmentTypeLabel }}</dd></div>
+              <div><dt><Clock :size="14" aria-hidden="true" />Início</dt><dd>{{ startedLabel }}</dd></div>
+            </dl>
+          </template>
+        </template>
+        <div v-else class="att-pc-row">
+          <span class="att-pc-avatar" aria-hidden="true">{{ clinicName.charAt(0) }}</span>
+          <span v-if="!isCollapsed" class="att-pc-names"><strong>Atendimento</strong></span>
         </div>
       </div>
-      <div v-else-if="patient && !loadError" class="patient-card">
-        <div class="patient-card-identity">
-          <div class="avatar">{{ patient.name?.charAt(0) }}</div>
-          <div class="patient-card-contact">
-            <div class="name profile-name" @click="openPatientProfile">{{ patient.name }}</div>
-            <div v-if="patient.phone" class="patient-card-phone">
-              <PatientPhoneDisplay :phone="patient.phone" :show-flag="false" :country-code="patient.countryCode" />
-            </div>
-          </div>
-        </div>
-        <div class="patient-details">
-          <div v-if="patient.birthDate" class="detail-row">
-            <span>Idade</span>
-            <span class="value">{{ patientAge }}</span>
-          </div>
-          <div v-if="patient.healthInsurance" class="detail-row">
-            <span>Convênio</span>
-            <span class="value">{{ patient.healthInsurance }}</span>
-          </div>
-          <div v-if="appointment" class="patient-card-appointment">
-            <span v-if="appointment.status !== 'Iniciado'" class="appointment-status-badge" :class="appointment.status.toLowerCase()">{{ appointment.status }}</span>
-            <div class="meta-item">
-              <Calendar :size="14" aria-hidden="true" />
-              <span>{{ formatDate(appointment.startTime) }} às {{ new Date(appointment.startTime).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) }}</span>
-            </div>
-            <div v-if="appointment.type" class="meta-item type-meta">
-              <Stethoscope :size="14" aria-hidden="true" />
-              <span>{{ appointment.type }}</span>
-            </div>
-            <div v-if="appointment.isReturn" class="meta-item return-meta">
-              <RotateCcw :size="14" aria-hidden="true" />
-              <span>Retorno</span>
-            </div>
-          </div>
-        </div>
-      </div>
-      <nav class="side-menu" ref="sideMenuRef">
-        <!-- Indicador flutuante que desliza -->
-        <div
-          class="sliding-indicator"
-          :style="{
-            top: indicatorStyle.top,
-            height: indicatorStyle.height,
-            opacity: indicatorStyle.opacity
-          }"
-        ></div>
 
+      <div class="att-nav-group">
         <button
           v-for="item in menuItems"
           :key="item.id"
+          type="button"
+          class="att-nav-link"
           :class="{ 'is-active': activeTab === item.id }"
+          :aria-current="activeTab === item.id ? 'page' : undefined"
+          :title="isCollapsed ? item.label : undefined"
           :disabled="isLoadingData || !!loadError"
-          @click="activeTab = item.id"
+          @click="selectTab(item.id)"
         >
-          <component :is="item.icon" :size="20" stroke-width="2" />
-          <span>{{ item.label }}</span>
+          <component :is="item.icon" :size="20" stroke-width="2" aria-hidden="true" />
+          <span v-if="!isCollapsed">{{ item.label }}</span>
         </button>
-      </nav>
-
-      <!-- ✨ Desktop Sidebar Footer -->
-      <div class="sidebar-footer desktop-only">
-        <AppButton @click="router.push('/atendimentos')" variant="default" class="w-full">
-          <ArrowLeft :size="16" />
-          Voltar
-        </AppButton>
       </div>
 
-      <div class="mobile-sidebar-footer">
-        <div v-if="!isLoadingData && !loadError && !isViewMode" class="footer-info-group">
-          <div class="appointment-timer">
-            <Clock :size="18" />
-            <span>{{ formattedElapsedTime }}</span>
-          </div>
-          <SaveStatusIndicator :status="saveStatus" :last-saved="lastSaved" />
-        </div>
-        <AppButton @click="router.back()" variant="default">
-          <ArrowLeft :size="16" />
-          Voltar
-        </AppButton>
-
-        <!-- ✨ Finalizar Atendimento (Mobile Sidebar) -->
+      <div class="att-nav-footer">
         <AppButton
-          v-if="!isLoadingData && !loadError && !isViewMode"
-          @click="saveAndFinish"
-          variant="secondary"
-          class="mobile-finish-btn"
-          :loading="recordsStore.isLoading || appointmentsStore.isLoading"
-          :disabled="recordsStore.isLoading || appointmentsStore.isLoading"
+          v-if="!loadError && !isViewMode"
+          variant="outline"
+          class="att-nav-action"
+          :title="isCollapsed ? 'Minimizar atendimento' : undefined"
+          aria-label="Minimizar atendimento e navegar pela plataforma"
+          @click="minimizeAttendance"
         >
-          Finalizar
-          <ChevronRight :size="16" />
+          <Minimize2 :size="16" aria-hidden="true" />
+          <span v-if="!isCollapsed">Minimizar atendimento</span>
+        </AppButton>
+        <AppButton
+          variant="default"
+          class="att-nav-action"
+          :title="isCollapsed ? 'Sair do atendimento' : undefined"
+          aria-label="Sair do atendimento e voltar à lista de atendimentos"
+          @click="leaveAttendance"
+        >
+          <LogOut :size="16" aria-hidden="true" />
+          <span v-if="!isCollapsed">Sair do atendimento</span>
         </AppButton>
       </div>
-    </aside>
+    </nav>
 
-    <!-- ✨ Main Content Wrapper (TopBar + Content) -->
-    <div class="main-content-wrapper">
-      <header class="top-bar">
-          <button @click="isSidebarOpen = true" class="mobile-sidebar-toggle" aria-label="Abrir menu do atendimento">
-            <Menu :size="24" />
-          </button>
+    <div class="att-main">
+      <header class="att-topbar" :class="{ 'is-sheet-open': isTopbarDimmed }">
+        <button type="button" class="att-icon-btn att-menu-btn" aria-label="Abrir menu do atendimento" @click="isSidebarOpen = true">
+          <Menu :size="20" />
+        </button>
+        <button
+          type="button"
+          class="att-icon-btn att-collapse-btn"
+          :aria-label="isCollapsed ? 'Expandir menu' : 'Recolher menu'"
+          :title="isCollapsed ? 'Expandir menu' : 'Recolher menu'"
+          @click="layoutStore.toggleSidebar()"
+        >
+          <PanelLeftOpen v-if="isCollapsed" :size="18" />
+          <PanelLeftClose v-else :size="18" />
+        </button>
+        <div class="att-topbar-divider att-collapse-btn" aria-hidden="true"></div>
 
-        <div v-if="!isLoadingData && !loadError" class="header-center">
-          <div v-if="!isViewMode" class="appointment-timer">
-            <Clock :size="18" />
-            <span>{{ formattedElapsedTime }}</span>
-          </div>
+        <div v-if="isLoadingData" class="att-topbar-patient" aria-hidden="true">
+          <AppSkeleton width="150px" height="44px" />
         </div>
+        <span v-else-if="loadError" class="att-topbar-title">Atendimento</span>
 
-        <div v-if="!isLoadingData && !loadError" class="header-right">
-          <SaveStatusIndicator
-            v-if="!isViewMode"
-            :status="saveStatus"
-            :last-saved="lastSaved"
-            class="desktop-only"
-          />
-
-          <div class="header-actions">
-            <!-- Botão de Reabrir -->
-            <AppButton
-              v-if="isViewMode"
-              @click="reopenAppointment"
-              variant="default"
-              size="sm"
-              class="reopen-btn"
+        <template v-if="!isLoadingData && !loadError && appointment">
+          <div class="att-times">
+            <div v-if="isViewMode" class="att-time-col">
+              <span>Finalizado</span>
+              <strong>{{ appointment.finishedAt ? timeFmt(appointment.finishedAt) : 'Realizado' }}{{ finishedDuration ? ` · ${finishedDuration}` : '' }}</strong>
+            </div>
+            <div v-else class="att-timer-wrap">
+            <button
+              type="button"
+              class="att-timer"
+              :class="{ 'is-overtime': isOvertime, 'is-near-end': isNearEnd, 'is-open': isSessionSheetOpen }"
+              :aria-expanded="isSessionSheetOpen ? 'true' : 'false'"
+              aria-controls="att-session-sheet"
+              :aria-label="`Tempo de atendimento ${elapsedLabel}, ${remainingShort}. Abrir detalhes do atendimento`"
+              @click="toggleSessionSheet"
             >
+              <svg width="28" height="28" viewBox="0 0 36 36" aria-hidden="true" class="att-ring">
+                <circle cx="18" cy="18" r="15" fill="none" stroke="#e6eaf0" stroke-width="3" />
+                <circle class="att-ring-value" cx="18" cy="18" r="15" fill="none" stroke-width="3" stroke-linecap="round" :stroke-dasharray="RING" :stroke-dashoffset="ringOffset" />
+              </svg>
+              <div class="att-timer-text">
+                <strong role="timer" aria-live="off">{{ elapsedLabel }}</strong>
+                <span>{{ remainingShort }}</span>
+              </div>
+              <ChevronDown :size="16" class="att-timer-chevron" aria-hidden="true" />
+            </button>
+            <Transition name="att-sheet">
+              <section
+                v-if="isSessionSheetOpen && !isViewMode && patient && appointment"
+                id="att-session-sheet"
+                class="att-sheet"
+                :class="{ 'is-overtime': isOvertime, 'is-near-end': isNearEnd }"
+                aria-label="Detalhes do atendimento"
+              >
+                <div class="att-sheet-head att-sheet-item">
+                  <div class="att-avatar" aria-hidden="true">{{ patient.name?.charAt(0) }}</div>
+                  <div class="att-sheet-names">
+                    <strong>{{ patient.name }}</strong>
+                    <span>{{ topbarSubtitle }}</span>
+                  </div>
+                </div>
+                <div class="att-sheet-clock att-sheet-item">
+                  <strong>{{ elapsedLabel }}</strong>
+                  <span>{{ remainingLong }}</span>
+                  <div class="att-sheet-bar" aria-hidden="true"><div :style="{ transform: `scaleX(${timerProgress})` }"></div></div>
+                </div>
+                <dl class="att-sheet-grid att-sheet-item">
+                  <div><dt>Agendado</dt><dd>{{ scheduledLabel }}</dd></div>
+                  <div><dt>Início</dt><dd>{{ startedLabel }}</dd></div>
+                  <div><dt>Prontuário</dt><dd :class="`is-${sheetSaveLabel.tone}`">{{ sheetSaveLabel.text }}</dd></div>
+                </dl>
+                <button v-if="saveStatus === 'error'" type="button" class="att-sheet-retry att-sheet-item" @click="retrySaveNow">
+                  <RotateCcw :size="15" aria-hidden="true" />Tentar salvar de novo
+                </button>
+                <div class="att-sheet-actions att-sheet-item">
+                  <button type="button" class="att-sheet-btn is-primary" @click="minimizeAttendance">
+                    <Minimize2 :size="16" aria-hidden="true" />Minimizar atendimento
+                  </button>
+                  <button type="button" class="att-sheet-btn" @click="closeSessionSheet(); openPatientProfile()">
+                    <ExternalLink :size="16" aria-hidden="true" />Ver perfil
+                  </button>
+                </div>
+              </section>
+            </Transition>
+            </div>
+          </div>
+
+          <div class="att-topbar-spacer" aria-hidden="true"></div>
+
+          <div class="att-actions">
+            <template v-if="!isViewMode">
+              <span v-if="saveStatus === 'saved' && lastSaved" class="att-save is-ok att-hide-sm"><Check :size="14" stroke-width="2.5" />Salvo às {{ timeFmt(lastSaved) }}</span>
+              <span v-else-if="saveStatus === 'saving'" class="att-save att-hide-sm"><LoaderCircle :size="14" class="att-spin" />Salvando…</span>
+              <span v-else-if="saveStatus === 'offline'" class="att-save is-offline"><Clock :size="14" /><span class="att-hide-sm">Salvo neste aparelho</span></span>
+              <button v-else-if="saveStatus === 'error'" type="button" class="att-save-retry" @click="retrySaveNow">
+                <RotateCcw :size="14" /><span class="att-hide-sm">Não salvo · tentar de novo</span>
+              </button>
+              <AppButton variant="secondary" :loading="isFinishing" :disabled="isFinishing" @click="saveAndFinish">
+                <span>Finalizar</span>
+                <ChevronRight :size="16" />
+              </AppButton>
+            </template>
+            <AppButton v-else variant="default" size="sm" @click="reopenAppointment">
               <RotateCcw :size="16" />
-              <span>Reabrir Atendimento</span>
-            </AppButton>
-
-            <!-- Botão de Finalizar -->
-            <AppButton
-              v-if="!isViewMode"
-              @click="saveAndFinish"
-              variant="secondary"
-              :loading="recordsStore.isLoading || appointmentsStore.isLoading"
-              :disabled="recordsStore.isLoading || appointmentsStore.isLoading"
-            >
-              <span class="action-text">Finalizar</span>
-              <ChevronRight :size="16" />
+              <span>Reabrir</span>
             </AppButton>
           </div>
-        </div>
+        </template>
       </header>
+      <Transition name="att-fade">
+        <div v-if="isSessionSheetOpen" class="att-sheet-scrim" @click="closeSessionSheet"></div>
+      </Transition>
 
       <main
-        class="editor-main-content"
-        :class="{ 'keyboard-open-padding': isMobile && isKeyboardOpen }"
+        class="att-content"
+        :class="{
+          'is-flush': activeTab === 'record' && !loadError && !isLoadingData,
+          'is-plain': activeTab === 'facial-planning',
+          'keyboard-open-padding': isMobile && isKeyboardOpen,
+        }"
       >
-        <div v-if="isLoadingData" class="attendance-content-skeleton" role="status" aria-label="Carregando atendimento">
-          <div class="attendance-skeleton-column" v-for="column in 2" :key="column" aria-hidden="true">
-            <AppSkeleton width="55%" height="24px" />
-            <AppSkeleton height="150px" />
-            <AppSkeleton v-for="item in 3" :key="item" height="56px" />
+        <div v-if="saveBanner" class="att-banner" :class="`is-${saveBanner.tone}`" role="alert">
+          <component :is="saveBanner.icon" :size="18" class="att-banner-icon" aria-hidden="true" />
+          <div class="att-banner-text"><strong>{{ saveBanner.title }}</strong><span>{{ saveBanner.message }}</span></div>
+          <button v-if="saveBanner.action" type="button" class="att-banner-btn" @click="retrySaveNow">{{ saveBanner.action }}</button>
+        </div>
+        <div v-else-if="draftRestored" class="att-banner is-info" role="status">
+          <Info :size="18" class="att-banner-icon" aria-hidden="true" />
+          <div class="att-banner-text"><strong>Recuperamos o texto que não tinha sido salvo</strong><span>O prontuário tinha alterações guardadas só neste navegador. Elas já foram colocadas no editor e estão sendo enviadas.</span></div>
+          <button type="button" class="att-banner-btn" @click="draftRestored = false">Entendi</button>
+        </div>
+
+        <div v-if="isLoadingData" class="att-skeleton" role="status" aria-label="Carregando atendimento">
+          <AppSkeleton height="84px" />
+          <div class="att-skeleton-grid" aria-hidden="true">
+            <div v-for="column in 3" :key="column" class="att-skeleton-col">
+              <AppSkeleton height="120px" />
+              <AppSkeleton height="220px" />
+            </div>
           </div>
         </div>
-        <div v-else-if="loadError" class="loading-container" role="alert">
-          <p>{{ loadError }}</p>
-          <AppButton @click="loadAttendance">Tentar novamente</AppButton>
-          <AppButton variant="outline" @click="router.push('/atendimentos')">Voltar aos atendimentos</AppButton>
+
+        <div v-else-if="loadError" class="att-load-error" role="alert">
+          <div class="att-load-error-icon"><AlertCircle :size="26" /></div>
+          <div class="att-load-error-text">
+            <h1>{{ loadError.title }}</h1>
+            <p>{{ loadError.message }}</p>
+          </div>
+          <div class="att-load-error-actions">
+            <AppButton v-if="loadError.actions.includes('back')" variant="outline" @click="leaveAttendance">Voltar aos atendimentos</AppButton>
+            <AppButton v-if="loadError.actions.includes('retry')" variant="primary" @click="loadAttendance"><RotateCcw :size="16" />Tentar novamente</AppButton>
+          </div>
         </div>
-        <div v-else-if="activeTab === 'record' && can('prontuarios.view')" class="tab-content">
+
+        <AttendanceOverview
+          v-else-if="activeTab === 'overview' && patient && appointment"
+          :patient="patient"
+          :appointment="appointment"
+          :summary="summary"
+          :record="currentRecord"
+          :pending-anamneses="anamnesisStore.pendingAnamneses"
+          :answered-anamneses="anamnesisStore.answeredAnamneses"
+          :disabled="isViewMode"
+          @navigate="selectTab"
+          @open-profile="openPatientProfile"
+          @apply-anamnesis="showAssignAnamnesisModal = true"
+          @open-anamnesis="openAnamnesisModal"
+          @open-notes="showNotesDrawer = true"
+        />
+
+        <div v-if="can('prontuarios.view')" v-show="activeTab === 'record' && !isLoadingData && !loadError" class="tab-content">
           <div class="editor-wrapper">
             <div v-if="editor && !isViewMode" class="editor-top-bar">
               <div class="modelos-dropdown">
-                <StyledSelect
-                  :options="recordModels"
-                  v-model="selectedModel"
-                  @update:modelValue="loadModel"
-                  placeholder="Usar modelo"
-                />
+                <StyledSelect :options="recordModels" v-model="selectedModel" @update:modelValue="loadModel" placeholder="Usar modelo" />
               </div>
             </div>
-
             <EditorToolbar v-if="!isViewMode" :editor="editor">
               <template v-if="liaStore.isAvailable && can('prontuarios.refinar_ia')" #actions>
                 <RecordRefineButton :loading="refineLoading" :disabled="!canRefine" @click="refineWithLia" />
               </template>
             </EditorToolbar>
-
             <div v-if="isViewMode" class="view-mode-header">
               <FileText :size="22" stroke-width="2.5" />
               <h3>Anotações do Atendimento</h3>
             </div>
             <EditorContent v-if="editor" :editor="editor" class="editor-content" @click="focusEditor" />
-
-            <div
-              v-if="editor && isMobile"
-              class="mobile-editor-toolbar"
-              :style="mobileToolbarStyle"
-            >
+            <div v-if="editor && isMobile" class="mobile-editor-toolbar" :style="mobileToolbarStyle">
               <EditorToolbar :editor="editor" />
             </div>
           </div>
         </div>
 
-        <div v-else-if="activeTab === 'patient-info'" class="tab-content tab-content-fixed">
-          <div class="patient-info-layout">
-            <!-- Left Column: General Info -->
-            <div class="info-column">
-              <h3 class="column-title"><User class="title-icon" :size="20" /> Dados do Paciente</h3>
-
-              <!-- Patient Card -->
-              <div class="patient-profile-card">
-                <div class="profile-header">
-                  <div class="profile-avatar">
-                    {{ patient?.name?.charAt(0) || 'P' }}
-                  </div>
-                  <div class="profile-info">
-                    <h2 class="profile-name" @click="openPatientProfile">{{ patient?.name || 'Nome do Paciente' }}</h2>
-                    <div class="profile-contact">
-                      <div class="contact-item" v-if="patient?.phone">
-                        <Phone :size="14" />
-                        <PatientPhoneDisplay :phone="patient.phone" :show-flag="false" :country-code="patient.countryCode" />
-                      </div>
-                      <div class="contact-item" v-if="patient?.email">
-                        <Mail :size="14" />
-                        <span>{{ patient.email }}</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Details Card -->
-              <div class="info-card mt-4">
-                <div class="info-grid">
-                  <div class="info-item">
-                    <span class="label">CPF</span>
-                    <span class="value">{{ patient?.cpf || 'N/A' }}</span>
-                  </div>
-                  <div class="info-item">
-                    <span class="label">DATA DE NASCIMENTO</span>
-                    <span class="value">{{ patient?.birthDate ? new Date(patient.birthDate).toLocaleDateString('pt-BR') : 'N/A' }}</span>
-                  </div>
-                  <div class="info-item">
-                    <span class="label">IDADE</span>
-                    <span class="value">{{ patientAge }}</span>
-                  </div>
-                  <div class="info-item">
-                    <span class="label">CONVÊNIO</span>
-                    <span class="value">{{ patient?.healthInsurance || 'N/A' }}</span>
-                  </div>
-                </div>
-              </div>
-
-              <!-- ✨ Patient Notes Section (Replaces Procedures & Budgets) -->
-              <div class="patient-notes-section mt-6">
-                <PatientNotesTab :patientId="patientId" :compactMode="true" />
-              </div>
-            </div>
-
-            <!-- Right Column: Anamneses (Scrollable) -->
-            <div class="anamnesis-column">
-              <div class="anamnesis-header">
-                <h3 class="column-title"><FileText class="title-icon" :size="20" /> Anamneses</h3>
-                <AppButton
-                  v-if="!isViewMode"
-                  @click="showAssignAnamnesisModal = true"
-                  variant="primary"
-                  size="sm"
-                >
-                  <Send :size="14" />
-                  Aplicar Anamnese
-                </AppButton>
-              </div>
-
-              <div class="anamnesis-scroll-area info-card">
-                <!-- Tabs Header -->
-                <div class="anamnesis-tabs">
-                  <button
-                    class="tab-btn"
-                    :class="{ active: anamnesisTab === 'pending' }"
-                    @click="anamnesisTab = 'pending'"
-                  >
-                    <Clock :size="18" />
-                    Pendentes
-                    <span class="count-badge" v-if="anamnesisStore.pendingAnamneses.length">
-                      {{ anamnesisStore.pendingAnamneses.length }}
-                    </span>
-                  </button>
-                  <button
-                    class="tab-btn"
-                    :class="{ active: anamnesisTab === 'answered' }"
-                    @click="anamnesisTab = 'answered'"
-                  >
-                    <CheckCircle2 :size="18" />
-                    Realizadas
-                    <span class="count-badge" v-if="anamnesisStore.answeredAnamneses.length">
-                      {{ anamnesisStore.answeredAnamneses.length }}
-                    </span>
-                  </button>
-                </div>
-
-                <!-- Pending Tab -->
-                <div v-if="anamnesisTab === 'pending'" class="anamnesis-group">
-                  <div v-if="anamnesisStore.pendingAnamneses.length === 0" class="empty-list">
-                    Nenhuma anamnese pendente.
-                  </div>
-                  <div v-else class="list-wrapper">
-                    <ul class="anamnesis-list">
-                      <li
-                        v-for="anamnesis in anamnesisStore.pendingAnamneses"
-                        :key="anamnesis._id"
-                        class="anamnesis-item pending"
-                      >
-                        <div class="anamnesis-info">
-                          <span class="anamnesis-name">{{ getAnamnesisTemplateName(anamnesis) }}</span>
-                          <span class="anamnesis-date">Enviada em: {{ new Date(anamnesis.createdAt).toLocaleDateString('pt-BR') }}</span>
-                        </div>
-                        <div class="anamnesis-actions">
-                            <span class="status-badge pending">Pendente</span>
-                            <AppButton
-                              v-if="!isViewMode"
-                              variant="ghost"
-                              size="sm"
-                              @click="openAnamnesisModal(anamnesis, true)"
-                              title="Responder"
-                            >
-                                <Pencil :size="14" />
-                            </AppButton>
-                        </div>
-                      </li>
-                    </ul>
-                  </div>
-                </div>
-
-                <!-- Answered Tab -->
-                <div v-if="anamnesisTab === 'answered'" class="anamnesis-group">
-                  <div v-if="anamnesisStore.answeredAnamneses.length === 0" class="empty-list">
-                    Nenhuma anamnese realizada.
-                  </div>
-                  <div v-else class="list-wrapper">
-                    <ul class="anamnesis-list">
-                      <li
-                        v-for="anamnesis in anamnesisStore.answeredAnamneses"
-                        :key="anamnesis._id"
-                        class="anamnesis-item completed"
-                      >
-                        <div class="anamnesis-info">
-                          <span class="anamnesis-name">{{ getAnamnesisTemplateName(anamnesis) }}</span>
-                          <span class="anamnesis-date">Respondida em: {{ new Date(anamnesis.updatedAt).toLocaleDateString('pt-BR') }}</span>
-                        </div>
-                        <AppButton variant="default" size="sm" @click="openAnamnesisModal(anamnesis)">
-                          Ver Respostas
-                        </AppButton>
-                      </li>
-                    </ul>
-                  </div>
-                </div>
-              </div>
-            </div>
+        <template v-if="!isLoadingData && !loadError">
+          <div v-if="activeTab === 'facial-planning' && can('planejamento_facial.view')" class="tab-content tab-content-padded">
+            <FacialPlanningHofTab :patient-id="patientId" :patient-gender="patient?.gender" :appointment-id="appointmentId" :record-id="currentRecord?._id" :disabled="isViewMode" />
           </div>
-        </div>
-
-        <!-- ✨ Procedures Tab -->
-        <div v-else-if="activeTab === 'facial-planning'" class="tab-content tab-content-padded">
-          <FacialPlanningHofTab
-            :patient-id="patientId"
-            :patient-gender="patient?.gender"
-            :appointment-id="appointmentId"
-            :record-id="currentRecord?._id"
-            :disabled="isViewMode"
-          />
-        </div>
-
-        <div v-else-if="activeTab === 'procedures'" class="tab-content tab-content-padded">
-          <AttendanceProceduresTab
-            :patient-id="patientId"
-            :appointment-id="appointmentId"
-            :record="currentRecord"
-            :disabled="isViewMode"
-          />
-        </div>
-
-        <div v-else-if="activeTab === 'exams'" class="tab-content tab-content-padded">
-          <div class="empty-state-container">
-            <div class="empty-state">
-              <div class="icon-wrapper">
-                <FlaskConical :size="48" stroke-width="1.5" />
-              </div>
-              <h3 class="empty-title">Nenhum exame solicitado</h3>
-              <p class="empty-description">
-                Você pode adicionar solicitações de exames para este paciente. Eles ficarão
-                registrados aqui.
-              </p>
-              <AppButton variant="primary" :disabled="true">Solicitar Exame</AppButton>
-            </div>
+          <div v-else-if="activeTab === 'procedures' && can('atendimentos.finalizar')" class="tab-content">
+            <AttendanceProceduresTab :patient-id="patientId" :appointment-id="appointmentId" :record="currentRecord" :disabled="isViewMode" :subtitle="procedureDrawerSubtitle" />
           </div>
-        </div>
-
-        <div v-else-if="activeTab === 'prescriptions'" class="tab-content tab-content-padded">
-          <div class="empty-state-container">
-            <div class="empty-state">
-              <div class="icon-wrapper">
-                <Pill :size="48" stroke-width="1.5" />
-              </div>
-              <h3 class="empty-title">Nenhuma prescrição criada</h3>
-              <p class="empty-description">
-                Crie e gerencie as prescrições de medicamentos e tratamentos para o paciente.
-              </p>
-              <AppButton variant="primary" :disabled="true">Criar Prescrição</AppButton>
-            </div>
+          <div v-else-if="activeTab === 'consent-terms' && can('termos.view')" class="tab-content">
+            <AttendanceConsentTermsTab :patient-id="patientId" :appointment-id="appointmentId" :disabled="isViewMode" />
           </div>
-        </div>
-
-        <div v-else-if="activeTab === 'documents'" class="tab-content tab-content-padded">
-          <div class="empty-state-container">
-            <div class="empty-state">
-              <div class="icon-wrapper">
-                <FilePlus2 :size="48" stroke-width="1.5" />
-              </div>
-              <h3 class="empty-title">Nenhum documento gerado</h3>
-              <p class="empty-description">
-                Gere atestados, laudos ou outros documentos personalizados para este atendimento.
-              </p>
-              <AppButton variant="primary" :disabled="true">Gerar Documento</AppButton>
-            </div>
+          <div v-else-if="activeTab === 'images' && can('prontuarios.anexos')" class="tab-content att-photos">
+            <RecordAttachments :record="currentRecord" :patient-id="patientId" :appointment-id="appointmentId" :disabled="isViewMode" />
           </div>
-        </div>
-
-        <!-- ✨ Consent Terms Tab -->
-        <div v-else-if="activeTab === 'consent-terms'" class="tab-content tab-content-padded">
-          <AttendanceConsentTermsTab
-            :patient-id="patientId"
-            :appointment-id="appointmentId"
-            :disabled="isViewMode"
-          />
-        </div>
-
-        <div v-else-if="activeTab === 'images' && can('prontuarios.anexos')" class="tab-content tab-content-padded">
-          <RecordAttachments
-            :record="currentRecord"
-            :patient-id="patientId"
-            :appointment-id="appointmentId"
-            :disabled="isViewMode"
-          />
-        </div>
+        </template>
       </main>
     </div>
 
@@ -1244,1025 +1143,293 @@ function openPatientProfile() {
       @saved="handleAnamnesisAssigned"
     />
 
-
+    <StepDrawer
+      v-if="showNotesDrawer"
+      size="md"
+      title="Notas do paciente"
+      subtitle="Lembretes que valem para todas as consultas. Fixe as importantes para aparecerem em destaque na visão geral."
+      cancel-label="Fechar"
+      hide-finish
+      @close="closeNotesDrawer"
+    >
+      <PatientNotesTab :patient-id="patientId" :compact-mode="true" />
+    </StepDrawer>
   </div>
 </template>
 
 <style scoped>
-.attendance-content-skeleton {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 24px;
-  padding: 24px;
-  min-height: 70vh;
-}
-.attendance-skeleton-column, .patient-card-skeleton {
+/* ===== Casca do atendimento: sidebar + topbar brancas, conteúdo com borda e
+   raio no container (mesma continuidade do DefaultLayout). ===== */
+.att-shell {
+  --att-sidebar-w: 240px;
   display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-@media (max-width: 768px) {
-  .attendance-content-skeleton { grid-template-columns: 1fr; padding: 16px; }
-}
-.side-menu button:disabled { cursor: default; }
-.in-progress-appointment-layout {
-  display: flex;
-  flex-direction: row;
-  height: 100%;
-}
-
-.tab-content-fixed {
-  height: 100%;
+  height: 100dvh;
+  background: var(--branco);
+  color: var(--ds-slate-900);
   overflow: hidden;
-  display: flex;
-  flex-direction: column;
 }
+.att-shell.is-collapsed { --att-sidebar-w: 72px; }
 
-.top-bar {
-  padding: 0.75rem 1.5rem;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  justify-content: space-between;
-  align-items: center;
-  min-height: 64px;
+.att-sidebar {
+  width: var(--att-sidebar-w);
   flex-shrink: 0;
-  position: sticky;
-  top: 0;
-  z-index: 100;
-}
-
-/* Delete Button Style (reused logic) handled by utility classes now */
-
-.patient-info-layout {
-  display: flex;
-  gap: 1rem;
-  padding: 2rem;
-  height: 100%;
-  overflow: hidden;
-  background-color: #f8f9fa;
-}
-
-.column-title {
-  font-size: 1rem;
-  font-weight: 600;
-  margin-bottom: 1.7rem;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.info-column {
-  flex: 1;
   display: flex;
   flex-direction: column;
-  height: 100%;
-  overflow: hidden; /* Prevent unwanted scrollbar */
-}
-
-.anamnesis-column {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  overflow: hidden;
-}
-
-.anamnesis-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 1rem;
-}
-
-.anamnesis-header .column-title {
-  margin-bottom: 0;
-}
-
-
-
-/* Patient Profile Card */
-.patient-profile-card {
-  background-color: var(--branco);
-  border-radius: 1rem;
-  padding: 1.5rem;
-  border: 1px solid #e5e7eb;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
-}
-
-.profile-header {
-  display: flex;
-  align-items: center;
-  gap: 1.5rem;
-}
-
-/* ✨ Procedures Styles */
-.procedures-section {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-}
-
-.procedures-section .section-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin: 1rem 0;
-  flex-shrink: 0;
-}
-
-.procedures-list {
-  flex: 1;
+  gap: 4px;
+  padding: 16px 12px;
+  background: var(--branco);
+  box-sizing: border-box;
   overflow-y: auto;
-  height: auto; /* Reset height to let flex handle it */
+  transition: width 250ms cubic-bezier(0.4, 0, 0.2, 1);
 }
-
-
-
-.procedure-items {
-  list-style: none;
-  padding: 0;
-  margin: 0;
+.att-topbar-spacer { flex: 1; min-width: 0; }
+.att-patient-card {
+  position: relative; margin-bottom: 12px; padding: 12px; border: 1px solid var(--ds-border); border-radius: 14px; background: var(--ds-surface-subtle);
+  display: flex; flex-direction: column; gap: 10px;
 }
-
-.procedure-item {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.75rem;
-  border-bottom: 1px solid #f3f4f6;
+.att-patient-card.is-collapsed { padding: 6px; align-items: center; background: transparent; border-color: transparent; }
+.att-pc-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.att-pc-patient {
+  border: none; background: none; padding: 0; margin: 0; font-family: inherit; text-align: left; cursor: pointer; width: 100%;
+  border-radius: 10px;
 }
-
-.procedure-item:last-child {
-  border-bottom: none;
+.att-pc-patient:hover .att-pc-names strong { color: var(--azul-principal); }
+.att-pc-patient:focus-visible { outline: 2px solid var(--azul-principal); outline-offset: 3px; }
+.att-pc-avatar {
+  width: 40px; height: 40px; border-radius: 999px; background: var(--ds-indigo-100); color: var(--ds-brand-700); font-weight: 700; font-size: 16px;
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
 }
-
-.proc-icon {
-  color: var(--azul-principal);
-  background-color: #eff6ff;
-  padding: 0.5rem;
-  border-radius: 50%;
-  display: flex;
-}
-
-.proc-info {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-}
-
-.proc-name {
-  font-weight: 500;
-  color: #374151;
-  font-size: 0.9rem;
-}
-
-.proc-details {
-  font-size: 0.75rem;
-  color: #6b7280;
-}
-
-.proc-values {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 0.1rem;
-}
-
-.original-price {
-  font-size: 0.75rem;
-  color: #9ca3af;
-  text-decoration: line-through;
-}
-
-.final-price-row {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.final-price {
-  font-weight: 600;
-  color: #111827;
-  font-size: 0.95rem;
-}
-
-.discount-badge {
-  font-size: 0.7rem;
-  font-weight: 600;
-  color: #ef4444;
-  background-color: #fef2f2;
-  padding: 0.1rem 0.3rem;
-  border-radius: 0.25rem;
-}
-
-/* Novos estilos de procedimentos - igual ao PatientDetailView */
-.procedure-items-new {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-.procedure-item-new {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 1rem;
-  background-color: var(--branco);
-  border: 1px solid #e5e7eb;
-  border-radius: 0.75rem;
-  transition: box-shadow 0.2s;
-}
-
-.procedure-item-new:hover {
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
-}
-
-.procedure-info-new {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-
-.proc-main-new {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.proc-name-new {
-  font-weight: 600;
-  color: #111827;
-}
-
-.proc-date-new {
-  font-size: 0.875rem;
-  color: var(--cinza-texto);
-}
-
-.procedure-values-new {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-}
-
-.discount-tag-new {
-  font-size: 0.75rem;
-  color: #ef4444;
-  background-color: #fef2f2;
-  padding: 0.125rem 0.5rem;
-  border-radius: 0.25rem;
-  font-weight: 600;
-}
-
-.price-wrapper-new {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-}
-
-.original-price-new {
-  font-size: 0.75rem;
-  color: var(--cinza-texto);
-  text-decoration: line-through;
-}
-
-.final-price-new {
-  font-weight: 600;
-  color: #059669;
-  font-size: 1rem;
-}
-
-.btn-icon-new {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0.5rem;
-  background: none;
-  border: none;
-  border-radius: 0.5rem;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.delete-btn-new {
-  color: #ef4444;
-  opacity: 0.7;
-}
-
-.delete-btn-new:hover {
-  background-color: #fef2f2;
-  color: #dc2626;
-  opacity: 1;
-}
-
-.title-icon {
-  color: var(--azul-principal);
-}
-
-/* ✨ Modal Styles */
-.modal-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background-color: rgba(0, 0, 0, 0.5);
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  z-index: 100;
-}
-
-
-
-.modal-content {
-  background-color: white;
-  border-radius: 0.75rem;
-  width: 90%;
-  max-width: 500px;
-  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
-  overflow: hidden;
-}
-
-.modal-header {
-  padding: 1rem 1.5rem;
-  border-bottom: 1px solid #e5e7eb;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.modal-header h3 {
-  font-size: 1.125rem;
-  font-weight: 600;
-  color: #111827;
-  margin: 0;
-}
-
-.close-btn {
-  background: none;
-  border: none;
-  color: #6b7280;
-  cursor: pointer;
-}
-
-.modal-body {
-  padding: 1.5rem;
-}
-
-.form-group label {
-  display: block;
-  font-size: 0.875rem;
-  font-weight: 500;
-  color: #374151;
-  margin-bottom: 0.5rem;
-}
-
-.form-select, .form-input {
-  width: 100%;
-  padding: 0.625rem;
-  border: 1px solid #d1d5db;
-  border-radius: 0.5rem;
-  font-size: 0.95rem;
-}
-
-.modal-footer {
-  padding: 1rem 1.5rem;
-  background-color: #f9fafb;
-  border-top: 1px solid #e5e7eb;
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.75rem;
-}
-
-.btn-cancel {
-  padding: 0.5rem 1rem;
-  background-color: white;
-  border: 1px solid #d1d5db;
-  border-radius: 0.5rem;
-  color: #374151;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.btn-confirm {
-  padding: 0.5rem 1rem;
-  background-color: var(--azul-principal);
-  color: white;
-  border: none;
-  border-radius: 0.5rem;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.btn-confirm:disabled {
-  opacity: 0.7;
-  cursor: not-allowed;
-}
-
-.profile-avatar {
-  width: 64px;
-  height: 64px;
-  min-width: 64px;
-  min-height: 64px;
-  aspect-ratio: 1 / 1;
-  flex: 0 0 64px;
-  flex-shrink: 0;
-  border-radius: 50%;
-  background-color: #e0e7ff;
-  color: var(--azul-principal);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 1.75rem;
-  font-weight: 600;
-}
-
-.profile-info {
-  flex-grow: 1;
-  min-width: 0;
-}
-
-.profile-name {
-  display: block;
-  width: 100%;
-  max-width: 100%;
-  white-space: nowrap;
-  font-size: 1.25rem;
-  font-weight: 700;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  color: #111827;
-}
-
-.profile-contact {
-  display: flex;
-  gap: 1.5rem;
-  color: #6b7280;
-  font-size: 0.875rem;
-}
-
-.contact-item {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-/* Info Card */
-.info-card {
-  background-color: var(--branco);
-  border-radius: 1rem;
-  padding: 1.5rem;
-  border: 1px solid #e5e7eb;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
-}
-
-.anamnesis-scroll-area.info-card {
-  padding: 0;
-  border: 1px solid #e5e7eb;
-  overflow: hidden; /* Container overflow hidden */
-  display: flex;
-  flex-direction: column;
-  height: 100%; /* Force full height */
-}
-
-.mt-4 {
-  margin-top: 1rem;
-}
-
-.info-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 1.5rem;
-}
-
-.side-menu {
-  flex-grow: 1;
-  padding: 1rem 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  position: relative; /* Contexto de posicionamento para o indicador */
-}
-
-/* Indicador flutuante que desliza */
-.sliding-indicator {
-  position: absolute;
-  left: 0;
-  width: 3px;
-  background-color: var(--azul-principal);
-  border-radius: 0 2px 2px 0;
-  transition: top 0.3s cubic-bezier(0.4, 0, 0.2, 1),
-              height 0.2s cubic-bezier(0.4, 0, 0.2, 1),
-              opacity 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-  z-index: 10;
-  pointer-events: none;
-  transform: scaleY(0.6);
-  transform-origin: center;
-}
-
-.info-item {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-}
-
-.info-item .label {
-  font-size: 0.75rem;
-  color: #6b7280;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.025em;
-}
-
-.info-item .value {
-  font-size: 0.95rem;
-  color: #111827;
-  font-weight: 500;
-}
-
-/* Anamnesis Scroll Area */
-.anamnesis-scroll-area {
-  flex-grow: 1;
-  /* overflow-y: auto; Removed, moved to .anamnesis-group */
-}
-
-/* Custom Scrollbar */
-.anamnesis-scroll-area::-webkit-scrollbar {
-  width: 6px;
-}
-.anamnesis-scroll-area::-webkit-scrollbar-track {
-  background: transparent;
-}
-.anamnesis-scroll-area::-webkit-scrollbar-thumb {
-  background: #d1d5db;
-  border-radius: 3px;
-}
-.anamnesis-scroll-area::-webkit-scrollbar-thumb:hover {
-  background: #9ca3af;
-}
-
-.anamnesis-group {
-  padding: 1.5rem;
-  overflow-y: auto; /* Scroll happens here */
-  flex-grow: 1; /* Take remaining space */
-  animation: fadeIn 0.3s ease-in-out;
-}
-
-@keyframes fadeIn {
-  from { opacity: 0; transform: translateY(5px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-.anamnesis-tabs {
-  display: flex;
-  gap: 1rem;
-  border-bottom: 1px solid #e5e7eb;
-  padding: 0 1.5rem; /* Add padding to match card content */
-  padding-top: 1rem;
-}
-
-.tab-btn {
-  background: none;
-  border: none;
-  padding: 0.75rem 1.25rem;
-  font-size: 1rem;
-  font-weight: 500;
-  color: #6b7280;
-  cursor: pointer;
+.att-pc-names { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
+.att-pc-names strong { font-size: 14px; font-weight: 600; color: var(--ds-slate-900); line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; transition: color 150ms ease; }
+.att-pc-names span { font-size: 12px; color: var(--ds-slate-500); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.att-pc-divider { height: 1px; background: var(--ds-border); margin: 0 -12px; }
+.att-pc-appt { margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.att-pc-appt > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.att-pc-appt dt { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ds-slate-500); flex-shrink: 0; }
+.att-pc-appt dt svg { color: var(--ds-slate-400); }
+.att-pc-appt dd { margin: 0; font-size: 13px; font-weight: 600; color: var(--ds-slate-900); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.att-patient-card .att-mobile-close { position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; }
+.att-nav-group { display: flex; flex-direction: column; gap: 4px; }
+.att-nav-link {
   position: relative;
-  transition: all 0.2s;
   display: flex;
   align-items: center;
-  gap: 0.6rem;
-}
-
-.tab-btn:hover {
-  color: #374151;
-}
-
-.tab-btn.active {
-  color: var(--azul-principal);
-  font-weight: 600;
-}
-
-.tab-btn.active::after {
-  content: '';
-  position: absolute;
-  bottom: -1px; /* Overlap border */
-  left: 0;
+  gap: 12px;
   width: 100%;
-  height: 2px;
-  background-color: var(--azul-principal);
-  border-radius: 2px 2px 0 0;
-}
-
-.count-badge {
-  background-color: #f3f4f6;
-  color: #4b5563;
-  font-size: 0.75rem;
-  padding: 0.1rem 0.4rem;
-  border-radius: 99px;
-  font-weight: 600;
-}
-
-.tab-btn.active .count-badge {
-  background-color: #eff6ff;
-  color: var(--azul-principal);
-}
-
-.group-header {
-  display: none; /* Hide old headers */
-}
-
-.group-subtitle {
-  font-size: 1rem;
-  font-weight: 600;
-  color: #374151;
-  margin: 0;
-}
-
-.list-wrapper {
-  display: flex;
-  flex-direction: column;
-}
-
-.see-more-container {
-  display: flex;
-  justify-content: center;
-  padding-top: 0.5rem;
-  position: relative;
-}
-
-/* Gradient effect for the button container */
-.see-more-container::before {
-  content: '';
-  position: absolute;
-  top: -20px;
-  left: 0;
-  right: 0;
-  height: 20px;
-  background: linear-gradient(to bottom, rgba(248, 249, 250, 0), rgba(248, 249, 250, 1));
-  pointer-events: none;
-}
-
-.btn-see-more-bottom {
-  background: none;
+  min-height: 40px;
+  padding: 0 12px;
   border: none;
-  color: var(--azul-principal);
-  font-size: 0.875rem;
-  font-weight: 500;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  padding: 0.5rem 1rem;
-  transition: all 0.2s ease;
-  z-index: 1; /* Ensure button is above gradient */
-}
-
-.btn-see-more-bottom:hover {
-  opacity: 0.8;
-}
-
-.empty-list {
-  color: #9ca3af;
-  font-style: italic;
-  font-size: 0.9rem;
-  padding: 1rem;
-  background-color: #f9fafb;
-  border-radius: 0.75rem;
-  text-align: center;
-}
-
-.anamnesis-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-.anamnesis-item {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 1rem;
-  border-radius: 0.75rem;
-  border: 1px solid #e5e7eb;
-  background-color: var(--branco);
-  transition: all 0.2s ease;
-}
-
-.anamnesis-item:hover {
-  border-color: var(--azul-principal);
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
-}
-
-.anamnesis-info {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-
-.anamnesis-name {
-  font-weight: 600;
-  color: #374151;
-  font-size: 0.95rem;
-}
-
-.anamnesis-date {
-  font-size: 0.8rem;
-  color: #6b7280;
-}
-
-.status-badge {
-  padding: 0.25rem 0.75rem;
-  border-radius: 9999px;
-  font-size: 0.75rem;
-  font-weight: 600;
-}
-
-.status-badge.pending {
-  background-color: #fff7ed;
-  color: #c2410c;
-  border: 1px solid #ffedd5;
-}
-
-
-
-.anamnesis-actions {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.header-right {
-  grid-column: 3;
-  justify-self: end;
-  flex: 1;
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 1rem;
-}
-.header-center {
-  grid-column: 2;
-  grid-row: 1;
-  display: flex;
-  justify-content: center;
-  min-width: fit-content;
-  margin: 0;
-}
-.header-title {
-  font-size: 1.25rem;
-  font-weight: 600;
-  color: #333;
-}
-
-/* ✨ New Header Patient Info Styles ✨ */
-
-.appointment-status-badge {
-  font-size: 0.6875rem;
-  font-weight: 700;
-  padding: 0.2rem 0.6rem;
-  border-radius: 9999px;
-  text-transform: uppercase;
-  letter-spacing: 0.025em;
-}
-
-/* Status Colors */
-.appointment-status-badge.realizado {
-  background-color: #ecfdf5;
-  color: #10b981;
-  border: 1px solid #d1fae5;
-}
-
-.appointment-status-badge.pendente {
-  background-color: #fffbeb;
-  color: #f59e0b;
-  border: 1px solid #fef3c7;
-}
-
-.appointment-status-badge.confirmado {
-  background-color: #fefce8;
-  color: #ca8a04;
-  border: 1px solid #fef9c3;
-}
-
-.appointment-status-badge.cancelado {
-  background-color: #fef2f2;
-  color: #ef4444;
-  border: 1px solid #fee2e2;
-}
-
-.appointment-status-badge.não\ compareceu {
-  background-color: #f9fafb;
-  color: #6b7280;
-  border: 1px solid #f3f4f6;
-}
-
-.meta-item {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  font-size: 0.8125rem;
-  color: #6b7280;
-  font-weight: 500;
-  white-space: nowrap; /* ✨ Prevent text wrapping inside meta-item */
-}
-
-.type-meta {
-  color: var(--azul-principal); /* ✨ Highlight appointment type */
-  font-weight: 600;
-}
-
-.return-meta {
-  color: #f59e0b; /* ✨ Yellow-ish for return */
-  font-weight: 600;
-}
-
-.header-actions {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.reopen-btn {
-  background-color: #fff;
-  border: 1px solid #d1d5db;
-  color: #374151;
-  transition: all 0.2s;
-}
-
-.reopen-btn:hover {
-  background-color: #f9fafb;
-  border-color: #9ca3af;
-}
-.appointment-timer {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: 1rem;
-  font-weight: 500;
-  color: var(--cinza-texto);
-  background-color: #f3f4f6;
-  padding: 0.5rem 1rem;
-  border-radius: 9999px;
-}
-
-.content-area {
-  flex-grow: 1;
-  display: flex;
-  overflow: hidden;
-}
-.left-sidebar {
-  width: 240px; /* Match Dashboard Sidebar width */
-  background-color: #fafbfc;
-  border-top-right-radius: 1rem; /* Dashboard aesthetic */
-  padding: 1rem;
-  flex-shrink: 0;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  height: 99.70dvh; /* Garante altura total */
-}
-.patient-card {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  padding: 1rem;
-  margin-bottom: 1rem;
-  background-color: var(--branco);
-  border: 1px solid #e5e7eb;
-  border-radius: 0.75rem;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
-}
-.patient-card .avatar {
-  width: 40px;
-  height: 40px;
-  flex-shrink: 0;
-  border-radius: 0.5rem; /* Square with radius like clinic logo */
-  background-color: #eef2ff;
-  color: var(--azul-principal);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 1.5rem;
-  font-weight: 600;
-  border: 1px solid #e5e7eb;
-}
-.patient-card-identity {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  min-width: 0;
-}
-.patient-card-contact { min-width: 0; flex: 1; }
-.patient-card-contact .name {
-  font-size: 1rem;
-  font-weight: 600;
-  color: #111827;
-  margin-bottom: 0.25rem;
-}
-.patient-card-phone :deep(.phone-text) { white-space: normal; overflow-wrap: anywhere; }
-.patient-card-phone {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  font-size: 0.75rem;
-  color: var(--cinza-texto);
-  margin-bottom: 0;
-  min-width: 0;
-}
-.patient-card-phone > svg, .patient-card-appointment .meta-item > svg {
-  flex-shrink: 0;
-}
-.patient-card-appointment {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.65rem;
-  border-top: 1px solid #e5e7eb;
-  padding-top: 0.75rem;
-}
-.patient-card-appointment .meta-item {
-  white-space: normal;
-  align-items: flex-start;
-  line-height: 1.4;
-}
-.patient-card .name { overflow-wrap: anywhere; }
-.patient-card .patient-details .name {
-  font-size: 1rem;
-  font-weight: 600;
-  color: #111827;
-  margin-bottom: 0.25rem;
-}
-.patient-card .detail-row {
-  display: flex;
-  gap: 0.5rem;
-  justify-content: space-between;
-  font-size: 0.875rem;
-  color: var(--cinza-texto);
-  margin-bottom: 0.25rem;
-}
-.patient-card .detail-row .value {
-  text-align: right;
-  overflow-wrap: anywhere;
-  font-weight: 500;
-  color: #333;
-}
-.side-menu {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem; /* Match nav-links gap */
-}
-.side-menu button {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.5rem 0.75rem;
-  border-radius: 0.5rem;
+  border-radius: 8px;
   background: transparent;
-  border: 1px solid transparent;
-  cursor: pointer;
-  font-size: 0.875rem;
-  font-weight: 500;
-  color: #525866;
-  white-space: nowrap;
-  width: 100%;
+  color: var(--ds-slate-600);
+  font-size: 14px; font-weight: 500; line-height: 1.2;
+  font-family: inherit;
   text-align: left;
-  transition: background-color 0.25s cubic-bezier(0.4, 0, 0.2, 1),
-              color 0.2s ease,
-              padding-left 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 250ms cubic-bezier(0.4, 0, 0.2, 1), color 200ms ease, transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
-.side-menu button:hover {
-  background-color: #f0f2f5;
-  color: var(--azul-principal);
-  padding-left: 0.875rem;
+.is-collapsed .att-nav-link { justify-content: center; padding: 0; }
+.is-collapsed .att-nav-action { padding: 0; }
+.att-nav-link:hover:not(:disabled) { background: var(--ds-slate-100); color: var(--azul-principal); }
+.att-nav-link:active:not(:disabled) { transform: scale(0.985); }
+.att-nav-link:disabled { opacity: 0.5; cursor: not-allowed; }
+.att-nav-link.is-active { background: var(--ds-indigo-50); color: var(--azul-principal); font-weight: 600; }
+.att-nav-link.is-active::before {
+  content: ''; position: absolute; left: 0; top: 20%; height: 60%; width: 3px; background: var(--azul-principal); border-radius: 0 2px 2px 0;
 }
-.side-menu button.is-active {
-  background-color: #eef2ff;
-  color: var(--azul-principal);
-  font-weight: 600;
-  border-color: transparent;
-}
-.editor-main-content {
-  flex-grow: 1;
-  overflow-y: auto;
+.att-nav-link:focus-visible, .att-icon-btn:focus-visible, .att-patient-link:focus-visible,
+.att-save-retry:focus-visible, .att-banner-btn:focus-visible { outline: 2px solid var(--azul-principal); outline-offset: 2px; }
+.att-nav-footer { margin-top: auto; padding-top: 12px; display: flex; flex-direction: column; gap: var(--ds-space-2); }
+.att-nav-action { width: 100%; }
+
+.att-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+
+.att-topbar {
+  position: relative;
+  z-index: 30;
+  height: 60px;
+  flex-shrink: 0;
   display: flex;
-  border-radius: 1rem 0 0 0rem;
-  border-top: 1px solid #e5e7eb;
-  border-left: 1px solid #e5e7eb;
+  align-items: center;
+  gap: 16px;
+  padding: 0 20px 0 12px;
+  background: var(--branco);
+  box-sizing: border-box;
+}
+.att-icon-btn {
+  width: 36px; height: 36px; flex-shrink: 0; border: none; border-radius: 8px; background: transparent; color: var(--ds-slate-500);
+  display: flex; align-items: center; justify-content: center; cursor: pointer; transition: background-color 150ms ease;
+}
+.att-icon-btn:hover { background: var(--ds-slate-100); color: var(--ds-slate-900); }
+.att-menu-btn, .att-mobile-close { display: none; }
+.att-topbar-divider { width: 1px; height: 28px; background: var(--ds-border); flex-shrink: 0; }
+.att-topbar-title { flex: 1; font-weight: 600; }
+.att-topbar-patient { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1 1 auto; }
+.att-topbar-skeleton { display: flex; flex-direction: column; gap: 6px; }
+.att-avatar {
+  width: 36px; height: 36px; border-radius: 999px; background: var(--ds-indigo-50); color: var(--azul-principal); font-weight: 600; font-size: 15px;
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+
+.att-times { display: flex; align-items: center; gap: 20px; flex-shrink: 0; }
+.att-time-col { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; }
+.att-time-col span { font-size: 12px; color: var(--ds-slate-500); line-height: 1.3; }
+.att-time-col strong { font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; line-height: 1.3; white-space: nowrap; }
+.att-timer {
+  display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 10px 0 8px; border: 1px solid var(--ds-border);
+  border-radius: 12px; background: var(--ds-surface-subtle); box-sizing: border-box; font-family: inherit; color: var(--ds-slate-900); text-align: left;
+  cursor: pointer; transition: background-color 150ms ease, border-color 150ms ease, transform 150ms ease;
+}
+.att-timer:hover { background: var(--ds-slate-100); border-color: var(--ds-brand-200); }
+.att-timer:active { transform: scale(0.97); }
+.att-timer:focus-visible { outline: 2px solid var(--azul-principal); outline-offset: 2px; }
+.att-timer.is-open { background: var(--ds-indigo-50); border-color: var(--ds-brand-200); }
+.att-timer-chevron { color: var(--ds-slate-500); transition: transform 300ms cubic-bezier(0.16, 1, 0.3, 1); }
+.att-timer.is-open .att-timer-chevron { transform: rotate(180deg); color: var(--azul-principal); }
+
+/* Painel do relógio */
+.att-timer-wrap { position: relative; }
+/* Com o painel do relógio aberto, a barra do topo escurece junto com o resto da tela (a camada
+   escura fica acima dela); só o relógio e o painel continuam acima da camada. */
+.att-topbar.is-sheet-open { z-index: auto; }
+.att-topbar.is-sheet-open .att-timer-wrap { z-index: 30; }
+.att-sheet {
+  position: absolute; top: calc(100% + 8px); left: 0; z-index: 31; width: 380px; box-sizing: border-box;
+  background: var(--branco); border: 1px solid var(--ds-border); border-radius: 16px; padding: 16px;
+  box-shadow: 0 24px 48px -12px rgb(16 24 40 / 0.22), 0 4px 8px -2px rgb(16 24 40 / 0.06);
+  display: flex; flex-direction: column; gap: 14px; transform-origin: 24px 0;
+}
+.att-sheet-head { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.att-sheet-names { display: flex; flex-direction: column; min-width: 0; }
+.att-sheet-names strong { font-size: 15px; font-weight: 600; color: var(--ds-slate-900); }
+.att-sheet-names span { font-size: 13px; color: var(--ds-slate-500); }
+.att-sheet-clock { display: flex; flex-direction: column; gap: 4px; padding: 14px; border-radius: 12px; background: var(--ds-surface-subtle); border: 1px solid var(--ds-border-subtle); }
+.att-sheet-clock strong { font-size: 34px; font-weight: 600; line-height: 1.05; font-variant-numeric: tabular-nums; color: var(--ds-slate-900); letter-spacing: -0.01em; }
+.att-sheet-clock span { font-size: 13px; color: var(--ds-slate-500); }
+.att-sheet.is-near-end .att-sheet-clock strong, .att-sheet.is-near-end .att-sheet-clock span { color: var(--ds-amber-700); }
+.att-sheet.is-overtime .att-sheet-clock strong, .att-sheet.is-overtime .att-sheet-clock span { color: var(--ds-red-700); }
+.att-sheet-bar { height: 6px; border-radius: 999px; background: var(--ds-border); overflow: hidden; margin-top: 6px; }
+.att-sheet-bar > div { height: 100%; width: 100%; background: var(--azul-principal); transform-origin: left center; transition: transform 1s linear; }
+.att-sheet.is-near-end .att-sheet-bar > div { background: var(--ds-amber-500); }
+.att-sheet.is-overtime .att-sheet-bar > div { background: var(--ds-red-500); }
+.att-sheet-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.att-sheet-grid > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.att-sheet-grid dt { font-size: 12px; color: var(--ds-slate-500); }
+.att-sheet-grid dd { margin: 0; font-size: 14px; font-weight: 600; color: var(--ds-slate-900); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.att-sheet-grid dd.is-ok { color: var(--ds-emerald-700); }
+.att-sheet-grid dd.is-error { color: var(--ds-red-700); }
+.att-sheet-grid dd.is-offline { color: var(--ds-amber-800); }
+.att-sheet-grid dd.is-muted { color: var(--ds-slate-500); font-weight: 500; }
+.att-sheet-retry {
+  height: 38px; border: 1px solid var(--ds-red-200); border-radius: 10px; background: var(--ds-red-50); color: var(--ds-red-700); font: 600 14px/1 inherit;
+  display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer;
+}
+.att-sheet-actions { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.att-sheet-btn {
+  height: 42px; padding: 0 14px; border: 1px solid var(--ds-slate-200); border-radius: 10px; background: var(--branco); color: var(--ds-slate-700);
+  font: 600 14px/1 inherit; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; white-space: nowrap;
+  transition: background-color 150ms ease, transform 150ms ease;
+}
+.att-sheet-btn:hover { background: var(--ds-slate-100); }
+.att-sheet-btn:active { transform: scale(0.98); }
+.att-sheet-btn.is-primary { border: none; background: linear-gradient(180deg, var(--ds-brand-400) 0%, var(--azul-principal) 100%); color: var(--branco); }
+.att-sheet-btn.is-primary:hover { filter: brightness(1.05); }
+.att-sheet-btn:focus-visible, .att-sheet-retry:focus-visible { outline: 2px solid var(--azul-principal); outline-offset: 2px; }
+.att-sheet-scrim { position: fixed; inset: 0; z-index: 29; background: rgba(15, 23, 42, 0.18); }
+
+/* Abre "saindo" do relógio: recorte de cima para baixo + leve escala; o conteúdo
+   entra em cascata. Fecha mais rápido, sem cascata. */
+.att-sheet-enter-active { transition: clip-path 420ms cubic-bezier(0.16, 1, 0.3, 1), transform 420ms cubic-bezier(0.16, 1, 0.3, 1), opacity 200ms linear; }
+.att-sheet-leave-active { transition: clip-path 200ms cubic-bezier(0.4, 0, 1, 1), transform 200ms cubic-bezier(0.4, 0, 1, 1), opacity 160ms linear; }
+.att-sheet-enter-from, .att-sheet-leave-to { clip-path: inset(0 0 100% 0 round 16px); transform: scale(0.96) translate3d(0, -6px, 0); opacity: 0; }
+.att-sheet-enter-to, .att-sheet-leave-from { clip-path: inset(0 0 0 0 round 16px); }
+.att-sheet-enter-active .att-sheet-item { animation: att-sheet-item 360ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.att-sheet-enter-active .att-sheet-item:nth-child(2) { animation-delay: 50ms; }
+.att-sheet-enter-active .att-sheet-item:nth-child(3) { animation-delay: 100ms; }
+.att-sheet-enter-active .att-sheet-item:nth-child(4) { animation-delay: 150ms; }
+.att-sheet-enter-active .att-sheet-item:nth-child(5) { animation-delay: 190ms; }
+@keyframes att-sheet-item { from { opacity: 0; transform: translate3d(0, -6px, 0); } to { opacity: 1; transform: none; } }
+.att-ring { transform: rotate(-90deg); flex-shrink: 0; }
+.att-ring-value { stroke: var(--azul-principal); transition: stroke-dashoffset 1s linear, stroke 300ms ease; }
+.att-timer.is-near-end .att-ring-value { stroke: var(--ds-amber-500); }
+.att-timer.is-overtime .att-ring-value { stroke: var(--ds-red-500); }
+.att-timer-text { display: flex; flex-direction: column; }
+.att-timer-text strong { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.att-timer-text span { font-size: 11px; color: var(--ds-slate-500); line-height: 1.2; white-space: nowrap; }
+.att-timer.is-near-end strong, .att-timer.is-near-end .att-timer-text span { color: var(--ds-amber-700); }
+.att-timer.is-overtime strong, .att-timer.is-overtime .att-timer-text span { color: var(--ds-red-700); }
+
+.att-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.att-save { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ds-slate-500); margin-right: 4px; white-space: nowrap; }
+.att-save.is-ok svg { color: var(--ds-emerald-700); }
+.att-save.is-offline { color: var(--ds-amber-800); }
+.att-save-retry {
+  height: 32px; padding: 0 10px; border: 1px solid var(--ds-red-200); border-radius: 8px; background: var(--ds-red-50); color: var(--ds-red-700);
+  font-size: 13px; font-weight: 600; font-family: inherit; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; margin-right: 4px; white-space: nowrap;
+}
+.att-spin { animation: att-spin 1s linear infinite; }
+@keyframes att-spin { to { transform: rotate(360deg); } }
+
+.att-content {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: 20px 24px;
+  box-sizing: border-box;
+  background: var(--ds-slate-50);
+  border: 1px solid var(--ds-slate-200);
+  border-right: none;
+  border-bottom: none;
+  border-radius: 16px 0 0 0;
+  display: flex;
   flex-direction: column;
 }
-.tab-content {
-  height: 100%;
-  display: flex;
-  flex-direction: column;
+.att-content.is-flush { padding: 0; background: var(--branco); overflow: hidden; }
+.att-content.is-plain { padding: 0; background: var(--branco); }
+.att-photos { flex: 1; }
+
+.att-banner {
+  display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; border-radius: 10px; margin-bottom: 16px; flex-shrink: 0;
+  border: 1px solid; font-size: 14px; animation: att-banner-in 220ms cubic-bezier(0.16, 1, 0.3, 1);
 }
+.is-flush > .att-banner, .is-plain > .att-banner { margin: 12px 16px; }
+.att-banner.is-error { background: var(--ds-red-50); border-color: var(--ds-red-200); color: var(--ds-red-900); }
+.att-banner.is-warning { background: var(--ds-amber-50); border-color: var(--ds-amber-200); color: var(--ds-amber-900); }
+.att-banner.is-info { background: var(--ds-indigo-50); border-color: var(--ds-brand-200); color: var(--ds-blue-900); }
+.att-banner-icon { flex-shrink: 0; margin-top: 1px; }
+.att-banner-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; line-height: 1.5; }
+.att-banner-text strong { font-weight: 600; }
+.att-banner-btn {
+  flex-shrink: 0; height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid currentColor; background: var(--branco);
+  color: inherit; font-size: 13px; font-weight: 600; font-family: inherit; cursor: pointer;
+}
+@keyframes att-banner-in { from { opacity: 0; transform: translate3d(0, -4px, 0); } to { opacity: 1; transform: none; } }
+
+.att-skeleton { display: flex; flex-direction: column; gap: 16px; }
+.att-skeleton-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.att-skeleton-col { display: flex; flex-direction: column; gap: 16px; }
+
+.att-load-error {
+  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 16px; padding: 24px;
+}
+.att-load-error-icon { width: 56px; height: 56px; border-radius: 999px; background: var(--ds-red-50); color: var(--ds-red-700); display: flex; align-items: center; justify-content: center; }
+.att-load-error-text { max-width: 460px; display: flex; flex-direction: column; gap: 6px; }
+.att-load-error-text h1 { margin: 0; font-size: 20px; font-weight: 600; }
+.att-load-error-text p { margin: 0; color: var(--ds-slate-500); line-height: 1.55; }
+.att-load-error-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+
+.att-overlay {
+  position: fixed; inset: 0; z-index: 40; background: rgba(15, 23, 42, 0.28);
+}
+.att-fade-enter-active, .att-fade-leave-active { transition: opacity 250ms cubic-bezier(0.22, 1, 0.36, 1); }
+.att-fade-enter-from, .att-fade-leave-to { opacity: 0; }
+
+/* ===== Prontuário e telas mantidas (estilos originais) ===== */
+.tab-content { flex: 1 0 auto; display: flex; flex-direction: column; }
+.is-flush .tab-content { flex: 1 1 auto; min-height: 0; }
+.is-flush .editor-wrapper, .is-flush .editor-content { min-height: 0; }
 .editor-wrapper {
   background-color: var(--branco);
   display: flex;
@@ -2278,7 +1445,7 @@ function openPatientProfile() {
 }
 
 :deep(.bubble-menu .editor-toolbar) {
-  background-color: #262626;
+  background-color: var(--ds-slate-800);
   padding: 0.25rem;
   border-radius: 0.75rem;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
@@ -2290,10 +1457,10 @@ function openPatientProfile() {
   background-color: transparent;
 }
 :deep(.bubble-menu .editor-toolbar button) {
-  color: #a1a1aa;
+  color: var(--ds-slate-400);
 }
 :deep(.bubble-menu .editor-toolbar button:hover) {
-  background-color: #3f3f46;
+  background-color: var(--ds-slate-700);
   color: white;
 }
 :deep(.bubble-menu .editor-toolbar button.is-active) {
@@ -2305,9 +1472,9 @@ function openPatientProfile() {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  color: #333;
+  color: var(--ds-slate-800);
   padding: 1rem 1.5rem;
-  background-color: #f9fafb;
+  background-color: var(--ds-slate-50);
 }
 .view-mode-header h3 {
   font-size: 1.1rem;
@@ -2350,13 +1517,13 @@ function openPatientProfile() {
   padding: 0;
 }
 .editor-content :deep(.ProseMirror blockquote) {
-  border-left: 4px solid #d1d5db;
+  border-left: 4px solid var(--ds-slate-300);
   padding-left: 1rem;
   margin-left: 0;
-  color: #6b7280;
+  color: var(--ds-slate-500);
 }
 .editor-content :deep(.ProseMirror pre) {
-  background: #f3f4f6;
+  background: var(--ds-slate-100);
   padding: 0.75rem 1rem;
   border-radius: 0.5rem;
   overflow-x: auto;
@@ -2364,7 +1531,7 @@ function openPatientProfile() {
   font-size: 0.875rem;
 }
 .editor-content :deep(.ProseMirror code) {
-  background-color: #f3f4f6;
+  background-color: var(--ds-slate-100);
   padding: 0.2em 0.4em;
   border-radius: 0.25rem;
   font-family: 'Fira Code', monospace;
@@ -2374,131 +1541,9 @@ function openPatientProfile() {
   color: var(--azul-principal);
   text-decoration: underline;
 }
-.tab-title {
-  font-size: 1.5rem;
-  font-weight: 600;
-  margin-bottom: 1.5rem;
-  color: #333;
-}
 
 .tab-content-padded {
   padding: 1.3rem 1rem;
-}
-
-.empty-state-container {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  height: 100%;
-  background-color: var(--branco);
-  border-radius: 0.75rem;
-}
-
-.is-disabled {
-  cursor: not-allowed !important;
-  opacity: 0.6;
-}
-
-.empty-state {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 4rem;
-  border: 2px dashed #d1d5db;
-  border-radius: 1rem;
-  background-color: rgba(239, 246, 255, 0.5);
-  text-align: center;
-  margin: 2rem;
-  width: 100%;
-  max-width: 600px;
-}
-.icon-wrapper {
-  color: var(--azul-principal);
-  margin-bottom: 1.5rem;
-}
-.empty-title {
-  font-family: 'Poppins', sans-serif;
-  font-size: 1.25rem;
-  font-weight: 600;
-  color: #333;
-  margin-bottom: 0.5rem;
-}
-.empty-description {
-  max-width: 400px;
-  color: var(--cinza-texto);
-  margin-bottom: 2rem;
-  line-height: 1.6;
-}
-.create-button {
-  padding: 0.75rem 1.5rem;
-  border-radius: 0.75rem;
-  border: none;
-  background-color: var(--azul-principal);
-  color: var(--branco);
-  font-size: 1rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color 0.3s ease;
-}
-.create-button:hover {
-  background-color: #3b82f6;
-}
-
-.mobile-sidebar-toggle {
-  display: none;
-  background: none;
-  border: none;
-  cursor: pointer;
-  padding: 0.5rem;
-  margin-right: 0.5rem;
-}
-
-.mobile-patient-name {
-  display: none;
-}
-
-.mobile-only {
-  display: none;
-}
-
-.sidebar-overlay {
-  position: fixed;
-  inset: 0;
-  background-color: rgba(0, 0, 0, 0.4);
-  z-index: 4998;
-  display: none;
-}
-
-.mobile-close-btn {
-  display: none;
-  position: absolute;
-  top: 1rem;
-  right: 1rem;
-  background: none;
-  border: none;
-  cursor: pointer;
-  color: var(--cinza-texto);
-}
-
-.desktop-only {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.mobile-sidebar-footer {
-  display: none;
-  margin-top: auto;
-  padding-top: 1.5rem;
-  border-top: 1px solid #e5e7eb;
-}
-.footer-info-group {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 1rem;
 }
 
 /* ✨ ESTILO ATUALIZADO ✨ */
@@ -2508,7 +1553,7 @@ function openPatientProfile() {
   left: 0;
   right: 0;
   width: 100%;
-  background-color: #262626;
+  background-color: var(--ds-slate-800);
   padding: 0.5rem;
   box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.2);
   z-index: 100;
@@ -2531,11 +1576,11 @@ function openPatientProfile() {
 }
 
 .mobile-editor-toolbar :deep(button) {
-  color: #a1a1aa;
+  color: var(--ds-slate-400);
 }
 
 .mobile-editor-toolbar :deep(button:hover) {
-  background-color: #3f3f46;
+  background-color: var(--ds-slate-700);
   color: white;
 }
 
@@ -2544,270 +1589,69 @@ function openPatientProfile() {
   color: white;
 }
 
-.main-content-wrapper {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  overflow: hidden;
-  min-width: 0;
+/* ===== Responsivo ===== */
+@media (max-width: 1279px) {
+  .att-hide-md { display: none; }
 }
 
 @media (max-width: 1024px) {
-  .in-progress-appointment-layout {
-    height: auto;
-    min-height: 100%;
-    overflow: visible;
-  }
-
-  .main-content-wrapper {
-    display: block;
-    position: relative;
-    height: auto;
-    overflow: visible;
-  }
-
-  .editor-main-content {
-    height: auto;
-    overflow: visible;
-    border-radius: 0;
-  }
-
-  .tab-content {
-    height: auto;
-  }
-
-  .top-bar {
-    padding: 0.75rem 1rem;
-    display: grid;
-    justify-content: space-between;
-    gap: 0.5rem;
-    position: relative; /* ✨ For absolute positioning of center element */
-  }
-
-  /* Hide Title on Mobile to save space */
-  .header-title {
-    display: none;
-  }
-
-  /* Hide Right Actions on Mobile (moved to sidebar) */
-  .header-right .desktop-only,
-  .header-right .btn-secondary-solid,
-  .header-right .btn-finish-appointment {
-    display: none;
-  }
-
-  .header-right {
-    display: flex; /* Ensure container is visible for mobile timer */
-    align-items: center;
-  }
-
-  .header-center .appointment-timer {
-    font-size: 0.85rem;
-    padding: 0.3rem 0.6rem;
-    background-color: #f3f4f6;
-    border-radius: 99px;
-    white-space: nowrap;
-  }
-
-  /* Mantém o cronômetro centralizado sem sobrepor ações. */
-  .header-center {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    width: auto;
-  }
-
-  .mobile-patient-name {
-    display: block; /* ✨ Override global display: none */
-    font-size: 1rem;
-    font-weight: 600;
-    color: #374151;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    max-width: 100%;
-  }
-
-  /* Ações compactas no celular. */
-  @media (max-width: 768px) {
-
-    .header-actions span {
-      display: inline !important; /* ✨ Show text on buttons on mobile */
-      font-size: 0.875rem;
-      font-weight: 600;
-    }
-    .reopen-btn, .mobile-finish-btn, .header-actions button {
-       padding: 0.5rem 1rem;
-       width: auto;
-    }
-  }
-
-  .header-title {
-    font-size: 1.1rem;
-  }
-
-  .mobile-sidebar-toggle {
-    display: block;
-  }
-
-  .sidebar-overlay {
-    display: block;
-  }
-
-  .left-sidebar {
+  .att-shell { --att-sidebar-w: 280px; }
+  .att-sidebar {
     position: fixed;
-    top: 0;
-    left: 0;
-    bottom: 0;
-    height: 100dvh;
-    border-radius: 0;
-    transform: translateX(-100%);
-    transition: transform 0.3s cubic-bezier(0.2, 0, 0, 1);
-    z-index: 4999;
-    box-shadow: 0 0 40px rgba(0, 0, 0, 0.1);
-    background-color: var(--branco);
+    inset: 0 auto 0 0;
+    z-index: 50;
+    width: min(85vw, 300px);
+    transform: translate3d(-104%, 0, 0);
+    visibility: hidden;
+    transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 420ms;
   }
-
-  .left-sidebar.is-mobile-open {
-    transform: translateX(0);
+  .att-sidebar.is-mobile-open {
+    transform: none;
+    visibility: visible;
+    box-shadow: 0 28px 60px rgba(15, 23, 42, 0.2);
+    transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0s;
   }
-
-  .mobile-close-btn {
-    display: block;
-  }
-
-  .editor-main-content {
-    width: 100%;
-  }
-
-  .btn-finish-appointment,
-  .btn-secondary-solid {
-    padding: 0.6rem 1rem;
-    font-size: 0.875rem;
-  }
-  .appointment-timer {
-    font-size: 0.875rem;
-    padding: 0.4rem 0.8rem;
-  }
-  .desktop-only {
-    display: none;
-  }
-  .mobile-sidebar-footer {
-    display: flex;
-    flex-direction: column;
-    gap: 1rem;
-  }
-
-  .mobile-finish-btn {
-    width: 100%;
-    justify-content: center;
-  }
-
-  .editor-content {
-    min-height: 85.7vh;
-  }
+  .att-mobile-close { display: flex; }
+  .att-patient-card .att-pc-names { padding-right: 28px; }
+  .att-menu-btn { display: flex; }
+  .att-collapse-btn { display: none; }
+  .att-content { border-radius: 0; border-left: none; }
+  .att-content.is-flush { overflow: auto; }
+  .is-flush .editor-content { min-height: 70vh; }
 }
 
 @media (max-width: 768px) {
-
-
-  .editor-main-content.keyboard-open-padding .editor-content {
-    padding-bottom: 80px;
+  .att-topbar { gap: 10px; padding: 0 12px 0 8px; height: 56px; }
+  .att-hide-sm { display: none; }
+  .att-timer { height: 40px; padding: 0 8px 0 6px; gap: 6px; }
+  .att-timer-text span { display: none; }
+  .att-timer-chevron { width: 14px; height: 14px; }
+  .att-timer-wrap { position: static; }
+  .att-sheet { position: fixed; top: 62px; left: 8px; right: 8px; width: auto; transform-origin: 30% 0; }
+  .att-sheet-clock strong { font-size: 40px; }
+  .att-sheet-actions { grid-template-columns: 1fr; }
+  .att-sheet-btn { height: 46px; }
+  /* Barra do editor rola na horizontal; o degradê mostra que há mais botões. */
+  .editor-wrapper > :deep(.editor-toolbar) {
+    scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(90deg, var(--ds-black) 85%, transparent);
+    mask-image: linear-gradient(90deg, var(--ds-black) 85%, transparent);
+    padding-right: 32px;
   }
-
-  .tab-content-padded {
-    padding: 1.5rem 1rem;
-  }
-
-  /* ✨ Responsive Patient Info Layout ✨ */
-  .patient-info-layout {
-    flex-direction: column;
-    padding: 1rem;
-    height: auto;
-    overflow-y: auto;
-  }
-
-  .info-column,
-  .anamnesis-column {
-    width: 100%;
-    height: 100%;
-    flex: none;
-    overflow: visible;
-  }
-
-  .anamnesis-scroll-area.info-card {
-     height: auto;
-     max-height: 500px; /* Optional limit */
-  }
-
-  .profile-contact {
-    flex-direction: column;
-    gap: 0.5rem;
-    align-items: flex-start;
-  }
-
-  .anamnesis-tabs {
-    padding: 1rem 0.5rem;
-    gap: 0.5rem;
-  }
-
-  .tab-btn {
-    flex: 1;
-    justify-content: center;
-    padding: 0.75rem 0.25rem;
-    font-size: 0.9rem;
-  }
+  .editor-wrapper > :deep(.editor-toolbar)::-webkit-scrollbar { display: none; }
+  .att-content { padding: 16px 12px; }
+  .att-content.is-flush, .att-content.is-plain { padding: 0; }
+  .att-skeleton-grid { grid-template-columns: 1fr; }
+  .att-content.keyboard-open-padding .editor-content { padding-bottom: 80px; }
+  .tab-content-padded { padding: 1.5rem 1rem; }
 }
 
-@media (max-width: 640px) {
-  .info-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-.loading-container {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  height: 100vh;
-  width: 100%;
-  background-color: #f8f9fa;
-  color: #6b7280;
-  gap: 1rem;
-}
-
-@keyframes spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.animate-spin {
-  animation: spin 1s linear infinite;
-}
-
-.sidebar-footer {
-  margin-top: auto;
-  padding-top: 1rem;
-}
-
-.w-full {
-  width: 100%;
-}
-
-/* ✨ Clickable Profile Name Styles */
-.profile-name {
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.profile-name:hover {
-  opacity: 1;
-  color: var(--azul-principal);
+@media (prefers-reduced-motion: reduce) {
+  .att-sidebar, .att-nav-link, .att-ring-value, .att-fade-enter-active, .att-fade-leave-active { transition: none; }
+  .att-sheet-enter-active, .att-sheet-leave-active { transition: opacity 150ms linear; }
+  .att-sheet-enter-from, .att-sheet-leave-to { clip-path: none; transform: none; }
+  .att-sheet-enter-active .att-sheet-item { animation: none; }
+  .att-timer-chevron { transition: none; }
+  .att-banner, .att-spin { animation: none; }
 }
 </style>

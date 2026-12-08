@@ -1,18 +1,22 @@
 <script setup>
 import { usePermissions } from '@/composables/usePermissions'
-import AppPagination from '@/components/global/AppPagination.vue'
 // KitsListView.vue — Listagem e gestão de kits de procedimento
-import { ref, computed, onMounted } from 'vue'
+// Tabela: StockTableList (AppTableList). Documentação: docs/estoque.md
+import { ref, computed, onMounted, watch } from 'vue'
 import { useEstoqueStore } from '@/stores/estoque'
 import { useProceduresStore } from '@/stores/procedures'
 import { useToast } from 'vue-toastification'
 import {
-  Plus, Package, ChevronDown, ChevronUp, MoreHorizontal,
-  Pencil, Trash2, X, Check, LoaderCircle, CircleHelp,
+  Plus, Package, ChevronDown, ChevronUp, 
+  Pencil, Trash2, X, CircleHelp,
 } from 'lucide-vue-next'
 import AppButton from '@/components/global/AppButton.vue'
+import AppConfirmDialog from '@/components/global/AppConfirmDialog.vue'
+import { Checkbox } from '@/components/ui/checkbox'
+import AppDropdownActions from '@/components/global/AppDropdownActions.vue'
+import StockTableList from '@/components/estoque/StockTableList.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
-import SideDrawer from '@/components/global/SideDrawer.vue'
+import StepDrawer from '@/components/global/StepDrawer.vue'
 
 // Ações aparecem só com a permissão do cargo (docs/permissoes.md).
 const { can } = usePermissions()
@@ -24,8 +28,13 @@ const toast = useToast()
 const expandido = ref(null)
 const showDrawer = ref(false)
 const isSaving = ref(false)
+const submitError = ref('')
 const kitForm = ref(novoKit())
 const page = ref(1)
+const listError = ref('')
+const selectedKeys = ref([])
+const pendingIds = ref([])
+const isDeactivating = ref(false)
 
 function novoKit() {
   return { nome: '', procedimentoId: '', ativo: true, itens: [{ produtoId: '', quantidadePadrao: 1 }] }
@@ -41,8 +50,14 @@ const produtoOptions = computed(() => [
   ...store.produtos.map(p => ({ label: `${p.nome} (${p.unidadeMedida})`, value: p._id }))
 ])
 
+async function carregar() {
+  listError.value = ''
+  const result = await store.fetchKits({ page: page.value, limit: 20 })
+  if (!result.success) listError.value = result.error || 'Não foi possível carregar os kits.'
+}
+
 onMounted(async () => {
-  await Promise.all([store.fetchKits(), procStore.fetchProcedures(), store.fetchProdutos({ limit: 100 })])
+  await Promise.all([carregar(), procStore.fetchProcedures(), store.fetchProdutos({ limit: 100 })])
 })
 
 function toggleExpandir(id) {
@@ -65,7 +80,7 @@ function abrirEditar(kit) {
   showDrawer.value = true
 }
 
-function fecharDrawer() { showDrawer.value = false }
+function fecharDrawer() { showDrawer.value = false; submitError.value = '' }
 
 function adicionarItem() {
   kitForm.value.itens.push({ produtoId: '', quantidadePadrao: 1 })
@@ -77,12 +92,13 @@ function removerItem(idx) {
 
 async function salvar() {
   if (isSaving.value) return
+  submitError.value = ''
   if (!kitForm.value.nome || !kitForm.value.procedimentoId) {
-    toast.error('Nome e procedimento são obrigatórios.')
+    submitError.value = 'Informe o nome do kit e escolha o procedimento a que ele pertence.'
     return
   }
   if (kitForm.value.itens.length === 0 || kitForm.value.itens.some((i) => !i.produtoId || !i.quantidadePadrao)) {
-    toast.error('Todos os itens devem ter produto e quantidade definidos.')
+    submitError.value = 'Adicione ao menos um insumo e preencha o produto e a quantidade de cada item.'
     return
   }
   isSaving.value = true
@@ -96,25 +112,65 @@ async function salvar() {
       toast.success(isEdit ? 'Kit atualizado!' : 'Kit criado!')
       fecharDrawer()
     } else {
-      toast.error(result.error)
+      submitError.value = result.error || 'O kit não foi salvo porque a conexão caiu. Tente de novo.'
     }
   } finally {
     isSaving.value = false
   }
 }
 
-async function desativar(id) {
-  if (!confirm('Desativar este kit? Ele não será mais sugerido em novos atendimentos.')) return
-  const res = await store.deleteKit(id)
-  if (res.success) toast.success('Kit desativado.')
-  else toast.error(res.error)
+// Desativar (um ou vários) sempre pede confirmação. Kits já inativos são ignorados.
+const isConfirmOpen = computed({
+  get: () => pendingIds.value.length > 0,
+  set: (open) => { if (!open) pendingIds.value = [] },
+})
+const confirmTitle = computed(() =>
+  pendingIds.value.length === 1 ? 'Desativar este kit?' : `Desativar ${pendingIds.value.length} kits?`,
+)
+const ehAtivo = (id) => store.kits.find((k) => k._id === id)?.ativo !== false
+const ativosEntre = (ids) => ids.filter(ehAtivo)
+
+function pedirDesativar(ids) {
+  const ativos = ativosEntre(ids)
+  if (ativos.length) pendingIds.value = ativos
+  else toast.info('Os kits escolhidos já estão inativos.')
 }
+
+async function confirmarDesativar() {
+  if (isDeactivating.value) return
+  const ids = [...pendingIds.value]
+  isDeactivating.value = true
+  let desativados = 0
+  let falhas = 0
+  let motivo = ''
+  try {
+    for (const id of ids) {
+      const res = await store.deleteKit(id)
+      if (res.success) desativados += 1
+      else { falhas += 1; motivo = motivo || res.error || '' }
+    }
+  } finally {
+    isDeactivating.value = false
+    pendingIds.value = []
+  }
+  if (desativados) toast.success(desativados === 1 ? '1 kit desativado.' : `${desativados} kits desativados.`)
+  if (falhas) {
+    toast.error(`Não foi possível desativar ${falhas === 1 ? '1 kit' : `${falhas} kits`}. ${motivo || 'Tente novamente em instantes.'}`)
+  }
+  selectedKeys.value = []
+}
+
+// Tira da seleção o que saiu da lista (outra página, recarga).
+watch(() => store.kits, (kits) => {
+  const ids = new Set(kits.map((k) => k._id))
+  const mantidos = selectedKeys.value.filter((id) => ids.has(id))
+  if (mantidos.length !== selectedKeys.value.length) selectedKeys.value = mantidos
+})
 
 const nomeProduto = (id) => store.produtos.find((p) => p._id === id)?.nome || id
 const nomeProcedimento = (id) => procStore.procedures.find((p) => p._id === id)?.name || id
 
-const totalPaginas = computed(() => store.kitsMeta?.totalPages || 1)
-function irParaPagina(p) { page.value = p; store.fetchKits({ page: p, limit: 20 }) }
+function irParaPagina(p) { page.value = p; carregar() }
 </script>
 
 <template>
@@ -136,80 +192,135 @@ function irParaPagina(p) { page.value = p; store.fetchKits({ page: p, limit: 20 
     </header>
 
     <!-- Lista de kits -->
-    <div v-if="store.loadingKits && store.kits.length === 0" class="skeleton-list">
-      <div v-for="n in 4" :key="n" class="skeleton-card"></div>
-    </div>
+    <StockTableList
+      v-model:selected-keys="selectedKeys"
+      selectable
+      :items="store.kits"
+      selection-item-singular="kit"
+      selection-item-plural="kits"
+      :loading="store.loadingKits"
+      :error="listError"
+      :empty="store.kits.length === 0"
+      empty-title="Nenhum kit cadastrado"
+      empty-text="Crie kits para automatizar o consumo de estoque nos atendimentos."
+      :columns="5"
+      :page="page"
+      :meta="store.kitsMeta"
+      :limit="20"
+      @retry="carregar"
+      @page-change="irParaPagina"
+    >
+      <template v-if="can('estoque.edit')" #selection-actions="{ selectedKeys: keys, close }">
+        <button type="button" class="dropdown-item delete" :disabled="!ativosEntre(keys).length" @click="close(); pedirDesativar(keys)">
+          <Trash2 :size="14" />Desativar {{ keys.length === 1 ? 'kit' : 'kits' }}
+        </button>
+      </template>
 
-    <div v-else-if="!store.loadingKits && store.kits.length === 0" class="empty-state">
-      <div class="empty-icon"><Package :size="28"/></div>
-      <h3>Nenhum kit cadastrado</h3>
-      <p>Crie kits para automatizar o consumo de estoque nos atendimentos.</p>
-      <button class="btn-primary-sm" @click="abrirNovo"><Plus :size="14" /> Novo Kit</button>
-    </div>
+      <template #default="{ isSelected, selectRow, selectAll, allSelected, someSelected }">
+      <div class="table-container">
+        <table>
+          <caption class="sr-only">Kits de procedimento</caption>
+          <thead>
+            <tr>
+              <th scope="col" class="selection-cell">
+                <Checkbox
+                  :model-value="someSelected ? 'indeterminate' : allSelected"
+                  aria-label="Selecionar todos os kits"
+                  @update:model-value="selectAll($event === true)"
+                />
+              </th>
+              <th scope="col">Kit</th>
+              <th scope="col">Itens</th>
+              <th scope="col">Status</th>
+              <th scope="col" class="actions-header">Ações</th>
+            </tr>
+          </thead>
+          <tbody>
+            <template v-for="kit in store.kits" :key="kit._id">
+              <tr
+                class="kit-row"
+                :class="{ 'is-open': expandido === kit._id, 'kit-row--inativo': !kit.ativo, 'is-selected': isSelected(kit) }"
+                tabindex="0"
+                :aria-expanded="expandido === kit._id"
+                @click="toggleExpandir(kit._id)"
+                @keydown.enter.self="toggleExpandir(kit._id)"
+                @keydown.space.self.prevent="toggleExpandir(kit._id)"
+              >
+                <td class="selection-cell" @click.stop>
+                  <Checkbox :model-value="isSelected(kit)" :aria-label="`Selecionar ${kit.nome}`" @update:model-value="selectRow(kit, $event === true)" />
+                </td>
+                <td>
+                  <div class="kit-header-left">
+                    <div class="kit-icon"><Package :size="18" /></div>
+                    <div class="kit-info">
+                      <span class="kit-nome">{{ kit.nome }}</span>
+                      <span class="kit-proc">{{ nomeProcedimento(kit.procedimentoId?._id || kit.procedimentoId) }}</span>
+                    </div>
+                  </div>
+                </td>
+                <td>
+                  <span class="kit-itens-count">
+                    {{ kit.itens?.length || 0 }} item(ns)
+                    <ChevronUp v-if="expandido === kit._id" :size="16" class="expand-icon" aria-hidden="true" />
+                    <ChevronDown v-else :size="16" class="expand-icon" aria-hidden="true" />
+                  </span>
+                </td>
+                <td>
+                  <span class="badge" :class="kit.ativo ? 'badge--ativo' : 'badge--inativo'">{{ kit.ativo ? 'Ativo' : 'Inativo' }}</span>
+                </td>
+                <td class="actions-cell" @click.stop>
+                  <AppDropdownActions menu-width="180px">
+                    <template #default="{ close }">
+                      <button v-if="can('estoque.edit')" type="button" class="dropdown-item" @click.stop="close(); abrirEditar(kit)"><Pencil :size="14" />Editar</button>
+                      <button v-if="kit.ativo && can('estoque.edit')" type="button" class="dropdown-item delete" @click.stop="close(); pedirDesativar([kit._id])"><Trash2 :size="14" />Desativar</button>
+                    </template>
+                  </AppDropdownActions>
+                </td>
+              </tr>
 
-    <div v-else class="kits-list">
-      <div v-for="kit in store.kits" :key="kit._id" class="kit-card" :class="{ 'kit-card--inativo': !kit.ativo }">
-        <!-- Header do kit -->
-        <div class="kit-header" @click="toggleExpandir(kit._id)">
-          <div class="kit-header-left">
-            <div class="kit-icon"><Package :size="18" /></div>
-            <div class="kit-info">
-              <span class="kit-nome">{{ kit.nome }}</span>
-              <span class="kit-proc">{{ nomeProcedimento(kit.procedimentoId?._id || kit.procedimentoId) }}</span>
-            </div>
-          </div>
-          <div class="kit-header-right">
-            <span v-if="!kit.ativo" class="badge badge--inativo">Inativo</span>
-            <span class="kit-itens-count">{{ kit.itens?.length || 0 }} item(ns)</span>
-            <div class="kit-actions" @click.stop>
-              <button class="btn-icon" @click="abrirEditar(kit)" title="Editar"><Pencil :size="15" /></button>
-              <button v-if="kit.ativo" class="btn-icon btn-icon--red" @click="desativar(kit._id)" title="Desativar"><Trash2 :size="15" /></button>
-            </div>
-            <ChevronUp v-if="expandido === kit._id" :size="18" class="expand-icon" />
-            <ChevronDown v-else :size="18" class="expand-icon" />
-          </div>
-        </div>
-
-        <!-- Itens do kit (expansível) -->
-        <Transition name="slide">
-          <div v-if="expandido === kit._id" class="kit-itens">
-            <table class="itens-table">
-              <thead>
-                <tr>
-                  <th>Produto</th>
-                  <th>Qtd. necessária</th>
-                  <th>Unidade</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="(item, idx) in kit.itens" :key="idx">
-                  <td class="nome-item">{{ item.nomeProduto || nomeProduto(item.produtoId?._id || item.produtoId) }}</td>
-                  <td class="qtd-item">{{ item.quantidadePadrao }}</td>
-                  <td class="txt-gray">{{ item.unidadeMedida || '—' }}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </Transition>
+              <!-- Insumos do kit (expansível) -->
+              <tr v-if="expandido === kit._id" class="kit-detail-row">
+                <td colspan="5">
+                  <div class="kit-itens" role="list" :aria-label="`Insumos do kit ${kit.nome}`">
+                    <div class="kit-item kit-item--head" aria-hidden="true">
+                      <span>Produto</span><span>Qtd. necessária</span><span>Unidade</span>
+                    </div>
+                    <div v-for="(item, idx) in kit.itens" :key="idx" class="kit-item" role="listitem">
+                      <span class="nome-item">{{ item.nomeProduto || nomeProduto(item.produtoId?._id || item.produtoId) }}</span>
+                      <span class="qtd-item">{{ item.quantidadePadrao }}</span>
+                      <span class="txt-gray">{{ item.unidadeMedida || '—' }}</span>
+                    </div>
+                  </div>
+                </td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
       </div>
-    </div>
+      </template>
+    </StockTableList>
 
-    <!-- Paginação -->
-    <AppPagination v-if="totalPaginas > 1" :current-page="page" :total-pages="totalPaginas" :total-items="store.kitsMeta.total" :limit="20" @page-change="irParaPagina" />
+    <AppConfirmDialog
+      v-model="isConfirmOpen"
+      :title="confirmTitle"
+      description="Os kits não serão mais sugeridos em novos atendimentos. Os atendimentos já feitos não mudam."
+      confirm-label="Desativar"
+      :loading="isDeactivating"
+      @confirm="confirmarDesativar"
+    />
 
     <!-- Drawer -->
-    <SideDrawer v-if="showDrawer" @close="fecharDrawer">
-      <template #header>
-        <div class="drawer-header">
-          <div class="drawer-header-text">
-            <h2 class="drawer-title">{{ kitForm._id ? 'Editar Kit' : 'Novo Kit' }}</h2>
-            <p class="drawer-subtitle">
-              {{ kitForm._id ? 'Ajuste os insumos e quantidades deste kit' : 'Crie um novo kit de procedimentos' }}
-            </p>
-          </div>
-          <button @click="fecharDrawer" class="close-btn-header"><X :size="22" /></button>
-        </div>
-      </template>
+    <StepDrawer
+      v-if="showDrawer"
+      :title="kitForm._id ? 'Editar kit' : 'Novo kit'"
+      :subtitle="kitForm._id ? 'Ajuste os insumos e quantidades deste kit.' : 'Crie um novo kit de procedimentos.'"
+      :finish-label="kitForm._id ? 'Salvar' : 'Criar kit'"
+      error-title="Não foi possível salvar."
+      :loading="isSaving"
+      :error="submitError"
+      @finish="salvar"
+      @close="fecharDrawer"
+    >
 
       <div class="kit-form">
         <div class="field">
@@ -246,22 +357,13 @@ function irParaPagina(p) { page.value = p; store.fetchKits({ page: p, limit: 20 
         </div>
       </div>
 
-      <template #footer>
-        <div class="drawer-footer">
-          <AppButton variant="default" @click="fecharDrawer"><X :size="15" /> Cancelar</AppButton>
-          <AppButton variant="secondary" @click="salvar" :disabled="isSaving">
-            <LoaderCircle v-if="isSaving" :size="15" class="spin" /><Check v-else :size="15" />
-            {{ kitForm._id ? 'Salvar' : 'Criar' }}
-          </AppButton>
-        </div>
-      </template>
-    </SideDrawer>
+    </StepDrawer>
   </div>
 </template>
 
 <style scoped>
-.kits-page { padding: 0; }
-.page-header { display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:1rem; margin-bottom:1.5rem; }
+.kits-page { height: 100%; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+.page-header { flex-shrink: 0; display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:1rem; margin-bottom:1rem; }
 .title { font-size:2rem; font-weight:700; margin-bottom:0.25rem; }
 .subtitle { color:var(--cinza-texto); margin: 0; }
 
@@ -269,15 +371,15 @@ function irParaPagina(p) { page.value = p; store.fetchKits({ page: p, limit: 20 
 .title-row { display: flex; align-items: center; gap: 0.5rem; }
 
 .tooltip-container { position: relative; cursor: help; display: flex; align-items: center; }
-.help-icon { color: #9ca3af; transition: color 0.2s; }
+.help-icon { color: var(--ds-slate-400); transition: color 0.2s; }
 .tooltip-container:hover .help-icon { color: var(--azul-principal); }
 
 .tooltip-content {
   position: absolute;
   left: 0;
   top: calc(100% + 10px);
-  background: #fff;
-  color: #374151;
+  background: var(--branco);
+  color: var(--ds-slate-700);
   padding: 0.875rem 1rem;
   border-radius: 0.75rem;
   box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
@@ -289,7 +391,7 @@ function irParaPagina(p) { page.value = p; store.fetchKits({ page: p, limit: 20 
   visibility: hidden;
   transition: all 0.2s ease;
   z-index: 100;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--ds-slate-200);
   pointer-events: none;
 }
 
@@ -300,7 +402,7 @@ function irParaPagina(p) { page.value = p; store.fetchKits({ page: p, limit: 20 
   left: 15px;
   border-width: 6px;
   border-style: solid;
-  border-color: transparent transparent #fff transparent;
+  border-color: transparent transparent var(--branco) transparent;
 }
 
 .tooltip-container:hover .tooltip-content {
@@ -318,98 +420,56 @@ function irParaPagina(p) { page.value = p; store.fetchKits({ page: p, limit: 20 
   }
 }
 
-/* Kits list */
-.kits-list { display:flex; flex-direction:column; gap:.75rem; }
-.kit-card { background:#fff; border:1.5px solid #e5e7eb; border-radius:1rem; overflow:hidden; transition:border-color .15s; }
-.kit-card:hover { border-color:#cbd5e1; }
-.kit-card--inativo { opacity:.65; }
-
-.kit-header { display:flex; justify-content:space-between; align-items:center; padding:1.25rem 1.5rem; cursor:pointer; gap:.75rem; flex-wrap:wrap; }
-.kit-header:hover { background:#fafbfc; }
-.kit-header-left { display:flex; align-items:center; gap:.875rem; flex:1; }
-.kit-icon { width:40px; height:40px; background:#eff6ff; color:var(--azul-principal); border-radius:.625rem; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+/* Tabela de kits (aparência base vem do StockTableList / AppTableList) */
+.kit-row { cursor: pointer; }
+.kit-row:focus-visible { outline: 2px solid var(--azul-principal); outline-offset: -2px; }
+.kit-row--inativo > td { opacity: .65; }
+.kit-row.is-open > td, .kit-row.is-selected > td { background: var(--ds-slate-100); }
+.selection-cell { width: 48px; padding-right: .5rem; }
+thead .selection-cell { line-height: 0; }
+.kit-header-left { display:flex; align-items:center; gap:.875rem; }
+.kit-icon { width:40px; height:40px; background:var(--ds-brand-75); color:var(--azul-principal); border-radius:.625rem; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
 .kit-info { display:flex; flex-direction:column; gap:.2rem; }
-.kit-nome { font-weight:700; color:#111827; font-size:.95rem; }
-.kit-proc { font-size:.78rem; color:#9ca3af; }
-
-.kit-header-right { display:flex; align-items:center; gap:.5rem; }
-.kit-itens-count { font-size:.8rem; color:#6b7280; font-weight:600; white-space:nowrap; }
-.expand-icon { color:#9ca3af; }
-.kit-actions { display:flex; gap:.25rem; }
-
-.btn-icon { background:none; border:none; cursor:pointer; padding:.35rem; border-radius:.4rem; color:#6b7280; display:flex; align-items:center; }
-.btn-icon:hover { background:#f3f4f6; }
-.btn-icon--red:hover { background:#fee2e2; color:#dc2626; }
+.kit-nome { font-weight:700; color:var(--ds-slate-900); font-size:.95rem; }
+.kit-proc { font-size:.78rem; color:var(--ds-slate-500); }
+.kit-itens-count { display:inline-flex; align-items:center; gap:.35rem; font-size:.8rem; color:var(--ds-slate-500); font-weight:600; }
+.expand-icon { color:var(--ds-slate-400); }
+.actions-header { width: 80px; }
 
 .badge { display:inline-flex; align-items:center; padding:.15rem .55rem; border-radius:999px; font-size:.68rem; font-weight:700; text-transform:uppercase; }
-.badge--inativo { background:#f3f4f6; color:#6b7280; }
+.badge--ativo { background:var(--ds-green-100); color:var(--ds-green-700); }
+.badge--inativo { background:var(--ds-slate-100); color:var(--ds-slate-500); }
 
-/* Itens table */
-.kit-itens { border-top:1px solid #f3f4f6; }
-.itens-table { width:100%; border-collapse:collapse; }
-.itens-table th, .itens-table td { padding:.75rem 1.5rem; text-align:left; border-bottom:1px solid #f3f4f6; font-size:.85rem; }
-.itens-table tbody tr:last-child td { border-bottom:none; }
-.itens-table th { background:#f9fafb; font-size:.7rem; font-weight:600; color:#9ca3af; text-transform:uppercase; letter-spacing:.04em; }
-.nome-item { font-weight:600; color:#374151; }
-.qtd-item { font-weight:700; color:#7c3aed; }
-.txt-gray { color:#9ca3af; }
-
-/* Empty */
-.empty-state { display:flex; flex-direction:column; align-items:center; gap:.75rem; padding:4rem; text-align:center; }
-.empty-icon { width:56px; height:56px; background:#eff6ff; color:var(--azul-principal); border-radius:50%; display:flex; align-items:center; justify-content:center; }
-.empty-state h3 { font-size:1.1rem; font-weight:700; color:#111827; margin:0; }
-.empty-state p { color:#9ca3af; font-size:.875rem; max-width:320px; margin:0; }
-.btn-primary-sm { display:inline-flex; align-items:center; gap:.35rem; padding:.5rem 1.1rem; border-radius:.75rem; border:none; background:var(--azul-principal); color:#fff; font-size:.875rem; font-weight:600; cursor:pointer; }
-
-/* Skeleton */
-.skeleton-list { display:flex; flex-direction:column; gap:.75rem; }
-.skeleton-card { height:72px; background:#f3f4f6; border-radius:1rem; animation:pulse 1.5s ease infinite; }
-
-/* Paginação */
-.paginacao { display:flex; align-items:center; justify-content:center; gap:1rem; padding:1.25rem 0 0; }
-.btn-pag { padding:.45rem 1rem; border:1.5px solid #e5e7eb; border-radius:.65rem; font-size:.85rem; font-weight:600; cursor:pointer; background:#fff; color:#374151; }
-.btn-pag:hover:not(:disabled) { background:#f9fafb; }
-.btn-pag:disabled { opacity:.4; cursor:not-allowed; }
-.pag-info { font-size:.85rem; color:#6b7280; }
+/* Insumos do kit (linha expandida) */
+.kit-detail-row > td { padding: 0; background: var(--ds-slate-50); white-space: normal; }
+.kit-itens { display:flex; flex-direction:column; padding:.5rem 1.25rem .75rem 5.5rem; min-width: 480px; }
+.kit-item { display:grid; grid-template-columns: minmax(180px, 2fr) 1fr 1fr; gap:1rem; align-items:center; padding:.6rem 0; border-bottom:1px solid var(--ds-slate-200); font-size:.85rem; }
+.kit-item:last-child { border-bottom:none; }
+.kit-item--head { font-size:.75rem; font-weight:500; color:var(--ds-slate-500); padding-top:.25rem; }
+.nome-item { font-weight:600; color:var(--ds-slate-700); }
+.qtd-item { font-weight:700; color:var(--ds-violet-600); }
+.txt-gray { color:var(--ds-slate-400); }
+.sr-only { position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
 
 /* Drawer */
-.drawer-header { padding:1.5rem; border-bottom:1px solid #f3f4f6; display:flex; justify-content:space-between; align-items:flex-start; }
-.drawer-header-text { display: flex; flex-direction: column; gap: 0.15rem; }
-.drawer-title { font-size:1.1rem; font-weight:700; color:#111827; margin:0; }
-.drawer-subtitle { font-size: 0.8rem; color: #9ca3af; margin: 0; }
-.drawer-footer { padding:1.25rem 1.5rem; display:flex; gap:.75rem; justify-content:flex-end; border-top:1px solid #f3f4f6; }
 
 /* Kit form */
 .kit-form { display:flex; flex-direction:column; gap:1.25rem; }
 .field { display:flex; flex-direction:column; gap:.4rem; }
-.label { font-size:.875rem; font-weight:600; color:#374151; }
-.req { color:#ef4444; }
-.input { padding:.625rem .875rem; border:1.5px solid #e5e7eb; border-radius:.75rem; font-size:.9rem; color:#111827; background:#fff; outline:none; transition:border-color .2s; width:100%; }
+.label { font-size:.875rem; font-weight:600; color:var(--ds-slate-700); }
+.req { color:var(--ds-red-500); }
+.input { padding:.625rem .875rem; border:1.5px solid var(--ds-slate-200); border-radius:.75rem; font-size:.9rem; color:var(--ds-slate-900); background:var(--branco); outline:none; transition:border-color .2s; width:100%; }
 .input:focus { border-color:var(--azul-principal); }
 
 .itens-section { display:flex; flex-direction:column; gap:.6rem; }
 .itens-header { display:flex; justify-content:space-between; align-items:center; }
 .btn-add-item { display:inline-flex; align-items:center; gap:.3rem; padding:.3rem .75rem; border:1.5px solid var(--azul-principal); border-radius:.6rem; font-size:.8rem; font-weight:600; cursor:pointer; background:transparent; color:var(--azul-principal); }
-.btn-add-item:hover { background:#eff6ff; }
+.btn-add-item:hover { background:var(--ds-brand-75); }
 .item-row { display:flex; gap:.5rem; align-items:center; }
 .item-input { flex:1; }
 .qtd-input { width:80px; flex-shrink:0; }
-.btn-remove { background:none; border:1.5px solid #e5e7eb; border-radius:.5rem; cursor:pointer; padding:.45rem .5rem; color:#6b7280; display:flex; align-items:center; flex-shrink:0; }
-.btn-remove:hover:not(:disabled) { background:#fee2e2; border-color:#fca5a5; color:#dc2626; }
+.btn-remove { background:none; border:1.5px solid var(--ds-slate-200); border-radius:.5rem; cursor:pointer; padding:.45rem .5rem; color:var(--ds-slate-500); display:flex; align-items:center; flex-shrink:0; }
+.btn-remove:hover:not(:disabled) { background:var(--ds-red-100); border-color:var(--ds-red-300); color:var(--ds-red-600); }
 .btn-remove:disabled { opacity:.35; cursor:not-allowed; }
 
-/* Transitions */
-.slide-enter-active, .slide-leave-active { transition:all .2s ease; overflow:hidden; }
-.slide-enter-from, .slide-leave-to { opacity:0; max-height:0; }
-.slide-enter-to, .slide-leave-from { max-height:500px; }
-
-@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.5} }
-@keyframes spin { to{transform:rotate(360deg)} }
-.spin { animation:spin .8s linear infinite; }
-
-/* Mesmo padrão visual da tabela de pacientes. */
-.itens-table th, .itens-table td { padding: 1rem 1.25rem; border-bottom-color: #e5e7eb; font-size: .875rem; }
-.itens-table th { height: 44px; padding-top: 0; padding-bottom: 0; background: #f5f6f8; color: #64748b; font-size: .75rem; font-weight: 500; text-transform: none; letter-spacing: .01em; }
-.kit-itens { overflow-x: auto; }
-.itens-table { min-width: 540px; }
 </style>

@@ -1,29 +1,46 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { ArrowLeft, ArrowRight, Check, ChevronDown, Gift, Users } from 'lucide-vue-next'
+import { ArrowLeft, ArrowRight, Building2, Check, ChevronDown, CreditCard, Gift, Info, Loader2, MessageCircle, Users } from 'lucide-vue-next'
 import { createCheckoutSession } from '@/api/subscriptions/subscriptions.service'
 import ClinicLogo from '@/components/global/ClinicLogo.vue'
 import UserDropdown from '@/components/global/UserDropdown.vue'
 import { useAuthStore } from '@/stores/auth'
+import { formatCNPJ } from '@/directives/cnpj-mask.js'
+import { describeOnboardingError, openSupportChat } from '@/utils/onboardingErrors'
+import { useRetryCountdown } from '@/composables/useRetryCountdown'
+import OnboardingNotice from '@/components/pages/onboarding/OnboardingNotice.vue'
+import { useClinicStore } from '@/stores/clinic'
+import '@/assets/css/onboarding.css'
 
+// Escolha do plano no onboarding. A cobrança, o checkout e a Stripe continuam
+// exatamente como antes: esta tela só apresenta os planos e traduz os erros.
+// Documentação: docs/onboarding-assinatura-e-trial.md e docs/onboarding-visual.md
 const authStore = useAuthStore()
+const clinicStore = useClinicStore()
 
 const props = defineProps({
   installationFeeCharged: {
     type: Boolean,
     default: false,
   },
+  // Como a pessoa voltou do checkout: 'canceled' (fechou a Stripe) ou 'declined' (cartão recusado).
+  returnState: {
+    type: String,
+    default: null,
+    validator: (value) => [null, 'canceled', 'declined'].includes(value),
+  },
 })
 
-const emit = defineEmits(['back'])
+const emit = defineEmits(['back', 'dashboard'])
 
 const selectedPlan = ref('basic')
 const loadingPlan = ref(null)
-const errorMessage = ref(null)
+// Aviso de erro atual, no formato de describeOnboardingError (src/utils/onboardingErrors.js).
+const notice = ref(null)
+const { retryAfter, start: startCountdown } = useRetryCountdown()
 const isUserMenuOpen = ref(false)
 const hasProfilePhotoError = ref(false)
-const stripeLogo =
-  'data:image/svg+xml,%3Csvg width=%2260%22 height=%2225%22 viewBox=%220 0 60 25%22 fill=%22none%22 xmlns=%22http://www.w3.org/2000/svg%22%3E%3Cpath fill=%22%23635BFF%22 d=%22M59.64 14.28c0-4.16-2.02-7.44-5.88-7.44-3.88 0-6.22 3.28-6.22 7.4 0 4.9 2.78 7.36 6.74 7.36 1.94 0 3.4-.44 4.5-1.06v-3.22c-1.1.56-2.36.9-3.96.9-1.58 0-2.98-.56-3.16-2.48h7.94c0-.22.04-1.08.04-1.46Zm-8.02-1.5c0-1.84 1.12-2.6 2.12-2.6.98 0 2.02.76 2.02 2.6h-4.14ZM41.24 6.84c-1.6 0-2.62.76-3.18 1.3l-.22-1.04h-3.56v18.18l4.04-.86.02-4.4c.58.42 1.44 1.02 2.86 1.02 2.9 0 5.54-2.34 5.54-7.5-.02-4.72-2.7-6.7-5.5-6.7Zm-.98 10.64c-.96 0-1.52-.34-1.92-.76l-.02-6.04c.42-.46 1-.78 1.94-.78 1.48 0 2.5 1.66 2.5 3.78 0 2.16-1 3.8-2.5 3.8ZM28.7 5.88l4.06-.88V1.72l-4.06.86v3.3Zm0 1.24h4.06v14.2H28.7V7.12Zm-4.36 1.2-.26-1.2h-3.5v14.2h4.04v-9.62c.96-1.26 2.58-1.02 3.08-.84V7.12c-.52-.2-2.38-.56-3.36 1.2ZM16.26 3.6l-3.94.84-.02 13c0 2.4 1.8 4.18 4.2 4.18 1.34 0 2.32-.24 2.86-.52v-3.28c-.52.2-3.1.9-3.1-1.44v-5.82h3.1V7.12h-3.1V3.6ZM4.1 11.24c0-.62.52-.86 1.38-.86 1.22 0 2.76.38 3.98 1.04V7.64c-1.34-.54-2.66-.76-3.98-.76-3.26 0-5.42 1.7-5.42 4.54 0 4.42 6.08 3.7 6.08 5.6 0 .74-.64.98-1.54.98-1.34 0-3.04-.54-4.4-1.28v3.84c1.5.64 3.02.92 4.4.92 3.34 0 5.64-1.66 5.64-4.54-.02-4.78-6.14-3.92-6.14-5.7Z%22/%3E%3C/svg%3E'
+const hasClinicPhotoError = ref(false)
 
 const plans = [
   {
@@ -74,10 +91,17 @@ const plans = [
 const selectedPlanData = computed(
   () => plans.find((plan) => plan.id === selectedPlan.value) || plans[0],
 )
-const userInitial = computed(() => authStore.user?.name?.trim()?.charAt(0)?.toUpperCase() || 'U')
+const userName = computed(() => authStore.user?.name || '')
+const userInitial = computed(() => userName.value.trim().charAt(0).toUpperCase() || 'U')
 const profilePhotoUrl = computed(() => {
   if (hasProfilePhotoError.value) return null
   return authStore.user?.profilePhotoUrl || null
+})
+const clinic = computed(() => authStore.user?.clinic || null)
+const clinicPhotoUrl = computed(() => (hasClinicPhotoError.value ? null : clinic.value?.logoUrl || null))
+const clinicLine = computed(() => {
+  const digits = String(clinic.value?.cnpj || '').replace(/\D/g, '')
+  return digits ? `CNPJ ${formatCNPJ(digits)}` : 'CNPJ não informado'
 })
 const installationFeeAmount = 10000
 const shouldChargeInstallation = computed(() => !props.installationFeeCharged)
@@ -106,9 +130,49 @@ function formatCurrency(value) {
   }).format(value / 100)
 }
 
+function handleSupport() {
+  openSupportChat('Olá! Preciso de ajuda para escolher meu plano.')
+}
+
+function showError(step, error) {
+  notice.value = describeOnboardingError(step, error)
+  startCountdown(notice.value.wait)
+}
+
+function onNoticeAction(action) {
+  if (action === 'retry') return handleSubscribe()
+  if (action === 'support') return handleSupport()
+  if (action === 'login') return login()
+  if (action === 'panel') return emit('dashboard')
+  if (action === 'update_card') return updateCard()
+}
+
+// Retorno do checkout com cartão recusado: abre o portal para trocar o cartão
+// (evita criar uma segunda assinatura). Falhas usam as mesmas mensagens.
+async function updateCard() {
+  if (loadingPlan.value) return
+  notice.value = null
+  loadingPlan.value = 'card'
+  try {
+    const { success, data, rawError } = await clinicStore.createPortalSession()
+    if (success && data?.url) {
+      window.location.href = data.url
+      return
+    }
+    showError('portal', rawError || { response: { status: 502, data: {} } })
+  } finally {
+    loadingPlan.value = null
+  }
+}
+
+async function login() {
+  await authStore.logout?.()
+}
+
 async function handleSubscribe(planId = selectedPlan.value) {
+  if (loadingPlan.value) return
   selectedPlan.value = planId
-  errorMessage.value = null
+  notice.value = null
   loadingPlan.value = planId
 
   try {
@@ -119,31 +183,48 @@ async function handleSubscribe(planId = selectedPlan.value) {
 
     const url = response.data?.url
     if (!url) {
-      errorMessage.value = 'Não foi possível abrir o checkout. Tente novamente.'
+      showError('checkout', { response: { status: 502, data: { code: 'CHECKOUT_FAILED', message: 'Não foi possível abrir o checkout. Nada foi cobrado. Tente novamente.' } } })
       return
     }
 
     window.location.href = url
   } catch (error) {
-    errorMessage.value =
-      error.response?.data?.message || 'Não foi possível iniciar o pagamento. Tente novamente.'
+    showError('checkout', error)
   } finally {
     loadingPlan.value = null
   }
 }
+
+const buttonLabel = (plan) =>
+  loadingPlan.value === plan.id
+    ? 'Abrindo checkout...'
+    : campaignOffer.value
+      ? `Começar ${campaignOffer.value.trialDays} dias grátis`
+      : 'Escolher plano'
 </script>
 
 <template>
-  <main class="pricing-page">
-    <header class="pricing-topbar">
-      <div class="brand">
-        <ClinicLogo size="104px" />
-      </div>
+  <main class="ob-scope ob-bg pricing-page ob-scroll">
+    <header class="pricing-topbar ob-rise">
+      <div class="brand"><ClinicLogo size="140px" /></div>
+
       <div class="topbar-actions">
-        <button class="back-button" type="button" @click="emit('back')">
-          <ArrowLeft :size="16" />
-          <span>Voltar</span>
+        <button class="back-button" type="button" aria-label="Voltar para os horários de funcionamento" @click="emit('back')">
+          <ArrowLeft :size="16" aria-hidden="true" />
+          <span>Voltar aos horários</span>
         </button>
+
+        <div class="clinic-chip" title="Clínica conectada">
+          <span class="clinic-photo">
+            <img v-if="clinicPhotoUrl" :src="clinicPhotoUrl" alt="Foto da clínica" @error="hasClinicPhotoError = true" />
+            <Building2 v-else :size="18" aria-hidden="true" />
+            <span class="clinic-dot" aria-hidden="true"></span>
+          </span>
+          <span class="clinic-info">
+            <strong>{{ clinic?.name || 'Sua clínica' }}</strong>
+            <span>{{ clinicLine }}</span>
+          </span>
+        </div>
 
         <div
           class="user-menu"
@@ -152,6 +233,7 @@ async function handleSubscribe(planId = selectedPlan.value) {
         >
           <button
             class="avatar-button"
+            :class="{ 'is-open': isUserMenuOpen }"
             type="button"
             :aria-expanded="isUserMenuOpen"
             aria-haspopup="menu"
@@ -161,10 +243,11 @@ async function handleSubscribe(planId = selectedPlan.value) {
             <img
               v-if="profilePhotoUrl"
               :src="profilePhotoUrl"
-              :alt="`Foto de ${authStore.user?.name || 'usuário'}`"
+              :alt="`Foto de ${userName || 'usuário'}`"
               @error="hasProfilePhotoError = true"
             />
             <span v-else class="avatar-fallback" aria-hidden="true">{{ userInitial }}</span>
+            <span v-if="userName" class="user-text"><strong>{{ userName }}</strong><small>Responsável</small></span>
             <ChevronDown :size="15" aria-hidden="true" />
           </button>
 
@@ -179,9 +262,13 @@ async function handleSubscribe(planId = selectedPlan.value) {
     </header>
 
     <section class="pricing-shell">
-      <div class="pricing-heading">
-        <h1>Escolha o plano da sua clínica</h1>
-        <p>
+      <div class="pricing-heading ob-rise ob-d1">
+        <h1 class="ob-h1">
+          Escolha o
+          <span class="ob-acc">plano<svg class="ob-sq" viewBox="0 0 120 9" preserveAspectRatio="none" aria-hidden="true"><path d="M2 5.5C20 1 35 8.5 55 4.5S95 1.5 118 5" /></svg></span>
+          da sua clínica
+        </h1>
+        <p class="ob-sub">
           Selecione a capacidade de atendimento ideal. Você será direcionado para o checkout seguro
           da Stripe.
         </p>
@@ -196,7 +283,32 @@ async function handleSubscribe(planId = selectedPlan.value) {
         </p>
       </div>
 
-      <div class="plans-grid">
+      <div v-if="returnState === 'canceled' && !notice" class="ob-notice info" role="status">
+        <span class="ob-notice-ico"><Info :size="20" aria-hidden="true" /></span>
+        <div class="notice-body">
+          <strong>Checkout cancelado</strong>
+          <p>Você saiu do pagamento antes de concluir, então nada foi cobrado. Escolha o plano de novo quando quiser continuar.</p>
+        </div>
+      </div>
+
+      <div v-if="returnState === 'declined' && !notice" class="ob-notice error" role="alert">
+        <span class="ob-notice-ico"><CreditCard :size="20" aria-hidden="true" /></span>
+        <div class="notice-body">
+          <strong>Pagamento não aprovado</strong>
+          <p>{{ authStore.user?.paymentIssue?.message || 'O banco não aprovou o pagamento. Tente com outro cartão ou fale com o emissor do cartão.' }}</p>
+          <div class="ob-notice-act">
+            <button type="button" class="ob-notice-btn" :disabled="Boolean(loadingPlan)" @click="updateCard">
+              <Loader2 v-if="loadingPlan === 'card'" :size="15" class="ob-spin" aria-hidden="true" />
+              <CreditCard v-else :size="15" aria-hidden="true" /><span>Tentar com outro cartão</span>
+            </button>
+            <button type="button" class="ob-notice-btn" @click="handleSupport"><MessageCircle :size="15" aria-hidden="true" /><span>Falar com o suporte</span></button>
+          </div>
+        </div>
+      </div>
+
+      <OnboardingNotice v-if="notice" :notice="notice" :busy="Boolean(loadingPlan)" :retry-after="retryAfter" @action="onNoticeAction" />
+
+      <div class="plans-grid ob-rise ob-d2">
         <article
           v-for="plan in plans"
           :key="plan.id"
@@ -205,10 +317,9 @@ async function handleSubscribe(planId = selectedPlan.value) {
           @click="selectedPlan = plan.id"
         >
           <div class="plan-card-top">
-            <div class="plan-icon">
-              <Users :size="18" />
-            </div>
+            <div class="plan-icon"><Users :size="18" aria-hidden="true" /></div>
             <span v-if="plan.highlight" class="plan-tag">Mais escolhido</span>
+            <span v-if="selectedPlan === plan.id" class="plan-selmark" aria-hidden="true"><Check :size="14" /></span>
           </div>
 
           <div class="plan-copy">
@@ -222,20 +333,15 @@ async function handleSubscribe(planId = selectedPlan.value) {
             <span>/mês</span>
           </div>
 
-          <button class="plan-button" type="button" @click.stop="handleSubscribe(plan.id)">
-            <span>{{
-              loadingPlan === plan.id
-                ? 'Abrindo checkout...'
-                : campaignOffer
-                  ? `Começar ${campaignOffer.trialDays} dias grátis`
-                  : 'Escolher plano'
-            }}</span>
-            <ArrowRight :size="17" />
+          <button class="plan-button" type="button" :disabled="Boolean(loadingPlan)" @click.stop="handleSubscribe(plan.id)">
+            <Loader2 v-if="loadingPlan === plan.id" :size="17" class="ob-spin" aria-hidden="true" />
+            <span>{{ buttonLabel(plan) }}</span>
+            <ArrowRight v-if="loadingPlan !== plan.id" :size="17" aria-hidden="true" />
           </button>
 
           <ul class="features-list">
             <li v-for="feature in plan.features" :key="feature">
-              <Check :size="15" />
+              <Check :size="15" aria-hidden="true" />
               <span>{{ feature }}</span>
             </li>
           </ul>
@@ -243,7 +349,7 @@ async function handleSubscribe(planId = selectedPlan.value) {
       </div>
 
       <section
-        class="checkout-summary"
+        class="checkout-summary ob-rise ob-d3"
         :class="{ 'has-campaign': campaignOffer }"
         aria-label="Resumo de cobrança"
       >
@@ -272,498 +378,112 @@ async function handleSubscribe(planId = selectedPlan.value) {
       <p class="purchase-note">
         Ao continuar, você concorda com as diretrizes de compra e cobrança mensal.
       </p>
-
-      <div class="stripe-box" aria-label="Pagamento seguro via Stripe">
-        <span>Pagamento protegido por</span>
-        <img :src="stripeLogo" alt="Stripe" />
-      </div>
-
-      <p v-if="errorMessage" class="error-message">{{ errorMessage }}</p>
     </section>
   </main>
 </template>
 
 <style scoped>
-.pricing-page {
-  background: #ffffff;
-  background-image:
-    radial-gradient(circle at 50% 0%, rgba(37, 99, 235, 0.08), transparent 30%),
-    linear-gradient(to right, rgba(229, 231, 235, 0.35) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(229, 231, 235, 0.35) 1px, transparent 1px);
-  background-size:
-    100% 100%,
-    40px 40px,
-    40px 40px;
-  color: var(--preto);
-  min-height: 100vh;
-  padding: 1.25rem clamp(1rem, 3vw, 2rem) 2rem;
-}
-
-.pricing-topbar {
-  align-items: center;
-  display: flex;
-  justify-content: space-between;
-  margin: 0 auto;
-  max-width: 1120px;
-}
-
-.brand {
-  align-items: center;
-  display: flex;
-}
-
-.topbar-actions {
-  align-items: center;
-  display: flex;
-  gap: 0.65rem;
-}
+.pricing-page { color: var(--preto); height: 100vh; height: 100dvh; overflow-y: auto; padding: 1.25rem clamp(1rem, 3vw, 3rem) 2.5rem; }
+.pricing-topbar { align-items: center; display: flex; gap: 12px; justify-content: space-between; margin: 0 auto; max-width: 1120px; position: relative; z-index: 30; }
+.brand { align-items: center; display: flex; flex: none; }
+.topbar-actions { align-items: center; display: flex; gap: 10px; min-width: 0; }
 
 .back-button {
-  align-items: center;
-  background: #ffffff;
-  border: 1px solid #e5e7eb;
-  border-radius: 999px;
-  color: #4b5563;
-  cursor: pointer;
-  display: flex;
-  font-size: 0.84rem;
-  font-weight: 700;
-  gap: 0.4rem;
-  padding: 0.55rem 0.85rem;
+  align-items: center; background: var(--branco); border: 1px solid var(--ds-slate-200); border-radius: 999px; color: var(--ds-slate-600); cursor: pointer; display: inline-flex;
+  font: inherit; font-size: 13px; font-weight: 700; gap: 6px; min-height: 40px; padding: 0 14px; transition: border-color 0.2s, color 0.2s;
 }
+.back-button:hover { border-color: var(--azul-principal); color: var(--azul-principal); }
+.back-button:focus-visible, .avatar-button:focus-visible { outline: 3px solid rgba(59, 130, 246, 0.4); outline-offset: 2px; }
 
-.back-button:hover,
-.avatar-button:hover {
-  background: #f8fafc;
-  border-color: #d1d5db;
+.clinic-chip {
+  align-items: center; background: var(--branco); border: 1px solid var(--ds-border); border-radius: 18px; box-shadow: 0 1px 3px rgba(16, 24, 40, 0.06);
+  display: flex; gap: 12px; min-height: 54px; min-width: 0; padding: 6px 16px 6px 7px;
 }
+.clinic-photo { background: var(--ds-indigo-50); border-radius: 50%; color: var(--azul-principal); display: flex; align-items: center; justify-content: center; flex: none; height: 40px; position: relative; width: 40px; }
+.clinic-photo img { border-radius: 50%; border: 2px solid var(--branco); box-shadow: 0 0 0 1px var(--ds-border); height: 100%; object-fit: cover; width: 100%; }
+.clinic-dot { background: var(--ds-emerald-500); border: 2px solid var(--branco); border-radius: 50%; bottom: -1px; height: 12px; position: absolute; right: -1px; width: 12px; }
+.clinic-dot::after { animation: ob-ping 2.2s ease-out infinite; border: 2px solid var(--ds-emerald-500); border-radius: 50%; content: ''; inset: -4px; opacity: 0; position: absolute; }
+.clinic-info { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
+.clinic-info strong { font-size: 14px; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.clinic-info span { color: var(--ds-slate-500); font-size: 12px; }
 
-.back-button:focus-visible,
-.avatar-button:focus-visible {
-  outline: 3px solid rgba(37, 99, 235, 0.22);
-  outline-offset: 2px;
-}
-
-.user-menu {
-  position: relative;
-}
-
+.user-menu { position: relative; }
 .avatar-button {
-  align-items: center;
-  background: #ffffff;
-  border: 1px solid #e5e7eb;
-  border-radius: 999px;
-  color: #64748b;
-  cursor: pointer;
-  display: flex;
-  gap: 0.35rem;
-  padding: 0.2rem 0.45rem 0.2rem 0.2rem;
-  transition:
-    background-color 0.2s ease,
-    border-color 0.2s ease;
+  align-items: center; background: var(--branco); border: 1px solid var(--ds-slate-200); border-radius: 999px; color: var(--ds-slate-500); cursor: pointer; display: flex; gap: 8px;
+  min-height: 44px; padding: 4px 10px 4px 5px; transition: border-color 0.2s;
 }
+.avatar-button:hover, .avatar-button.is-open { border-color: var(--azul-principal); }
+.avatar-button > svg { transition: transform 0.25s; }
+.avatar-button.is-open > svg { transform: rotate(180deg); }
+.avatar-button img, .avatar-fallback { border-radius: 50%; height: 34px; width: 34px; }
+.avatar-button img { object-fit: cover; }
+.avatar-fallback { align-items: center; background: var(--ds-indigo-50); color: var(--azul-principal); display: flex; font-size: 0.85rem; font-weight: 800; justify-content: center; }
+.user-text { display: flex; flex-direction: column; line-height: 1.2; text-align: left; }
+.user-text strong { color: var(--ds-slate-900); font-size: 13px; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.user-text small { color: var(--ds-slate-500); font-size: 11px; }
 
-.avatar-button img,
-.avatar-fallback {
-  border-radius: 50%;
-  height: 34px;
-  width: 34px;
-}
+.pricing-shell { display: flex; flex-direction: column; gap: 22px; margin: 2rem auto 0; max-width: 1120px; }
+.pricing-heading { display: flex; flex-direction: column; gap: 12px; }
+.pricing-heading .ob-h1 { font-size: clamp(30px, 3.6vw, 42px); }
+.pricing-heading .ob-sub { max-width: 60ch; }
 
-.avatar-button img {
-  object-fit: cover;
-}
+.campaign-banner { align-items: flex-start; animation: ob-fade-down 0.35s ease both; background: var(--ds-green-50); border: 1px solid var(--ds-green-200); border-radius: 14px; color: var(--ds-green-900); display: flex; gap: 12px; padding: 14px 16px; }
+.campaign-banner svg { color: var(--ds-emerald-600); flex-shrink: 0; margin-top: 2px; }
+.campaign-banner p { font-size: 14px; line-height: 1.5; margin: 0; }
+.notice-body { min-width: 0; }
+.notice-body .error-message { margin: 3px 0 0; font-size: 14px; line-height: 1.45; color: inherit; text-align: left; }
 
-.avatar-fallback {
-  align-items: center;
-  background: #e8efff;
-  color: var(--azul-principal);
-  display: flex;
-  font-size: 0.85rem;
-  font-weight: 800;
-  justify-content: center;
-}
-
-.pricing-shell {
-  margin: 2rem auto 0;
-  max-width: 1120px;
-}
-
-.pricing-heading {
-  margin: 0 auto 1.8rem;
-  max-width: 650px;
-  text-align: center;
-}
-
-.pricing-heading h1 {
-  color: #111827;
-  font-size: clamp(2rem, 4vw, 3.15rem);
-  letter-spacing: 0;
-  line-height: 1;
-  margin: 0 0 0.85rem;
-}
-
-.pricing-heading p {
-  color: #6b7280;
-  font-size: 1rem;
-  line-height: 1.55;
-  margin: 0;
-}
-
-.campaign-banner {
-  align-items: flex-start;
-  background: #f0fdf4;
-  border: 1px solid #bbf7d0;
-  border-radius: 14px;
-  color: #166534;
-  display: flex;
-  gap: 0.6rem;
-  margin: 0 auto 1.4rem;
-  max-width: 860px;
-  padding: 0.85rem 1rem;
-}
-
-.campaign-banner svg {
-  flex-shrink: 0;
-  margin-top: 0.1rem;
-}
-
-.campaign-banner p {
-  font-size: 0.92rem;
-  line-height: 1.5;
-  margin: 0;
-}
-
-.plans-grid {
-  align-items: stretch;
-  animation: plansReveal 0.48s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  display: grid;
-  gap: 1rem;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
+.plans-grid { align-items: stretch; display: grid; gap: 18px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .plan-card {
-  --card-offset: 0px;
-  animation: cardRise 0.52s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  background: rgba(255, 255, 255, 0.92);
-  border: 1px solid #e5e7eb;
-  border-radius: 18px;
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  min-height: 430px;
-  padding: 1.1rem;
-  transition:
-    border-color 0.2s ease,
-    background-color 0.2s ease,
-    transform 0.2s ease;
+  background: rgba(255, 255, 255, 0.92); border: 1px solid var(--ds-border); border-radius: 20px; cursor: pointer; display: flex; flex-direction: column; gap: 16px; padding: 22px; position: relative;
+  transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.2s;
 }
-
-.plan-card:nth-child(2) {
-  animation-delay: 0.08s;
+.plan-card::after { /* sombra animada por opacity (evita repintar box-shadow) */
+  border-radius: inherit; box-shadow: 0 16px 32px rgba(15, 23, 42, 0.1); content: ''; inset: 0; opacity: 0; pointer-events: none; position: absolute; transition: opacity 0.25s;
 }
-
-.plan-card:nth-child(3) {
-  animation-delay: 0.16s;
-}
-
-.plan-card:hover,
-.plan-card.selected {
-  border-color: var(--azul-principal);
-  transform: translateY(calc(var(--card-offset) - 2px));
-}
-
-.plan-card.highlighted {
-  --card-offset: -10px;
-  background: #0f172a;
-  border-color: #0f172a;
-  color: #ffffff;
-  transform: translateY(var(--card-offset));
-}
-
-.plan-card.highlighted.selected,
-.plan-card.highlighted:hover {
-  border-color: #2563eb;
-}
-
-.plan-card-top {
-  align-items: center;
-  display: flex;
-  justify-content: space-between;
-  min-height: 36px;
-}
-
-.plan-icon {
-  align-items: center;
-  background: #eef2ff;
-  border-radius: 999px;
-  color: var(--azul-principal);
-  display: flex;
-  height: 36px;
-  justify-content: center;
-  width: 36px;
-}
-
-.highlighted .plan-icon {
-  background: rgba(255, 255, 255, 0.14);
-  color: #ffffff;
-}
-
-.plan-tag {
-  background: #2563eb;
-  border-radius: 999px;
-  color: #ffffff;
-  font-size: 0.72rem;
-  font-weight: 800;
-  padding: 0.28rem 0.62rem;
-}
-
-.plan-copy {
-  margin-top: 1rem;
-}
-
-.plan-doctors {
-  color: #6b7280;
-  font-size: 0.85rem;
-  font-weight: 800;
-}
-
-.highlighted .plan-doctors,
-.highlighted .plan-copy p,
-.highlighted .plan-price span {
-  color: rgba(255, 255, 255, 0.72);
-}
-
-.plan-copy h2 {
-  font-size: 1.3rem;
-  margin: 0.35rem 0;
-}
-
-.plan-copy p {
-  color: #6b7280;
-  font-size: 0.9rem;
-  line-height: 1.45;
-  margin: 0;
-  min-height: 58px;
-}
-
-.plan-price {
-  align-items: baseline;
-  display: flex;
-  gap: 0.25rem;
-  margin: 1.2rem 0 1rem;
-}
-
-.plan-price strong {
-  color: var(--azul-principal);
-  font-size: 2rem;
-  line-height: 1;
-}
-
-.highlighted .plan-price strong {
-  color: #ffffff;
-}
-
-.plan-price span {
-  color: #6b7280;
-  font-size: 0.9rem;
-  font-weight: 700;
-}
-
+.plan-card:hover { transform: translateY(-4px); }
+.plan-card:hover::after { opacity: 1; }
+.plan-card.selected { border-color: var(--azul-principal); }
+.plan-card.selected::after { box-shadow: 0 0 0 3px rgba(0, 87, 255, 0.16), 0 16px 32px rgba(0, 87, 255, 0.12); opacity: 1; }
+.plan-card.highlighted { background: linear-gradient(180deg, var(--ds-brand-50), var(--branco) 55%); }
+.plan-card-top { align-items: center; display: flex; gap: 8px; min-height: 36px; }
+.plan-icon { align-items: center; background: var(--ds-indigo-50); border-radius: 10px; color: var(--azul-principal); display: flex; height: 36px; justify-content: center; width: 36px; }
+.plan-tag { background: var(--ds-indigo-100); border-radius: 999px; color: var(--azul-principal); font-size: 12px; font-weight: 700; padding: 4px 10px; }
+.plan-selmark { align-items: center; animation: ob-pop 0.35s cubic-bezier(0.3, 1.6, 0.5, 1) both; background: var(--azul-principal); border-radius: 50%; color: var(--branco); display: flex; height: 24px; justify-content: center; margin-left: auto; width: 24px; }
+.plan-doctors { color: var(--azul-principal); font-size: 13px; font-weight: 700; }
+.plan-copy h2 { font-size: 24px; letter-spacing: -0.01em; margin: 2px 0 6px; }
+.plan-copy p { color: var(--ds-slate-500); font-size: 14px; line-height: 1.5; margin: 0; }
+.plan-price { align-items: baseline; display: flex; gap: 4px; }
+.plan-price strong { font-size: 34px; letter-spacing: -0.02em; }
+.plan-price span { color: var(--ds-slate-500); font-size: 15px; }
 .plan-button {
-  align-items: center;
-  background: var(--azul-principal);
-  border: none;
-  border-radius: 12px;
-  color: #ffffff;
-  cursor: pointer;
-  display: flex;
-  font-size: 0.95rem;
-  font-weight: 800;
-  justify-content: space-between;
-  min-height: 46px;
-  padding: 0.85rem 0.95rem;
-  width: 100%;
+  align-items: center; background: var(--branco); border: 1px solid var(--azul-principal); border-radius: 12px; color: var(--azul-principal); cursor: pointer; display: inline-flex; font: inherit;
+  font-size: 15px; font-weight: 650; gap: 10px; height: 48px; justify-content: center; transition: background-color 0.2s, color 0.2s;
 }
-
-.highlighted .plan-button {
-  background: #ffffff;
-  color: #0f172a;
-}
-
-.features-list {
-  border-top: 1px solid #e5e7eb;
-  display: flex;
-  flex-direction: column;
-  gap: 0.65rem;
-  list-style: none;
-  margin: 1rem 0 0;
-  padding: 1rem 0 0;
-}
-
-.highlighted .features-list {
-  border-color: rgba(255, 255, 255, 0.16);
-}
-
-.features-list li {
-  align-items: center;
-  color: #374151;
-  display: flex;
-  font-size: 0.88rem;
-  gap: 0.5rem;
-}
-
-.highlighted .features-list li {
-  color: rgba(255, 255, 255, 0.82);
-}
-
-.features-list svg {
-  color: #16a34a;
-  flex-shrink: 0;
-}
+.plan-button:hover:not(:disabled), .plan-card.selected .plan-button, .plan-card.highlighted .plan-button { background: var(--azul-principal); color: var(--branco); }
+.plan-button:focus-visible { outline: 3px solid rgba(59, 130, 246, 0.5); outline-offset: 2px; }
+.plan-button:disabled { cursor: not-allowed; opacity: 0.6; }
+.features-list { border-top: 1px solid var(--ds-border-subtle); display: flex; flex-direction: column; gap: 10px; list-style: none; margin: 0; padding: 14px 0 0; }
+.features-list li { align-items: flex-start; color: var(--ds-slate-700); display: flex; font-size: 14px; gap: 10px; }
+.features-list svg { color: var(--ds-emerald-600); flex: none; margin-top: 2px; }
 
 .checkout-summary {
-  align-items: center;
-  animation: summaryReveal 0.44s ease 0.22s both;
-  background: #ffffff;
-  border: 1px solid #e5e7eb;
-  border-radius: 16px;
-  display: grid;
-  gap: 0.75rem;
-  grid-template-columns: 1.3fr 1fr 1fr;
-  margin: 1.1rem auto 0;
-  max-width: 860px;
-  padding: 0.9rem 1rem;
+  align-items: center; background: rgba(255, 255, 255, 0.94); border: 1px solid var(--ds-border); border-radius: 18px; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+  display: grid; gap: 14px 20px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); padding: 18px 22px;
 }
+.checkout-summary > div { display: flex; flex-direction: column; gap: 2px; }
+.checkout-summary span { color: var(--ds-slate-500); font-size: 13px; }
+.checkout-summary strong { font-size: 17px; }
+.success-text { color: var(--ds-emerald-600); }
+.purchase-note { color: var(--ds-slate-500); font-size: 13px; margin: 0; text-align: center; }
 
-.checkout-summary.has-campaign {
-  grid-template-columns: 1.3fr 1fr 1fr 1fr;
-}
-
-@keyframes plansReveal {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes cardRise {
-  from {
-    opacity: 0;
-    transform: translateY(18px) scale(0.98);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(var(--card-offset)) scale(1);
-  }
-}
-
-@keyframes summaryReveal {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.checkout-summary div {
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-}
-
-.checkout-summary span {
-  color: #6b7280;
-  font-size: 0.78rem;
-  font-weight: 700;
-}
-
-.checkout-summary strong {
-  color: #111827;
-  font-size: 0.95rem;
-}
-
-.success-text {
-  color: #16a34a !important;
-}
-
-.purchase-note,
-.stripe-box {
-  color: rgba(75, 85, 99, 0.66);
-  font-size: 0.76rem;
-  text-align: center;
-}
-
-.purchase-note {
-  margin: 0.9rem 0 0;
-}
-
-.stripe-box {
-  align-items: center;
-  display: flex;
-  gap: 0.35rem;
-  justify-content: center;
-  margin-top: 0.45rem;
-}
-
-.stripe-box img {
-  height: 15px;
-  opacity: 0.72;
-  width: auto;
-}
-
-.error-message {
-  color: #ef4444;
-  font-size: 0.88rem;
-  margin: 0.9rem 0 0;
-  text-align: center;
-}
-
-@media (max-width: 900px) {
-  .pricing-page {
-    padding-bottom: 2.5rem;
-  }
-
-  .plans-grid,
-  .checkout-summary,
-  .checkout-summary.has-campaign {
-    grid-template-columns: 1fr;
-  }
-
-  .plan-card.highlighted {
-    transform: none;
-  }
-}
-
-@media (max-width: 480px) {
-  .pricing-page {
-    padding-top: 0.9rem;
-  }
-
-  .back-button span,
-  .avatar-button > svg {
-    display: none;
-  }
-
-  .back-button {
-    height: 40px;
-    justify-content: center;
-    padding: 0;
-    width: 40px;
-  }
-
-  .avatar-button {
-    padding-right: 0.2rem;
-  }
+@media (max-width: 960px) { .plans-grid { grid-template-columns: 1fr; } .plan-card { padding: 18px; } }
+@media (max-width: 760px) {
+  .pricing-topbar { flex-wrap: wrap; }
+  .topbar-actions { flex-wrap: wrap; width: 100%; }
+  .clinic-chip { flex: 1 1 100%; order: 3; }
+  .user-text { display: none; }
+  .back-button span { display: none; }
+  .back-button { padding: 0 12px; }
 }
 </style>

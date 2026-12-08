@@ -30,6 +30,25 @@ beforeEach(() => {
 const ok = config => ({ data: {}, status: 200, statusText: 'OK', headers: {}, config })
 const fail = (config, status, data = {}) => new axios.AxiosError('API failure', 'ERR_BAD_RESPONSE', config, {}, { status, data, config })
 
+it('e-mail desativado não marca a API inteira como indisponível nem vaza conteúdo no Sentry', async () => {
+  await expect(api.post('/auth/forgot-password', { email: 'private@example.com' }, {
+    adapter: async config => { throw fail(config, 503, { error: { code: 'EMAIL_UNAVAILABLE' } }) },
+  })).rejects.toBeDefined()
+  expect(isApiUnavailable.value).toBe(false)
+  expect(mocks.capture).toHaveBeenCalled()
+  expect(mocks.capture.mock.calls[0][0]).toBeInstanceOf(Error)
+  expect(mocks.capture.mock.calls[0][0].config).toBeUndefined()
+  expect(JSON.stringify(mocks.capture.mock.calls)).not.toContain('private@example.com')
+})
+it.each([400, 503])('falha %s de redefinição não captura o body com senha e código', async status => {
+  await expect(api.post('/auth/reset-password', { email: 'private@example.com', token: '789123', newPassword: 'private-password' }, {
+    adapter: async config => { throw fail(config, status) },
+  })).rejects.toBeDefined()
+  const captured = mocks.capture.mock.calls[0][0]
+  expect(captured.config).toBeUndefined()
+  expect(JSON.stringify(mocks.capture.mock.calls)).not.toMatch(/private@example.com|789123|private-password/)
+})
+
 it.each([408, 429, 500, 502, 503, 504])('HTTP %s mostra aviso sem renovar nem invalidar sessão', async status => {
   await expect(api.get('/appointments', { adapter: async config => { throw fail(config, status) } })).rejects.toBeInstanceOf(axios.AxiosError)
   expect(isApiUnavailable.value).toBe(true)

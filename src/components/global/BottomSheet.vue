@@ -156,7 +156,7 @@ onUnmounted(() => {
 
 /* Painel */
 .bottom-sheet-panel {
-  background-color: #fff;
+  background-color: var(--branco);
   border-top-left-radius: 1.5rem;
   border-top-right-radius: 1.5rem;
   width: 100vw; /* Garante que ocupa a largura total no mobile */
@@ -211,7 +211,7 @@ onUnmounted(() => {
 .handle-bar {
     width: 40px;
     height: 4px;
-    background-color: #e5e7eb;
+    background-color: var(--ds-slate-200);
     border-radius: 2px;
 }
 
@@ -221,20 +221,20 @@ onUnmounted(() => {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  border-bottom: 1px solid #f3f4f6;
+  border-bottom: 1px solid var(--ds-slate-100);
 }
 
 .sheet-title {
   font-size: 1.125rem;
   font-weight: 600;
-  color: #111827;
+  color: var(--ds-slate-900);
   margin: 0;
 }
 
 .close-btn {
   background: none;
   border: none;
-  color: #6b7280;
+  color: var(--ds-slate-500);
   cursor: pointer;
   padding: 0.5rem;
   margin-right: -0.5rem;
@@ -246,8 +246,8 @@ onUnmounted(() => {
 }
 
 .close-btn:hover {
-  background-color: #f3f4f6;
-  color: #111827;
+  background-color: var(--ds-slate-100);
+  color: var(--ds-slate-900);
 }
 
 /* Body */
@@ -260,8 +260,8 @@ onUnmounted(() => {
 /* Footer */
 .bottom-sheet-footer {
     padding: 1rem 1.5rem;
-    border-top: 1px solid #f3f4f6;
-    background: #fff;
+    border-top: 1px solid var(--ds-slate-100);
+    background: var(--branco);
 }
 
 /* Animations */

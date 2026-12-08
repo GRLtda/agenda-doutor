@@ -24,6 +24,7 @@ import {
   Circle,
 } from 'lucide-vue-next'
 import FormInput from '@/components/global/FormInput.vue'
+import VerificationCodeInput from '@/components/global/VerificationCodeInput.vue'
 import PasswordInput from '@/components/global/PasswordInput.vue'
 import AppTabs from '@/components/global/AppTabs.vue'
 import Switch from '@/components/global/Switch.vue'
@@ -212,8 +213,8 @@ const generalFailure = (result, { sending }) => {
       type: 'error',
       title: sending ? 'Não foi possível enviar o código.' : 'Não foi possível salvar a nova senha.',
       text: sending
-        ? 'A conexão caiu antes do envio. Seus dados continuam aqui; tente enviar novamente.'
-        : 'A conexão caiu. Sua senha atual continua valendo; tente novamente.',
+        ? 'Não conseguimos confirmar o envio. Confira seu e-mail antes de solicitar outro código.'
+        : 'Não conseguimos confirmar a alteração. Tente entrar com a nova senha; se precisar, peça outro código.',
     }
   }
   if (result.status === 429) {
@@ -221,14 +222,15 @@ const generalFailure = (result, { sending }) => {
   }
   return {
     type: 'error',
-    title: sending ? 'Não foi possível enviar o código para o WhatsApp.' : 'Não foi possível salvar a nova senha.',
+    title: sending ? 'Não foi possível solicitar o código por e-mail.' : 'Não foi possível salvar a nova senha.',
     text: sending
-      ? 'Confirme se o número do seu perfil está correto e tente de novo em alguns minutos.'
-      : 'O servidor não respondeu. Sua senha atual continua valendo; tente novamente em alguns minutos.',
+      ? result.error || 'Tente novamente em alguns minutos ou fale com o suporte.'
+      : 'Não conseguimos confirmar a alteração. Tente entrar com a nova senha; se precisar, peça outro código.',
   }
 }
 
 const sendResetCode = async () => {
+  if (isSendingResetCode.value || cooldown.value > 0) return
   const accountEmail = user.value?.email
   feedback.value = null
   if (!accountEmail) {
@@ -249,19 +251,21 @@ const sendResetCode = async () => {
 }
 
 const resetPassword = async () => {
+  if (isResettingPassword.value) return
   codeError.value = ''
   passwordError.value = ''
   feedback.value = null
 
   const token = resetPasswordData.token.trim()
-  if (!token) codeError.value = 'Informe o código que enviamos para o seu WhatsApp.'
+  if (!/^\d{6}$/.test(token)) codeError.value = 'Informe o código de 6 dígitos recebido por e-mail.'
   if (!resetPasswordData.newPassword) passwordError.value = 'Informe a nova senha.'
   else if (resetPasswordData.newPassword.length < MIN_PASSWORD_LENGTH) passwordError.value = `A senha precisa ter pelo menos ${MIN_PASSWORD_LENGTH} caracteres.`
+  else if (resetPasswordData.newPassword.length > 128) passwordError.value = 'A senha deve ter no máximo 128 caracteres.'
   if (codeError.value || passwordError.value) return
 
   const wasSettingPassword = !authStore.hasPassword
   isResettingPassword.value = true
-  const result = await authStore.performPasswordReset({ token, newPassword: resetPasswordData.newPassword })
+  const result = await authStore.performPasswordReset({ email: user.value?.email, token, newPassword: resetPasswordData.newPassword })
   isResettingPassword.value = false
 
   if (result.success) {
@@ -274,14 +278,15 @@ const resetPassword = async () => {
       ? { type: 'success', title: 'Senha definida.', text: 'Agora você pode entrar com e-mail e senha ou com o Google.' }
       : { type: 'success', title: 'Senha redefinida.', text: 'Use a nova senha no próximo acesso com e-mail e senha.' }
     // Atualiza o perfil: some a pendência (bolinha amarela) e o card volta ao modo "Redefinir senha".
-    await authStore.fetchUser()
+    if (wasSettingPassword) await authStore.fetchUser()
+    else await authStore.logout()
     return
   }
 
   // Erro de campo fica no campo; só falha geral vira aviso do cartão.
   if (result.status && result.status < 500 && result.status !== 429) {
     if (/senha/i.test(result.error || '') && !/c[óo]digo/i.test(result.error || '')) passwordError.value = result.error
-    else codeError.value = 'O código está incorreto ou expirou. Confira o código recebido no WhatsApp ou peça um novo.'
+    else codeError.value = 'O código está incorreto ou expirou. Confira o e-mail ou peça um novo código.'
     return
   }
   feedback.value = generalFailure(result, { sending: false })
@@ -559,9 +564,9 @@ const updateFinancialAlerts = async (enabled) => {
                     {{ authStore.hasPassword ? 'Redefinir senha' : 'Definir senha' }}
                     <SecurityAlertDot :alerts="authStore.securityAlerts" size="sm" />
                   </h2>
-                  <p v-if="authStore.hasPassword">Envie um código de confirmação para o seu WhatsApp e cadastre uma nova senha.</p>
+                  <p v-if="authStore.hasPassword">Receba um código por e-mail e cadastre uma nova senha. Depois, entre novamente nos seus dispositivos.</p>
                   <p v-else class="password-set-note">
-                    Defina uma senha para também poder entrar com e-mail e senha. Enviaremos um código de confirmação para o seu WhatsApp.
+                    Defina uma senha para também poder entrar com e-mail e senha. Enviaremos um código de confirmação para o e-mail da sua conta.
                   </p>
                 </div>
                 <button
@@ -605,17 +610,16 @@ const updateFinancialAlerts = async (enabled) => {
                 <Transition name="sec-collapse">
                   <div v-if="codeSent && !feedback" class="sec-banner is-info" role="status">
                     <MessageCircle :size="18" aria-hidden="true" />
-                    <p><strong>Código enviado.</strong> Confira as mensagens do seu WhatsApp e digite o código abaixo.</p>
+                    <p><strong>Confira seu e-mail.</strong> Se houver uma conta ativa com esse e-mail, você receberá um código válido por 15 minutos. Confira também o spam.</p>
                   </div>
                 </Transition>
 
                 <div class="security-form-grid">
                   <div class="simple-info-item">
-                    <span class="simple-label">Código de verificação</span>
-                    <FormInput
+                    <VerificationCodeInput
                       v-model="resetPasswordData.token"
-                      placeholder="Digite o código recebido"
-                      autocomplete="one-time-code"
+                      label="Código de verificação"
+                      :disabled="isResettingPassword"
                       :error="codeError"
                     />
                   </div>
@@ -692,8 +696,8 @@ const updateFinancialAlerts = async (enabled) => {
 .spinner {
   width: 40px;
   height: 40px;
-  border: 3px solid #e2e8f0;
-  border-top-color: #3b82f6;
+  border: 3px solid var(--ds-slate-200);
+  border-top-color: var(--ds-blue-500);
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
 }
@@ -703,7 +707,7 @@ const updateFinancialAlerts = async (enabled) => {
   background: white;
   border-radius: 12px;
   padding: 1rem;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
 }
 
 .header-content {
@@ -733,7 +737,7 @@ const updateFinancialAlerts = async (enabled) => {
 .avatar {
   width: 92px;
   height: 92px;
-  background: #eef2ff;
+  background: var(--ds-indigo-50);
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -741,7 +745,7 @@ const updateFinancialAlerts = async (enabled) => {
   font-size: 2rem;
   font-weight: 700;
   color: var(--azul-principal);
-  border: 1px solid #dbe1e8;
+  border: 1px solid var(--ds-slate-200);
   overflow: hidden;
   position: relative;
 }
@@ -781,10 +785,10 @@ const updateFinancialAlerts = async (enabled) => {
   justify-content: center;
   gap: 0.3rem;
   padding: 0.35rem 0.55rem;
-  border: 1px solid #dbe1e8;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 8px;
-  background: #fff;
-  color: #374151;
+  background: var(--branco);
+  color: var(--ds-slate-700);
   font-size: 0.72rem;
   font-weight: 600;
   line-height: 1.1;
@@ -796,7 +800,7 @@ const updateFinancialAlerts = async (enabled) => {
 .avatar-upload-btn:hover {
   border-color: var(--azul-principal);
   color: var(--azul-principal);
-  background: #f8fbff;
+  background: var(--ds-slate-50);
 }
 
 .avatar-upload-btn:disabled {
@@ -818,31 +822,31 @@ const updateFinancialAlerts = async (enabled) => {
 
 .financial-alert-title {
   margin: 0 0 0.25rem;
-  color: #0f172a;
+  color: var(--ds-slate-900);
   font-weight: 600;
 }
 
 .financial-alert-description {
   margin: 0;
-  color: #64748b;
+  color: var(--ds-slate-500);
   font-size: 0.875rem;
 }
 
 .user-name {
   font-size: 1.15rem;
   font-weight: 600;
-  color: #111827;
+  color: var(--ds-slate-900);
   margin: 0;
 }
 
 .user-email {
-  color: #6b7280;
+  color: var(--ds-slate-500);
   font-size: 0.9rem;
   margin: 0.2rem 0 0;
 }
 
 .user-location {
-  color: #9ca3af;
+  color: var(--ds-slate-400);
   font-size: 0.82rem;
   margin: 0.2rem 0 0.55rem;
 }
@@ -866,9 +870,9 @@ const updateFinancialAlerts = async (enabled) => {
 }
 
 .role-badge {
-  background: #f3f4f6;
-  color: #4b5563;
-  border: 1px solid #e5e7eb;
+  background: var(--ds-slate-100);
+  color: var(--ds-slate-600);
+  border: 1px solid var(--ds-slate-200);
 }
 
 .animate-spin {
@@ -926,12 +930,12 @@ const updateFinancialAlerts = async (enabled) => {
   font-size: 0.76rem;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: #9ca3af;
+  color: var(--ds-slate-400);
   font-weight: 600;
 }
 
 .simple-value {
-  color: #111827;
+  color: var(--ds-slate-900);
   font-size: 0.95rem;
   line-height: 1.4;
   word-break: break-word;
@@ -956,15 +960,15 @@ const updateFinancialAlerts = async (enabled) => {
 }
 
 .status-pill.disabled {
-  background: #f3f4f6;
-  color: #6b7280;
-  border: 1px solid #e5e7eb;
+  background: var(--ds-slate-100);
+  color: var(--ds-slate-500);
+  border: 1px solid var(--ds-slate-200);
 }
 
 .security-message p {
   margin: 0;
   font-size: 0.9rem;
-  color: #4b5563;
+  color: var(--ds-slate-600);
   line-height: 1.45;
 }
 
@@ -1001,7 +1005,7 @@ const updateFinancialAlerts = async (enabled) => {
   background: white;
   border-radius: 12px;
   padding: 1.5rem;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   animation: slideIn 0.3s ease-out;
 }
 
@@ -1010,19 +1014,19 @@ const updateFinancialAlerts = async (enabled) => {
   justify-content: space-between;
   align-items: flex-start;
   margin-bottom: 1.5rem;
-  border-bottom: 1px solid #eceff3;
+  border-bottom: 1px solid var(--ds-slate-100);
   padding-bottom: 1rem;
 }
 
 .header-text h2 {
   font-size: 1.05rem;
   font-weight: 600;
-  color: #111827;
+  color: var(--ds-slate-900);
   margin: 0 0 0.25rem 0;
 }
 
 .header-text p {
-  color: #6b7280;
+  color: var(--ds-slate-500);
   font-size: 0.84rem;
   margin: 0;
 }
@@ -1040,29 +1044,29 @@ const updateFinancialAlerts = async (enabled) => {
   gap: 0.5rem;
   padding: 0.46rem 0.9rem;
   border-radius: 8px;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--ds-slate-300);
   background: white;
   font-weight: 500;
   font-size: 0.82rem;
   cursor: pointer;
   transition: all 0.2s;
-  color: #374151;
+  color: var(--ds-slate-700);
 }
 
 .action-btn:hover {
-  background: #f9fafb;
-  border-color: #c4c9d2;
+  background: var(--ds-slate-50);
+  border-color: var(--ds-slate-300);
 }
 
 .save-btn {
-  background: #16a34a;
-  border-color: #16a34a;
+  background: var(--ds-green-600);
+  border-color: var(--ds-green-600);
   color: white;
 }
 
 .save-btn:hover {
-  background: #15803d;
-  border-color: #15803d;
+  background: var(--ds-green-700);
+  border-color: var(--ds-green-700);
   color: white;
 }
 
@@ -1072,13 +1076,13 @@ const updateFinancialAlerts = async (enabled) => {
 }
 
 .cancel-btn {
-  color: #ef4444;
-  border-color: #fee2e2;
+  color: var(--ds-red-500);
+  border-color: var(--ds-red-100);
 }
 
 .cancel-btn:hover {
-  background: #fef2f2;
-  border-color: #fecaca;
+  background: var(--ds-red-50);
+  border-color: var(--ds-red-200);
 }
 
 .edit-actions {
@@ -1103,7 +1107,7 @@ const updateFinancialAlerts = async (enabled) => {
   font-size: 0.75rem;
   font-weight: 600;
   text-transform: uppercase;
-  color: #64748b;
+  color: var(--ds-slate-500);
   letter-spacing: 0.05em;
 }
 
@@ -1112,20 +1116,20 @@ const updateFinancialAlerts = async (enabled) => {
   align-items: center;
   gap: 0.75rem;
   padding: 0.75rem 1rem;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background: var(--ds-slate-50);
+  border: 1px solid var(--ds-slate-200);
   border-radius: 8px;
-  color: #0f172a;
+  color: var(--ds-slate-900);
   font-size: 0.95rem;
 }
 
 .read-only-field.disabled {
-  background: #f1f5f9;
-  color: #64748b;
+  background: var(--ds-slate-100);
+  color: var(--ds-slate-500);
 }
 
 .field-icon {
-  color: #94a3b8;
+  color: var(--ds-slate-400);
 }
 
 /* Clinic Branding Styles */
@@ -1135,9 +1139,9 @@ const updateFinancialAlerts = async (enabled) => {
   gap: 1.5rem;
   margin-bottom: 2rem;
   padding: 1rem;
-  background: #f8fafc;
+  background: var(--ds-slate-50);
   border-radius: 12px;
-  border: 1px dashed #cbd5e1;
+  border: 1px dashed var(--ds-slate-300);
 }
 
 .clinic-logo-wrapper img {
@@ -1156,20 +1160,20 @@ const updateFinancialAlerts = async (enabled) => {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #94a3b8;
-  border: 1px solid #e2e8f0;
+  color: var(--ds-slate-400);
+  border: 1px solid var(--ds-slate-200);
 }
 
 .branding-info h3 {
   font-size: 1rem;
   font-weight: 600;
-  color: #0f172a;
+  color: var(--ds-slate-900);
   margin: 0 0 0.25rem 0;
 }
 
 .branding-info p {
   font-size: 0.875rem;
-  color: #64748b;
+  color: var(--ds-slate-500);
   margin: 0;
 }
 
@@ -1181,9 +1185,9 @@ const updateFinancialAlerts = async (enabled) => {
   text-transform: uppercase;
 }
 
-.plan-badge.basic { background: #e0f2fe; color: #0369a1; }
-.plan-badge.premium { background: #fef3c7; color: #b45309; }
-.plan-badge.enterprise { background: #f3e8ff; color: #7e22ce; }
+.plan-badge.basic { background: var(--ds-sky-100); color: var(--ds-sky-700); }
+.plan-badge.premium { background: var(--ds-amber-100); color: var(--ds-amber-700); }
+.plan-badge.enterprise { background: var(--ds-purple-100); color: var(--ds-purple-700); }
 
 @keyframes spin {
   to { transform: rotate(360deg); }
@@ -1262,7 +1266,7 @@ const updateFinancialAlerts = async (enabled) => {
   align-items: flex-start;
   gap: 0.9rem;
   padding: 1.35rem 1.5rem;
-  border-bottom: 1px solid var(--ds-border-subtle, #eceff3);
+  border-bottom: 1px solid var(--ds-border-subtle);
 }
 .sec-card-body {
   display: flex;
@@ -1278,12 +1282,12 @@ const updateFinancialAlerts = async (enabled) => {
   width: 40px;
   height: 40px;
   border-radius: 12px;
-  background: #eef2ff;
+  background: var(--ds-indigo-50);
   color: var(--azul-principal);
 }
 .sec-tile.is-neutral {
-  background: #f1f5f9;
-  color: #475569;
+  background: var(--ds-slate-100);
+  color: var(--ds-slate-600);
 }
 .sec-head-text {
   flex: 1;
@@ -1293,23 +1297,23 @@ const updateFinancialAlerts = async (enabled) => {
   margin: 0;
   font-size: 1.05rem;
   font-weight: 600;
-  color: #111827;
+  color: var(--ds-slate-900);
 }
 .sec-head-text p {
   margin: 0.2rem 0 0;
   font-size: 0.875rem;
   line-height: 1.5;
-  color: #6b7280;
+  color: var(--ds-slate-500);
 }
 .sec-pill {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
   padding: 0.3rem 0.7rem;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 999px;
-  background: #f1f5f9;
-  color: #475569;
+  background: var(--ds-slate-100);
+  color: var(--ds-slate-600);
   font-size: 0.78rem;
   font-weight: 700;
   white-space: nowrap;
@@ -1319,13 +1323,13 @@ const updateFinancialAlerts = async (enabled) => {
   align-items: center;
   gap: 0.9rem;
   padding: 0.85rem 1rem;
-  border: 1px solid #edf2f7;
+  border: 1px solid var(--ds-slate-100);
   border-radius: 12px;
-  background: #f8fafc;
+  background: var(--ds-slate-50);
 }
 .sec-option-icon {
   flex: none;
-  color: #64748b;
+  color: var(--ds-slate-500);
 }
 .sec-option-text {
   display: flex;
@@ -1334,12 +1338,12 @@ const updateFinancialAlerts = async (enabled) => {
   min-width: 0;
 }
 .sec-option-text strong {
-  color: #334155;
+  color: var(--ds-slate-700);
   font-size: 0.9rem;
   font-weight: 500;
 }
 .sec-option-text span {
-  color: #64748b;
+  color: var(--ds-slate-500);
   font-size: 0.8125rem;
 }
 
@@ -1362,19 +1366,19 @@ const updateFinancialAlerts = async (enabled) => {
   flex: none;
   margin-top: 1px;
 }
-.sec-banner.is-info { background: #eff6ff; border-color: #dbeafe; color: #1d4ed8; }
-.sec-banner.is-success { background: #ecfdf5; border-color: #a7f3d0; color: #047857; }
-.sec-banner.is-warning { background: #fffbeb; border-color: #fde68a; color: #92400e; }
-.sec-banner.is-error { background: #fef2f2; border-color: #fecaca; color: #b91c1c; }
+.sec-banner.is-info { background: var(--ds-brand-75); border-color: var(--ds-brand-100); color: var(--ds-brand-700); }
+.sec-banner.is-success { background: var(--ds-emerald-50); border-color: var(--ds-emerald-200); color: var(--ds-emerald-700); }
+.sec-banner.is-warning { background: var(--ds-amber-50); border-color: var(--ds-amber-200); color: var(--ds-amber-800); }
+.sec-banner.is-error { background: var(--ds-red-50); border-color: var(--ds-red-200); color: var(--ds-red-700); }
 
 .sec-google-note {
   display: flex;
   align-items: flex-start;
   gap: 0.75rem;
   padding: 0.85rem 1rem;
-  border: 1px solid #edf2f7;
+  border: 1px solid var(--ds-slate-100);
   border-radius: 12px;
-  background: #f8fafc;
+  background: var(--ds-slate-50);
 }
 .sec-google-note svg {
   flex: none;
@@ -1382,12 +1386,12 @@ const updateFinancialAlerts = async (enabled) => {
 }
 .sec-google-note p {
   margin: 0;
-  color: #334155;
+  color: var(--ds-slate-700);
   font-size: 0.875rem;
   line-height: 1.5;
 }
 .sec-google-note strong {
-  color: #0f172a;
+  color: var(--ds-slate-900);
   font-weight: 600;
 }
 
@@ -1404,12 +1408,12 @@ const updateFinancialAlerts = async (enabled) => {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  color: #64748b;
+  color: var(--ds-slate-500);
   font-size: 0.8125rem;
   transition: color var(--ds-duration-base) var(--ds-ease);
 }
-.sec-rules li.is-met { color: #047857; }
-.sec-rules li.is-bad { color: #dc2626; }
+.sec-rules li.is-met { color: var(--ds-emerald-700); }
+.sec-rules li.is-bad { color: var(--ds-red-600); }
 .sec-sr-only {
   position: absolute;
   width: 1px;
@@ -1446,11 +1450,11 @@ const updateFinancialAlerts = async (enabled) => {
 .sec-card .save-btn {
   background: var(--azul-principal);
   border-color: var(--azul-principal);
-  color: #fff;
+  color: var(--branco);
 }
 .sec-card .save-btn:hover:not(:disabled) {
-  background: #1b69ff;
-  border-color: #1b69ff;
+  background: var(--azul-escuro);
+  border-color: var(--azul-escuro);
 }
 .sec-spin {
   animation: sec-spin 0.9s linear infinite;

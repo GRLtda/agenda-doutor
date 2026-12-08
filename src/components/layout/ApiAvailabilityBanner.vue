@@ -22,14 +22,14 @@ const emit = defineEmits(['retry'])
 </template>
 
 <style scoped>
-.api-availability-banner { position: fixed; z-index: 2147483646; top: 0; left: 0; right: 0; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 12px 20px; background: #b91c1c; color: #fff; box-shadow: 0 4px 18px rgb(15 23 42 / 16%); font-family: var(--fonte-principal); }
+.api-availability-banner { position: fixed; z-index: 2147483646; top: 0; left: 0; right: 0; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 12px 20px; background: var(--ds-red-700); color: var(--branco); box-shadow: 0 4px 18px rgb(15 23 42 / 16%); font-family: var(--fonte-principal); }
 .api-banner-copy { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .api-banner-copy > svg { flex-shrink: 0; }
 .api-banner-copy strong { font-size: 13px; font-weight: 500; line-height: 1.4; }
-.api-banner-copy p { margin: 3px 0 0; font-size: 12px; font-weight: 400; line-height: 1.4; color: #fee2e2; }
-.api-availability-banner button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex-shrink: 0; min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: #fff; color: #991b1b; font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; }
+.api-banner-copy p { margin: 3px 0 0; font-size: 12px; font-weight: 400; line-height: 1.4; color: var(--ds-red-100); }
+.api-availability-banner button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex-shrink: 0; min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--branco); color: var(--ds-red-800); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; }
 .api-availability-banner button:disabled { opacity: .7; cursor: wait; }
-.api-availability-banner button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.api-availability-banner button:focus-visible { outline: 2px solid var(--branco); outline-offset: 3px; }
 .spinning { animation: api-spin 1s linear infinite; }
 .api-banner-enter-active, .api-banner-leave-active { transition: opacity .2s ease, transform .2s ease; }
 .api-banner-enter-from, .api-banner-leave-to { opacity: 0; transform: translateY(-100%); }

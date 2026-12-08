@@ -148,7 +148,7 @@ function getVisibleSubQuestions(question) {
   font-size: 1.125rem;
   font-weight: 600;
   margin-bottom: 1rem;
-  color: #111827;
+  color: var(--ds-slate-900);
   border-left: 3px solid var(--azul-principal);
   padding-left: 1rem;
   text-align: left;
@@ -165,27 +165,27 @@ function getVisibleSubQuestions(question) {
 /* Estilos de Erro */
 .error-text {
   font-size: 0.875rem;
-  color: #ef4444;
+  color: var(--ds-red-500);
   margin-top: 0.5rem;
   display: block;
 }
 
 .question-block.has-error .question-title {
-  color: #ef4444;
-  border-left-color: #ef4444;
+  color: var(--ds-red-500);
+  border-left-color: var(--ds-red-500);
 }
 
 .question-block.has-error .question-title span,
 .question-block.has-error .question-title .sub-q-icon,
 .question-block.has-error .question-title .sub-q-number {
-  color: #ef4444;
+  color: var(--ds-red-500);
 }
 
 /* Estilos Condicionais / Sub-perguntas */
 .conditional-group {
   margin-top: 1.5rem;
   padding-left: 1.5rem;
-  border-left: 3px solid #e5e7eb;
+  border-left: 3px solid var(--ds-slate-200);
 }
 
 .sub-question-wrapper {
@@ -203,11 +203,11 @@ function getVisibleSubQuestions(question) {
   border-left: none;
   padding-left: 0;
   font-weight: 500;
-  color: #374151;
+  color: var(--ds-slate-700);
 }
 
 .sub-q-icon {
-  color: #9ca3af;
+  color: var(--ds-slate-400);
   margin-right: 0.25rem;
   flex-shrink: 0;
   margin-top: 4px;

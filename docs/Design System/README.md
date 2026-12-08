@@ -19,10 +19,15 @@ composições, gráficos, animações interativas e acessibilidade.
    [Formulários](formularios.md#regra-obrigatória-use-os-componentes-que-já-existem).
 3. **Textos longos crescem sozinhos.** Textarea com `resize: none` e altura
    automática; o usuário nunca redimensiona o campo.
-4. **Preserve os componentes base.** Sidebar, `AppButton`, `FormInput`,
+4. **Controles lado a lado são idênticos.** Altura, raio, borda e fundo vêm de
+   [Controles](controles.md); nunca iguale à mão com CSS de tela ou `:deep()`.
+5. **Sidebar com etapas é sempre `StepDrawer`.** Nada de cabeçalho, barras,
+   botão de fechar ou rodapé feitos à mão: veja
+   [Sidebar com etapas](../sidebar-etapas.md).
+6. **Preserve os componentes base.** Sidebar, `AppButton`, `FormInput`,
    `StyledSelect`, `Switch` e a tabela de `AppTableList` têm o visual
    documentado aqui; não os restilize sem pedido explícito.
-5. **Erros explicam o motivo.** Siga [Mensagens de erro](acessibilidade.md#mensagens-de-erro):
+7. **Erros explicam o motivo.** Siga [Mensagens de erro](acessibilidade.md#mensagens-de-erro):
    mensagem amigável, sem termos técnicos nem textos genéricos.
 
 ## Documentos
@@ -30,11 +35,13 @@ composições, gráficos, animações interativas e acessibilidade.
 | Documento | Conteúdo |
 | --- | --- |
 | [Fundações](fundacoes.md) | Superfícies, bordas, raios, sombras, foco e texto. |
-| [Cores](cores.md) | Paleta da marca, neutros e estados semânticos. |
+| [Cores](cores.md) | Paleta da marca, paleta primitiva (tokens, sem hex em telas), neutros e estados semânticos. |
 | [Layout](layout.md) | Grid de 12 colunas, contêineres por tipo de tela, breakpoints e espaçamento. |
 | [Tipografia e ícones](tipografia-e-icones.md) | Fontes, escala, pesos, ícones Lucide e ilustrações. |
+| [Controles](controles.md) | Aparência única de campos, selects, buscas e botões na mesma linha (`.ds-control`, tokens `--ds-control-*`, `AppSearchInput`). |
 | [Formulários](formularios.md) | Componentes obrigatórios, `FormInput`, textarea automática, select, checkbox e switch. |
-| [Componentes](componentes.md) | Sidebar, botões, cards, tabelas, status do atendimento e camadas flutuantes. |
+| [Componentes](componentes.md) | Sidebar, botões, cards, tabelas, status do atendimento, camadas flutuantes e sidebar com etapas (`StepDrawer`). |
+| [Sidebar com etapas](../sidebar-etapas.md) | Padrão único de sidebar com etapas: contrato do `StepDrawer`, botões do meio, web e celular. Modelo visual interativo: [modelo-sidebar-etapas.html](modelo-sidebar-etapas.html). |
 | [Carregamento](carregamento.md) | Skeleton e transição para sucesso, vazio ou erro. |
 | [Gráficos](graficos.md) | Cores de série, marcas e indicadores. |
 | [Animações](animacoes.md) | Ritmo, celebração de conclusão, camadas, listas e feedback. |
@@ -50,6 +57,10 @@ e as ilustrações sem dados em [Estados vazios](../estados-vazios.md).
 - [tokens.css](../../src/assets/css/tokens.css): tokens `--ds-*` (superfícies,
   bordas, raios, sombras, espaçamento, layout, tipografia, ícones, gráficos e
   movimento).
+- [palette.css](../../src/assets/css/palette.css): paleta primitiva (`--ds-gray-*`, `--ds-slate-*`,
+  `--ds-blue-*`...). Ninguém escreve hex em tela: veja [Cores](cores.md#paleta-primitiva).
+- [controls.css](../../src/assets/css/controls.css): classe `.ds-control` (aparência
+  única dos controles) e `.ds-toolbar` (linha de filtros).
 - [motion.css](../../src/assets/css/motion.css): classes `.ds-celebrate`,
   `.ds-enter`, `.ds-press`, `.ds-pop-in`, `.ds-shake` e transições Vue
   `ds-step`, `ds-pop`, `ds-modal`, `ds-drawer`, `ds-fade`.

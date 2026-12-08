@@ -121,7 +121,7 @@ function handleCheckboxChange(e, option) {
 .form-textarea {
   width: 100%;
   padding: 0.875rem 1rem;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--ds-slate-300);
   border-radius: 0.75rem;
   font-size: 1rem;
   transition:
@@ -141,8 +141,8 @@ function handleCheckboxChange(e, option) {
 }
 .form-input:disabled,
 .form-textarea:disabled {
-  background-color: #f9fafb;
-  color: #6b7280;
+  background-color: var(--ds-slate-50);
+  color: var(--ds-slate-500);
   cursor: default;
 }
 .choice-group {
@@ -160,30 +160,30 @@ function handleCheckboxChange(e, option) {
   gap: 0.75rem;
   font-size: 1rem;
   padding: 1rem;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.75rem;
   cursor: pointer;
   transition: all 0.2s ease;
 }
 .choice-item label:hover:not(:has(input:disabled)) {
-  border-color: #9ca3af;
-  background-color: #f9fafb;
+  border-color: var(--ds-slate-400);
+  background-color: var(--ds-slate-50);
 }
 .choice-item input:disabled + label {
   cursor: default;
-  background-color: #f9fafb;
-  color: #6b7280;
-  border-color: #e5e7eb;
+  background-color: var(--ds-slate-50);
+  color: var(--ds-slate-500);
+  border-color: var(--ds-slate-200);
 }
 .choice-item input:disabled + label:hover {
-  background-color: #f9fafb;
-  border-color: #e5e7eb;
+  background-color: var(--ds-slate-50);
+  border-color: var(--ds-slate-200);
 }
 .choice-item label::before {
   content: '';
   width: 20px;
   height: 20px;
-  border: 2px solid #d1d5db;
+  border: 2px solid var(--ds-slate-300);
   background-color: var(--branco);
   transition: all 0.2s ease;
   flex-shrink: 0;
@@ -196,7 +196,7 @@ function handleCheckboxChange(e, option) {
 }
 .choice-item input:checked + label {
   border-color: var(--azul-principal);
-  background-color: #eef2ff;
+  background-color: var(--ds-indigo-50);
   font-weight: 500;
 }
 .choice-item input:checked + label::before {

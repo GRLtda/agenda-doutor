@@ -1,0 +1,113 @@
+/*
+ * Design System: aparência única dos controles interativos.
+ * Documentação: docs/Design System/controles.md
+ *
+ * `.ds-control` é a ÚNICA definição de borda, fundo, raio, altura, hover, foco,
+ * erro e desabilitado de campos de texto, selects, buscas e seletor de período.
+ * FormInput, StyledSelect, SearchableSelect, StyledMultiSelect,
+ * AppDateRangePicker e AppSearchInput já aplicam a classe; não copie estes
+ * valores para o CSS local de uma tela. Para mudar o visual, mude os tokens
+ * `--ds-control-*` / `--ds-border-control*` em tokens.css.
+ *
+ * Estados por classe (para controles que não são <input>):
+ *   .is-open     lista aberta        .is-error / .has-error  erro de validação
+ *   .is-disabled desabilitado
+ */
+.ds-control {
+  box-sizing: border-box;
+  min-height: var(--ds-control-height);
+  background-color: var(--ds-control-bg);
+  border: 1px solid var(--ds-border-control);
+  border-radius: var(--ds-radius-control);
+  box-shadow: var(--ds-control-shadow);
+  color: var(--ds-text);
+  transition:
+    border-color var(--ds-duration-base) ease,
+    box-shadow var(--ds-duration-base) ease,
+    background-color var(--ds-duration-base) ease;
+}
+
+.ds-control:hover:not(:disabled):not(.is-disabled):not(.is-error):not(.has-error) {
+  border-color: var(--ds-border-control-hover);
+}
+
+.ds-control:focus,
+.ds-control:focus-visible,
+.ds-control:focus-within,
+.ds-control.is-open {
+  outline: none;
+  border-color: var(--ds-border-focus);
+  box-shadow: var(--ds-ring);
+}
+
+.ds-control.is-error,
+.ds-control.has-error {
+  border-color: var(--ds-border-danger);
+}
+
+.ds-control.is-error:focus,
+.ds-control.is-error:focus-within,
+.ds-control.has-error:focus,
+.ds-control.has-error:focus-within {
+  box-shadow: var(--ds-ring-danger);
+}
+
+.ds-control:disabled,
+.ds-control.is-disabled {
+  background-color: var(--ds-control-bg-disabled);
+  color: var(--ds-control-text-disabled);
+  cursor: not-allowed;
+}
+
+.ds-control::placeholder {
+  color: var(--ds-control-placeholder);
+}
+
+/*
+ * Rolagem refinada das listas flutuantes (dropdowns, menus de ações, listas de opções).
+ * Aplique `.ds-scroll` no elemento que rola. Sem setas nas pontas, trilho transparente,
+ * barra fina e arredondada que acompanha o raio da lista.
+ * `scrollbar-width`/`scrollbar-color` precisam ficar em `auto` aqui: quando definidos (como
+ * faz o `*` do global.css), o Chrome desenha a barra clássica do Windows, com setas, e ignora
+ * os `::-webkit-scrollbar` abaixo.
+ */
+.ds-scroll {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+}
+.ds-scroll::-webkit-scrollbar { width: 14px; height: 14px; }
+.ds-scroll::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+.ds-scroll::-webkit-scrollbar-track { background: transparent; margin-block: var(--ds-space-2, 8px); }
+.ds-scroll::-webkit-scrollbar-thumb {
+  background-color: var(--ds-slate-300);
+  background-clip: content-box;
+  border: 4px solid transparent;
+  border-radius: 999px;
+}
+.ds-scroll::-webkit-scrollbar-thumb:hover { background-color: var(--ds-slate-400); }
+/* Firefox e navegadores sem ::-webkit-scrollbar. */
+@supports not selector(::-webkit-scrollbar) {
+  .ds-scroll { scrollbar-width: thin; scrollbar-color: var(--ds-slate-300) transparent; }
+}
+
+/*
+ * Linha de filtros: busca + selects + botões lado a lado. Todos os filhos diretos
+ * ficam com a mesma altura, e o espaço abaixo de FormInput/StyledSelect (que existe
+ * para formulários) some, para o alinhamento não depender de CSS local.
+ */
+.ds-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-3);
+}
+
+/* !important: o espaço inferior do FormInput/StyledSelect é escrito em CSS com escopo
+   (mais específico que esta classe) e desalinharia o centro vertical da linha. */
+.ds-toolbar > *,
+.ds-toolbar > .form-group {
+  min-width: 0;
+  margin-bottom: 0 !important;
+}

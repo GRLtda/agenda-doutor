@@ -33,13 +33,16 @@ reduzido e impedindo foco nos controles recolhidos. Novo workflow é um botão
 com ícone no celular e ícone/texto no desktop. Paginação móvel compacta mantém
 anterior, número editável e próxima, sem resumo de resultados.
 
-Seleção é local, com Ativar/Inativar/Excluir em lote no cabeçalho. Limpa ao filtrar
-ou paginar; após lote, itens que falharam permanecem selecionados se visíveis. Carregamento usa `AppSkeleton`; falha mostra nova tentativa. Vazio
+Seleção é local. Ao marcar workflows, a barra de seleção compartilhada
+([AppTableSelectionBar](componentes-compartilhados.md#apptableselectionbar)) flutua no centro do
+rodapé da janela com "N workflows selecionados", "Limpar seleção" e "Ações ▾" (Ativar, Inativar,
+Excluir) em lote. O cabeçalho da tabela não mostra mais a contagem de workflows nem botões de
+lote. Limpa ao filtrar ou paginar; após lote, itens que falharam permanecem selecionados se visíveis. Carregamento usa `AppSkeleton`; falha mostra nova tentativa. Vazio
 usa `AppEmptyState` com `workflows-empty.svg` e distingue filtros sem resultado.
 
 ## Ações e validação
 
-Criação e edição mantêm os SideDrawers e chamadas existentes. Nome obrigatório
+Criação e edição usam sidebars `StepDrawer` ([padrão](sidebar-etapas.md)) e as chamadas existentes. Nome obrigatório
 é informado no campo e o erro é limpo ao editar; exclusão mantém confirmação.
 Permissões seguem o router existente. Ativar sem versão publicada publica o rascunho;
 reativar um inativo usa a versão já publicada. Editar metadados e publicar
@@ -47,6 +50,9 @@ o fluxo continuam ações distintas do módulo existente.
 Interface e proteções do canvas: [Editor de workflows](editor-workflows.md).
 
 ## Verificação
+
+`npm run test:workflows` monta a tela com dados simulados e confere que não há contagem
+acima da tabela e que a barra de seleção flutuante traz Ativar, Inativar e Excluir.
 
 - Conferir alturas iguais com 0/1/20 registros, carregamento, vazio e falha.
 - Buscar nome/descrição com acento, combinar status, limpar e paginar.

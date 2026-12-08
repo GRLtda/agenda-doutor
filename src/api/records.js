@@ -85,6 +85,14 @@ export const removeProcedureFromRecord = (recordId, procedureId) => {
 }
 
 /**
+ * Detalhes da aba Procedimentos: lotes baixados, quem adicionou e categoria por item.
+ * Rota: GET /records/:recordId/procedures/details
+ */
+export const getProcedureDetails = (recordId) => {
+  return apiClient.get(`/records/${recordId}/procedures/details`)
+}
+
+/**
  * Remove anexos em massa (Bulk Delete)
  * Rota: POST /api/records/:recordId/attachments/bulk-delete
  */

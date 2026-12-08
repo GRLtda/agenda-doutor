@@ -246,15 +246,15 @@ onBeforeRouteLeave((to, from, next) => {
   justify-content: space-between;
   align-items: flex-start;
   padding: 1.25rem 1.5rem;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.75rem;
-  background-color: #ffffff;
+  background-color: var(--branco);
   transition: box-shadow 0.2s;
 }
 
 .preference-item:hover {
     transition: border 0.3s ease-in-out;
-    border: 1px solid #004be23a;
+    border: 1px solid color-mix(in srgb, var(--ds-brand-700) 23%, transparent);
 }
 
 .preference-info {
@@ -270,19 +270,19 @@ onBeforeRouteLeave((to, from, next) => {
 }
 
 .label-icon {
-  color: #3b82f6;
+  color: var(--ds-blue-500);
 }
 
 .preference-info h4 {
   font-size: 0.95rem;
   font-weight: 500;
-  color: #111827;
+  color: var(--ds-slate-900);
   margin: 0;
 }
 
 .preference-info p {
   font-size: 0.85rem;
-  color: #6b7280;
+  color: var(--ds-slate-500);
   margin: 0;
 }
 
@@ -312,7 +312,7 @@ onBeforeRouteLeave((to, from, next) => {
   display: flex;
   align-items: center;
   gap: 0.375rem;
-  color: #6b7280;
+  color: var(--ds-slate-500);
   margin-right: 0.5rem;
   font-size: 0.85rem;
   font-weight: 500;
@@ -327,7 +327,7 @@ onBeforeRouteLeave((to, from, next) => {
   gap: 1.5rem;
   margin-top: 1.5rem;
   padding-top: 1.5rem;
-  border-top: 1px solid #e5e7eb;
+  border-top: 1px solid var(--ds-slate-200);
 }
 
 .unsaved-indicator {
@@ -335,14 +335,14 @@ onBeforeRouteLeave((to, from, next) => {
   align-items: center;
   gap: 0.5rem;
   font-size: 0.875rem;
-  color: #f59e0b;
+  color: var(--ds-amber-500);
   font-weight: 500;
 }
 
 .unsaved-indicator .dot {
   width: 8px;
   height: 8px;
-  background: #f59e0b;
+  background: var(--ds-amber-500);
   border-radius: 50%;
   animation: pulse 2s infinite;
 }
@@ -366,13 +366,13 @@ onBeforeRouteLeave((to, from, next) => {
   justify-content: center;
   padding: 4rem;
   gap: 1rem;
-  color: #6b7280;
+  color: var(--ds-slate-500);
 }
 
 .spinner {
   width: 40px;
   height: 40px;
-  border: 3px solid #e5e7eb;
+  border: 3px solid var(--ds-slate-200);
   border-top-color: var(--azul-principal);
   border-radius: 50%;
   animation: spin 1s linear infinite;

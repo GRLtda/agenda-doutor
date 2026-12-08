@@ -12,6 +12,9 @@ Classes em [motion.css](../../src/assets/css/motion.css) e tokens em
 - Tudo que entra na tela usa `--ds-ease-out`; o que sai é mais curto que o que entra.
 - Animação nunca bloqueia a próxima ação nem esconde conteúdo à espera de scroll.
 
+O onboarding (criação da clínica e planos) tem estilos próprios com prefixo `ob-`,
+regras de desempenho e `prefers-reduced-motion` em [Onboarding: visual](../onboarding-visual.md#animações-e-desempenho).
+
 ## Ritmo
 
 | Token | Valor | Uso |
@@ -26,6 +29,9 @@ Classes em [motion.css](../../src/assets/css/motion.css) e tokens em
 | `--ds-ease-spring` | `cubic-bezier(0.175, 0.885, 0.32, 1.275)` | Ícone que aparece (check, copiado) |
 
 ## Celebração de conclusão
+
+Em sidebars use o `StepDrawer` com `success` (aplica `.ds-celebrate` no cabeçalho), o `StepSuccess` e o
+`StepLinkCard` ([Celebração de conclusão](../sidebar-etapas.md#celebração-de-conclusão)).
 
 Padrão extraído de [AssignAnamnesisModal](../../src/components/pages/pacientes/modals/AssignAnamnesisModal.vue)
 e [AssignConsentTermModal](../../src/components/pages/pacientes/modals/AssignConsentTermModal.vue):
@@ -57,6 +63,7 @@ Erro nunca celebra: mostra a mensagem no campo ou no formulário.
 | Atendimento agendado | Copiar, reordenar |
 | Pagamento registrado | Ações em massa simples |
 | Atendimento finalizado | |
+| Convite de membro da equipe criado ([Equipe](../equipe.md)) | |
 
 ### Uso em Vue
 
@@ -79,6 +86,7 @@ repetir a animação, remova e adicione a classe em quadros diferentes.
 | Transição Vue | Entrada | Saída |
 | --- | --- | --- |
 | `ds-pop` (menu, popover, tooltip) | 200ms, opacidade + 4px + escala 0.98 | 120ms |
+| `ds-menu` (dropdown de select, menu de ações) | 200ms, opacidade + 8px (`--ds-menu-shift`) | 200ms: sobe em direção ao gatilho enquanto some |
 | `ds-modal` | 320ms, opacidade + 8px + escala 0.97 | 200ms |
 | `ds-drawer` | 320ms, desliza 24px + opacidade | 200ms |
 | `ds-fade` (sobreposição) | 200ms | 200ms |
@@ -108,7 +116,6 @@ deslocamento. A cor final da celebração continua visível.
 
 ## Estado da adoção
 
-As classes estão disponíveis globalmente para fluxos novos. Por decisão do
-produto, os drawers de anamnese e termo continuam com os keyframes locais
-`success-*`, que têm o mesmo efeito. Se um dia forem trocados por
-`.ds-celebrate` e `ds-step`, remova os keyframes locais e atualize esta seção.
+As classes estão disponíveis globalmente. Os drawers de anamnese, termo e convite usam
+`.ds-celebrate` pelo `StepDrawer` (`success`) e `ds-step` no corpo; os keyframes locais
+`success-*` foram removidos.

@@ -119,14 +119,14 @@ const setTextAlign = (alignment) => {
   overflow-x: auto;  /* Permite o scroll horizontal quando necessário */
   gap: 0.5rem;
   padding: 0.75rem 1rem;
-  background-color: #f9fafb;
-  border-bottom: 1px solid #e5e7eb;
+  background-color: var(--ds-slate-50);
+  border-bottom: 1px solid var(--ds-slate-200);
   border-top-left-radius: 0.75rem;
   border-top-right-radius: 0.75rem;
 
   /* Estilização sutil da barra de scroll */
   scrollbar-width: thin;
-  scrollbar-color: #d1d5db transparent;
+  scrollbar-color: var(--ds-slate-300) transparent;
 }
 
 .editor-toolbar::-webkit-scrollbar {
@@ -138,7 +138,7 @@ const setTextAlign = (alignment) => {
 }
 
 .editor-toolbar::-webkit-scrollbar-thumb {
-  background-color: #d1d5db;
+  background-color: var(--ds-slate-300);
   border-radius: 6px;
 }
 /* Fim da estilização da barra de scroll */
@@ -146,7 +146,7 @@ const setTextAlign = (alignment) => {
 .toolbar-group {
   display: flex;
   gap: 0.25rem;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.5rem;
   padding: 0.25rem;
   background-color: var(--branco);
@@ -168,12 +168,12 @@ const setTextAlign = (alignment) => {
 }
 
 .editor-toolbar button:hover {
-  background-color: #f3f4f6;
+  background-color: var(--ds-slate-100);
   color: var(--preto);
 }
 
 .editor-toolbar button.is-active {
-  background-color: #3b82f6;
+  background-color: var(--ds-blue-500);
   color: white;
   box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
   transform: translateY(1px);

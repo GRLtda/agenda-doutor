@@ -89,7 +89,7 @@ const layoutStore = useLayoutStore()
 }
 
 .icon-bg {
-  background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
+  background: linear-gradient(135deg, var(--ds-brand-75) 0%, var(--ds-brand-100) 100%);
   padding: 1.5rem;
   border-radius: 50%;
   display: flex;
@@ -99,7 +99,7 @@ const layoutStore = useLayoutStore()
 }
 
 .icon-crown {
-  color: #2563eb;
+  color: var(--azul-principal);
 }
 
 .text-center {
@@ -109,13 +109,13 @@ const layoutStore = useLayoutStore()
 .title {
   font-size: 1.875rem;
   font-weight: 800;
-  color: #111827;
+  color: var(--ds-slate-900);
   margin-bottom: 0.75rem;
   letter-spacing: -0.025em;
 }
 
 .subtitle {
-  color: #6b7280;
+  color: var(--ds-slate-500);
   font-size: 1.125rem;
   line-height: 1.6;
 }
@@ -125,22 +125,22 @@ const layoutStore = useLayoutStore()
   display: flex;
   flex-direction: column;
   gap: 1rem;
-  background-color: #f9fafb;
+  background-color: var(--ds-slate-50);
   padding: 1.5rem;
   border-radius: 16px;
-  border: 1px solid #f3f4f6;
+  border: 1px solid var(--ds-slate-100);
 }
 
 .benefit-item {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  color: #374151;
+  color: var(--ds-slate-700);
   font-weight: 500;
 }
 
 .check-icon {
-  color: #10b981;
+  color: var(--ds-emerald-500);
   flex-shrink: 0;
 }
 
@@ -154,7 +154,7 @@ const layoutStore = useLayoutStore()
 
 .guarantee-text {
   font-size: 0.875rem;
-  color: #9ca3af;
+  color: var(--ds-slate-400);
 }
 
 /* Animations */
@@ -194,6 +194,6 @@ const layoutStore = useLayoutStore()
   font-size: 1.125rem;
   padding: 1rem;
   border-radius: 12px;
-  box-shadow: 0 4px 6px -1px rgba(37, 99, 235, 0.2);
+  box-shadow: 0 4px 6px -1px rgba(0, 87, 255, 0.2);
 }
 </style>
