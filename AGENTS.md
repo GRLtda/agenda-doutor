@@ -239,6 +239,13 @@ A sidebar do `crm-clinica-admin` usa grupos expansíveis e só cria categoria no
 
 Toda página do `crm-clinica-admin` usa `AppPageHeader` (ícone, título e subtítulo, como a Auditoria do sistema). Consulte [Cabeçalho padrão](../crm-clinica-admin/docs/PADRAO_CABECALHO_PAGINA.md).
 
+## Disparos de WhatsApp do admin
+
+Consulte [API, sorteio da espera, worker e erros](../api-clinic/docs/ADMIN_DISPAROS.md),
+[Interface de disparos](../crm-clinica-admin/docs/DISPAROS.md) e o
+[prompt de design](../crm-clinica-admin/docs/DISPAROS_PROMPT_DESIGN.md). Rode
+`npm run test:admin-broadcasts` na API.
+
 ## Gestão de equipe do admin
 
 Consulte [Gestão de Equipe](../crm-clinica-admin/docs/GESTAO_EQUIPE.md) para a tela `/team`, rotas e regras de remoção.
