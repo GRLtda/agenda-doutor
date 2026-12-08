@@ -5,12 +5,11 @@
  * Ver docs/permissoes.md#tela-de-gestão.
  */
 import { computed, onMounted, ref, watch } from 'vue'
-import { AlertTriangle, Search, UserCog } from 'lucide-vue-next'
-import SideDrawer from '@/components/global/SideDrawer.vue'
+import { AlertTriangle, Search, Save } from 'lucide-vue-next'
+import StepDrawer from '@/components/global/StepDrawer.vue'
 import FormInput from '@/components/global/FormInput.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
 import StyledMultiSelect from '@/components/global/StyledMultiSelect.vue'
-import AppButton from '@/components/global/AppButton.vue'
 import { PERMISSION_CATALOG, PERMISSION_ENTRIES } from '@/permissions/catalog'
 import type { GrantedScope, PermissionKey, PermissionModule } from '@/permissions/catalog'
 import { headlineSummary, summarizeModule } from '@/permissions/summary'
@@ -113,27 +112,26 @@ async function save(): Promise<void> {
 </script>
 
 <template>
-  <SideDrawer size="xl" @close="emit('close')">
-    <template #header>
-      <div class="member-access__header">
-        <UserCog :size="22" aria-hidden="true" />
-        <div>
-          <h2>Acessos de {{ member.name }}</h2>
-          <p>{{ member.email }}</p>
-        </div>
-      </div>
-    </template>
-
+  <StepDrawer
+    size="xl"
+    :title="`Acessos de ${member.name}`"
+    :subtitle="member.email"
+    :hide-finish="!member.canManage"
+    :cancel-label="member.canManage ? 'Cancelar' : 'Fechar'"
+    finish-label="Salvar acessos"
+    :finish-icon="Save"
+    :loading="saving"
+    :error="formError"
+    error-title="Não foi possível salvar os acessos."
+    @finish="save"
+    @close="emit('close')"
+  >
     <div class="member-access">
       <div v-if="!member.canManage" class="member-access__alert" role="note">
         <AlertTriangle :size="18" aria-hidden="true" />
         <span v-if="member.isSelf">Você não pode alterar os próprios acessos. Peça a outra pessoa responsável.</span>
         <span v-else-if="member.baseRole === 'owner'">O proprietário sempre tem acesso total e não pode ter o acesso reduzido.</span>
         <span v-else>Este membro tem os mesmos acessos que você ou mais, então só o proprietário pode alterá-lo.</span>
-      </div>
-      <div v-if="formError" class="member-access__alert" role="alert">
-        <AlertTriangle :size="18" aria-hidden="true" />
-        <span>{{ formError }}</span>
       </div>
 
       <div class="member-access__fields">
@@ -176,21 +174,12 @@ async function save(): Promise<void> {
         </ul>
       </section>
     </div>
-
-    <template #footer>
-      <div class="member-access__footer">
-        <AppButton variant="default" @click="emit('close')">{{ member.canManage ? 'Cancelar' : 'Fechar' }}</AppButton>
-        <AppButton v-if="member.canManage" variant="primary" :loading="saving" @click="save">Salvar acessos</AppButton>
-      </div>
-    </template>
-  </SideDrawer>
+  </StepDrawer>
 </template>
 
 <style scoped>
-.member-access { display: flex; flex-direction: column; gap: var(--ds-space-5, 1.25rem); padding: var(--ds-space-5, 1.25rem); }
-.member-access__header { display: flex; gap: 0.75rem; padding: var(--ds-space-5, 1.25rem); }
-.member-access__header h2 { margin: 0; font-size: 1.15rem; }
-.member-access__header p { margin: 0.25rem 0 0; color: var(--ds-text-muted, #6b7280); }
+/* O StepDrawer já dá o espaçamento do corpo: sem padding próprio aqui. */
+.member-access { display: flex; flex-direction: column; gap: var(--ds-space-5, 1.25rem); }
 .member-access__fields { display: grid; gap: var(--ds-space-4, 1rem); }
 @media (min-width: 900px) { .member-access__fields { grid-template-columns: 1fr 1fr; } }
 .member-access__alert { display: flex; gap: 0.5rem; align-items: center; padding: 0.75rem 1rem; border-radius: var(--ds-radius-md, 10px); background: var(--ds-warning-bg, #fff7ed); color: var(--ds-warning-text, #9a3412); }
@@ -210,5 +199,4 @@ async function save(): Promise<void> {
 .member-row__label { font-weight: 600; }
 .member-row__state { font-size: 0.85rem; color: var(--ds-text-muted, #6b7280); }
 .member-row__blocked { font-size: 0.8rem; color: var(--ds-warning-text, #9a3412); }
-.member-access__footer { display: flex; justify-content: flex-end; gap: 0.75rem; padding: var(--ds-space-4, 1rem) var(--ds-space-5, 1.25rem); }
 </style>

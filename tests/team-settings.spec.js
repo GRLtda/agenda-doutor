@@ -2,6 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { reactive } from 'vue'
 import EmployeesSettings from '@/views/pages/configuracoes/tabs/EmployeesSettings.vue'
+import { grantAllPermissions } from './helpers/grantAllPermissions'
+import { createPinia, setActivePinia } from 'pinia'
+import { usePermissionsStore } from '@/stores/permissions'
 
 const mocks = vi.hoisted(() => ({
   store: null,
@@ -12,6 +15,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/stores/employees', () => ({ useEmployeesStore: () => mocks.store }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => mocks.auth }))
 vi.mock('@/composables/usePlanAccess', () => ({ usePlanAccess: () => ({ currentPlan: { value: 'premium' } }) }))
+vi.mock('@/api/permissions', () => ({ fetchMembers: vi.fn().mockResolvedValue([]), fetchRoles: vi.fn().mockResolvedValue([]), changeMemberRole: vi.fn() }))
 vi.mock('vue-toastification', () => ({ useToast: () => mocks.toast }))
 
 const day = 24 * 60 * 60 * 1000
@@ -43,7 +47,13 @@ const stubs = {
 }
 
 let wrapper
-async function open() {
+// `grant: false` simula quem não tem nenhuma permissão da equipe.
+async function open({ grant = true } = {}) {
+  if (grant) grantAllPermissions()
+  else {
+    setActivePinia(createPinia())
+    usePermissionsStore().applyFromServer({ permissionsVersion: 'teste', permissions: [], permissionScopes: {}, isOwner: false })
+  }
   wrapper = mount(EmployeesSettings, { attachTo: document.body, global: { stubs } })
   await flushPromises()
   return wrapper
@@ -88,8 +98,7 @@ describe('equipe ativa em tabela', () => {
   })
 
   it('esconde convidar e ações de quem não gerencia a equipe', async () => {
-    mocks.auth = { user: { role: 'recepcionista' } }
-    await open()
+    await open({ grant: false })
     expect(document.body.querySelector('#tab-actions').textContent).not.toContain('Convidar')
     expect(wrapper.find('.actions-stub').exists()).toBe(false)
   })
@@ -128,7 +137,7 @@ describe('convites pendentes', () => {
     const rows = wrapper.findAll('tbody tr')
     expect(rows).toHaveLength(2)
     expect(rows[0].text()).toContain('novo@clinica.test')
-    expect(rows[0].text()).toContain('Médico(a)')
+    expect(rows[0].text()).toContain('Profissional de saúde')
     expect(rows[0].text()).toContain('Aguardando aceite')
     expect(rows[1].text()).toContain('Expirado')
     await toggle().trigger('click')
@@ -201,8 +210,7 @@ describe('convites pendentes', () => {
   })
 
   it('esconde as ações de convite de quem não gerencia a equipe', async () => {
-    mocks.auth = { user: { role: 'recepcionista' } }
-    await open()
+    await open({ grant: false })
     await toggle().trigger('click')
     expect(wrapper.find('.actions-stub').exists()).toBe(false)
   })

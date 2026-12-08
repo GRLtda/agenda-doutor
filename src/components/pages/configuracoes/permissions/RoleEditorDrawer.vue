@@ -6,8 +6,8 @@
  * motivo (anti-escalação). Ver docs/permissoes.md#tela-de-gestão.
  */
 import { computed, reactive, ref, watch } from 'vue'
-import { ShieldCheck, AlertTriangle, Search, Lock } from 'lucide-vue-next'
-import SideDrawer from '@/components/global/SideDrawer.vue'
+import { AlertTriangle, Search, Lock } from 'lucide-vue-next'
+import StepDrawer from '@/components/global/StepDrawer.vue'
 import FormInput from '@/components/global/FormInput.vue'
 import Switch from '@/components/global/Switch.vue'
 import AppButton from '@/components/global/AppButton.vue'
@@ -43,6 +43,11 @@ const conflict = ref<ClinicRole | null>(null)
 const isProtected = computed(() => Boolean(props.role?.isProtected))
 const locked = computed(() => props.readOnly || isProtected.value)
 const title = computed(() => (props.role ? (locked.value ? `Cargo: ${props.role.name}` : `Editar cargo ${props.role.name}`) : 'Novo cargo'))
+const subtitle = computed(() => {
+  if (isProtected.value) return 'O cargo de proprietário sempre tem acesso total e não pode ser alterado.'
+  if (props.readOnly) return 'Visualização somente leitura: veja exatamente o que este cargo libera.'
+  return 'Escolha o que este cargo vê e faz. O que ficar desligado não aparece para quem tiver o cargo.'
+})
 const shownName = computed(() => form.name.trim() || 'este cargo')
 
 function load(role: ClinicRole | null): void {
@@ -190,21 +195,21 @@ function reloadFromConflict(): void {
 </script>
 
 <template>
-  <SideDrawer size="xxl" @close="emit('close')">
-    <template #header>
-      <div class="role-editor__header">
-        <ShieldCheck :size="22" aria-hidden="true" />
-        <div>
-          <h2>{{ title }}</h2>
-          <p v-if="isProtected">O cargo de proprietário sempre tem acesso total e não pode ser alterado.</p>
-          <p v-else-if="readOnly">Visualização somente leitura: veja exatamente o que este cargo libera.</p>
-          <p v-else>Escolha o que este cargo vê e faz. O que ficar desligado não aparece para quem tiver o cargo.</p>
-        </div>
-      </div>
-    </template>
-
+  <StepDrawer
+    size="xxl"
+    :title="title"
+    :subtitle="subtitle"
+    :hide-finish="locked"
+    :cancel-label="locked ? 'Fechar' : 'Cancelar'"
+    :finish-label="role ? 'Salvar cargo' : 'Criar cargo'"
+    :loading="saving"
+    :error="formError && !conflict ? formError : ''"
+    error-title="Não foi possível salvar o cargo."
+    @finish="save"
+    @close="emit('close')"
+  >
     <div class="role-editor">
-      <div v-if="formError" class="role-editor__alert" role="alert">
+      <div v-if="formError && conflict" class="role-editor__alert" role="alert">
         <AlertTriangle :size="18" aria-hidden="true" />
         <span>{{ formError }}</span>
         <AppButton v-if="conflict" size="sm" variant="secondary" @click="reloadFromConflict">Carregar a versão atual</AppButton>
@@ -338,22 +343,12 @@ function reloadFromConflict(): void {
         </div>
       </div>
     </div>
-
-    <template #footer>
-      <div class="role-editor__footer">
-        <AppButton variant="default" @click="emit('close')">{{ locked ? 'Fechar' : 'Cancelar' }}</AppButton>
-        <AppButton v-if="!locked" variant="primary" :loading="saving" @click="save">{{ role ? 'Salvar cargo' : 'Criar cargo' }}</AppButton>
-      </div>
-    </template>
-  </SideDrawer>
+  </StepDrawer>
 </template>
 
 <style scoped>
 .muted { color: var(--ds-text-muted, #64748b); font-weight: 400; }
 .role-editor { display: flex; flex-direction: column; gap: var(--ds-space-4, 1rem); }
-.role-editor__header { display: flex; gap: 0.75rem; align-items: flex-start; padding: var(--ds-space-5, 1.25rem); }
-.role-editor__header h2 { margin: 0; font-size: 1.15rem; }
-.role-editor__header p { margin: 0.25rem 0 0; color: var(--ds-text-muted, #64748b); font-size: 0.9rem; }
 .role-editor__alert { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; padding: 0.75rem 1rem; border-radius: var(--ds-radius-md, 12px); background: var(--ds-warning-bg, #fffbeb); color: var(--ds-warning-text, #92400e); }
 .role-editor__field-error { margin: 0; color: var(--ds-text-danger, #dc2626); font-size: 0.9rem; }
 
@@ -443,5 +438,4 @@ function reloadFromConflict(): void {
 .role-editor__empty { display: flex; flex-direction: column; gap: 0.25rem; align-items: center; text-align: center; padding: 2.5rem 1rem; color: var(--ds-text-muted, #64748b); }
 .role-editor__empty strong { color: var(--ds-text, #0f172a); }
 .hide-label :deep(.switch-label) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.role-editor__footer { display: flex; justify-content: flex-end; gap: 0.75rem; padding: var(--ds-space-4, 1rem) var(--ds-space-5, 1.25rem); }
 </style>

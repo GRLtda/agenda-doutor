@@ -18,6 +18,7 @@ vi.mock('@/components/global/SideDrawer.vue', () => ({
     },
   },
 }))
+vi.mock('@/composables/usePermissions', () => ({ usePermissions: () => ({ can: () => true }) }))
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }) }))
 vi.mock('@/api/units', () => ({
   listUnits: vi.fn().mockResolvedValue({ data: { units: [], defaultUnitId: null } }),

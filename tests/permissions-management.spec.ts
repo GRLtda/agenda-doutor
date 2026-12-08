@@ -25,7 +25,7 @@ const field = (tag: string) => defineComponent({
   },
 })
 const stubs = {
-  SideDrawer: defineComponent({ setup(_, { slots }) { return () => h('div', { class: 'drawer' }, [slots.header?.(), slots.default?.(), slots.footer?.()]) } }),
+  SideDrawer: defineComponent({ setup(_, { slots }) { const api = { close: () => {} }; return () => h('div', { class: 'drawer' }, [slots.header?.(api), slots.default?.(api), slots.footer?.(api)]) } }),
   FormInput: field('input'), StyledSelect: field('select'), StyledMultiSelect: field('multi'), Switch: field('switch'),
   AppButton: defineComponent({ props: ['loading', 'variant'], emits: ['click'], setup(p, { slots, emit }) { return () => h('button', { class: `btn-${p.variant}`, onClick: () => emit('click') }, slots.default?.()) } }),
 }

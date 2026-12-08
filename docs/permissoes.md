@@ -94,7 +94,7 @@ Use `skipPermissionRefresh: true` na requisição para não disparar esse fluxo.
 - **Convite:** o cargo vem da lista de cargos da clínica, inclusive os personalizados.
 - **Histórico de atividades:** filtro "Permissões e cargos" e filtro por membro (o que a pessoa fez e o que foi feito com ela).
 
-Apenas componentes do Design System (`SideDrawer`, `FormInput`, `StyledSelect`, `StyledMultiSelect`, `Switch`, `AppButton`, `AppDropdownActions`, `AppEmptyState`), mobile-first.
+Todas as sidebars da gestão (editor de cargo, acessos do membro, duplicar e apagar cargo) usam o `StepDrawer` (veja [Sidebar com etapas](sidebar-etapas.md)), que já dá o espaçamento do corpo: o conteúdo não pode ter padding próprio nas bordas. Apenas componentes do Design System (`StepDrawer`, `FormInput`, `StyledSelect`, `StyledMultiSelect`, `Switch`, `AppButton`, `AppDropdownActions`, `AppEmptyState`), mobile-first.
 
 ## Testes
 

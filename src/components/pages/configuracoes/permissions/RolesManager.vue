@@ -12,7 +12,7 @@ import { Shield, ShieldPlus, Pencil, Copy, Trash2, Eye, Check, X, Info } from 'l
 import AppButton from '@/components/global/AppButton.vue'
 import AppEmptyState from '@/components/global/AppEmptyState.vue'
 import AppSkeleton from '@/components/global/AppSkeleton.vue'
-import SideDrawer from '@/components/global/SideDrawer.vue'
+import StepDrawer from '@/components/global/StepDrawer.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
 import FormInput from '@/components/global/FormInput.vue'
 import RoleEditorDrawer from './RoleEditorDrawer.vue'
@@ -299,21 +299,30 @@ defineExpose({ reload: load, roles })
 
     <RoleEditorDrawer v-if="editing" :role="editing.role" :roles="roles" :read-only="editing.readOnly" @close="editing = null" @saved="onSaved" />
 
-    <SideDrawer v-if="duplicating" size="sm" @close="duplicating = null">
-      <template #header><div class="drawer-header"><h2>Duplicar "{{ duplicating.name }}"</h2></div></template>
-      <div class="drawer-body">
-        <FormInput v-model="duplicateName" label="Nome do novo cargo" :error="duplicateError" required @update:model-value="duplicateError = ''" />
-      </div>
-      <template #footer>
-        <div class="drawer-footer">
-          <AppButton variant="default" @click="duplicating = null">Cancelar</AppButton>
-          <AppButton variant="primary" :loading="duplicateBusy" @click="confirmDuplicate">Duplicar</AppButton>
-        </div>
-      </template>
-    </SideDrawer>
+    <StepDrawer
+      v-if="duplicating"
+      size="sm"
+      :title="`Duplicar &quot;${duplicating.name}&quot;`"
+      subtitle="A cópia começa com as mesmas permissões e pode ser ajustada depois."
+      finish-label="Duplicar"
+      :loading="duplicateBusy"
+      @finish="confirmDuplicate"
+      @close="duplicating = null"
+    >
+      <FormInput v-model="duplicateName" label="Nome do novo cargo" :error="duplicateError" required @update:model-value="duplicateError = ''" />
+    </StepDrawer>
 
-    <SideDrawer v-if="deleting" size="sm" @close="deleting = null">
-      <template #header><div class="drawer-header"><h2>Apagar "{{ deleting.name }}"</h2></div></template>
+    <StepDrawer
+      v-if="deleting"
+      size="sm"
+      :title="`Apagar &quot;${deleting.name}&quot;`"
+      subtitle="Apagar um cargo não pode ser desfeito."
+      finish-label="Apagar cargo"
+      :finish-icon="Trash2"
+      :loading="deleteBusy"
+      @finish="confirmDelete"
+      @close="deleting = null"
+    >
       <div class="drawer-body">
         <p v-if="deleting.memberCount > 0">
           {{ deleting.memberCount === 1 ? '1 membro usa' : `${deleting.memberCount} membros usam` }} este cargo. Escolha o novo cargo
@@ -323,13 +332,7 @@ defineExpose({ reload: load, roles })
         <StyledSelect v-if="deleting.memberCount > 0" v-model="reassignTo" label="Mover membros para" :options="reassignOptions" :error="deleteError || false" @update:model-value="deleteError = ''" />
         <p v-if="deleteError" class="roles__error" role="alert">{{ deleteError }}</p>
       </div>
-      <template #footer>
-        <div class="drawer-footer">
-          <AppButton variant="default" @click="deleting = null">Cancelar</AppButton>
-          <AppButton variant="dangerous" :loading="deleteBusy" @click="confirmDelete">Apagar cargo</AppButton>
-        </div>
-      </template>
-    </SideDrawer>
+    </StepDrawer>
   </section>
 </template>
 
@@ -399,8 +402,5 @@ defineExpose({ reload: load, roles })
 .skeleton-stack { display: flex; flex-direction: column; gap: 0.6rem; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-.drawer-header { padding: var(--ds-space-5, 1.25rem); }
-.drawer-header h2 { margin: 0; font-size: 1.1rem; }
-.drawer-body { padding: 0 var(--ds-space-5, 1.25rem); display: flex; flex-direction: column; gap: 1rem; }
-.drawer-footer { display: flex; justify-content: flex-end; gap: 0.75rem; padding: var(--ds-space-4, 1rem) var(--ds-space-5, 1.25rem); }
+.drawer-body { display: flex; flex-direction: column; gap: 1rem; }
 </style>

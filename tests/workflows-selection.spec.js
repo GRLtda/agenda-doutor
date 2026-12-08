@@ -9,6 +9,7 @@ vi.mock('vue-toastification', () => ({ useToast: () => ({ success: vi.fn(), erro
 vi.mock('@/assets/illustrations/workflows-empty.svg?raw', () => ({ default: '<svg></svg>' }))
 
 import WorkflowsListView from '@/views/pages/workflows/WorkflowsListView.vue'
+import { grantAllPermissions } from './helpers/grantAllPermissions'
 
 let wrapper
 afterEach(() => { wrapper?.unmount(); wrapper = null })
@@ -23,6 +24,7 @@ function render() {
     ],
     fetchWorkflows: vi.fn().mockResolvedValue([]),
   })
+  grantAllPermissions()
   wrapper = mount(WorkflowsListView, {
     attachTo: document.body,
     global: {

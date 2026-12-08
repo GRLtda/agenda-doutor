@@ -5,6 +5,7 @@ import { nextTick } from 'vue'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createRouter, createMemoryHistory } from 'vue-router'
+import { grantAllPermissions } from './helpers/grantAllPermissions'
 
 vi.mock('@/services/firebase', () => ({ messaging: null, getToken: vi.fn(), onMessage: vi.fn() }))
 vi.mock('@/components/global/UserDropdown.vue', () => ({ default: { template: '<div />' } }))
@@ -27,6 +28,7 @@ let wrapper
 async function build({ collapsed = true, path = '/' } = {}) {
   const pinia = createPinia()
   setActivePinia(pinia)
+  grantAllPermissions(pinia)
   useAuthStore().user = { name: 'Ana', email: 'ana@exemplo.com', clinic: { name: 'Clínica', plan: 'premium' } }
   const router = createRouter({
     history: createMemoryHistory(),
