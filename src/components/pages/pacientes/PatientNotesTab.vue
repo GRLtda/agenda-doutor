@@ -17,6 +17,7 @@ import {
   ArrowLeft
 } from 'lucide-vue-next'
 import AppButton from '@/components/global/AppButton.vue'
+import PatientTabHeader from '@/components/pages/pacientes/PatientTabHeader.vue'
 import PatientNoteCard from '@/components/pages/pacientes/PatientNoteCard.vue'
 
 const props = defineProps({
@@ -129,6 +130,13 @@ async function handleTogglePin(note) {
 
 <template>
   <div class="patient-notes-redesign" :class="{ 'is-compact': compactMode }">
+    <PatientTabHeader
+      v-if="!compactMode"
+      :icon="MessageSquare"
+      title="Anotações"
+      subtitle="Registre e consulte observações sobre o paciente."
+    />
+
     <!-- Main Content Grid -->
     <div class="notes-grid">
 

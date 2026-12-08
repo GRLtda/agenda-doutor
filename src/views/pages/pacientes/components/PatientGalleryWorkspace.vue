@@ -15,6 +15,8 @@ import {
   ZoomIn,
 } from 'lucide-vue-next'
 import { useToast } from 'vue-toastification'
+import AppButton from '@/components/global/AppButton.vue'
+import PatientTabHeader from '@/components/pages/pacientes/PatientTabHeader.vue'
 import AppPagination from '@/components/global/AppPagination.vue'
 import AppDropdownActions from '@/components/global/AppDropdownActions.vue'
 import folderIcon from '@/assets/imgs/folder-icon-macos.webp'
@@ -543,26 +545,26 @@ async function renewThumbnail(file) {
       <UploadCloud :size="36" /><strong>Solte as fotos para adicionar</strong
       ><span>PNG, JPG ou WEBP</span>
     </div>
-    <header v-if="!picker" class="gallery-heading">
-      <div>
-        <div class="eyebrow">{{ picker ? 'GALERIA DO PACIENTE' : 'ARQUIVOS DO PACIENTE' }}</div>
-        <h2>{{ picker ? 'Escolha as fotos do atendimento' : 'Galeria' }}</h2>
-        <p>
-          {{
-            picker
-              ? 'Selecione fotos existentes para anexar ao atendimento.'
-              : 'Fotos, evolução e documentos em um só lugar.'
-          }}
-        </p>
-      </div>
-      <div v-if="!picker" class="heading-actions">
-        <button class="btn" :disabled="locked" @click="openFolderDialog()">
-          <FolderPlus :size="17" />Nova pasta</button
-        ><button class="btn primary" :disabled="locked || preparing" @click="fileInput.click()">
-          <UploadCloud :size="17" />{{ busy ? 'Aguarde…' : 'Adicionar fotos' }}
-        </button>
-      </div>
-    </header>
+    <PatientTabHeader
+      v-if="!picker"
+      :icon="Folder"
+      title="Galeria"
+      subtitle="Fotos, evolução e documentos em um só lugar."
+    >
+      <template #actions>
+        <AppButton variant="outline" size="sm" :disabled="locked" @click="openFolderDialog()">
+          <FolderPlus :size="16" />Nova pasta
+        </AppButton>
+        <AppButton
+          variant="primary"
+          size="sm"
+          :disabled="locked || preparing"
+          @click="fileInput.click()"
+        >
+          <UploadCloud :size="16" />{{ busy ? 'Aguarde…' : 'Adicionar fotos' }}
+        </AppButton>
+      </template>
+    </PatientTabHeader>
 
     <nav class="gallery-tabs" aria-label="Visualiza&#231;&#245;es da galeria">
       <button :class="{ active: view === 'files' }" :disabled="locked" @click="navigate('files')">
@@ -578,16 +580,18 @@ async function renewThumbnail(file) {
     </nav>
 
     <div v-if="metadataError" class="feedback" role="alert">
-      {{ metadataError }} <button @click="refreshMetadata">Tentar novamente</button>
+      {{ metadataError }}
+      <AppButton variant="outline" size="sm" @click="refreshMetadata">Tentar novamente</AppButton>
     </div>
     <div v-if="failedPhotos.length && !picker" class="feedback" role="alert">
       <div>
         <strong>{{ failedPhotos.length }} foto(s) não foram enviadas.</strong>
         <p>{{ failedPhotos[0].error }}</p>
       </div>
-      <button class="btn" :disabled="locked" @click="upload(failedPhotos, failedFolder)">
-        Reenviar com falha</button
-      ><button
+      <AppButton variant="outline" size="sm" :disabled="locked" @click="upload(failedPhotos, failedFolder)">
+        Reenviar com falha
+      </AppButton>
+      <button
         class="icon-btn"
         aria-label="Dispensar falhas"
         :disabled="locked"
@@ -673,9 +677,9 @@ async function renewThumbnail(file) {
               : 'Crie pastas para tratamentos, antes e depois ou evolução.'
           }}
         </p>
-        <button v-if="!picker" class="btn" :disabled="locked" @click="openFolderDialog()">
+        <AppButton v-if="!picker" variant="outline" :disabled="locked" @click="openFolderDialog()">
           Criar primeira pasta
-        </button>
+        </AppButton>
       </div>
     </div>
     <template v-else>
@@ -704,10 +708,11 @@ async function renewThumbnail(file) {
           class="period-picker"
           clearable
           :disabled="locked"
-        /><button
+        /><AppButton
           v-if="!picker"
-          class="btn select-btn"
-          :class="{ selected: selectionMode }"
+          class="select-btn"
+          size="lg"
+          :variant="selectionMode ? 'default' : 'outline'"
           :disabled="locked"
           @click="
             () => {
@@ -717,14 +722,15 @@ async function renewThumbnail(file) {
           "
         >
           {{ selectionMode ? 'Cancelar seleção' : 'Selecionar' }}
-        </button>
+        </AppButton>
       </div>
 
       <div v-if="selected.size && !picker" class="selection-bar">
         <strong>{{ selected.size }} selecionado(s)</strong>
         <div>
-          <button
-            class="btn"
+          <AppButton
+            variant="outline"
+            size="sm"
             :disabled="locked"
             @click="
               () => {
@@ -734,9 +740,11 @@ async function renewThumbnail(file) {
               }
             "
           >
-            <Folder :size="15" />Mover para pasta</button
-          ><button
-            class="btn danger"
+            <Folder :size="16" />Mover para pasta
+          </AppButton>
+          <AppButton
+            variant="dangerous"
+            size="sm"
             :disabled="locked"
             @click="
               () => {
@@ -745,15 +753,15 @@ async function renewThumbnail(file) {
               }
             "
           >
-            <Trash2 :size="15" />Excluir arquivos
-          </button>
+            <Trash2 :size="16" />Excluir arquivos
+          </AppButton>
         </div>
       </div>
       <div v-if="error" class="feedback" role="alert">
-        {{ error
-        }}<button class="btn" :disabled="locked" @click="load(pagination.page)">
+        {{ error }}
+        <AppButton variant="outline" size="sm" :disabled="locked" @click="load(pagination.page)">
           Tentar novamente
-        </button>
+        </AppButton>
       </div>
       <div v-if="loading" class="gallery-loading" role="status">
         <Loader2 :size="24" class="spin" />Carregando arquivos…
@@ -778,14 +786,14 @@ async function renewThumbnail(file) {
                 : 'Adicione fotos para começar a acompanhar a evolução do paciente.'
           }}
         </p>
-        <button
+        <AppButton
           v-if="!picker && !search"
-          class="btn primary"
+          variant="primary"
           :disabled="locked"
           @click="fileInput.click()"
         >
           Adicionar fotos
-        </button>
+        </AppButton>
       </div>
       <div v-else class="media-grid">
         <article
@@ -892,24 +900,33 @@ async function renewThumbnail(file) {
         }}
       </p>
       <span class="picker-spacer"></span>
-      <button v-if="selectedList.length" type="button" class="btn ghost" :disabled="locked" @click="clearSelection">
+      <AppButton
+        v-if="selectedList.length"
+        class="picker-btn picker-ghost"
+        variant="ghost"
+        :disabled="locked"
+        @click="clearSelection"
+      >
         Limpar
-      </button>
-      <button type="button" class="btn" :disabled="locked" @click="emit('cancel')">Cancelar</button
-      ><button
-        type="button"
-        class="btn primary"
+      </AppButton>
+      <AppButton class="picker-btn" variant="default" :disabled="locked" @click="emit('cancel')">
+        Cancelar
+      </AppButton>
+      <AppButton
+        class="picker-btn"
+        variant="primary"
+        :loading="submitting"
         :disabled="locked || !selected.size"
         @click="emit('choose', [...selected.keys()])"
       >
-        <Loader2 v-if="submitting" :size="16" class="spin" />{{
+        {{
           submitting
             ? 'Anexando…'
             : selected.size
               ? `Anexar ${selected.size} ${selected.size === 1 ? 'foto' : 'fotos'}`
               : 'Anexar fotos'
         }}
-      </button>
+      </AppButton>
     </footer>
     <input
       ref="fileInput"
@@ -968,11 +985,12 @@ async function renewThumbnail(file) {
         /></label>
         <p v-if="dialogError" class="form-error" role="alert">{{ dialogError }}</p>
         <div class="form-actions">
-          <button type="button" class="btn" :disabled="busy" @click="folderDialog = false">
-            Cancelar</button
-          ><button class="btn primary" :disabled="busy || !folderName.trim()">
+          <AppButton variant="default" :disabled="busy" @click="folderDialog = false">
+            Cancelar
+          </AppButton>
+          <AppButton type="submit" variant="primary" :loading="busy" :disabled="!folderName.trim()">
             {{ busy ? 'Salvando…' : 'Salvar pasta' }}
-          </button>
+          </AppButton>
         </div>
       </form></GalleryDialog
     >
@@ -991,11 +1009,12 @@ async function renewThumbnail(file) {
         />
         <p v-if="dialogError" class="form-error" role="alert">{{ dialogError }}</p>
         <div class="form-actions">
-          <button type="button" class="btn" :disabled="busy" @click="moveDialog = false">
-            Cancelar</button
-          ><button class="btn primary" :disabled="busy">
+          <AppButton variant="default" :disabled="busy" @click="moveDialog = false">
+            Cancelar
+          </AppButton>
+          <AppButton type="submit" variant="primary" :loading="busy">
             {{ busy ? 'Movendo…' : 'Mover arquivos' }}
-          </button>
+          </AppButton>
         </div>
       </form></GalleryDialog
     >
@@ -1014,10 +1033,12 @@ async function renewThumbnail(file) {
         </p>
         <p v-if="dialogError" class="form-error" role="alert">{{ dialogError }}</p>
         <div class="form-actions">
-          <button class="btn" :disabled="busy" @click="confirmDialog = null">Cancelar</button
-          ><button class="btn danger" :disabled="busy" @click="confirmRemoval">
+          <AppButton variant="default" :disabled="busy" @click="confirmDialog = null">
+            Cancelar
+          </AppButton>
+          <AppButton variant="dangerous" :loading="busy" @click="confirmRemoval">
             {{ busy ? 'Excluindo…' : 'Confirmar exclusão' }}
-          </button>
+          </AppButton>
         </div>
       </div></GalleryDialog
     >
@@ -1037,10 +1058,8 @@ async function renewThumbnail(file) {
   background: var(--branco);
   border-radius: 12px;
 }
-.gallery-heading,
 .section-heading,
 .section-title,
-.heading-actions,
 .selection-bar,
 .selection-bar > div,
 .picker-footer,
@@ -1049,29 +1068,11 @@ async function renewThumbnail(file) {
   align-items: center;
   gap: 10px;
 }
-.gallery-heading,
 .section-heading,
 .selection-bar,
 .picker-footer {
   justify-content: space-between;
   flex-wrap: wrap;
-}
-.eyebrow {
-  font-size: 10px;
-  font-weight: 700;
-  color: var(--ds-slate-400);
-  letter-spacing: 0.1em;
-  margin-bottom: 4px;
-}
-h2 {
-  margin: 0;
-  font-size: 24px;
-  letter-spacing: -0.03em;
-}
-.gallery-heading p {
-  margin: 5px 0 0;
-  font-size: 13px;
-  color: var(--ds-slate-500);
 }
 h3 {
   margin: 0;
@@ -1081,7 +1082,6 @@ h3 {
   color: var(--ds-slate-400);
   font-size: 12px;
 }
-.btn,
 .icon-btn {
   display: inline-flex;
   align-items: center;
@@ -1099,24 +1099,12 @@ h3 {
     background 0.15s,
     border-color 0.15s;
 }
-.btn:hover,
 .icon-btn:hover {
   background: var(--ds-slate-50);
   border-color: var(--ds-border-control-hover);
 }
-.btn.primary {
-  background: var(--azul-principal);
-  border-color: var(--azul-principal);
-  color: var(--branco);
-}
-.btn.danger,
 .icon-btn.danger {
   color: var(--ds-red-700);
-}
-.btn.selected {
-  background: var(--ds-brand-75);
-  border-color: var(--ds-brand-200);
-  color: var(--ds-brand-700);
 }
 .icon-btn {
   padding: 8px;
@@ -1149,12 +1137,12 @@ select:focus-visible {
   background: transparent;
   color: var(--ds-slate-500);
   font-size: 12px;
+  font-weight: 500;
   cursor: pointer;
 }
 .gallery-tabs button.active {
   background: var(--ds-brand-75);
   color: var(--ds-brand-700);
-  font-weight: 600;
 }
 .gallery-tabs span {
   background: var(--ds-slate-200);
@@ -1173,16 +1161,6 @@ select:focus-visible {
   flex: 1;
   min-width: 180px;
   width: auto;
-}
-/* Botão da mesma linha dos campos: mesma altura, raio, borda e sombra (tokens --ds-control-*). */
-.select-btn {
-  height: var(--ds-control-height);
-  box-sizing: border-box;
-  border-radius: var(--ds-radius-control);
-  border-color: var(--ds-border-control);
-  padding: 0 var(--ds-control-padding-x);
-  font-weight: 500;
-  box-shadow: var(--ds-control-shadow);
 }
 .type-filter {
   width: 150px;
@@ -1437,13 +1415,6 @@ select:focus-visible {
 .feedback p {
   margin: 4px 0 0;
 }
-.feedback > button:not(.btn):not(.icon-btn) {
-  color: inherit;
-  text-decoration: underline;
-  background: none;
-  border: 0;
-  cursor: pointer;
-}
 /* Escolher da galeria (dentro de GalleryPickerModal): rodapé fixo com a escolha. */
 .picker {
   padding: 20px 24px 0;
@@ -1462,27 +1433,8 @@ select:focus-visible {
   justify-content: flex-start;
   z-index: 3;
 }
-.picker-footer .btn {
-  height: 42px;
-  padding: 0 16px;
-  border-radius: 10px;
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--ds-slate-700);
-  border-color: var(--ds-slate-200);
+.picker-footer .picker-btn {
   flex-shrink: 0;
-}
-.picker-footer .btn.primary {
-  padding: 0 18px;
-  font-weight: 600;
-  color: var(--branco);
-  border: none;
-  background: linear-gradient(180deg, var(--azul-escuro), var(--azul-principal));
-}
-.picker-footer .btn.ghost {
-  border-color: transparent;
-  background: transparent;
-  color: var(--ds-slate-500);
 }
 .picker-tray {
   display: flex;
@@ -1711,15 +1663,6 @@ select:focus-visible {
   .media-zoom {
     opacity: 1;
   }
-  .gallery-heading {
-    align-items: flex-start;
-  }
-  .gallery-heading > div:first-child {
-    width: 100%;
-  }
-  .heading-actions {
-    flex-wrap: wrap;
-  }
   .gallery-tabs {
     gap: 0;
   }
@@ -1764,10 +1707,10 @@ select:focus-visible {
     white-space: normal;
   }
   .picker-spacer,
-  .picker-footer .btn.ghost {
+  .picker-footer .picker-ghost {
     display: none;
   }
-  .picker-footer .btn {
+  .picker-footer .picker-btn {
     flex: 1;
   }
   .section-title {

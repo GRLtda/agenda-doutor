@@ -237,9 +237,9 @@ async function handleBulkDelete() {
   isUploading.value = true // Reusa loading state
   let successCount = 0
   let errorCount = 0
-  
 
-  
+
+
   // Bulk Delete Otimizado
   const ids = Array.from(selectedAttachmentIds.value)
   const { success, error } = await recordsStore.deleteAttachmentsBulk(ids)
@@ -258,7 +258,7 @@ async function handleBulkDelete() {
 async function handleBulkDownload() {
   const ids = Array.from(selectedAttachmentIds.value)
   const attachments = (props.record?.attachments || []).filter(a => ids.includes(a._id))
-  
+
   if (attachments.length === 0) return
 
   const toastId = toast.info('Iniciando download...', { timeout: false })
@@ -268,21 +268,21 @@ async function handleBulkDownload() {
     for (const att of attachments) {
       try {
         const { success, blob, filename, error } = await recordsStore.downloadAttachment(att._id)
-        
+
         if (!success) throw new Error(error)
-        
+
         const url = window.URL.createObjectURL(blob)
         const a = document.createElement('a')
         a.style.display = 'none'
         a.href = url
         a.download = filename
-        
+
         document.body.appendChild(a)
         a.click()
-        
+
         window.URL.revokeObjectURL(url)
         document.body.removeChild(a)
-        
+
         // Delay para evitar bloqueio
         await new Promise(r => setTimeout(r, 500))
       } catch (err) {
@@ -361,7 +361,7 @@ function handleImageError(attachmentId) {
 function copyDebugInfo(attachment) {
   const metadata = attachment.metadata || {}
   const tags = metadata.tags?.join(', ') || '—'
-  
+
   const debugInfo = `=== Debug Info - Anexo ===
 ID: ${attachment._id}
 S3 Key: ${attachment.s3Key || '—'}
@@ -381,7 +381,6 @@ URL Expira em: ${attachment.expiresIn ? attachment.expiresIn + 's' : '—'}
 
   if (navigator.clipboard) {
     navigator.clipboard.writeText(debugInfo).then(() => {
-      toast.info('Informações copiadas para a área de transferência!')
     })
   } else {
     const textArea = document.createElement('textarea')
@@ -393,7 +392,6 @@ URL Expira em: ${attachment.expiresIn ? attachment.expiresIn + 's' : '—'}
     textArea.select()
     try {
       document.execCommand('copy')
-      toast.info('Informações copiadas para a área de transferência!')
     } catch (err) {
       console.error('[RecordAttachments] Erro ao copiar debug info:', err)
       toast.error('Não foi possível copiar as informações.')
@@ -470,7 +468,7 @@ async function handleFileUpload(event) {
   pendingFiles.value = files
   galleryFolder.value = ''
   showPhotoViewer.value = true
-  
+
 }
 
 // Processa o upload das fotos vindas do PhotoViewer
@@ -478,7 +476,7 @@ async function handlePhotoViewerUpload(photosWithMetadata) {
   if (props.disabled || isUploading.value) return
   showPhotoViewer.value = false
   pendingFiles.value = []
-  
+
   if (!photosWithMetadata?.length || !validateFiles(photosWithMetadata.map(photo => photo.file))) return
 
   isUploading.value = true
@@ -501,7 +499,7 @@ async function handlePhotoViewerUpload(photosWithMetadata) {
       let wasCompressed = false
       const label = photosWithMetadata.length > 1 ? `${index + 1} de ${photosWithMetadata.length}` : 'Aguarde enquanto enviamos seu arquivo.'
       notification.update({ title: 'Subindo arquivo', fileName: file.name, description: label, progress: index / photosWithMetadata.length * 100 })
-    
+
       // Comprimir imagens maiores que 10MB
       if (file.size > MAX_FILE_SIZE_BYTES) {
         try {
@@ -688,7 +686,7 @@ async function handleMontageComplete(file) {
           :options="availableTags.map((tag) => ({ value: tag, label: tag }))"
           placeholder="Filtrar tags"
         />
-        
+
         <div class="toolbar-actions">
           <AppButton
             variant="outline"
@@ -713,7 +711,7 @@ async function handleMontageComplete(file) {
           <span class="count-badge">{{ selectedAttachmentIds.size }}</span>
           <span class="bulk-text">selecionada(s)</span>
         </div>
-        
+
         <div class="bulk-buttons">
           <button @click="handleBulkDownload" class="bulk-btn" title="Baixar selecionadas">
             <Download :size="18" />
@@ -726,11 +724,11 @@ async function handleMontageComplete(file) {
           >
             <Columns2 :size="18" />
           </button>
-          <button 
+          <button
             v-if="!disabled"
-            @click="handleBulkMontage" 
-            class="bulk-btn" 
-            title="Criar Montagem (Máx 4)" 
+            @click="handleBulkMontage"
+            class="bulk-btn"
+            title="Criar Montagem (Máx 4)"
             :disabled="selectedAttachmentIds.size < 2 || selectedAttachmentIds.size > 4"
           >
             <LayoutGrid :size="18" />
@@ -765,8 +763,8 @@ async function handleMontageComplete(file) {
         <div v-if="imageLoadErrors.has(attachment._id)" class="error-placeholder">
           <ImageOff :size="28" class="error-icon" />
           <span class="error-text">Erro ao carregar</span>
-          <button 
-            class="debug-copy-btn" 
+          <button
+            class="debug-copy-btn"
             @click.stop="copyDebugInfo(attachment)"
             title="Copiar informações de debug"
           >
@@ -784,8 +782,8 @@ async function handleMontageComplete(file) {
           @error="handleThumbnailError($event, attachment)"
         />
         <div class="image-overlay">
-          <div 
-            class="image-date-chip" 
+          <div
+            class="image-date-chip"
             :title="formatDate(attachment.createdAt)"
           >
             <!-- Sempre mostra a data -->
@@ -1499,7 +1497,7 @@ async function handleMontageComplete(file) {
     animation: slideUp 0.3s ease-out;
     order: 2; /* Coloca sidebar abaixo da imagem */
   }
-  
+
   .viewer-main {
     width: 100%;
     flex: 1; /* Ocupa o restante do espaço */
@@ -1508,7 +1506,7 @@ async function handleMontageComplete(file) {
     order: 1; /* Imagem acima */
     min-height: 0; /* Importante para flex nested scrolling/sizing */
   }
-  
+
   @keyframes slideUp {
     from { opacity: 0; transform: translateY(20px); }
     to { opacity: 1; transform: translateY(0); }

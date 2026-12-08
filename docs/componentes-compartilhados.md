@@ -13,6 +13,12 @@ As fundações de bordas, cores, fontes e skeleton ficam no
   Preservação de sessão, critérios de falha, recuperação e testes estão em
   [Autenticação e indisponibilidade](autenticacao.md).
 
+- `StepBars` mostra as etapas de um formulário em página em barras de 4px (props `steps`
+  `[{ label, description, icon }]`, `current`, `disabled`; evento `select` só nas etapas
+  concluídas). `FormAlert` é o aviso dentro de formulário (props `variant`
+  `error|info|success`, `title`, `icon`; slots padrão e `action`). Sidebar com etapas
+  continua sendo `StepDrawer`.
+
 - `FinanceSummaryCard` é reutilizado pelo [Resumo do estoque](estoque.md)
   para os quatro indicadores, com `label`, `value`, `subtext` e `loading`.
   A navegação fica em um botão externo com foco visível. Não recebe séries
@@ -102,6 +108,19 @@ As fundações de bordas, cores, fontes e skeleton ficam no
   slots `aside` e `footer-middle`. Contrato, uso, telas e teste:
   [Sidebar com etapas](sidebar-etapas.md). Modelo visual:
   [modelo-sidebar-etapas.html](Design%20System/modelo-sidebar-etapas.html).
+
+- `PatientTabHeader`: cabeçalho de cada aba dos detalhes do paciente (ícone ao lado do
+  título, subtítulo curto embaixo, botões da aba no slot `actions`). Props `icon`,
+  `title`, `subtitle`, `icon-size`, `title-tag`. Usado em todas as abas, inclusive na
+  Galeria. Tabela de títulos e subtítulos: [Detalhes do paciente](detalhes-paciente.md#cabeçalho-das-abas).
+
+- `StepSuccess` e `StepLinkCard`: tela de sucesso dos StepDrawers (check Lottie, “Tudo pronto”,
+  título e texto; cartão com o link somente leitura e Copiar). Usados com `StepDrawer success`.
+  Contrato: [Celebração de conclusão](sidebar-etapas.md#celebração-de-conclusão).
+
+- `PatientRecordsTable` e `PatientStatusBadge`: tabela (sobre `AppTableList`, sem seleção
+  em lote) e selo de situação das abas Anamneses e Termos do paciente. Props, slots e
+  colunas: [Tabelas de Anamneses e Termos](detalhes-paciente.md#tabelas-de-anamneses-e-termos).
 
 - `AppDateRangePicker`: padrão de Financeiro → A receber reutilizado em todas
   as seleções de intervalo. `modelValue` é `[Date, Date]` ou `null`; emite

@@ -10,6 +10,8 @@ import AppButton from '@/components/global/AppButton.vue'
 const props = defineProps({
   title: { type: String, required: true },
   subtitle: { type: String, default: '' },
+  // Subtítulo como etiqueta cinza (ex.: "ID #3B3066" em Detalhes do agendamento).
+  subtitleBadge: { type: Boolean, default: false },
   // [{ label: 'Resumo', description: '3 procedimentos' }]. A descrição é o resumo vivo da etapa (só na web).
   // Sem steps, o painel tem uma etapa só (sem barras): título, conteúdo e rodapé.
   steps: { type: Array, default: () => [{ label: '' }] },
@@ -22,6 +24,10 @@ const props = defineProps({
   teleportTo: { type: [String, Object], default: 'body' },
   // Painel só de leitura: sem ação final. O botão da esquerda vira o único do rodapé (use cancel-label="Fechar").
   hideFinish: { type: Boolean, default: false },
+  // Rodapé de ações lado a lado (sem botão da esquerda): ação final à esquerda, ocupando o espaço,
+  // e os botões do meio logo depois (ex.: Detalhes do agendamento: Confirmar, Cancelar, Excluir).
+  // O fechar fica no círculo de fora (web) ou no X do cabeçalho (celular).
+  actionsFooter: { type: Boolean, default: false },
   // Painel secundário ao lado (ex.: Detalhes do agendamento > Execuções). Conteúdo no slot "secondary".
   secondaryOpen: { type: Boolean, default: false },
   secondaryLabel: { type: String, default: 'Painel secundário' },
@@ -43,6 +49,9 @@ const props = defineProps({
   beforeNext: { type: Function, default: null },
   // Classe extra para o corpo, quando a tela precisa de fundo próprio.
   bodyClass: { type: String, default: '' },
+  // Conclusão com sucesso: o cabeçalho ganha a celebração `.ds-celebrate` (degradê verde, faixa de luz
+  // e ondulação suaves, de motion.css) junto do StepSuccess no corpo. Ligue quando a tela de sucesso aparecer.
+  success: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['update:step', 'close', 'finish', 'next', 'back', 'close-secondary'])
@@ -98,6 +107,10 @@ function finish() {
 watch(current, () => {
   bodyEl.value?.closest('.drawer-body')?.scrollTo?.({ top: 0 })
 })
+// A tela de sucesso também abre no topo, para o check animado aparecer inteiro.
+watch(() => props.success, (on) => {
+  if (on) bodyEl.value?.closest('.drawer-body')?.scrollTo?.({ top: 0 })
+})
 </script>
 
 <template>
@@ -113,10 +126,10 @@ watch(current, () => {
     <template v-if="$slots.secondary" #secondary><slot name="secondary" /></template>
 
     <template #header="{ close }">
-      <header class="sd-header">
+      <header class="sd-header" :class="{ 'ds-celebrate': success }">
         <div class="sd-title">
           <h2>{{ title }}</h2>
-          <p v-if="subtitle">{{ subtitle }}</p>
+          <p v-if="subtitle" :class="{ 'is-badge': subtitleBadge }">{{ subtitle }}</p>
         </div>
         <div v-if="$slots.aside" class="sd-aside"><slot name="aside" /></div>
         <!-- Só no celular. Na web o SideDrawer já desenha o botão redondo fora do painel. -->
@@ -154,8 +167,8 @@ watch(current, () => {
           <AlertCircle :size="16" aria-hidden="true" />
           <span><strong>{{ errorTitle }}</strong> {{ error }}</span>
         </div>
-        <div class="sd-row" :class="{ 'has-middle': hasMiddle, 'is-solo': hideFinish && isLast }">
-          <AppButton class="sd-back" variant="default" :size="buttonSize" :disabled="loading" @click="goBack(close)">
+        <div class="sd-row" :class="{ 'has-middle': hasMiddle, 'is-solo': hideFinish && isLast && !actionsFooter, 'is-actions': actionsFooter, 'no-primary': actionsFooter && hideFinish }">
+          <AppButton v-if="!actionsFooter" class="sd-back" variant="default":size="buttonSize" :disabled="loading" @click="goBack(close)">
             <component :is="isFirst ? X : ArrowLeft" :size="16" aria-hidden="true" />
             <span class="sd-back-label">{{ backLabel }}</span>
           </AppButton>
@@ -210,6 +223,7 @@ watch(current, () => {
 .sd-title { flex: 1; min-width: 0; }
 .sd-title h2 { margin: 0; font-size: var(--ds-font-xl); font-weight: 600; line-height: 1.3; }
 .sd-title p { margin: 4px 0 0; color: var(--ds-slate-500); font-size: var(--ds-font-base); }
+.sd-title p.is-badge { width: fit-content; padding: 2px 8px; border-radius: 4px; background: var(--ds-slate-100); font-size: var(--ds-font-xs); font-weight: 500; }
 .sd-aside { text-align: right; flex-shrink: 0; }
 .sd-aside :slotted(span) { display: block; font-size: var(--ds-font-xs); color: var(--ds-slate-500); }
 .sd-aside :slotted(strong) { display: block; font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
@@ -296,6 +310,12 @@ watch(current, () => {
 .sd-middle { display: flex; justify-content: center; align-items: center; gap: 8px; min-width: 0; }
 .sd-short { display: none; }
 
+/* Ações lado a lado: a ação final ocupa o espaço e vem primeiro; os botões do meio ficam depois dela. */
+.sd-row.is-actions { display: flex; }
+.sd-row.is-actions .sd-primary { order: 1; flex: 1; min-width: 0; }
+.sd-row.is-actions .sd-middle { order: 2; flex: 0 0 auto; justify-content: flex-start; }
+.sd-row.is-actions.no-primary { justify-content: flex-end; }
+
 .sd-step:focus-visible, .sd-close:focus-visible { outline: 2px solid var(--azul-principal); outline-offset: 2px; }
 
 @media (max-width: 768px) {
@@ -334,6 +354,8 @@ watch(current, () => {
   .sd-row.is-solo .sd-back { width: 100%; padding: 0 1.5rem; }
   .sd-row.is-solo .sd-back-label { display: inline; }
   .sd-primary { width: 100%; min-width: 0; }
+  .sd-row.is-actions { display: flex; }
+  .sd-row.is-actions .sd-middle { display: flex; }
   .sd-long { display: none; }
   .sd-short { display: inline; }
 }

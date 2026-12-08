@@ -14,19 +14,15 @@ import '@vuepic/vue-datepicker/dist/main.css'
 import { useStatusBadge } from '@/composables/useStatusBadge'
 
 import {
-  FileDown,
   ArrowLeft,
   Edit,
   X,
   Clipboard,
   FileText,
-  CheckSquare,
-  Copy,
   History,
   Eye,
   ClipboardList,
   MapPin,
-  ClipboardCheck,
   ClipboardPlus,
   CalendarPlus,
   AlertTriangle,
@@ -43,13 +39,14 @@ import {
   Briefcase,
   Play,
   Folder,
-  Loader2,
+  Plus,
   RefreshCw
 } from 'lucide-vue-next'
 import FormInput from '@/components/global/FormInput.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
 import AppButton from '@/components/global/AppButton.vue'
 import AppSkeleton from '@/components/global/AppSkeleton.vue'
+import PatientAnamnesesTable from '@/components/pages/pacientes/PatientAnamnesesTable.vue'
 import PatientPhoneDisplay from '@/components/global/PatientPhoneDisplay.vue'
 import PhoneInputWithDDI from '@/components/global/PhoneInputWithDDI.vue'
 import { fetchAddressByCEP } from '@/api/external'
@@ -59,6 +56,7 @@ import CreateAppointmentModal from '@/components/pages/dashboard/CreateAppointme
 import AppointmentDetailsModal from '@/components/pages/dashboard/AppointmentDetailsModal.vue'
 import PdfPreviewModal from '@/components/pages/pacientes/modals/PdfPreviewModal.vue'
 import AddProcedureModal from '@/components/modals/AddProcedureModal.vue'
+import PatientTabHeader from '@/components/pages/pacientes/PatientTabHeader.vue'
 import PatientNotesTab from '@/components/pages/pacientes/PatientNotesTab.vue'
 import PatientBudgetsTab from '@/components/pages/pacientes/PatientBudgetsTab.vue'
 import PatientConsentTermsTab from '@/components/pages/pacientes/PatientConsentTermsTab.vue'
@@ -675,6 +673,13 @@ async function deleteAppointment(appointment) {
                 <PatientMediaGallery :patient-id="patient._id" />
             </div>
             <div v-if="activeTab === 'details'">
+              <div class="tab-header-block">
+                <PatientTabHeader
+                  :icon="ClipboardList"
+                  title="Detalhes do paciente"
+                  subtitle="Dados pessoais, endereço e atendimentos recentes."
+                />
+              </div>
               <div v-if="isEditing && editablePatient">
                 <form class="patient-edit-form" @submit.prevent="handleSaveChanges">
                   <section class="card-section">
@@ -885,127 +890,61 @@ async function deleteAppointment(appointment) {
             </div>
 
             <div v-if="activeTab === 'anamneses'" class="card-section">
-              <div class="anamnesis-section">
-                <div class="section-title-row">
-                  <h3 class="section-title"><CheckSquare class="title-icon" :size="18" /> Respondidas</h3>
-                  <button
-                    type="button"
-                    class="btn-icon reload-btn"
+              <PatientTabHeader
+                :icon="FileText"
+                title="Anamneses"
+                subtitle="Fichas respondidas, pendentes e expiradas do paciente."
+              >
+                <template #actions>
+                  <AppButton
+                    v-if="expiredAnamneses.length > 0"
+                    variant="default"
+                    size="sm"
+                    :aria-pressed="showExpiredAnamneses"
+                    @click="showExpiredAnamneses = !showExpiredAnamneses"
+                  >
+                    <AlertTriangle :size="16" />
+                    {{ showExpiredAnamneses ? 'Ocultar' : 'Mostrar' }} expiradas ({{ expiredAnamneses.length }})
+                  </AppButton>
+                  <AppButton
+                    variant="default"
+                    size="sm"
                     :disabled="isReloadingAnamneses"
                     :aria-busy="isReloadingAnamneses"
-                    title="Recarregar respondidas"
-                    aria-label="Recarregar anamneses respondidas"
+                    title="Recarregar anamneses"
+                    aria-label="Recarregar anamneses"
                     @click="reloadAnamneses"
                   >
-                    <RefreshCw class="title-icon" :class="{ spinning: isReloadingAnamneses }" :size="16" />
-                  </button>
-                </div>
-                <ul v-if="anamnesisStore.isLoading" class="anamnesis-list" role="status" aria-label="Carregando anamneses respondidas" aria-busy="true">
-                  <li v-for="n in 2" :key="n" class="anamnesis-item">
-                    <div class="anamnesis-info">
-                      <AppSkeleton width="12rem" height="1rem" />
-                      <AppSkeleton width="9rem" height="0.75rem" />
-                    </div>
-                    <AppSkeleton width="2rem" height="2rem" border-radius="50%" />
-                  </li>
-                </ul>
-                <ul v-else-if="answeredAnamneses.length > 0" class="anamnesis-list">
-                  <li v-for="item in answeredAnamneses" :key="item._id" class="anamnesis-item">
-                    <div class="anamnesis-info clickable" @click="viewingAnamnesis = item">
-                      <span class="anamnesis-name">{{ getAnamnesisTemplateName(item) }}</span>
-                      <span class="anamnesis-date"
-                        >Respondida em {{ formatSimpleDate(item.updatedAt) }}</span
-                      >
-                    </div>
-                    <button
-                      @click.stop="handleGeneratePdf(item)"
-                      class="btn-icon"
-                      :class="{ 'btn-loading': generatingPdfId === item._id }"
-                      :disabled="generatingPdfId !== null"
-                      :title="generatingPdfId === item._id ? 'Gerando PDF...' : 'Baixar PDF'"
-                    >
-                      <Loader2 v-if="generatingPdfId === item._id" class="title-icon spinning" :size="16" />
-                      <FileDown v-else class="title-icon" :size="16" />
-                    </button>
-                  </li>
-                </ul>
-
-                <div v-else class="empty-state-card">
-                  <div class="empty-state-icon">
-                    <ClipboardCheck :size="40" />
-                  </div>
-                  <h4 class="empty-state-title">Nenhuma anamnese respondida</h4>
-                  <p class="empty-state-text">
-                    As anamneses preenchidas pelo paciente aparecerão aqui.
-                  </p>
-                </div>
-              </div>
-
-              <div class="anamnesis-section">
-                <h3 class="section-title"><FileText class="title-icon" :size="18" /> Pendentes</h3>
-                <ul v-if="anamnesisStore.isLoading" class="anamnesis-list" role="status" aria-label="Carregando anamneses pendentes" aria-busy="true">
-                  <li class="anamnesis-item">
-                    <div class="anamnesis-info">
-                      <AppSkeleton width="12rem" height="1rem" />
-                      <AppSkeleton width="8rem" height="0.75rem" />
-                    </div>
-                    <AppSkeleton width="2rem" height="2rem" border-radius="50%" />
-                  </li>
-                </ul>
-                <ul v-else-if="pendingAnamneses.length > 0" class="anamnesis-list">
-                  <li v-for="item in pendingAnamneses" :key="item._id" class="anamnesis-item">
-                    <div class="anamnesis-info">
-                      <span class="anamnesis-name">{{ getAnamnesisTemplateName(item) }}</span>
-                      <span class="anamnesis-date"
-                        >Vence em {{ formatSimpleDate(item.patientAccessTokenExpires) }}</span
-                      >
-                    </div>
-                    <button
-                      @click.stop="handleCopyLink(item.patientAccessToken)"
-                      class="btn-icon"
-                      title="Copiar link de resposta"
-                    >
-                      <Copy :size="16" />
-                    </button>
-                  </li>
-                </ul>
-                <div v-else class="empty-state-card">
-                  <div class="empty-state-icon">
-                    <ClipboardPlus :size="40" />
-                  </div>
-                  <h4 class="empty-state-title">Nenhuma anamnese pendente</h4>
-                  <p class="empty-state-text">
-                    Você pode aplicar um modelo de anamnese para gerar um link de resposta para o
-                    paciente.
-                  </p>
-                  <AppButton @click="isAssignModalOpen = true" variant="secondary">
-                    <Clipboard :size="16" />
+                    <RefreshCw :size="16" :class="{ spinning: isReloadingAnamneses }" />
+                  </AppButton>
+                  <AppButton variant="primary" size="sm" @click="isAssignModalOpen = true">
+                    <Plus :size="16" />
                     Aplicar Anamnese
                   </AppButton>
-                </div>
-              </div>
-              <div class="anamnesis-section" v-if="expiredAnamneses && expiredAnamneses.length > 0">
-                <div class="flex items-center justify-between mb-4 mt-2">
-                  <h3 class="section-title !mb-0 text-slate-500"><AlertTriangle class="title-icon" :size="18" /> Expiradas ({{ expiredAnamneses.length }})</h3>
-                  <button @click="showExpiredAnamneses = !showExpiredAnamneses" class="text-xs text-slate-500 hover:text-slate-700 font-medium">
-                    {{ showExpiredAnamneses ? 'Ocultar' : 'Mostrar' }} expiradas
-                  </button>
-                </div>
-
-                <ul v-if="showExpiredAnamneses" class="anamnesis-list">
-                  <li v-for="item in expiredAnamneses" :key="item._id" class="anamnesis-item opacity-60">
-                    <div class="anamnesis-info">
-                      <span class="anamnesis-name">{{ getAnamnesisTemplateName(item) }}</span>
-                      <span class="anamnesis-date">Expirou em {{ formatSimpleDate(item.patientAccessTokenExpires) }}</span>
-                    </div>
-                  </li>
-                </ul>
-              </div>
+                </template>
+              </PatientTabHeader>
+              <PatientAnamnesesTable
+                :answered="answeredAnamneses"
+                :pending="pendingAnamneses"
+                :expired="expiredAnamneses"
+                :show-expired="showExpiredAnamneses"
+                :loading="anamnesisStore.isLoading"
+                :generating-pdf-id="generatingPdfId"
+                :get-name="getAnamnesisTemplateName"
+                @view="viewingAnamnesis = $event"
+                @download-pdf="handleGeneratePdf"
+                @copy-link="handleCopyLink"
+                @assign="isAssignModalOpen = true"
+              />
             </div>
 
             <div v-if="activeTab === 'history'" class="card-section">
               <div class="history-section">
-                <h3 class="title-historico"><History class="title-icon" :size="20" /> Histórico de Atendimentos</h3>
+                <PatientTabHeader
+                  :icon="History"
+                  title="Histórico de Atendimentos"
+                  subtitle="Atendimentos anteriores deste paciente."
+                />
                 <div v-if="appointmentsStore.isLoading" class="loading-state">
                   Carregando histórico...
                 </div>
@@ -1125,17 +1064,18 @@ async function deleteAppointment(appointment) {
 
             <div v-if="activeTab === 'procedures'" class="card-section">
               <div class="procedures-section">
-                <div class="section-header-row">
-                  <h3 class="title-procedures"><Stethoscope class="title-icon" :size="20" /> Procedimentos Realizados</h3>
-                  <AppButton
-                    variant="primary"
-                    class="add-patient-procedure-btn"
-                    @click="isAddProcedureModalOpen = true"
-                  >
-                    <ClipboardPlus :size="16" />
-                    Adicionar Procedimento
-                  </AppButton>
-                </div>
+                <PatientTabHeader
+                  :icon="Stethoscope"
+                  title="Procedimentos Realizados"
+                  subtitle="Procedimentos registrados para o paciente e seus valores."
+                >
+                  <template #actions>
+                    <AppButton variant="primary" @click="isAddProcedureModalOpen = true">
+                      <ClipboardPlus :size="16" />
+                      Adicionar Procedimento
+                    </AppButton>
+                  </template>
+                </PatientTabHeader>
 
                 <ul v-if="patient.procedures && patient.procedures.length > 0" class="procedures-list">
                   <li v-for="proc in patient.procedures" :key="proc._id" class="procedure-item">
@@ -1177,8 +1117,15 @@ async function deleteAppointment(appointment) {
             <div v-if="activeTab === 'budgets'" class="card-section">
               <PatientBudgetsTab :patient-id="patient._id" />
             </div>
-            <div v-if="activeTab === 'facial-planning'" class="card-section full-width-section">
-              <FacialPlanningHofTab :patient-id="patient._id" :patient-gender="patient.gender" />
+            <div v-if="activeTab === 'facial-planning'" class="card-section full-width-section facial-tab">
+              <PatientTabHeader
+                :icon="Syringe"
+                title="Planejamento Facial"
+                subtitle="Marque no rosto onde cada procedimento será aplicado."
+              />
+              <div class="facial-tab-body">
+                <FacialPlanningHofTab :patient-id="patient._id" :patient-gender="patient.gender" />
+              </div>
             </div>
             <div v-if="activeTab === 'termos'" class="card-section">
               <PatientConsentTermsTab :patient-id="patient._id" />
@@ -1445,26 +1392,20 @@ async function deleteAppointment(appointment) {
   gap: 1.5rem;
 }
 
-.section-header-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 1rem;
-  flex-wrap: wrap;
+/* Cabeçalho (ícone, título e subtítulo) das abas: PatientTabHeader. */
+.tab-header-block {
+  padding: 1.3rem 1.3rem 0;
 }
-
-.title-procedures {
-  font-size: 1rem;
-  font-weight: 600;
-  color: var(--preto);
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin: 0;
+.tab-header-block :deep(.tab-header) {
+  margin-bottom: 0;
 }
-
-.add-patient-procedure-btn {
-  margin-left: auto;
+.facial-tab {
+  display: flex;
+  flex-direction: column;
+}
+.facial-tab-body {
+  flex: 1 1 0;
+  min-height: 0;
 }
 
 .procedures-list {
@@ -1650,19 +1591,6 @@ async function deleteAppointment(appointment) {
   color: var(--preto);
   margin: 0 0 1.5rem 0;
 }
-.section-title-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  margin: 0 0 1.5rem 0;
-}
-.section-title-row .section-title {
-  margin: 0;
-}
-.reload-btn {
-  flex-shrink: 0;
-}
 .divider {
   height: 1px;
   background-color: var(--ds-slate-100);
@@ -1726,11 +1654,9 @@ async function deleteAppointment(appointment) {
   padding: 0.5rem 0;
 }
 
-.anamnesis-section,
 .history-section {
   margin-bottom: 2.5rem;
 }
-.anamnesis-section h3,
 .history-section h3 {
   font-size: 1rem;
   font-weight: 600;
@@ -1740,7 +1666,6 @@ async function deleteAppointment(appointment) {
   gap: 0.5rem;
   color: var(--preto);
 }
-.anamnesis-list,
 .history-list {
   list-style: none;
   display: flex;
@@ -2200,60 +2125,6 @@ async function deleteAppointment(appointment) {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.anamnesis-date {
-  font-size: 0.875rem;
-  color: var(--cinza-texto);
-}
-.btn-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: none;
-  border: none;
-  color: var(--cinza-texto);
-  cursor: pointer;
-  padding: 0.5rem;
-  border-radius: 50%;
-  transition: all 0.2s ease;
-}
-.btn-icon:hover {
-  background-color: var(--ds-slate-100);
-  color: var(--preto);
-}
-
-.anamnesis-item {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 1rem;
-  background-color: var(--branco);
-  border: 1px solid var(--ds-slate-200);
-  border-radius: 0.75rem;
-  transition: all 0.2s ease;
-}
-
-.anamnesis-item:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
-}
-
-.anamnesis-info {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  flex-grow: 1;
-}
-
-.anamnesis-info.clickable {
-  cursor: pointer;
-}
-
-.anamnesis-name {
-  font-weight: 600;
-  color: var(--ds-slate-900);
-  font-size: 1rem;
-}
-
 .status-badge {
   font-weight: 600;
   padding: 0.25rem 0.75rem;
@@ -2341,6 +2212,9 @@ async function deleteAppointment(appointment) {
   }
   .card-section {
     padding: 0rem;
+  }
+  .tab-header-block {
+    padding: 0 0 1rem;
   }
   .patient-details-readonly .card-section,
   .patient-edit-form .card-section {
@@ -2436,13 +2310,13 @@ async function deleteAppointment(appointment) {
   }
 
   /* Estilos específicos para o tooltip em telas pequenas para evitar corte */
-  .section-header-row {
-    align-items: stretch;
-  }
-
-  .add-patient-procedure-btn {
+  .procedures-section :deep(.tab-header-actions) {
     width: 100%;
     margin-left: 0;
+  }
+
+  .procedures-section :deep(.tab-header-actions .app-button) {
+    width: 100%;
     justify-content: center;
   }
 
@@ -2488,17 +2362,6 @@ async function deleteAppointment(appointment) {
 }
 .placeholder-text {
   color: var(--ds-slate-400);
-}
-
-/* Loading spinner para botão de PDF */
-.btn-icon.btn-loading {
-  opacity: 0.7;
-  cursor: wait;
-}
-
-.btn-icon:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
 }
 
 .spinning {

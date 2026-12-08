@@ -166,6 +166,13 @@ section.block>.wrap>.lead{color:var(--muted);margin:6px 0 20px;max-width:70ch}
 .p-btn.outline:hover{background:var(--s100)}
 .p-btn.primary{padding:0 18px;border:0;background:linear-gradient(180deg,var(--blue400) 0%,var(--blue) 100%);color:#fff;font-weight:600}
 .p-btn.primary:hover{filter:brightness(1.05)}
+/* Variante "ações lado a lado" (actions-footer): ação final primeiro e ocupando o espaço, botões do meio depois, sem botão à esquerda */
+.p-row-foot.actions{display:flex}
+.p-row-foot.actions .f-right{order:1;flex:1}
+.p-row-foot.actions .f-right .p-btn{width:100%}
+.p-row-foot.actions .f-mid{order:2;justify-self:auto}
+.p-btn.danger{border:1px solid var(--red200);background:var(--red50);color:#dc2626}
+.p-btn.danger.icon-only{width:40px;padding:0}
 /* Celular: mesma estrutura, medidas de toque */
 .cel .p-header,.cel .p-steps,.cel .p-body,.cel .p-footer{padding-left:16px;padding-right:16px}
 .cel .p-body{padding-top:16px;padding-bottom:16px}
@@ -381,6 +388,17 @@ footer.end{padding:40px 0 64px;color:var(--muted);font-size:14px}
       <li><strong>Etapa futura não é clicável.</strong> Só dá para voltar a uma etapa já concluída. Avançar é sempre pelo Continuar, que valida a etapa. Hoje o Finalizar atendimento deixa pular direto.</li>
       <li><strong>As barras substituem as bolinhas</strong> (<code>Stepper</code>) em todas as sidebars com etapas.</li>
     </ol>
+  </div>
+</div></section>
+
+<section class="block"><div class="wrap">
+  <h2>Variante: ações lado a lado (<code>actions-footer</code>)</h2>
+  <p class="lead">Para painéis de detalhe com ações sobre o próprio registro (Detalhes do agendamento). Não há botão à esquerda: a ação final vem primeiro e ocupa o espaço, e os botões do meio (Cancelar, Excluir) ficam logo depois. Excluir é só o ícone, em vermelho, e pede um segundo toque para confirmar. O fechar continua sendo o círculo de fora (web) ou o X do cabeçalho (celular).</p>
+  <div class="strip-cols">
+    <div class="strip"><p class="strip-title"><span class="tag web">WEB</span> Confirmar, Cancelar e Excluir</p>
+      <div class="product web"><footer class="p-footer"><div class="p-row-foot actions"><div class="f-right"><button type="button" class="p-btn primary">Confirmar</button></div><div class="f-mid"><button type="button" class="p-btn outline">Cancelar</button><button type="button" class="p-btn danger icon-only" aria-label="Excluir agendamento"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg></button></div></div></footer></div></div>
+    <div class="strip strip-cel"><p class="strip-title"><span class="tag cel">CELULAR</span> mesmos botões, só ícone nos extras</p>
+      <div class="product cel"><footer class="p-footer"><div class="p-row-foot actions"><div class="f-right"><button type="button" class="p-btn primary">Confirmar</button></div><div class="f-mid"><button type="button" class="p-btn outline icon-only" aria-label="Cancelar agendamento"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg></button><button type="button" class="p-btn danger icon-only" aria-label="Excluir agendamento"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg></button></div></div></footer></div></div>
   </div>
 </div></section>
 

@@ -18,6 +18,42 @@ Estrutura atual, conforme [Sidebar.vue](../../src/components/layout/Sidebar.vue)
 - Submenu com linha guia vertical e item ativo com borda esquerda azul.
 - Rodapé com a marca Agenda Doutor e a versão.
 
+### Submenu flutuante (sidebar recolhida)
+
+Recolhida (72px), a lista não tem espaço para abrir os subitens embaixo do pai
+(Prontuário, Financeiro, Marketing, Estoque). Nesse estado, o item com subitens abre
+um **painel flutuante ao lado da sidebar**, com o nome da categoria em caixa alta
+(11px, cinza) e os subitens com ícone de 18px e texto, no mesmo desenho do item da lista
+(14px peso 500; hover cinza claro com texto azul; rota atual em azul claro, peso 600).
+O painel é branco, com borda `--ds-slate-200`, raio `--ds-radius-md`, sombra
+`--ds-shadow-lg` e entrada de 150ms (fade com 6px de deslocamento; sem animação com
+`prefers-reduced-motion`). Se a categoria tiver alerta (bolinha vermelha do WhatsApp em
+Marketing), a bolinha aparece também no título do painel.
+
+Comportamento:
+
+- **Abrir:** passar o mouse no item pai, tocar nele ou usar Enter/Espaço (o foco vai para
+  o primeiro subitem). Passar de um pai para outro troca o conteúdo do mesmo painel.
+- **Fechar:** 150ms depois de o mouse sair do item e do painel (tempo para chegar ao painel;
+  há uma faixa transparente de 8px entre a sidebar e o card que mantém o hover), Esc
+  (devolve o foco ao item pai), clique ou toque fora, clicar num subitem, trocar de rota,
+  rolar a lista, redimensionar a janela ou expandir a sidebar.
+- **Posição:** alinhado ao topo do item pai; se passaria do fim da tela, sobe até caber
+  (margem de 12px) e rola por dentro se a tela for baixa demais.
+- **Só na web:** no celular (até 1024px) a sidebar já é o menu em tela cheia, com o
+  submenu na própria lista; o painel não abre. Expandida, o clique no pai continua abrindo
+  o submenu na lista.
+- **Implementação:** `Teleport` para o `body`, com posição fixa, porque a sidebar e a
+  lista têm `overflow` e cortariam o painel. O `Teleport` fica dentro do `<aside>` para a
+  sidebar continuar com uma única raiz (o layout repassa `class` a ela). Itens sem
+  subitens continuam só com o `title` com o nome.
+- **Acessibilidade:** o item pai é `role="button"` focável, com `aria-haspopup="menu"`,
+  `aria-expanded` e `aria-label`; o painel é `role="menu"` com `role="menuitem"` nos links.
+
+Como testar: `npm run test:sidebar` (comportamento) e `npm run dev:sidebar-preview`
+(prévia isolada em `http://127.0.0.1:5188/`, com a sidebar real e rotas simuladas;
+`?recolhida=0` abre expandida e `?erro-whatsapp=1` mostra o alerta em Marketing).
+
 Quando o conteúdo usar o canvas `--ds-canvas`, a sidebar ganha
 `border-right: 1px solid var(--ds-border)` para manter um limite nítido.
 

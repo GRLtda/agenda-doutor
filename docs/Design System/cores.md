@@ -31,7 +31,7 @@ para eles). Trocar um valor ali muda o sistema inteiro.
 | Família | Tokens | Observação |
 | --- | --- | --- |
 | Neutros (família única) | `--ds-slate-50` a `--ds-slate-900` | `slate-200` `#E2E8F0` é a borda de controle e `slate-300` o hover; `slate-900` é `--ds-text`; `slate-500`, `--ds-text-muted`. |
-| Azul de apoio | `--ds-blue-300`, `-400`, `-500`, `-900` | Halo de foco e destaque leve (`--azul-principal-leve` = `blue-500`). O azul de ação é sempre `--azul-principal`. |
+| Azul de apoio | `--ds-blue-50`, `-100`, `-300`, `-400`, `-500`, `-900` | Halo de foco e destaque leve (`--azul-principal-leve` = `blue-500`). O azul de ação é sempre `--azul-principal`. |
 | Tons da marca | `--ds-brand-50`, `-75`, `-100`, `-200`, `-400`, `-700` | Fundos, contornos, topo do gradiente do botão (`brand-400`) e hover derivados do azul principal. |
 | Índigo, violeta, roxo e fúcsia | `--ds-indigo-*`, `--ds-violet-*`, `--ds-purple-*`, `--ds-fuchsia-600` | `indigo-50` `#EEF2FF` é o fundo do avatar e `--ds-surface-brand`. |
 | Estados | `--ds-red-*`, `--ds-green-*`, `--ds-emerald-*`, `--ds-amber-*`, `--ds-yellow-*`, `--ds-orange-*`, `--ds-sky-*`, `--ds-rose-*`, `--ds-pink-*` | Use os semânticos `--ds-success/warning/danger-*` quando o caso for aviso ou validação. |

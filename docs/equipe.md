@@ -36,6 +36,18 @@ dois modos, alternados pelo botão à direita do título:
   e-mail para um novo convite.
 - **Convidar Funcionário** continua como ação principal do cabeçalho (`#tab-actions`),
   abrindo `InviteEmployeeModal`.
+- **Convite criado (celebração):** ao gerar o convite, o drawer troca de etapa com
+  `<Transition name="ds-step" mode="out-in">` (480ms), anima o degradê do cabeçalho
+  (`StepDrawer success`) e mostra, pelo `StepSuccess`, o mesmo desenho de
+  "Anamnese anexada" ([Animações → Celebração de conclusão](Design%20System/animacoes.md#celebração-de-conclusão)):
+  Lottie `check.json` (154px; 136px no celular), "Tudo pronto" em verde, "Convite criado
+  com sucesso", o cartão com e-mail, cargo e validade (7 dias) e o cartão do link
+  (`FormInput` somente leitura + botão "Copiar"). O título do drawer vira "Convite
+  criado". Copiar (no cartão ou no rodapé) troca os dois botões e o texto de apoio para
+  "Copiado" por 1,8s, além do toast. Se o navegador bloquear a cópia, o toast explica
+  que é preciso selecionar o link no campo e copiar manualmente. Com `navigator.share`,
+  "Compartilhar" aparece no meio do rodapé. Erro da API (e-mail já convidado, limite de
+  médicos) fica no campo de e-mail e nunca celebra.
 - **Permissões:** só `owner` e `gerente` veem "Convidar Funcionário" e os menus de ação.
   Os demais cargos veem as tabelas somente para leitura.
 - **Estados:** esqueleto no primeiro carregamento (as ações seguintes recarregam a lista
@@ -71,6 +83,7 @@ sem ele (e a tela não oferece "Copiar link").
 ```powershell
 npm run test:team            # CRM: tela (tabelas, alternância, cancelar, demitir, cargos, permissões) e store
 npm run dev:equipe-preview   # prévia isolada em http://127.0.0.1:5186/ (API simulada, sem login)
+                             # ?convite=ok faz "Convidar Funcionário" dar certo e mostra o "Convite criado"
 ```
 
 Na prévia: `?erro=1` faz as ações falharem com o motivo da API; `?papel=recepcionista`

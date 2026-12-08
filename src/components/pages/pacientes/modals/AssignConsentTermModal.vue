@@ -5,12 +5,14 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
-  AlertCircle, Check, ChevronDown, Copy, Eye, FileText, Link2,
+  AlertCircle, Check, ChevronDown, Eye, FileText, Link2,
   LoaderCircle, MessageCircle, Plus, RotateCcw, Send, Tablet,
 } from 'lucide-vue-next'
 import AppSearchInput from '@/components/global/AppSearchInput.vue'
 import AppButton from '@/components/global/AppButton.vue'
 import StepDrawer from '@/components/global/StepDrawer.vue'
+import StepSuccess from '@/components/global/StepSuccess.vue'
+import StepLinkCard from '@/components/global/StepLinkCard.vue'
 import ConsentSignOverlay from './ConsentSignOverlay.vue'
 import { useConsentTermsStore } from '@/stores/consent-terms'
 import { useCrmStore } from '@/stores/crm'
@@ -245,7 +247,6 @@ const doneText = computed(() => {
 })
 const validUntil = computed(() => dateBR(status.value?.expiresAt || term.value?.patientAccessTokenExpires))
 const signLink = computed(() => term.value?.signLink || (term.value ? `${window.location.origin}/termo/${term.value.patientAccessToken}` : ''))
-const signLinkLabel = computed(() => signLink.value.replace(/^https?:\/\//, ''))
 
 const timeline = computed(() => {
   const s = status.value || {}
@@ -313,6 +314,7 @@ onBeforeUnmount(() => {
     error-title="Não foi possível gerar o link."
     retry-label="Tentar de novo"
     :loading="submitting"
+    :success="!!term"
     :error="term ? '' : submitError"
     @finish="term ? applyAnother() : submit()"
     @close="$emit('close')"
@@ -421,11 +423,7 @@ onBeforeUnmount(() => {
 
       <!-- ===== PRONTO ===== -->
       <template v-else>
-        <div class="at-done-head">
-          <span class="at-done-check" :class="{ 'is-signed': isSigned }" aria-hidden="true"><Check :size="28" :stroke-width="3" /></span>
-          <h3>{{ doneTitle }}</h3>
-          <p>{{ doneText }}</p>
-        </div>
+        <StepSuccess :title="doneTitle" :text="doneText" label="Termo aplicado com sucesso" />
 
         <div v-if="doneChannel === 'device' && !isSigned" class="at-device at-in">
           <div class="at-device-main">
@@ -438,16 +436,15 @@ onBeforeUnmount(() => {
           </div>
         </div>
 
-        <div class="at-linkbox at-in">
-          <span class="at-label">Link de assinatura</span>
-          <div class="at-linkrow">
-            <div class="at-linkfield"><Link2 :size="16" aria-hidden="true" /><span>{{ signLinkLabel }}</span></div>
-            <AppButton size="lg" :variant="copied ? 'secondary' : 'outline'" @click="copyLink">
-              <Check v-if="copied" :size="16" :stroke-width="3" /><Copy v-else :size="16" />{{ copied ? 'Copiado' : 'Copiar' }}
-            </AppButton>
-          </div>
-          <span class="at-hint">Válido até {{ validUntil }}. Também fica em Termos, na ficha da paciente.</span>
-        </div>
+        <StepLinkCard
+          class="at-in"
+          label="Link de assinatura"
+          input-label="Link de assinatura do termo"
+          :link="signLink"
+          :copied="copied"
+          :hint="`Válido até ${validUntil}. Também fica em Termos, na ficha da paciente.`"
+          @copy="copyLink"
+        />
 
         <section class="at-track at-in" aria-live="polite">
           <div class="at-track-head">
@@ -537,19 +534,11 @@ onBeforeUnmount(() => {
 .at-skeleton { display: flex; flex-direction: column; gap: 8px; }
 .at-skeleton-row { height: 64px; border-radius: 12px; background: linear-gradient(90deg, var(--ds-slate-100), var(--ds-slate-50), var(--ds-slate-100)); background-size: 200% 100%; animation: at-shimmer 1.2s linear infinite; }
 
-.at-done-head { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 8px 0 4px; }
-.at-done-head h3 { margin: 8px 0 0; font-size: 18px; font-weight: 600; animation: at-in 260ms ease-out both; }
-.at-done-head p { margin: 0; color: var(--ds-slate-500); max-width: 420px; animation: at-in 260ms ease-out both; }
-.at-done-check { width: 56px; height: 56px; border-radius: 999px; background: var(--ds-emerald-500); color: var(--branco); display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 8px var(--ds-emerald-50); animation: at-pop 420ms cubic-bezier(0.16, 1, 0.3, 1) both; }
-
 .at-device { display: grid; grid-template-columns: minmax(0, 1fr) 148px; gap: 16px; align-items: center; border: 1px solid var(--ds-border); border-radius: 12px; padding: 16px; }
 .at-device-main { display: flex; flex-direction: column; gap: 10px; }
 .at-qr { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
 .at-qr img { width: 120px; height: 120px; border-radius: 10px; border: 1px solid var(--ds-slate-200); image-rendering: pixelated; }
 .at-qr span { font-size: 12px; color: var(--ds-slate-500); }
-
-.at-label { font-size: 13px; font-weight: 500; color: var(--ds-slate-700); }
-.at-hint { font-size: 12px; color: var(--ds-slate-500); }
 
 .at-track { border: 1px solid var(--ds-border); border-radius: 12px; }
 .at-track-head { padding: 12px 16px; border-bottom: 1px solid var(--ds-border-subtle); display: flex; justify-content: space-between; align-items: center; gap: 12px; }
@@ -587,7 +576,7 @@ onBeforeUnmount(() => {
   .at-section-head { flex-direction: column; align-items: flex-start; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .at-in, .at-done-check, .at-done-head h3, .at-done-head p, .at-alert, .at-track-row.is-ok .at-track-dot { animation: none; }
+  .at-in, .at-alert, .at-track-row.is-ok .at-track-dot { animation: none; }
   .at-spin, .at-skeleton-row { animation: none; }
 }
 </style>

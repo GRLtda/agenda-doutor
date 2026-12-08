@@ -38,12 +38,14 @@ Todas as decisões abaixo foram tomadas em 10/11/2026.
 | Mensagens de erro | Sempre tratadas, amigáveis, com o motivo e o próximo passo; sem termos técnicos nem textos genéricos. |
 | Estados semânticos e modo escuro | Tokens `--ds-success/warning/danger-*` (texto, fundo, contorno) e bloco `.dark` em `tokens.css`, adicionados para o login social e o perfil (19/11/2026). Mensagens inline sempre com ícone. |
 | Sidebar (com etapas, de etapa única ou de leitura) | Um padrão só, no componente `StepDrawer`, para **toda** sidebar (a varredura de 07/12/2026 migrou as 24 que ainda montavam cabeçalho e rodapé à mão) ([Sidebar com etapas](../sidebar-etapas.md), modelo em [modelo-sidebar-etapas.html](modelo-sidebar-etapas.html)): título sem ícone, barras de 4px no lugar das bolinhas, X de fechar dentro do cabeçalho só no celular (na web só o círculo de fora do `SideDrawer`), Voltar e Continuar nas pontas e até 2 botões no meio, centralizados. Etapa futura não é clicável. Pedido do produto (05/12/2026): sidebars despadronizadas (ícone num, sem ícone noutro) incomodavam os clientes. |
+| Submenu da sidebar recolhida | Painel flutuante ao lado do item (hover, foco ou toque) com o nome da categoria e os subitens com ícone e texto, em vez de só um `title` com o nome do pai. Antes não havia como chegar aos subitens sem expandir a barra. Pedido do produto (07/12/2026). Detalhes em [Componentes](componentes.md#submenu-flutuante-sidebar-recolhida). |
 | Dropdowns | Lista flutuante sem setas nas pontas, barra fina e arredondada (`.ds-scroll`, `controls.css`), e saída `ds-menu` que sobe e some. Antes a barra do Windows aparecia com setas e o menu parava 200ms antes de sumir (`opacity` do estado `is-positioned` vencia a classe de saída). Pedido do produto (05/12/2026). |
 | Botões coloridos | `secondary`, `warning` e `dangerous` têm o gradiente do `primary`; antes eram cor sólida e pareciam outro componente. Pedido do produto (05/12/2026). |
 | Período | O seletor nunca fica em branco: sem filtro mostra "Todo o período" (`empty-label`); aceita datas em texto. |
 | Prefixo nos seletores | Seletor de filtro sem `<label>` leva sempre prefixo ("Status:", "Profissional:") pela prop `prefix` do `StyledSelect`; omita só quando não fizer sentido. |
 | Fundo do conteúdo | Fundo e raio no `.main-content`, não no contêiner atrás dele. |
 | Seleção em tabelas | `AppTableList` mostra a barra de seleção com menu "Ações" a partir dos slots `#selection-actions`/`#selection-buttons`; a posição é uma prop. |
+| Etapas e avisos em formulário de página | `StepBars` (barras de 4px, verde/azul/cinza) e `FormAlert` (erro, info, sucesso) seguem a linguagem do `StepDrawer`; ver [Componentes compartilhados](../componentes-compartilhados.md). Tokens novos `--ds-blue-50` e `--ds-blue-100` na paleta. |
 | Nome | Documentação única "Design System", sem numeração de versão. |
 
 Registre novas decisões nesta tabela sempre que o Design System mudar.

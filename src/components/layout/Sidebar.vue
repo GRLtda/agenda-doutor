@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { version } from '../../../package.json'
 import { useAuthStore } from '@/stores/auth'
 import { useCrmStore } from '@/stores/crm'
@@ -103,9 +103,107 @@ const isParentActive = (children) => {
   return children.some(child => route.path.startsWith(child.to))
 }
 
+// Submenu flutuante: com a sidebar recolhida não há espaço para expandir os
+// subitens na lista, então eles aparecem num painel ao lado do item (hover,
+// foco por teclado ou toque). O painel vai para o <body> (Teleport) porque a
+// sidebar tem overflow e cortaria o painel.
+const sidebarEl = ref(null)
+const flyoutEl = ref(null)
+const flyout = ref({ key: null, top: 0, left: 0 })
+let flyoutTrigger = null
+let flyoutCloseTimer = null
+
+const FLYOUT_CLOSE_DELAY = 150
+const FLYOUT_VIEWPORT_MARGIN = 12
+
+const flyoutLink = computed(() => {
+  if (!flyout.value.key) return null
+  return sidebarSections.value
+    .flatMap(section => section.links)
+    .find(link => link.key === flyout.value.key) || null
+})
+
+const cancelFlyoutClose = () => {
+  clearTimeout(flyoutCloseTimer)
+  flyoutCloseTimer = null
+}
+
+const closeFlyout = () => {
+  cancelFlyoutClose()
+  flyout.value = { ...flyout.value, key: null }
+  flyoutTrigger = null
+}
+
+const scheduleFlyoutClose = () => {
+  cancelFlyoutClose()
+  flyoutCloseTimer = setTimeout(closeFlyout, FLYOUT_CLOSE_DELAY)
+}
+
+const openFlyout = (link, event) => {
+  if (!props.isCollapsed || isMobileViewport() || !link.children?.length) return
+  cancelFlyoutClose()
+  flyoutTrigger = event.currentTarget
+  const triggerRect = flyoutTrigger.getBoundingClientRect()
+  const sidebarRect = sidebarEl.value.getBoundingClientRect()
+  flyout.value = { key: link.key, top: triggerRect.top, left: sidebarRect.right }
+
+  // Depois de renderizar, sobe o painel se ele passaria do fim da tela.
+  nextTick(() => {
+    const height = flyoutEl.value?.offsetHeight
+    if (!height) return
+    const maxTop = window.innerHeight - height - FLYOUT_VIEWPORT_MARGIN
+    flyout.value.top = Math.max(FLYOUT_VIEWPORT_MARGIN, Math.min(triggerRect.top, maxTop))
+  })
+}
+
+const onParentClick = (link, event) => {
+  if (props.isCollapsed) openFlyout(link, event)
+  else toggleExpand(link.key)
+}
+
+// Enter/Espaço no item recolhido abre o painel e leva o foco ao primeiro subitem.
+const onParentKeydown = (link, event) => {
+  if (!props.isCollapsed) {
+    toggleExpand(link.key)
+    return
+  }
+  openFlyout(link, event)
+  nextTick(() => flyoutEl.value?.querySelector('a')?.focus())
+}
+
+const onFlyoutKeydown = (event) => {
+  if (event.key === 'Escape') {
+    const trigger = flyoutTrigger
+    closeFlyout()
+    trigger?.focus()
+  }
+}
+
+const onDocumentPointerDown = (event) => {
+  if (!flyout.value.key) return
+  if (flyoutEl.value?.contains(event.target) || flyoutTrigger?.contains(event.target)) return
+  closeFlyout()
+}
+
+onMounted(() => {
+  document.addEventListener('pointerdown', onDocumentPointerDown)
+  window.addEventListener('resize', closeFlyout)
+})
+
+onBeforeUnmount(() => {
+  cancelFlyoutClose()
+  document.removeEventListener('pointerdown', onDocumentPointerDown)
+  window.removeEventListener('resize', closeFlyout)
+})
+
+watch(() => props.isCollapsed, (collapsed) => {
+  if (!collapsed) closeFlyout()
+})
+
 // A barra azul do item ativo é um ::before do próprio item (CSS), como na
 // sidebar do atendimento: acompanha o layout sem medir posição nem atrasar.
 watch(() => route.path, () => {
+  closeFlyout()
   closeSidebarOnMobile()
 }, { immediate: true })
 
@@ -221,7 +319,7 @@ const sidebarSections = computed(() => {
 </script>
 
 <template>
-  <aside class="sidebar" :class="{ 'is-collapsed': isCollapsed }">
+  <aside ref="sidebarEl" class="sidebar" :class="{ 'is-collapsed': isCollapsed }">
     <div class="sidebar-header-wrapper" v-click-outside="() => (isClinicDropdownOpen = false)">
       <ClinicDropdown v-if="isClinicDropdownOpen && !isCollapsed" />
       <div class="sidebar-header" @click="!isCollapsed && (isClinicDropdownOpen = !isClinicDropdownOpen)">
@@ -247,7 +345,7 @@ const sidebarSections = computed(() => {
       </div>
     </div>
 
-    <nav class="sidebar-nav">
+    <nav class="sidebar-nav" @scroll.passive="closeFlyout">
       <div v-for="(section, sectionIndex) in sidebarSections" :key="sectionIndex" class="nav-section">
         <!-- Título da seção -->
         <div v-if="section.title && !isCollapsed" class="section-title">
@@ -261,9 +359,21 @@ const sidebarSections = computed(() => {
             <div v-if="link.children" class="nav-item-wrapper">
               <div
                 class="nav-link parent-link"
-                :class="{ 'active': isParentActive(link.children), 'expanded': isExpanded(link.key) }"
-                @click="toggleExpand(link.key)"
-                :title="isCollapsed ? link.text : ''"
+                :class="{
+                  'active': isParentActive(link.children),
+                  'expanded': isExpanded(link.key),
+                  'flyout-open': isCollapsed && flyout.key === link.key,
+                }"
+                role="button"
+                tabindex="0"
+                :aria-label="isCollapsed ? link.text : undefined"
+                :aria-haspopup="isCollapsed ? 'menu' : undefined"
+                :aria-expanded="isCollapsed ? flyout.key === link.key : isExpanded(link.key)"
+                @click="onParentClick(link, $event)"
+                @keydown.enter.prevent="onParentKeydown(link, $event)"
+                @keydown.space.prevent="onParentKeydown(link, $event)"
+                @mouseenter="openFlyout(link, $event)"
+                @mouseleave="scheduleFlyoutClose"
               >
                 <AppIcon :name="link.icon" :size="20" />
                 <span v-show="!isCollapsed" class="nav-text">{{ link.text }}</span>
@@ -372,6 +482,43 @@ const sidebarSections = computed(() => {
         <MoreHorizontal v-show="!isCollapsed" :size="20" class="options-icon" />
       </div>
     </div>
+
+    <!-- Submenu flutuante da sidebar recolhida (fica dentro da raiz para o
+         class/atributos repassados pelo layout continuarem valendo) -->
+    <Teleport to="body">
+      <Transition name="flyout">
+        <div
+          v-if="flyoutLink"
+          ref="flyoutEl"
+          class="sidebar-flyout"
+          role="menu"
+          :aria-label="flyoutLink.text"
+          :style="{ top: `${flyout.top}px`, left: `${flyout.left}px` }"
+          @mouseenter="cancelFlyoutClose"
+          @mouseleave="scheduleFlyoutClose"
+          @keydown="onFlyoutKeydown"
+        >
+          <div class="sidebar-flyout-card">
+            <div class="flyout-title">
+              <span>{{ flyoutLink.text }}</span>
+              <span v-if="flyoutLink.hasAlert" class="nav-alert-dot" aria-label="Erro no WhatsApp"></span>
+            </div>
+            <RouterLink
+              v-for="child in flyoutLink.children"
+              :key="child.text"
+              :to="child.to"
+              class="flyout-link"
+              active-class="is-active"
+              role="menuitem"
+              @click="closeFlyout"
+            >
+              <AppIcon :name="child.icon" :size="18" class="flyout-icon" />
+              <span>{{ child.text }}</span>
+            </RouterLink>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
   </aside>
 </template>
 
@@ -681,6 +828,103 @@ const sidebarSections = computed(() => {
   font-weight: 500;
   background-color: var(--ds-slate-50); /* Fundo sutil no ativo */
   border-left-color: var(--azul-principal); /* Linha ativa colorida */
+}
+
+/* Item pai mantém o destaque de hover enquanto o painel flutuante está aberto */
+.nav-link.flyout-open {
+  background-color: var(--ds-slate-100);
+  color: var(--azul-principal);
+}
+.nav-link.active.flyout-open {
+  background-color: var(--ds-indigo-50);
+}
+.nav-link.parent-link:focus-visible {
+  outline: 2px solid var(--azul-principal);
+  outline-offset: -2px;
+}
+
+/* Submenu flutuante (sidebar recolhida). O padding esquerdo transparente é a
+   "ponte" que mantém o hover ao mover o mouse do ícone até o painel. */
+.sidebar-flyout {
+  position: fixed;
+  z-index: 1000;
+  padding-left: 0.5rem;
+  min-width: 13rem;
+  max-width: 18rem;
+}
+.sidebar-flyout-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  padding: 0.375rem;
+  max-height: calc(100dvh - 1.5rem);
+  overflow-y: auto;
+  background-color: var(--branco);
+  border: 1px solid var(--ds-slate-200);
+  border-radius: var(--ds-radius-md);
+  box-shadow: var(--ds-shadow-lg);
+}
+.flyout-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.5rem 0.625rem 0.375rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ds-slate-400);
+}
+.flyout-link {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.5rem 0.625rem;
+  border-radius: 0.5rem;
+  text-decoration: none;
+  white-space: nowrap;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--ds-slate-600);
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+.flyout-icon {
+  flex-shrink: 0;
+  color: var(--ds-slate-400);
+  transition: color 0.2s ease;
+}
+.flyout-link:hover,
+.flyout-link:focus-visible {
+  background-color: var(--ds-slate-100);
+  color: var(--azul-principal);
+  outline: none;
+}
+.flyout-link:hover .flyout-icon,
+.flyout-link:focus-visible .flyout-icon,
+.flyout-link.is-active .flyout-icon {
+  color: var(--azul-principal);
+}
+.flyout-link.is-active {
+  background-color: var(--ds-indigo-50);
+  color: var(--azul-principal);
+  font-weight: 600;
+}
+
+.flyout-enter-active,
+.flyout-leave-active {
+  transition: opacity 0.15s ease, transform 0.15s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.flyout-enter-from,
+.flyout-leave-to {
+  opacity: 0;
+  transform: translateX(-6px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .flyout-enter-active,
+  .flyout-leave-active {
+    transition: none;
+  }
 }
 
 /* Rodapé */

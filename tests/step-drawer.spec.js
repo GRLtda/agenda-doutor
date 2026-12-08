@@ -141,6 +141,37 @@ describe('StepDrawer', () => {
     expect(wrapper.find('.sd-back-label').text()).toBe('Fechar')
   })
 
+  it('actions-footer tira o botão da esquerda e deixa ação final e botões do meio lado a lado', () => {
+    const wrapper = mount(StepDrawer, {
+      props: { title: 'T', steps: [{ label: '' }], actionsFooter: true, finishLabel: 'Confirmar' },
+      slots: {
+        'footer-middle': () => [
+          h(StepDrawerAction, { label: 'Cancelar', ariaLabel: 'Cancelar agendamento' }),
+          h(StepDrawerAction, { label: 'Excluir', ariaLabel: 'Excluir agendamento', iconOnly: true, tone: 'danger' }),
+        ],
+      },
+    })
+    expect(wrapper.find('.sd-back').exists()).toBe(false)
+    expect(wrapper.find('.sd-row').classes()).toContain('is-actions')
+    expect(wrapper.find('.sd-primary').text()).toContain('Confirmar')
+    const actions = wrapper.findAll('.sd-middle .sd-action')
+    expect(actions.map((a) => a.attributes('aria-label'))).toEqual(['Cancelar agendamento', 'Excluir agendamento'])
+    expect(actions[0].text()).toBe('Cancelar')
+    expect(actions[1].text()).toBe('')
+    expect(actions[1].classes()).toContain('is-danger')
+  })
+
+  it('actions-footer com hide-finish mostra só os botões do meio, sem Fechar', () => {
+    const wrapper = mount(StepDrawer, {
+      props: { title: 'T', actionsFooter: true, hideFinish: true },
+      slots: { 'footer-middle': () => h(StepDrawerAction, { label: 'Excluir', iconOnly: true }) },
+    })
+    expect(wrapper.find('.sd-back').exists()).toBe(false)
+    expect(wrapper.find('.sd-primary').exists()).toBe(false)
+    expect(wrapper.find('.sd-row').classes()).toEqual(expect.arrayContaining(['is-actions', 'no-primary']))
+    expect(wrapper.find('.sd-row').classes()).not.toContain('is-solo')
+  })
+
   it('sem steps o painel tem etapa única, sem barras', () => {
     const wrapper = mount(StepDrawer, { props: { title: 'Painel' }, slots: { default: '<p>x</p>' } })
     expect(wrapper.find('.sd-steps').exists()).toBe(false)

@@ -13,7 +13,9 @@
     "test:uploads": "vitest run --config vitest.uploads.config.js",
     "test:attendance": "vitest run --config vitest.attendance.config.js",
     "test:step-drawer": "vitest run --config vitest.step-drawer.config.js",
+    "test:sidebar": "vitest run --config vitest.sidebar.config.js",
     "test:team": "vitest run --config vitest.team.config.js",
+    "test:patients": "vitest run --config vitest.patients.config.js",
     "test:consent": "node --test tests/consent-signature-error.test.js && vitest run --config vitest.consent.config.js",
     "dev": "vite --host",
     "build": "vue-tsc --noEmit && vite build",
@@ -29,6 +31,8 @@
     "dev:oauth-preview": "vite --config vite.oauth-preview.config.js",
     "dev:controles": "vite --config vite.controls-preview.config.js",
     "dev:equipe-preview": "vite --config vite.team-preview.config.js",
+    "dev:sidebar-preview": "vite --config vite.sidebar-preview.config.js",
+    "dev:abas-paciente-preview": "vite --config vite.patient-tabs-preview.config.js",
     "dev:onboarding-preview": "vite --config vite.onboarding-preview.config.js"
   },
   "dependencies": {

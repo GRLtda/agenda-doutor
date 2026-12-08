@@ -30,6 +30,9 @@ regras de desempenho e `prefers-reduced-motion` em [Onboarding: visual](../onboa
 
 ## Celebração de conclusão
 
+Em sidebars use o `StepDrawer` com `success` (aplica `.ds-celebrate` no cabeçalho), o `StepSuccess` e o
+`StepLinkCard` ([Celebração de conclusão](../sidebar-etapas.md#celebração-de-conclusão)).
+
 Padrão extraído de [AssignAnamnesisModal](../../src/components/pages/pacientes/modals/AssignAnamnesisModal.vue)
 e [AssignConsentTermModal](../../src/components/pages/pacientes/modals/AssignConsentTermModal.vue):
 
@@ -60,6 +63,7 @@ Erro nunca celebra: mostra a mensagem no campo ou no formulário.
 | Atendimento agendado | Copiar, reordenar |
 | Pagamento registrado | Ações em massa simples |
 | Atendimento finalizado | |
+| Convite de membro da equipe criado ([Equipe](../equipe.md)) | |
 
 ### Uso em Vue
 
@@ -112,7 +116,6 @@ deslocamento. A cor final da celebração continua visível.
 
 ## Estado da adoção
 
-As classes estão disponíveis globalmente para fluxos novos. Por decisão do
-produto, os drawers de anamnese e termo continuam com os keyframes locais
-`success-*`, que têm o mesmo efeito. Se um dia forem trocados por
-`.ds-celebrate` e `ds-step`, remova os keyframes locais e atualize esta seção.
+As classes estão disponíveis globalmente. Os drawers de anamnese, termo e convite usam
+`.ds-celebrate` pelo `StepDrawer` (`success`) e `ds-step` no corpo; os keyframes locais
+`success-*` foram removidos.

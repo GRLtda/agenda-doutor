@@ -111,6 +111,7 @@ const steps = computed(() => [
 | --- | --- | --- |
 | `title` (obrigatória) | | Título. Sem ícone. |
 | `subtitle` | `''` | Linha de apoio abaixo do título. |
+| `subtitle-badge` | `false` | Mostra o subtítulo como etiqueta cinza (fundo `--ds-slate-100`, raio 4px, 12px). Usado no “ID #3B3066” de Detalhes do agendamento. |
 | `steps` | uma etapa sem nome | `[{ label, description? }]`. Sem `steps` (ou com um item) o painel é de **etapa única**: sem barras. |
 | `step` (`v-model:step`) | `1` | Etapa atual, de 1 até `steps.length`. |
 | `first-step` | `1` | Primeira etapa disponível. Em edições que pulam etapas iniciais, ela mostra Cancelar no lugar de Voltar e as anteriores ficam como concluídas, sem clique. |
@@ -125,7 +126,9 @@ const steps = computed(() => [
 | `cancel-label` | `Cancelar` | Texto do botão da esquerda na primeira etapa. |
 | `before-next` | `null` | Função que recebe a etapa atual e devolve `false` (ou `Promise<false>`) para bloquear o Continuar. Mostre o erro no campo. |
 | `body-class` | `''` | Classe extra no corpo, quando a tela precisa de fundo próprio. |
+| `success` | `false` | Tela de sucesso: liga a celebração `.ds-celebrate` (degradê verde, faixa de luz e ondulação suaves) no cabeçalho e volta o corpo ao topo. Use junto do `StepSuccess`; veja [Celebração de conclusão](#celebração-de-conclusão). |
 | `hide-finish` | `false` | Painel só de leitura: sem ação final. Sobra só o botão da esquerda, que ocupa a largura toda; use `cancel-label="Fechar"`. |
+| `actions-footer` | `false` | Rodapé de **ações lado a lado**, sem o botão da esquerda: a ação final vem primeiro e ocupa o espaço, e os botões do meio (`footer-middle`) ficam logo depois. Só para painéis de detalhe com ações sobre o próprio registro (Detalhes do agendamento: Confirmar, Cancelar, Excluir). O fechar fica no círculo de fora (web) ou no X do cabeçalho (celular). Com `hide-finish` sobram só os botões do meio, na ponta direita. |
 | `teleport-to` | `body` | Onde montar o painel (ex.: dentro do planejador em tela cheia). |
 | `secondary-open`, `secondary-label` | `false`, “Painel secundário” | Painel secundário ao lado (slot `secondary`, evento `close-secondary`). Usado em Detalhes do agendamento > Execuções. |
 
@@ -144,6 +147,9 @@ altere o `step` para a primeira etapa inválida e mostre o erro no campo.
 - Sempre com ícone. Informe `label` (nome completo, também lido pelo leitor de
   tela quando só o ícone aparece) e `short-label` (nome curto do celular).
 - Aparecem em todas as etapas. Para uma etapa só, use `v-if` na própria ação.
+- `StepDrawerAction` aceita `icon-only` (só o ícone, também na web, para ações como Excluir),
+  `tone="danger"` (vermelho, para ações destrutivas) e `aria-label` (nome lido pelo leitor de tela
+  quando o texto visível é mais curto, como “Cancelar” para “Cancelar agendamento”).
 - Mais um botão do meio não exige CSS novo: coloque-o dentro do slot
   `footer-middle`. O componente centraliza na web e ajusta ícone e texto no
   celular (`:only-child` decide entre ícone com nome curto e só ícone).
@@ -165,10 +171,10 @@ altere o `step` para a primeira etapa inválida e mostre o erro no campo.
 | Novo/Editar bloqueio de agenda | `src/components/pages/calendario/ScheduleBlockModal.vue` | “Excluir” no meio (só na edição). Falhas na faixa. |
 | Resolver conflitos do bloqueio | `src/components/pages/calendario/ScheduleBlockConflictResolutionDrawer.vue` | Leitura (`hide-finish`), `size="xl"`. |
 | Modelo de anamnese / Modelo de termo | `CreateAnamnesisModal.vue`, `CreateConsentTermModal.vue` (`configuracoes/modals`) | `size="xl"`. Falha ao salvar na faixa. |
-| Convidar membro | `src/components/pages/configuracoes/modals/InviteEmployeeModal.vue` | Dois estados na mesma etapa: gerar convite e “Convite criado” (Copiar link, Compartilhar no meio). |
+| Convidar membro | `src/components/pages/configuracoes/modals/InviteEmployeeModal.vue` | Dois estados na mesma etapa: gerar convite e “Convite criado” com a celebração da anamnese anexada (check Lottie, “Tudo pronto”, botões que viram “Copiado”; Compartilhar no meio). Ver [Equipe](equipe.md). |
 | Responder / Respostas da anamnese | `src/components/pages/dashboard/AnamnesisAnswersModal.vue` | Edição com “Responder”; leitura com `hide-finish`. |
-| Detalhes do agendamento | `src/components/pages/dashboard/AppointmentDetailsModal.vue` | Ação principal à direita (Confirmar, Iniciar atendimento ou Continuar), Cancelar e Excluir no meio, navegação entre agendamentos no `aside`, painel secundário de execuções e folha de cancelamento no slot `overlay`. |
-| Aplicar anamnese / Aplicar termo | `AssignAnamnesisModal.vue`, `AssignConsentTermModal.vue` (`pacientes/modals`) | Dois estados: aplicar e “anexada/aplicado”. Falha ao gerar o link na faixa. |
+| Detalhes do agendamento | `src/components/pages/dashboard/AppointmentDetailsModal.vue` | `actions-footer`: ação principal à esquerda (Confirmar, Iniciar atendimento ou Continuar), depois Cancelar e Excluir (só ícone, vermelho; pede confirmação com um segundo toque). Subtítulo com o ID curto (“ID #3B3066”) como etiqueta cinza (`subtitle-badge`). No `aside`, “N de M”, anterior, próximo e, por último, ver execuções, lado a lado; sem lista de agendamentos (`totalCount` 0) o contador e as setas não aparecem. Painel secundário de execuções e folha de cancelamento no slot `overlay`. |
+| Aplicar anamnese / Aplicar termo | `AssignAnamnesisModal.vue`, `AssignConsentTermModal.vue` (`pacientes/modals`) | Dois estados: aplicar e “anexada/aplicado”, ambos com a celebração (`success`, `StepSuccess`, `StepLinkCard`). Falha ao gerar o link na faixa. |
 | Termo de consentimento (leitura) | `src/components/pages/pacientes/modals/ViewConsentTermModal.vue` | Baixar PDF (ação final) e Enviar ao paciente (meio), só se assinado. |
 | Catálogo de workflows | `src/components/pages/workflows/WorkflowCatalog.vue` | Lista de modelos e detalhe na mesma etapa; “Usar workflow” só com um modelo aberto. |
 | Novo/Editar workflow, Detalhes da execução | `WorkflowsListView.vue`, `WorkflowRunsView.vue` | Execução é leitura (`hide-finish`), `size="xl"`. |
@@ -176,6 +182,26 @@ altere o `step` para a primeira etapa inválida e mostre o erro no campo.
 | Notas do paciente (atendimento) | `src/views/pages/atendimentos/InProgressAppointmentView.vue` | Leitura. |
 | Novo/Editar kit, produto; Editar produto, Registrar entrada, Baixa administrativa | `KitsListView.vue`, `ProdutosListView.vue`, `ProdutoDetailView.vue` (`views/pages/estoque`) | Falhas e campos obrigatórios na faixa de erro. |
 | Importar orçamento (aba Procedimentos) | `src/components/modals/ImportBudgetModal.vue` | **Etapa única**: sem barras de etapa, só título, lista e rodapé (Cancelar / Importar orçamento). Erro de importação na faixa do rodapé. |
+
+## Celebração de conclusão
+
+Quando a ação termina com sucesso dentro do mesmo painel (anamnese anexada, termo aplicado,
+convite criado), o painel troca para uma tela de sucesso **igual nas três**, só com componentes:
+
+- `StepDrawer success`: o cabeçalho recebe `.ds-celebrate` ([Animações](Design%20System/animacoes.md#celebração-de-conclusão)).
+  O título muda para o resultado (“Anamnese anexada”, “Termo aplicado”, “Convite criado”).
+- `StepSuccess` ([StepSuccess.vue](../src/components/global/StepSuccess.vue)): o check Lottie
+  `check.json` (154px; 136px no celular), o eyebrow verde “Tudo pronto”, o título e o texto.
+  Props `title`, `text` (ou slot), `eyebrow`, `label` (texto do leitor de tela).
+- `StepLinkCard` ([StepLinkCard.vue](../src/components/global/StepLinkCard.vue)): link
+  somente leitura (`FormInput`) e botão **Copiar** (`AppButton`, vira “Copiado”). Props `label`,
+  `link`, `input-label`, `copied`, `hint`, `copied-hint`; evento `copy` (a tela copia e liga `copied`).
+- O corpo troca de etapa com `<Transition name="ds-step" mode="out-in">`; o botão final do rodapé vira
+  “Copiar link”/“Copiado”.
+
+Não desenhe o check, o degradê ou o campo de link à mão. Teste: `npm run test:step-drawer`
+(`tests/step-drawer-success.spec.js`). Para ver os painéis reais sem login:
+`npm run dev:abas-paciente-preview` com `?aba=termos&modal=termo` ou `?aba=anamneses&modal=anamnese`.
 
 ## Sidebar de etapa única
 

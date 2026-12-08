@@ -3,6 +3,7 @@ import AppDropdownActions from '@/components/global/AppDropdownActions.vue'
 import { computed, ref, onMounted, watch } from 'vue'
 import { Receipt, Plus, Eye, Send, Trash2, FileDown, Package } from 'lucide-vue-next'
 import AppButton from '@/components/global/AppButton.vue'
+import PatientTabHeader from '@/components/pages/pacientes/PatientTabHeader.vue'
 import { useBudgetsStore } from '@/stores/budgets'
 import { useCrmStore } from '@/stores/crm'
 import { useToast } from 'vue-toastification'
@@ -127,16 +128,18 @@ async function handleDownloadPdf(budget) {
       @saved="handleBudgetSaved"
     />
 
-    <div class="section-header-row">
-      <h3 class="title-budgets">
-        <Receipt class="title-icon" :size="20" />
-        Orçamentos
-      </h3>
-      <AppButton @click="handleCreateBudget" variant="primary" size="sm">
-        <Plus :size="16" />
-        Criar Orçamento
-      </AppButton>
-    </div>
+    <PatientTabHeader
+      :icon="Receipt"
+      title="Orçamentos"
+      subtitle="Propostas de valores para o paciente e o andamento de cada uma."
+    >
+      <template #actions>
+        <AppButton @click="handleCreateBudget" variant="primary" size="sm">
+          <Plus :size="16" />
+          Criar Orçamento
+        </AppButton>
+      </template>
+    </PatientTabHeader>
 
     <div v-if="budgetsStore.isLoading" class="loading-state">
       Carregando orçamentos...
@@ -277,27 +280,6 @@ async function handleDownloadPdf(budget) {
   display: flex;
   flex-direction: column;
   gap: 1rem;
-}
-
-.section-header-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: self-start;
-  margin-bottom: 0.5rem;
-}
-
-.title-budgets {
-  font-size: 1rem;
-  font-weight: 600;
-  color: var(--preto);
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin: 0;
-}
-
-.title-icon {
-  color: var(--azul-principal);
 }
 
 .loading-state {

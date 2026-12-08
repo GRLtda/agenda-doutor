@@ -119,7 +119,7 @@ O teste `tests/consent-anamnesis-renderer.spec.js` (roda em `npm run test:consen
 
 O paciente responde a anamnese e assina o termo em outra tela, e a ficha aberta não é avisada sozinha. Por isso há um botão só com ícone (seta circular) para recarregar:
 
-- **Anamneses → Respondidas:** à direita do título. Chama `fetchAnamnesisForPatient(id, { keepList: true })`.
+- **Anamneses:** no cabeçalho, ao lado de "Mostrar expiradas". Chama `fetchAnamnesisForPatient(id, { keepList: true })`.
 - **Termos:** à esquerda de "Enviar Termo". Chama `fetchTermsForPatient(id, { keepList: true })`.
 
-Durante a carga e a recarga, as listas de Respondidas, Pendentes e Termos mostram `AppSkeleton` com a forma das linhas (sem spinner nem texto "Carregando"). Com `keepList`, se a busca falhar a lista anterior é mantida, com toast explicando o motivo. O ícone gira e o botão fica desabilitado enquanto carrega, evitando cliques repetidos. Ao abrir um termo ("Ver"), o drawer mostra skeleton do título, status, texto e assinatura até o termo chegar. Teste: `tests/consent-terms-reload.spec.js` (`npm run test:consent`).
+Durante a carga e a recarga, as tabelas de Anamneses e Termos (`PatientRecordsTable`) mostram linhas de `AppSkeleton` (sem spinner nem texto "Carregando"). Com `keepList`, se a busca falhar a lista anterior é mantida, com toast explicando o motivo. O ícone gira e o botão fica desabilitado enquanto carrega, evitando cliques repetidos. Ao abrir um termo ("Ver"), o drawer mostra skeleton do título, status, texto e assinatura até o termo chegar. Teste: `tests/consent-terms-reload.spec.js` (`npm run test:consent`).

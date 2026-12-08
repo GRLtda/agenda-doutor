@@ -92,6 +92,8 @@
   --ds-rose-700: #be123c;
   /* Tons de apoio (Tailwind), usados em selos, categorias e avisos */
   --ds-black: #000000;
+  --ds-blue-50: #eff6ff;
+  --ds-blue-100: #dbeafe;
   --ds-blue-300: #93c5fd;
   --ds-blue-900: #1e3a8a;
   --ds-indigo-200: #c7d2fe;

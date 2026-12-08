@@ -221,7 +221,10 @@ atendimento. Os cartões de modelo e de forma de assinatura continuam sendo opç
 - Como a paciente vai assinar: **Neste aparelho**, **WhatsApp** (desligado, com o
   motivo e “Conectar WhatsApp”, quando a clínica não está conectada ou a paciente não
   tem telefone) e **Só o link**. A validade é fixa em 30 dias; não há escolha.
-- Depois de aplicar: link com Copiar, “Válido até”, QR code (gerado na API) e a linha
+- Depois de aplicar: a **mesma celebração da anamnese anexada** (cabeçalho com degradê
+  animado pelo `StepDrawer success`, check Lottie e “Tudo pronto” do `StepSuccess`; ver
+  [Celebração de conclusão](sidebar-etapas.md#celebração-de-conclusão)), o link no
+  `StepLinkCard` (campo somente leitura e Copiar, que vira “Copiado”), “Válido até”, QR code (gerado na API) e a linha
   do tempo Link criado › Aberto › Assinado, atualizada a cada 4s até 30s de intervalo,
   parando quando assina. Em “Neste aparelho”, “Abrir termo em tela cheia” abre
   `ConsentSignOverlay`: a página pública `/termo/:token` num iframe em tela cheia. Ao

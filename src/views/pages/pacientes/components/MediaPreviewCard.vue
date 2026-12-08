@@ -1,5 +1,5 @@
 <template>
-  <div 
+  <div
     class="image-card"
     :class="{ 'selection-mode': selectionMode, 'selected': selected }"
     @click="handleClick"
@@ -15,8 +15,8 @@
     <div v-if="hasError" class="error-placeholder">
       <ImageOff :size="28" class="error-icon" />
       <span class="error-text">Erro ao carregar</span>
-      <button 
-        class="debug-copy-btn" 
+      <button
+        class="debug-copy-btn"
         @click.stop="copyDebugInfo"
         title="Copiar informações de debug"
       >
@@ -36,8 +36,8 @@
     />
 
     <div class="image-overlay">
-      <div 
-        class="image-date-chip" 
+      <div
+        class="image-date-chip"
         :title="formattedDate"
       >
         <div class="chip-date">
@@ -45,7 +45,7 @@
           <span>{{ formattedDate }}</span>
         </div>
       </div>
-      
+
       <button
         v-if="!disabled && canDelete"
         class="delete-button"
@@ -60,12 +60,12 @@
 
 <script setup>
 import { ref, computed } from 'vue';
-import { 
-  Trash2, 
-  Calendar, 
-  ImageOff, 
-  Copy, 
-  Check 
+import {
+  Trash2,
+  Calendar,
+  ImageOff,
+  Copy,
+  Check
 } from 'lucide-vue-next';
 import { useToast } from 'vue-toastification';
 
@@ -124,7 +124,7 @@ function handleClick() {
 function copyDebugInfo() {
   const metadata = props.file.metadata || {};
   const tags = metadata.tags?.join(', ') || '—';
-  
+
   const debugInfo = `=== Debug Info - Anexo ===
 ID: ${props.file._id}
 S3 Key: ${props.file.s3Key || '—'}
@@ -144,7 +144,6 @@ URL Expira em: ${props.file.expiresIn ? props.file.expiresIn + 's' : '—'}
 
   if (navigator.clipboard) {
     navigator.clipboard.writeText(debugInfo).then(() => {
-      toast.info('Informações copiadas para a área de transferência!');
     });
   } else {
     // Fallback logic could go here, but omitted for brevity

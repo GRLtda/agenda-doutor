@@ -61,6 +61,13 @@ const router = useRouter()
 
 const patient = computed(() => props.event?.originalEvent?.patient || {})
 const appointment = computed(() => props.event?.originalEvent || {})
+// ID curto exibido sob o título ("ID #3B3066"), os 6 últimos caracteres do identificador.
+const appointmentCode = computed(() => {
+  const id = props.event?.originalEvent?._id
+  return id ? `ID #${String(id).slice(-6).toUpperCase()}` : ''
+})
+// "1 de 0" não faz sentido: sem lista de agendamentos não há contador nem setas.
+const hasList = computed(() => props.totalCount > 0)
 const executionsOpen = ref(false)
 const selectedExecution = ref(null)
 const executionsHeading = ref(null)
@@ -75,6 +82,7 @@ function closeExecutions() {
   if (selectedExecution.value) selectedExecution.value = null
   else executionsOpen.value = false
 }
+const hasExecutions = computed(() => (executionSummary.value?.pagination?.total || 0) > 0)
 function executionChanged() { executionsRevision.value++; refreshExecutions() }
 function toggleExecutions() { executionsOpen.value = !executionsOpen.value }
 const location = ref(null)
@@ -423,7 +431,9 @@ function handleApprove() {
   <StepDrawer
     size="md"
     title="Detalhes do agendamento"
-    cancel-label="Fechar"
+    :subtitle="appointmentCode"
+    subtitle-badge
+    actions-footer
     :hide-finish="!primaryAction"
     :finish-label="primaryAction?.label || 'Continuar'"
     :finish-icon="primaryAction?.icon"
@@ -434,19 +444,28 @@ function handleApprove() {
     @close="$emit('close')"
   >
     <template #aside>
-      <template v-if="!loading && !error">
-        <span>{{ currentIndex + 1 }} de {{ totalCount }}</span>
+      <div v-if="!loading && !error && (hasList || hasExecutions)" class="details-aside">
+        <span v-if="hasList" class="details-count">{{ currentIndex + 1 }} de {{ totalCount }}</span>
         <div class="details-nav">
-          <button v-if="executionSummary?.pagination.total > 0" type="button" class="nav-btn executions-toggle" :class="{ active: executionsOpen }" :aria-expanded="executionsOpen" :aria-label="executionsOpen ? 'Recolher execuções' : 'Ver execuções'" :title="executionsOpen ? 'Recolher execuções' : 'Ver execuções'" @click="toggleExecutions"><Activity :size="16" /></button>
-          <button type="button" class="nav-btn" :disabled="!hasPrevious" aria-label="Agendamento anterior" title="Anterior" @click="$emit('previous')"><ChevronLeft :size="16" /></button>
-          <button type="button" class="nav-btn" :disabled="!hasNext" aria-label="Próximo agendamento" title="Próximo" @click="$emit('next')"><ChevronRight :size="16" /></button>
+          <template v-if="hasList">
+            <button type="button" class="nav-btn" :disabled="!hasPrevious" aria-label="Agendamento anterior" title="Anterior" @click="$emit('previous')"><ChevronLeft :size="16" /></button>
+            <button type="button" class="nav-btn" :disabled="!hasNext" aria-label="Próximo agendamento" title="Próximo" @click="$emit('next')"><ChevronRight :size="16" /></button>
+          </template>
+          <button v-if="hasExecutions" type="button" class="nav-btn executions-toggle" :class="{ active: executionsOpen }" :aria-expanded="executionsOpen" :aria-label="executionsOpen ? 'Recolher execuções' : 'Ver execuções'" :title="executionsOpen ? 'Recolher execuções' : 'Ver execuções'" @click="toggleExecutions"><Activity :size="16" /></button>
         </div>
-      </template>
+      </div>
     </template>
 
     <template v-if="showFooterActions" #footer-middle>
-      <StepDrawerAction v-if="canCancel" :icon="XCircle" :label="isConfirmingCancel ? 'Confirmar cancelamento?' : 'Cancelar agendamento'" short-label="Cancelar" @click="handleCancelClick" />
-      <StepDrawerAction :icon="isDeleteConfirming ? Check : Trash2" :label="isDeleteConfirming ? 'Confirmar exclusão?' : 'Excluir'" @click="handleDeleteClick" />
+      <StepDrawerAction v-if="canCancel" :icon="XCircle" label="Cancelar" aria-label="Cancelar agendamento" @click="handleCancelClick" />
+      <StepDrawerAction
+        tone="danger"
+        :icon="isDeleteConfirming ? Check : Trash2"
+        :icon-only="!isDeleteConfirming"
+        :label="isDeleteConfirming ? 'Confirmar?' : 'Excluir'"
+        :aria-label="isDeleteConfirming ? 'Confirmar exclusão do agendamento' : 'Excluir agendamento'"
+        @click="handleDeleteClick"
+      />
     </template>
 
     <template #overlay>
@@ -731,11 +750,14 @@ function handleApprove() {
 .location-error { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; font-size: .8125rem; color: var(--ds-red-700); }
 /* Header */
 
+/* Contador e botões lado a lado: anterior, próximo e, por último, ver execuções. */
+.details-aside { display: flex; align-items: center; gap: 12px; width: 100%; }
+.details-count { font-size: var(--ds-font-sm); color: var(--ds-slate-500); font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .details-nav {
   display: flex;
   justify-content: flex-end;
   gap: 6px;
-  margin-top: 6px;
+  margin-left: auto;
 }
 
 .nav-btn {
@@ -786,8 +808,8 @@ function handleApprove() {
   width: 48px;
   height: 48px;
   border-radius: 50%;
-  background: var(--ds-indigo-100);
-  color: var(--ds-indigo-600);
+  background: var(--ds-brand-75);
+  color: var(--azul-principal);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1150,8 +1172,8 @@ function handleApprove() {
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  background: var(--ds-indigo-100);
-  color: var(--ds-indigo-600);
+  background: var(--ds-brand-75);
+  color: var(--azul-principal);
   display: flex;
   align-items: center;
   justify-content: center;

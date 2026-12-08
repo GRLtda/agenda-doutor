@@ -63,13 +63,13 @@ function normalizeAnswerValue(value) {
   if (typeof value === 'boolean') {
     return value ? 'Sim' : 'Não'
   }
-  
+
   if (typeof value === 'string') {
     const lower = value.toLowerCase().trim()
     if (lower === 'true' || lower === 'sim') return 'Sim'
     if (lower === 'false' || lower === 'não' || lower === 'nao') return 'Não'
   }
-  
+
   return String(value)
 }
 
@@ -94,7 +94,6 @@ onMounted(async () => {
                 answers.value[qId] = savedAnswers[qId]
               }
             })
-            toast.info('Seu progresso anterior foi restaurado!')
           }
         } catch (e) {
           console.error('Falha ao carregar respostas do cookie:', e)
@@ -258,7 +257,7 @@ async function handleSubmit() {
         <div class="status-content">
           <h2 class="status-title success-title">Tudo certo!</h2>
           <p class="status-subtitle">Suas respostas foram enviadas com sucesso</p>
-        
+
         </div>
 
         <!-- Mensagem de agradecimento -->

@@ -20,7 +20,21 @@ const wait = (value) => new Promise((resolve) => setTimeout(() => resolve(value)
 const reject = (message) => new Promise((_, rej) => setTimeout(() => rej({ response: { data: { message } } }), 350))
 
 export const getEmployeesAndInvites = () => wait({ data: JSON.parse(JSON.stringify(state)) })
-export const inviteEmployee = () => reject('Já existe um convite pendente para este e-mail.')
+// ?convite=ok faz o convite dar certo (mostra a tela "Convite criado"); sem ele, falha com o motivo da API.
+const inviteSucceeds = new URLSearchParams(window.location.search).get('convite') === 'ok'
+export const inviteEmployee = ({ email, role } = {}) => {
+  if (!inviteSucceeds) return reject('Já existe um convite pendente para este e-mail.')
+  const invitation = {
+    _id: `i${Date.now()}`,
+    email,
+    role,
+    createdAt: new Date().toISOString(),
+    tokenExpires: new Date(Date.now() + 7 * day).toISOString(),
+    token: 'tok-novo-convite-4f9a2c',
+  }
+  state.pendingInvitations.unshift(invitation)
+  return wait({ data: { invitation } })
+}
 export const deactivateEmployee = (id) => {
   if (failing) return reject('Funcionário não encontrado na equipe desta clínica.')
   state.activeEmployees = state.activeEmployees.filter((e) => e._id !== id)

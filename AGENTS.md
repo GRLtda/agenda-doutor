@@ -124,6 +124,13 @@ Para superfícies, bordas, raios, sombras, grid, espaçamento, tipografia,
 
 Para criar ou alterar estados vazios, siga [docs/estados-vazios.md](docs/estados-vazios.md), incluindo SVG, centralização, cores e checklist.
 
+## Sidebar de navegação (menu principal)
+
+A sidebar principal (`src/components/layout/Sidebar.vue`) está descrita em
+[Componentes → Sidebar](docs/Design%20System/componentes.md#sidebar), incluindo o
+[submenu flutuante da barra recolhida](docs/Design%20System/componentes.md#submenu-flutuante-sidebar-recolhida).
+Rode `npm run test:sidebar`; para ver no navegador, `npm run dev:sidebar-preview`.
+
 ## Sidebars com etapas (obrigatório)
 
 Toda sidebar usa o componente `StepDrawer`, com uma ou mais etapas (uma etapa só esconde as barras)
@@ -161,6 +168,14 @@ Consulte [api-clinic/docs/CADASTRO_CLINICAS.md](../api-clinic/docs/CADASTRO_CLIN
 ## Cadastro de pacientes
 
 Consulte [api-clinic/docs/CADASTRO_PACIENTES.md](../api-clinic/docs/CADASTRO_PACIENTES.md) para a relação de erros de validação e exibição por campo.
+
+## Detalhes do paciente
+
+Cabeçalho das abas (ícone, título e subtítulo), Galeria e demais regras da tela em
+[docs/detalhes-paciente.md](docs/detalhes-paciente.md) e [docs/galeria-pacientes.md](docs/galeria-pacientes.md).
+Toda aba usa `PatientTabHeader`. Anamneses e Termos são tabelas (`PatientRecordsTable`, sem
+seleção em lote enquanto não houver ação em massa), em
+[Tabelas de Anamneses e Termos](docs/detalhes-paciente.md#tabelas-de-anamneses-e-termos). Rode `npm run test:patients` e `npm run test:uploads`.
 
 ## Painel do médico
 
