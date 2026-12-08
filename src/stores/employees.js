@@ -8,6 +8,12 @@ import {
   cancelInvitation as apiCancelInvitation,
 } from '@/api/employees'
 
+// A API devolve a mensagem pronta em português. Sem resposta (queda de conexão),
+// usa o texto de apoio explicando o que não foi feito e o próximo passo.
+function messageFrom(err, fallback) {
+  return err?.response?.data?.message || fallback
+}
+
 export const useEmployeesStore = defineStore('employees', () => {
   const activeEmployees = ref([])
   const pendingInvitations = ref([])
@@ -19,11 +25,14 @@ export const useEmployeesStore = defineStore('employees', () => {
     error.value = null
     try {
       const response = await apiGetEmployees()
-      activeEmployees.value = response.data.activeEmployees
-      pendingInvitations.value = response.data.pendingInvitations
+      activeEmployees.value = response.data.activeEmployees || []
+      pendingInvitations.value = response.data.pendingInvitations || []
       return { success: true }
     } catch (err) {
-      error.value = 'Erro ao carregar funcionários.'
+      error.value = messageFrom(
+        err,
+        'Não foi possível carregar a equipe agora. Verifique sua conexão e tente novamente.',
+      )
       return { success: false, error: error.value }
     } finally {
       isLoading.value = false
@@ -38,40 +47,72 @@ export const useEmployeesStore = defineStore('employees', () => {
       await fetchEmployees() // Re-fetch para atualizar a lista de pendentes
       return { success: true, data: response.data }
     } catch (err) {
-      error.value = err.response?.data?.message || 'Erro ao enviar convite.'
+      error.value = messageFrom(
+        err,
+        'Não foi possível criar o convite. Verifique sua conexão e tente novamente.',
+      )
       return { success: false, error: error.value }
     } finally {
       isLoading.value = false
     }
   }
 
+  // Após uma ação, recarrega a lista sem piscar o esqueleto de carregamento.
+  async function refreshSilently() {
+    try {
+      const response = await apiGetEmployees()
+      activeEmployees.value = response.data.activeEmployees || []
+      pendingInvitations.value = response.data.pendingInvitations || []
+    } catch {
+      // A ação já foi concluída; a lista será atualizada na próxima abertura.
+    }
+  }
+
   async function deactivateEmployee(employeeId) {
     try {
       await apiDeactivateEmployee(employeeId)
-      await fetchEmployees()
+      await refreshSilently()
       return { success: true }
     } catch (err) {
-      return { success: false, error: 'Erro ao desativar funcionário.' }
+      return {
+        success: false,
+        error: messageFrom(
+          err,
+          'Não foi possível remover o membro da equipe. Verifique sua conexão e tente novamente.',
+        ),
+      }
     }
   }
 
   async function updateEmployeeRole(employeeId, role) {
     try {
       await apiUpdateEmployeeRole(employeeId, role)
-      await fetchEmployees()
+      await refreshSilently()
       return { success: true }
     } catch (err) {
-      return { success: false, error: 'Erro ao atualizar cargo.' }
+      return {
+        success: false,
+        error: messageFrom(
+          err,
+          'Não foi possível alterar o cargo. Verifique sua conexão e tente novamente.',
+        ),
+      }
     }
   }
 
   async function cancelPendingInvitation(inviteId) {
     try {
       await apiCancelInvitation(inviteId)
-      await fetchEmployees()
+      await refreshSilently()
       return { success: true }
     } catch (err) {
-      return { success: false, error: 'Erro ao cancelar convite.' }
+      return {
+        success: false,
+        error: messageFrom(
+          err,
+          'Não foi possível cancelar o convite. Verifique sua conexão e tente novamente.',
+        ),
+      }
     }
   }
 

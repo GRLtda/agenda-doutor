@@ -1,29 +1,54 @@
 <script setup>
-import AppDropdownActions from '@/components/global/AppDropdownActions.vue'
-import { ref, onMounted, computed } from 'vue'
+// Membros da Equipe: tabela da equipe ativa e tabela de convites pendentes.
+// Documentação: docs/equipe.md
+import { ref, onMounted, onBeforeUnmount, computed, watch } from 'vue'
+import { format } from 'date-fns'
+import { ptBR } from 'date-fns/locale'
+import { useToast } from 'vue-toastification'
+import { UserPlus, Trash2, UserCog, Mail, Users, XCircle, Copy, Clock } from 'lucide-vue-next'
 import { useEmployeesStore } from '@/stores/employees'
 import { useAuthStore } from '@/stores/auth'
 import { usePlanAccess } from '@/composables/usePlanAccess'
-import { useToast } from 'vue-toastification'
-import { UserPlus, Trash2, UserCog, UserCheck, Clock, Mail, Users, XCircle, Copy } from 'lucide-vue-next'
 import InviteEmployeeModal from '@/components/pages/configuracoes/modals/InviteEmployeeModal.vue'
-import StyledSelect from '@/components/global/StyledSelect.vue'
+import AppTableList from '@/components/global/AppTableList.vue'
+import AppDropdownActions from '@/components/global/AppDropdownActions.vue'
+import AppConfirmDialog from '@/components/global/AppConfirmDialog.vue'
+import AppEmptyState from '@/components/global/AppEmptyState.vue'
+import AppSkeleton from '@/components/global/AppSkeleton.vue'
 import AppButton from '@/components/global/AppButton.vue'
+import StyledSelect from '@/components/global/StyledSelect.vue'
 
 const employeesStore = useEmployeesStore()
 const authStore = useAuthStore()
 const { currentPlan } = usePlanAccess()
 const toast = useToast()
 
+const view = ref('active') // 'active' | 'pending'
 const isModalOpen = ref(false)
+
 const editingRoleFor = ref(null)
-const selectedRole = ref('')
+const savingRoleFor = ref(null)
+const failedPhotos = ref(new Set())
 
-const currentUser = computed(() => authStore.user)
-const canManageTeam = computed(() => ['owner', 'gerente'].includes(currentUser.value?.role))
+const employeeToRemove = ref(null)
+const inviteToCancel = ref(null)
+const isConfirming = ref(false)
 
-onMounted(() => {
-  employeesStore.fetchEmployees()
+const canManageTeam = computed(() => ['owner', 'gerente'].includes(authStore.user?.role))
+const isActiveView = computed(() => view.value === 'active')
+const employees = computed(() => employeesStore.activeEmployees)
+const invitations = computed(() => employeesStore.pendingInvitations)
+const isFirstLoad = computed(
+  () => employeesStore.isLoading && !employees.value.length && !invitations.value.length,
+)
+const loadFailed = computed(
+  () => !!employeesStore.error && !employees.value.length && !invitations.value.length,
+)
+
+const viewTitle = computed(() => (isActiveView.value ? 'Equipe ativa' : 'Convites pendentes'))
+const viewSubtitle = computed(() => {
+  if (isActiveView.value) return plural(employees.value.length, 'membro', 'membros')
+  return plural(invitations.value.length, 'convite aguardando aceite', 'convites aguardando aceite')
 })
 
 const roleOptions = computed(() => {
@@ -32,535 +57,417 @@ const roleOptions = computed(() => {
     { value: 'medico', label: 'Médico(a)' },
     { value: 'gerente', label: 'Gerente' },
   ]
-  
-  if (currentPlan.value === 'basic') {
-    return options.filter(opt => opt.value !== 'medico')
-  }
-  
-  return options
+  return currentPlan.value === 'basic' ? options.filter((opt) => opt.value !== 'medico') : options
 })
+
+const removeDialogOpen = computed({
+  get: () => !!employeeToRemove.value,
+  set: (open) => { if (!open) employeeToRemove.value = null },
+})
+const cancelDialogOpen = computed({
+  get: () => !!inviteToCancel.value,
+  set: (open) => { if (!open) inviteToCancel.value = null },
+})
+
+onMounted(() => {
+  employeesStore.fetchEmployees()
+  document.addEventListener('mousedown', handleOutsideRoleEdit)
+  document.addEventListener('keydown', handleEscape)
+})
+onBeforeUnmount(() => {
+  document.removeEventListener('mousedown', handleOutsideRoleEdit)
+  document.removeEventListener('keydown', handleEscape)
+})
+
+watch(view, () => { editingRoleFor.value = null })
+
+function plural(count, singular, pluralLabel) {
+  return `${count} ${count === 1 ? singular : pluralLabel}`
+}
 
 function getRoleLabel(roleValue) {
   if (roleValue === 'owner') return 'Proprietário'
-  const role = roleOptions.value.find((r) => r.value === roleValue)
-  return role ? role.label : 'N/D'
+  const known = { recepcionista: 'Recepcionista', medico: 'Médico(a)', gerente: 'Gerente' }
+  return known[roleValue] || 'Sem cargo'
 }
 
-function openEditRole(employee) {
-  selectedRole.value = employee.role
-  editingRoleFor.value = employee._id
+function initialOf(name) {
+  return (name || '?').trim().charAt(0).toUpperCase() || '?'
 }
 
-async function handleUpdateRole(employeeId) {
-  const { success } = await employeesStore.updateEmployeeRole(employeeId, selectedRole.value)
-  if (success) {
-    toast.success('Cargo atualizado com sucesso!')
-  } else {
-    toast.error('Erro ao atualizar cargo.')
-  }
-  editingRoleFor.value = null
+function hasPhoto(url) {
+  return !!url && !failedPhotos.value.has(url)
 }
 
-async function handleDelete(employeeId) {
-  if (confirm('Tem certeza que deseja demitir este funcionário? Esta ação não pode ser desfeita.')) {
-    const { success } = await employeesStore.deactivateEmployee(employeeId)
-    if (success) {
-      toast.success('Funcionário desativado com sucesso!')
-    } else {
-      toast.error('Não foi possível desativar o funcionário.')
-    }
-  }
+function photoFailed(url) {
+  failedPhotos.value = new Set([...failedPhotos.value, url])
 }
 
-async function handleCancelInvite(inviteId) {
-  if (confirm('Tem certeza que deseja cancelar este convite?')) {
-    const { success } = await employeesStore.cancelPendingInvitation(inviteId)
-    if (success) {
-      toast.success('Convite cancelado com sucesso!')
-    } else {
-      toast.error('Não foi possível cancelar o convite.')
-    }
-  }
+function formatDate(value) {
+  if (!value) return '—'
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return '—'
+  return format(date, 'dd/MM/yyyy', { locale: ptBR })
+}
+
+function isExpired(invite) {
+  return !!invite.tokenExpires && new Date(invite.tokenExpires).getTime() < Date.now()
 }
 
 function isOwner(employee) {
   return employee.role === 'owner'
 }
 
-function copyInviteLink(token) {
-  if (!token) return
-  
-  const origin = window.location.origin
-  const link = `${origin}/e/${token}`
+// --- Alterar cargo (edição na própria célula) ---
+function openEditRole(employee) {
+  editingRoleFor.value = employee._id
+}
 
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard
-      .writeText(link)
-      .then(() => {
-        toast.info('Link copiado!')
-      })
-      .catch((err) => {
-        console.error('Erro ao copiar:', err)
-        toast.error('Falha ao copiar o link.')
-      })
-  } else {
-    // Fallback
-    const textarea = document.createElement('textarea')
-    textarea.value = link
-    textarea.style.position = 'fixed'
-    textarea.style.opacity = '0'
-    document.body.appendChild(textarea)
-    textarea.focus()
-    textarea.select()
-    try {
-      document.execCommand('copy')
-      toast.info('Link copiado!')
-    } catch (err) {
-      console.error('Erro ao copiar (fallback):', err)
-      toast.error('Falha ao copiar o link.')
-    } finally {
-      document.body.removeChild(textarea)
-    }
+function handleOutsideRoleEdit(event) {
+  if (!editingRoleFor.value || savingRoleFor.value) return
+  const target = event.target
+  if (target?.closest?.('.role-editor') || target?.closest?.('[role="listbox"]')) return
+  editingRoleFor.value = null
+}
+
+function handleEscape(event) {
+  if (event.key === 'Escape' && !savingRoleFor.value) editingRoleFor.value = null
+}
+
+async function handleUpdateRole(employee, role) {
+  if (role === employee.role) {
+    editingRoleFor.value = null
+    return
+  }
+  savingRoleFor.value = employee._id
+  const { success, error } = await employeesStore.updateEmployeeRole(employee._id, role)
+  savingRoleFor.value = null
+  editingRoleFor.value = null
+  if (success) toast.success(`Cargo de ${employee.name} alterado para ${getRoleLabel(role)}.`)
+  else toast.error(error)
+}
+
+// --- Demitir ---
+async function confirmRemove() {
+  const employee = employeeToRemove.value
+  if (!employee) return
+  isConfirming.value = true
+  const { success, error } = await employeesStore.deactivateEmployee(employee._id)
+  isConfirming.value = false
+  employeeToRemove.value = null
+  if (success) toast.success(`${employee.name} foi removido(a) da equipe.`)
+  else toast.error(error)
+}
+
+// --- Convites ---
+async function confirmCancelInvite() {
+  const invite = inviteToCancel.value
+  if (!invite) return
+  isConfirming.value = true
+  const { success, error } = await employeesStore.cancelPendingInvitation(invite._id)
+  isConfirming.value = false
+  inviteToCancel.value = null
+  if (success) toast.success(`Convite para ${invite.email} cancelado.`)
+  else toast.error(error)
+}
+
+async function copyInviteLink(token) {
+  if (!token) return
+  const link = `${window.location.origin}/e/${token}`
+  try {
+    await navigator.clipboard.writeText(link)
+    toast.info('Link do convite copiado.')
+  } catch {
+    toast.error('Não foi possível copiar o link porque o navegador bloqueou o acesso à área de transferência. Copie o link manualmente.')
   }
 }
 </script>
 
 <template>
-  <div>
+  <div class="team-settings">
     <InviteEmployeeModal v-if="isModalOpen" @close="isModalOpen = false" />
 
     <Teleport to="#tab-actions">
-      <AppButton
-        v-if="canManageTeam"
-        @click="isModalOpen = true"
-        variant="primary"
-      >
+      <AppButton v-if="canManageTeam" variant="primary" @click="isModalOpen = true">
         <UserPlus :size="16" />
         Convidar Funcionário
       </AppButton>
     </Teleport>
 
-    <div class="section-container">
-      <h3 class="section-title"><UserCheck :size="20" /> Equipe Ativa</h3>
-
-      <ul v-if="employeesStore.isLoading" class="item-list">
-        <li v-for="n in 3" :key="n" class="list-item">
-          <div class="item-main-info">
-            <div class="skeleton skeleton-avatar"></div>
-            <div class="item-details" style="width: 100%">
-              <div class="skeleton skeleton-text" style="width: 40%"></div>
-              <div class="skeleton skeleton-text" style="width: 60%"></div>
-            </div>
-          </div>
-          <div class="item-role">
-            <div class="skeleton skeleton-badge"></div>
-          </div>
-          <div class="item-actions">
-            <div class="skeleton skeleton-icon"></div>
-          </div>
-        </li>
-      </ul>
-
-      <ul v-else-if="employeesStore.activeEmployees.length > 0" class="item-list">
-        <li v-for="employee in employeesStore.activeEmployees" :key="employee._id" class="list-item">
-          <div class="item-main-info">
-            <div class="item-avatar">{{ employee.name.charAt(0) }}</div>
-            <div class="item-details">
-              <span class="item-name">{{ employee.name }}</span>
-              <span class="item-email">{{ employee.email }}</span>
-            </div>
-          </div>
-          <div class="item-role">
-            <div v-if="editingRoleFor === employee._id" class="role-select-wrapper">
-              <StyledSelect
-                v-model="selectedRole"
-                :options="roleOptions"
-                @update:modelValue="handleUpdateRole(employee._id)"
-                @blur="editingRoleFor = null"
-              />
-            </div>
-            <span v-else class="role-badge" :class="`role--${employee.role}`">{{
-              getRoleLabel(employee.role)
-            }}</span>
-          </div>
-          <div class="item-actions" @click.stop>
-            <AppDropdownActions v-if="!isOwner(employee) && canManageTeam">
-              <template #default="{ close }">
-                <button
-                  @click="close(), openEditRole(employee)"
-                  class="dropdown-item"
-                >
-                  <UserCog :size="14" />
-                  Alterar Cargo
-                </button>
-                <button
-                  @click="close(), handleDelete(employee._id)"
-                  class="dropdown-item delete"
-                >
-                  <Trash2 :size="14" />
-                  Demitir
-                </button>
-              </template>
-            </AppDropdownActions>
-          </div>
-        </li>
-      </ul>
-
-      <div v-else class="empty-state">
-        <div class="icon-wrapper"><Users :size="48" /></div>
-        <h3 class="empty-title">Sua equipe começa aqui</h3>
-        <p class="empty-description">
-          Você ainda não possui funcionários cadastrados. Comece convidando o primeiro membro.
-        </p>
-        <AppButton v-if="canManageTeam" @click="isModalOpen = true" variant="primary">
-          <UserPlus :size="16" />
-          Convidar Funcionário
-        </AppButton>
+    <div class="team-toolbar">
+      <div class="toolbar-title">
+        <h3>{{ viewTitle }}</h3>
+        <p v-if="!isFirstLoad && !loadFailed">{{ viewSubtitle }}</p>
       </div>
+      <AppButton
+        variant="outline"
+        :aria-pressed="!isActiveView"
+        @click="view = isActiveView ? 'pending' : 'active'"
+      >
+        <template v-if="isActiveView">
+          <Mail :size="16" />
+          Convites pendentes
+          <span v-if="invitations.length" class="count-badge">{{ invitations.length }}</span>
+        </template>
+        <template v-else>
+          <Users :size="16" />
+          Equipe ativa
+          <span v-if="employees.length" class="count-badge">{{ employees.length }}</span>
+        </template>
+      </AppButton>
     </div>
 
-    <div class="section-container">
-      <h3 class="section-title"><Clock :size="20" /> Convites Pendentes</h3>
+    <AppTableList class="team-table" hide-header :items="isActiveView ? employees : invitations">
+      <template #default>
+        <!-- Equipe ativa -->
+        <div v-if="isActiveView" class="table-container" :aria-busy="employeesStore.isLoading">
+          <table>
+            <caption class="sr-only">Membros ativos da equipe</caption>
+            <thead>
+              <tr>
+                <th scope="col">Membro</th>
+                <th scope="col">Cargo</th>
+                <th scope="col">Telefone</th>
+                <th scope="col" class="actions-cell">Ações</th>
+              </tr>
+            </thead>
+            <tbody>
+              <template v-if="isFirstLoad">
+                <tr v-for="n in 4" :key="n">
+                  <td>
+                    <div class="person-cell">
+                      <AppSkeleton width="40px" height="40px" border-radius="50%" />
+                      <div class="person-details"><AppSkeleton width="150px" /><AppSkeleton width="190px" height="12px" /></div>
+                    </div>
+                  </td>
+                  <td><AppSkeleton width="100px" height="24px" border-radius="99px" /></td>
+                  <td><AppSkeleton width="120px" /></td>
+                  <td class="actions-cell"><AppSkeleton width="28px" height="28px" /></td>
+                </tr>
+              </template>
+              <tr v-else-if="loadFailed">
+                <td colspan="4" class="state-cell">
+                  <div class="error-state" role="alert">
+                    <p>{{ employeesStore.error }}</p>
+                    <AppButton variant="outline" @click="employeesStore.fetchEmployees()">Tentar novamente</AppButton>
+                  </div>
+                </td>
+              </tr>
+              <tr v-else-if="!employees.length">
+                <td colspan="4" class="state-cell">
+                  <AppEmptyState
+                    title="Sua equipe começa aqui"
+                    text="Você ainda não tem outros membros na equipe. Convide a primeira pessoa para dar acesso à clínica."
+                    :icon="Users"
+                  />
+                  <div v-if="canManageTeam" class="empty-action">
+                    <AppButton variant="primary" @click="isModalOpen = true"><UserPlus :size="16" />Convidar Funcionário</AppButton>
+                  </div>
+                </td>
+              </tr>
+              <tr v-for="employee in employees" v-else :key="employee._id">
+                <td>
+                  <div class="person-cell">
+                    <div class="avatar">
+                      <img
+                        v-if="hasPhoto(employee.profilePhotoUrl)"
+                        :src="employee.profilePhotoUrl"
+                        :alt="`Foto de ${employee.name}`"
+                        @error="photoFailed(employee.profilePhotoUrl)"
+                      />
+                      <span v-else aria-hidden="true">{{ initialOf(employee.name) }}</span>
+                    </div>
+                    <div class="person-details">
+                      <span class="person-name" :title="employee.name">{{ employee.name }}</span>
+                      <span class="secondary" :title="employee.email">{{ employee.email }}</span>
+                    </div>
+                  </div>
+                </td>
+                <td>
+                  <div v-if="editingRoleFor === employee._id" class="role-editor">
+                    <StyledSelect
+                      :model-value="employee.role"
+                      :options="roleOptions"
+                      :disabled="savingRoleFor === employee._id"
+                      @update:model-value="handleUpdateRole(employee, $event)"
+                    />
+                  </div>
+                  <span v-else class="role-badge" :class="`role--${employee.role}`">{{ getRoleLabel(employee.role) }}</span>
+                </td>
+                <td>
+                  <span v-if="employee.phone">{{ employee.phone }}</span>
+                  <span v-else class="empty-value">Não informado</span>
+                </td>
+                <td class="actions-cell">
+                  <AppDropdownActions v-if="canManageTeam && !isOwner(employee)" menu-width="200px">
+                    <template #default="{ close }">
+                      <button type="button" class="dropdown-item" @click="close(); openEditRole(employee)">
+                        <UserCog :size="14" />Alterar cargo
+                      </button>
+                      <button type="button" class="dropdown-item delete" @click="close(); employeeToRemove = employee">
+                        <Trash2 :size="14" />Demitir
+                      </button>
+                    </template>
+                  </AppDropdownActions>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
 
-      <ul v-if="employeesStore.isLoading" class="item-list">
-        <li v-for="n in 2" :key="n" class="list-item">
-          <div class="item-main-info">
-            <div class="skeleton skeleton-avatar"></div>
-            <div class="item-details" style="width: 100%">
-              <div class="skeleton skeleton-text" style="width: 70%"></div>
-            </div>
-          </div>
-          <div class="item-role">
-            <div class="skeleton skeleton-badge"></div>
-          </div>
-          <div class="item-actions pending-actions">
-             <div class="skeleton skeleton-text" style="width: 80px; margin-right: 10px"></div>
-             <div class="skeleton skeleton-icon"></div>
-          </div>
-        </li>
-      </ul>
+        <!-- Convites pendentes -->
+        <div v-else class="table-container" :aria-busy="employeesStore.isLoading">
+          <table>
+            <caption class="sr-only">Convites pendentes</caption>
+            <thead>
+              <tr>
+                <th scope="col">Convidado</th>
+                <th scope="col">Cargo</th>
+                <th scope="col">Enviado em</th>
+                <th scope="col">Válido até</th>
+                <th scope="col">Situação</th>
+                <th scope="col" class="actions-cell">Ações</th>
+              </tr>
+            </thead>
+            <tbody>
+              <template v-if="isFirstLoad">
+                <tr v-for="n in 3" :key="n">
+                  <td><div class="person-cell"><AppSkeleton width="40px" height="40px" border-radius="50%" /><AppSkeleton width="200px" /></div></td>
+                  <td><AppSkeleton width="100px" height="24px" border-radius="99px" /></td>
+                  <td><AppSkeleton width="90px" /></td>
+                  <td><AppSkeleton width="90px" /></td>
+                  <td><AppSkeleton width="120px" height="24px" border-radius="99px" /></td>
+                  <td class="actions-cell"><AppSkeleton width="28px" height="28px" /></td>
+                </tr>
+              </template>
+              <tr v-else-if="loadFailed">
+                <td colspan="6" class="state-cell">
+                  <div class="error-state" role="alert">
+                    <p>{{ employeesStore.error }}</p>
+                    <AppButton variant="outline" @click="employeesStore.fetchEmployees()">Tentar novamente</AppButton>
+                  </div>
+                </td>
+              </tr>
+              <tr v-else-if="!invitations.length">
+                <td colspan="6" class="state-cell">
+                  <AppEmptyState
+                    title="Nenhum convite pendente"
+                    text="Todos os convites enviados já foram aceitos ou cancelados."
+                    :icon="Mail"
+                  />
+                  <div class="empty-action">
+                    <AppButton variant="outline" @click="view = 'active'"><Users :size="16" />Ver equipe ativa</AppButton>
+                  </div>
+                </td>
+              </tr>
+              <tr v-for="invite in invitations" v-else :key="invite._id">
+                <td>
+                  <div class="person-cell">
+                    <div class="avatar avatar-invite" aria-hidden="true"><Mail :size="18" /></div>
+                    <span class="person-name" :title="invite.email">{{ invite.email }}</span>
+                  </div>
+                </td>
+                <td><span class="role-badge" :class="`role--${invite.role}`">{{ getRoleLabel(invite.role) }}</span></td>
+                <td>{{ formatDate(invite.createdAt) }}</td>
+                <td>{{ formatDate(invite.tokenExpires) }}</td>
+                <td>
+                  <span v-if="isExpired(invite)" class="status-badge status--expired"><Clock :size="13" />Expirado</span>
+                  <span v-else class="status-badge status--waiting"><Clock :size="13" />Aguardando aceite</span>
+                </td>
+                <td class="actions-cell">
+                  <AppDropdownActions v-if="canManageTeam" menu-width="210px">
+                    <template #default="{ close }">
+                      <button
+                        v-if="invite.token && !isExpired(invite)"
+                        type="button"
+                        class="dropdown-item"
+                        @click="close(); copyInviteLink(invite.token)"
+                      >
+                        <Copy :size="14" />Copiar link
+                      </button>
+                      <button type="button" class="dropdown-item delete" @click="close(); inviteToCancel = invite">
+                        <XCircle :size="14" />Cancelar convite
+                      </button>
+                    </template>
+                  </AppDropdownActions>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </template>
+    </AppTableList>
 
-      <ul v-else-if="employeesStore.pendingInvitations.length > 0" class="item-list">
-        <li
-          v-for="invite in employeesStore.pendingInvitations"
-          :key="invite._id"
-          class="list-item is-pending"
-        >
-          <div class="item-main-info">
-            <div class="item-avatar-placeholder"><Mail :size="20" /></div>
-            <div class="item-details">
-              <span class="item-email only-email">{{ invite.email }}</span>
-            </div>
-          </div>
-          <div class="item-role">
-            <span class="role-badge" :class="`role--${invite.role}`">{{
-              getRoleLabel(invite.role)
-            }}</span>
-          </div>
-          <div class="item-actions pending-actions">
-            <span class="pending-text">Aguardando aceite</span>
-            <AppButton
-              v-if="canManageTeam"
-              @click="copyInviteLink(invite.token)"
-              variant="default"
-              size="sm"
-              title="Copiar link de convite"
-            >
-              <Copy :size="18" />
-            </AppButton>
-            <AppButton
-              v-if="canManageTeam"
-              @click="handleCancelInvite(invite._id)"
-              variant="dangerous"
-              size="sm"
-              title="Cancelar convite"
-            >
-              <XCircle :size="20" />
-            </AppButton>
-          </div>
-        </li>
-      </ul>
+    <AppConfirmDialog
+      v-model="removeDialogOpen"
+      :title="`Demitir ${employeeToRemove?.name || 'este membro'}?`"
+      description="A pessoa perde o acesso à clínica imediatamente e só volta com um novo convite. Esta ação não pode ser desfeita."
+      confirm-label="Demitir"
+      :loading="isConfirming"
+      @confirm="confirmRemove"
+    />
 
-      <div v-else class="empty-list-card">Nenhum convite pendente no momento.</div>
-    </div>
+    <AppConfirmDialog
+      v-model="cancelDialogOpen"
+      :title="`Cancelar o convite de ${inviteToCancel?.email || 'este convidado'}?`"
+      description="O link enviado deixa de funcionar e o e-mail poderá receber um novo convite. Esta ação não pode ser desfeita."
+      confirm-label="Cancelar convite"
+      cancel-label="Manter convite"
+      :loading="isConfirming"
+      @confirm="confirmCancelInvite"
+    />
   </div>
 </template>
 
 <style scoped>
-/* --- STYLES EXISTENTES (Mantidos) --- */
-.section-container {
-  margin-bottom: 2.5rem;
-}
-.section-title {
-  font-size: 1rem;
-  font-weight: 600;
-  margin-bottom: 1.5rem;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  color: var(--preto);
-}
+.team-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
+.toolbar-title h3 { font-size: 1rem; font-weight: 600; color: var(--preto); margin: 0; }
+.toolbar-title p { font-size: .8125rem; color: var(--cinza-texto); margin: .125rem 0 0; }
+.count-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 .375rem; border-radius: 99px; background: var(--ds-indigo-50); color: var(--azul-principal); font-size: .75rem; font-weight: 600; }
 
-.section-title svg {
-  color: var(--azul-principal);
-}
-.state-cell,
-.empty-list-card {
-  padding: 2rem;
-  text-align: center;
-  color: var(--cinza-texto);
-  background-color: #f9fafb;
-  border-radius: 0.75rem;
-  border: 1px solid #e5e7eb;
-}
+.team-table { height: auto; }
+.table-container { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 1rem 1.25rem; text-align: left; border-bottom: 1px solid var(--ds-slate-200); vertical-align: middle; white-space: nowrap; font-size: .875rem; }
+th { background: var(--ds-slate-100); color: var(--ds-slate-500); font-size: .75rem; font-weight: 500; letter-spacing: .01em; }
+thead th { height: 44px; padding-top: 0; padding-bottom: 0; box-shadow: inset 0 -1px var(--ds-slate-200); border-bottom: 0; }
+tbody tr:last-child td { border-bottom: none; }
+tbody tr { background: var(--branco); }
+tbody tr:hover { background: var(--ds-slate-50); }
+tbody tr:has(> .state-cell):hover { background: transparent; }
+.actions-cell { text-align: right; width: 70px; }
+.state-cell { white-space: normal; text-align: center; padding: 3rem 1rem; }
+.empty-action { display: flex; justify-content: center; margin-top: var(--ds-space-4); }
+.error-state { display: flex; flex-direction: column; align-items: center; gap: 1rem; color: var(--cinza-texto); }
 
-.item-list {
-  list-style: none;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-.list-item {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  padding: 1rem 1.5rem;
-  background-color: var(--branco);
-  border: 1px solid #e5e7eb;
-  border-radius: 0.75rem;
-}
-.item-main-info {
-  flex-grow: 1;
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  min-width: 0;
-}
-.item-avatar {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background-color: #eef2ff;
-  color: var(--azul-principal);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 600;
-  font-size: 1.1rem;
-  flex-shrink: 0;
-}
-.item-details {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-.item-name {
-  font-weight: 600;
-}
-.item-email {
-  color: var(--cinza-texto);
-  font-size: 0.875rem;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.item-email.only-email {
-  color: #374151;
-  font-weight: 500;
-  font-size: 1rem;
-}
-.item-role {
-  width: 150px;
-  text-align: center;
-  flex-shrink: 0;
-}
-.role-select-wrapper {
-  max-width: 150px;
-}
-.role-badge {
-  font-weight: 600;
-  padding: 0.25rem 0.75rem;
-  border-radius: 99px;
-  font-size: 0.8rem;
-  text-transform: capitalize;
-}
-.role--medico {
-  background-color: #e0f2fe;
-  color: #0ea5e9;
-}
-.role--recepcionista {
-  background-color: #fefce8;
-  color: #a16207;
-}
-.role--gerente {
-  background-color: #f0fdf4;
-  color: #16a34a;
-}
-.role--owner {
-  background-color: #dd9b17;
-  color: #ffffff;
-}
-.item-actions {
-  width: 150px;
-  display: flex;
-  justify-content: flex-end;
-  flex-shrink: 0;
-}
+.person-cell { display: flex; align-items: center; gap: .75rem; }
+.person-details { display: flex; flex-direction: column; gap: .3rem; min-width: 0; }
+.person-name { color: var(--preto); font-weight: 600; max-width: 280px; overflow: hidden; text-overflow: ellipsis; }
+.secondary { color: var(--cinza-texto); font-size: .8125rem; max-width: 280px; overflow: hidden; text-overflow: ellipsis; }
+.avatar { width: 40px; height: 40px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border-radius: 50%; overflow: hidden; color: var(--azul-principal); background: var(--ds-indigo-50); font-weight: 600; }
+.avatar img { width: 100%; height: 100%; object-fit: cover; }
+.avatar-invite { color: var(--ds-slate-500); background: var(--ds-slate-100); }
+.empty-value { color: var(--cinza-texto); background: var(--ds-slate-100); border-radius: 6px; padding: .3rem .5rem; font-size: .8125rem; }
 
-.pending-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.75rem;
-  width: auto;
-  min-width: 150px;
-}
+.role-editor { width: 170px; }
+.role-badge { display: inline-block; font-weight: 600; padding: .25rem .75rem; border-radius: 99px; font-size: .8rem; }
+.role--medico { background-color: var(--ds-sky-100); color: var(--ds-sky-500); }
+.role--recepcionista { background-color: var(--ds-yellow-50); color: var(--ds-yellow-700); }
+.role--gerente { background-color: var(--ds-green-50); color: var(--ds-green-600); }
+.role--owner { background-color: var(--ds-amber-500); color: var(--branco); }
 
-.list-item.is-pending {
-  background-color: #f9fafb;
-}
-.item-avatar-placeholder {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background-color: #f1f5f9;
-  color: #64748b;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-.pending-text {
-  font-size: 0.8rem;
-  color: var(--cinza-texto);
-  font-style: italic;
-  white-space: nowrap;
-}
+.status-badge { display: inline-flex; align-items: center; gap: .3rem; font-size: .75rem; font-weight: 500; padding: .25rem .625rem; border-radius: 99px; }
+.status--waiting { background: var(--ds-slate-100); color: var(--ds-slate-600); }
+.status--expired { background: var(--ds-red-50); color: var(--ds-red-500); }
 
-.fade-enter-active,
-.fade-leave-active {
-  transition:
-    opacity 0.2s ease,
-    transform 0.2s ease;
-}
-.fade-enter-from,
-.fade-leave-to {
-  opacity: 0;
-  transform: translateY(-5px);
-}
-
-.empty-state {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 3rem;
-  border: 2px dashed #d1d5db;
-  border-radius: 1rem;
-  background-color: rgba(239, 246, 255, 0.5);
-  text-align: center;
-}
-.icon-wrapper {
-  color: var(--azul-principal);
-  margin-bottom: 1.5rem;
-}
-.empty-title {
-  font-family: var(--fonte-titulo);
-  font-size: 1.25rem;
-  font-weight: 600;
-  color: var(--preto);
-  margin-bottom: 0.5rem;
-}
-.empty-description {
-  max-width: 400px;
-  color: var(--cinza-texto);
-  margin-bottom: 2rem;
-  line-height: 1.6;
-}
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 
 @media (max-width: 768px) {
-  .header-actions {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 1rem;
-  }
-  .list-item {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    grid-template-rows: auto auto;
-    gap: 0.75rem 1rem;
-    padding: 1rem;
-    align-items: center;
-  }
-  .item-main-info {
-    grid-column: 1 / -1;
-  }
-  .item-role {
-    grid-column: 1;
-    width: auto;
-    text-align: left;
-  }
-  .item-actions {
-    grid-column: 2;
-    width: auto;
-    justify-content: flex-end;
-  }
-
-  .pending-actions {
-    justify-content: flex-end;
-    gap: 0.5rem;
-    width: auto;
-  }
-  .pending-text {
-    display: none;
-  }
-}
-
-/* --- NOVOS ESTILOS DE SKELETON --- */
-.skeleton {
-  background-color: #e5e7eb;
-  border-radius: 0.375rem;
-  animation: pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-}
-
-@keyframes pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.5; }
-}
-
-.skeleton-avatar {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
-.skeleton-text {
-  height: 0.875rem;
-  margin-bottom: 0.5rem;
-}
-.skeleton-text:last-child {
-  margin-bottom: 0;
-}
-
-.skeleton-badge {
-  height: 24px;
-  width: 100px;
-  border-radius: 99px;
-  margin: 0 auto; /* Centraliza no desktop */
-}
-
-.skeleton-icon {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-}
-
-/* Ajuste Skeleton Mobile */
-@media (max-width: 768px) {
-  .skeleton-badge {
-    margin: 0; /* Alinha a esquerda no mobile */
-  }
+  .team-toolbar { flex-direction: column; align-items: stretch; }
+  th, td { padding: .875rem 1rem; }
+  /* As colunas rolam na horizontal, mas o menu de ações fica sempre ao alcance do dedo. */
+  th.actions-cell, td.actions-cell { position: sticky; right: 0; box-shadow: -1px 0 0 var(--ds-slate-200); }
+  td.actions-cell { background: inherit; }
+  thead th.actions-cell { background: var(--ds-slate-100); }
 }
 </style>

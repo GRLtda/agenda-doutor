@@ -1,0 +1,1 @@
+export const createCheckoutSession = async () => { const q=new URLSearchParams(location.search); const f=q.get('fail'); if(f==='offline') throw {}; if(f) throw { response: { status: Number(f), data: { code: f==='409'?'TRIAL_ACTIVE':undefined } } }; return { data: {} } }

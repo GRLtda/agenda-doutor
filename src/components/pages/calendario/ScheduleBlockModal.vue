@@ -1,12 +1,12 @@
 ﻿<script setup>
 import AppDateRangePicker from '@/components/global/AppDateRangePicker.vue'
 import { computed, onMounted, ref, watch } from 'vue'
-import { CalendarMinus, Trash2, X, Clock, Calendar, PartyPopper, Ban, Tag } from 'lucide-vue-next'
+import { Trash2, Clock, Calendar, PartyPopper, Ban, Tag } from 'lucide-vue-next'
 import { useToast } from 'vue-toastification'
-import SideDrawer from '@/components/global/SideDrawer.vue'
+import StepDrawer from '@/components/global/StepDrawer.vue'
+import StepDrawerAction from '@/components/global/StepDrawerAction.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
 import Switch from '@/components/global/Switch.vue'
-import AppButton from '@/components/global/AppButton.vue'
 import FormInput from '@/components/global/FormInput.vue'
 import { useScheduleBlocksStore } from '@/stores/scheduleBlocks'
 import { useClinicStore } from '@/stores/clinic'
@@ -205,7 +205,10 @@ function getPayload() {
   }
 }
 
+const submitError = ref('')
+
 async function handleSubmit() {
+  submitError.value = ''
   if (!validateForm()) return
 
   const payload = getPayload()
@@ -219,7 +222,7 @@ async function handleSubmit() {
   if (isEditMode.value) {
     const previewResult = await scheduleBlocksStore.previewBlockConflicts(previewPayload)
     if (!previewResult.success) {
-      toast.error(previewResult.error?.response?.data?.message || 'Não foi possível validar conflitos do bloqueio.')
+      submitError.value = previewResult.error?.response?.data?.message || 'Não foi possível verificar os agendamentos em conflito com este período. Tente de novo.'
       return
     }
 
@@ -259,8 +262,7 @@ async function handleSubmit() {
         return
       }
 
-      const message = error?.response?.data?.message || 'Não foi possível salvar o bloqueio.'
-      toast.error(message)
+      submitError.value = error?.response?.data?.message || 'A conexão caiu antes de salvar o bloqueio. Tente de novo.'
       return
     }
 
@@ -278,7 +280,7 @@ async function handleSubmit() {
 
   const previewResult = await scheduleBlocksStore.previewBlockConflicts(previewPayload)
   if (!previewResult.success) {
-    toast.error(previewResult.error?.response?.data?.message || 'Não foi possível validar conflitos do bloqueio.')
+    submitError.value = previewResult.error?.response?.data?.message || 'Não foi possível verificar os agendamentos em conflito com este período. Tente de novo.'
     return
   }
 
@@ -316,8 +318,7 @@ async function handleSubmit() {
       return
     }
 
-    const message = createResult.error?.response?.data?.message || 'Não foi possível salvar o bloqueio.'
-    toast.error(message)
+    submitError.value = createResult.error?.response?.data?.message || 'A conexão caiu antes de salvar o bloqueio. Tente de novo.'
     return
   }
 
@@ -331,9 +332,10 @@ async function handleDelete() {
   const confirmed = window.confirm('Deseja excluir este bloqueio de agenda?')
   if (!confirmed) return
 
+  submitError.value = ''
   const { success, error } = await scheduleBlocksStore.deleteBlock(props.initialData._id)
   if (!success) {
-    toast.error(error?.response?.data?.message || 'Não foi possível excluir o bloqueio.')
+    submitError.value = error?.response?.data?.message || 'O bloqueio não foi excluído porque a conexão caiu. Tente de novo.'
     return
   }
 
@@ -344,24 +346,20 @@ async function handleDelete() {
 </script>
 
 <template>
-  <SideDrawer @close="$emit('close')">
-    <template #header>
-      <header class="drawer-header">
-        <div class="header-top">
-          <h2 class="header-title">
-            <CalendarMinus :size="20" class="header-icon" />
-            {{ isEditMode ? 'Editar Bloqueio' : 'Novo Bloqueio de Agenda' }}
-          </h2>
-
-          <button @click="$emit('close')" class="mobile-close-btn">
-            <X :size="24" />
-          </button>
-        </div>
-        <p class="header-subtitle">
-          Defina um período de indisponibilidade para impedir agendamentos neste intervalo.
-        </p>
-      </header>
+  <StepDrawer
+    :title="isEditMode ? 'Editar bloqueio' : 'Novo bloqueio de agenda'"
+    subtitle="Defina um período de indisponibilidade para impedir agendamentos neste intervalo."
+    :finish-label="isEditMode ? 'Salvar alterações' : 'Criar bloqueio'"
+    error-title="Não foi possível salvar."
+    :loading="scheduleBlocksStore.isLoading"
+    :error="submitError"
+    @finish="handleSubmit"
+    @close="$emit('close')"
+  >
+    <template v-if="isEditMode" #footer-middle>
+      <StepDrawerAction :icon="Trash2" label="Excluir" @click="handleDelete" />
     </template>
+
 
     <template #default>
       <div class="content">
@@ -440,55 +438,10 @@ async function handleDelete() {
       </div>
     </template>
 
-    <template #footer>
-      <footer class="drawer-footer">
-        <AppButton v-if="isEditMode" variant="dangerous" @click="handleDelete">
-          <Trash2 :size="16" />
-          Excluir
-        </AppButton>
-
-        <div class="actions-right">
-          <AppButton @click="$emit('close')">Cancelar</AppButton>
-          <AppButton variant="primary" :loading="scheduleBlocksStore.isLoading" @click="handleSubmit">
-            {{ isEditMode ? 'Salvar alterações' : 'Criar bloqueio' }}
-          </AppButton>
-        </div>
-      </footer>
-    </template>
-  </SideDrawer>
+  </StepDrawer>
 </template>
 
 <style scoped>
-.drawer-header {
-  padding: 1.5rem;
-  border-bottom: 1px solid #e5e7eb;
-}
-
-.header-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.header-title {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: 1.1rem;
-  font-weight: 700;
-  margin: 0;
-  color: #111827;
-}
-
-.header-icon {
-  color: var(--azul-principal);
-}
-
-.header-subtitle {
-  margin: 0.5rem 0 0;
-  color: #6b7280;
-  font-size: 0.875rem;
-}
 
 .content {
   display: flex;
@@ -509,7 +462,7 @@ async function handleDelete() {
   margin-bottom: 0.5rem;
   font-size: 0.875rem;
   font-weight: 500;
-  color: #374151;
+  color: var(--ds-slate-700);
 }
 
 .date-time-grid {
@@ -529,7 +482,7 @@ async function handleDelete() {
 
 .notes-textarea {
   width: 100%;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--ds-slate-300);
   border-radius: 0.75rem;
   padding: 0.75rem 0.9rem;
   resize: none;
@@ -544,25 +497,9 @@ async function handleDelete() {
 }
 
 .error-message {
-  color: #ef4444;
+  color: var(--ds-red-500);
   font-size: 0.8rem;
   margin-top: 0.4rem;
-}
-
-.drawer-footer {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.75rem;
-  align-items: center;
-  padding: 1rem 1.5rem;
-  border-top: 1px solid #e5e7eb;
-  background-color: #fff;
-}
-
-.actions-right {
-  display: flex;
-  gap: 0.5rem;
-  margin-left: auto;
 }
 
 @media (max-width: 768px) {
@@ -570,19 +507,6 @@ async function handleDelete() {
     grid-template-columns: 1fr;
   }
 
-  .drawer-footer {
-    flex-direction: column-reverse;
-    align-items: stretch;
-  }
-
-  .actions-right {
-    width: 100%;
-  }
-
-  .actions-right :deep(.app-button),
-  .drawer-footer :deep(.app-button) {
-    width: 100%;
-  }
 }
 </style>
 

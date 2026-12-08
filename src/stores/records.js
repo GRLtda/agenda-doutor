@@ -28,7 +28,8 @@ export const useRecordsStore = defineStore('records', () => {
       return { success: true, data: response.data }
     } catch (err) {
       error.value = err.response?.data?.message || 'Erro ao criar o prontuário.'
-      return { success: false, error: error.value }
+      // cause: o erro original, para a tela classificar (offline, sessão, bloqueado...).
+      return { success: false, error: error.value, cause: err }
     } finally {
       isLoading.value = false
     }
@@ -62,7 +63,8 @@ export const useRecordsStore = defineStore('records', () => {
       return { success: true, data: response.data }
     } catch (err) {
       error.value = err.response?.data?.message || 'Erro ao atualizar o prontuário.'
-      return { success: false, error: error.value }
+      // cause: o erro original, para a tela classificar (offline, sessão, bloqueado...).
+      return { success: false, error: error.value, cause: err }
     } finally {
       isLoading.value = false
     }
@@ -153,10 +155,10 @@ export const useRecordsStore = defineStore('records', () => {
     try {
       const response = await apiAddProcedureToRecord(procedureData)
       currentRecord.value = response.data
-      return { success: true, data: response.data }
+      return { success: true, data: response.data, replayed: response.status === 200 }
     } catch (err) {
       error.value = err.response?.data?.message || 'Erro ao adicionar procedimento.'
-      return { success: false, error: error.value }
+      return { success: false, error: error.value, cause: err }
     } finally {
       isLoading.value = false
     }
@@ -168,12 +170,17 @@ export const useRecordsStore = defineStore('records', () => {
     error.value = null
     try {
       const response = await apiRemoveProcedureFromRecord(recordId, procedureId)
-      // Atualiza o record atual com a resposta (que deve ser o record atualizado)
-      currentRecord.value = response.data
-      return { success: true }
+      // A resposta é o prontuário atualizado, com `stockReturn` (o que voltou ao estoque).
+      const { stockReturn, ...record } = response.data || {}
+      currentRecord.value = record
+      return { success: true, stockReturn: stockReturn || { returned: 0, failed: 0 } }
     } catch (err) {
+      // Já tinha sido removido (repetição): tira da lista local também.
+      if (err.response?.data?.code === 'PROCEDURE_ENTRY_NOT_FOUND' && currentRecord.value?.procedures) {
+        currentRecord.value = { ...currentRecord.value, procedures: currentRecord.value.procedures.filter((p) => p._id !== procedureId) }
+      }
       error.value = err.response?.data?.message || 'Erro ao remover procedimento.'
-      return { success: false, error: error.value }
+      return { success: false, error: error.value, cause: err }
     } finally {
       isLoading.value = false
     }

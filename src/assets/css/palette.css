@@ -1,0 +1,144 @@
+/*
+ * Design System: paleta primitiva.
+ * Documentação: docs/Design System/cores.md#paleta-primitiva
+ *
+ * São os valores de cor que o produto já usava, nomeados uma única vez. Telas e
+ * componentes NÃO escrevem hex: usam estes tokens (ou os semânticos de tokens.css,
+ * que apontam para cá). Trocar um valor aqui muda o sistema inteiro.
+ *
+ * Criada com os valores que o produto já usava; em 05/12/2026 os dois neutros (gray e slate)
+ * viraram um só (slate) e os azuis soltos (blue-600 etc.) passaram a usar a marca.
+ * Há uma família de neutros (slate) e um azul de ação (marca, com tons em --ds-brand-*).
+ * O branco é `--branco` (global.css). Modo escuro: os primitivos não mudam; só os
+ * tokens semânticos têm valores em `.dark`.
+ */
+:root {
+  /* Neutros (única família: slate) */
+  --ds-slate-50: #f8fafc;
+  --ds-slate-100: #f1f5f9;
+  --ds-slate-200: #e2e8f0;
+  --ds-slate-300: #cbd5e1;
+  --ds-slate-400: #94a3b8;
+  --ds-slate-500: #64748b;
+  --ds-slate-600: #475569;
+  --ds-slate-700: #334155;
+  --ds-slate-800: #1e293b;
+  --ds-slate-900: #0f172a;
+
+  /* Azul de apoio (halo de foco e destaque leve). O azul de ação é --azul-principal e os tons dele, --ds-brand-*. */
+  --ds-blue-400: #60a5fa;
+  --ds-blue-500: #3b82f6;
+
+  /* Tons da marca (derivados do azul principal) */
+  --ds-brand-50: #f5f8ff;
+  --ds-brand-75: #edf3ff;
+  --ds-brand-100: #dbe6ff;
+  --ds-brand-200: #c7d7fe;
+  --ds-brand-400: #5b8bf7;
+  --ds-brand-700: #0046cc;
+
+  /* Índigo e violeta */
+  --ds-indigo-50: #eef2ff;
+  --ds-indigo-100: #e0e7ff;
+  --ds-indigo-600: #4f46e5;
+  --ds-indigo-700: #4338ca;
+  --ds-violet-600: #7c3aed;
+
+  /* Vermelho */
+  --ds-red-50: #fef2f2;
+  --ds-red-100: #fee2e2;
+  --ds-red-200: #fecaca;
+  --ds-red-300: #fca5a5;
+  --ds-red-400: #f87171;
+  --ds-red-500: #ef4444;
+  --ds-red-600: #dc2626;
+  --ds-red-700: #b91c1c;
+  --ds-red-800: #991b1b;
+  --ds-red-900: #7f1d1d;
+
+  /* Verde */
+  --ds-green-50: #f0fdf4;
+  --ds-green-100: #dcfce7;
+  --ds-green-200: #bbf7d0;
+  --ds-green-500: #22c55e;
+  --ds-green-600: #16a34a;
+  --ds-green-700: #15803d;
+
+  /* Esmeralda */
+  --ds-emerald-50: #ecfdf5;
+  --ds-emerald-100: #d1fae5;
+  --ds-emerald-200: #a7f3d0;
+  --ds-emerald-500: #10b981;
+  --ds-emerald-600: #059669;
+  --ds-emerald-700: #047857;
+
+  /* Âmbar */
+  --ds-amber-50: #fffbeb;
+  --ds-amber-100: #fef3c7;
+  --ds-amber-200: #fde68a;
+  --ds-amber-500: #f59e0b;
+  --ds-amber-600: #d97706;
+  --ds-amber-700: #b45309;
+  --ds-amber-800: #92400e;
+  --ds-amber-900: #78350f;
+
+  /* Laranja, céu e rosa */
+  --ds-orange-50: #fff7ed;
+  --ds-orange-200: #fed7aa;
+  --ds-orange-700: #c2410c;
+  --ds-sky-100: #e0f2fe;
+  --ds-sky-700: #0369a1;
+  --ds-rose-50: #fff1f2;
+  --ds-rose-700: #be123c;
+  /* Tons de apoio (Tailwind), usados em selos, categorias e avisos */
+  --ds-black: #000000;
+  --ds-blue-50: #eff6ff;
+  --ds-blue-100: #dbeafe;
+  --ds-blue-300: #93c5fd;
+  --ds-blue-900: #1e3a8a;
+  --ds-indigo-200: #c7d2fe;
+  --ds-indigo-500: #6366f1;
+  --ds-violet-100: #ede9fe;
+  --ds-violet-200: #ddd6fe;
+  --ds-violet-300: #c4b5fd;
+  --ds-violet-700: #6d28d9;
+  --ds-purple-100: #f3e8ff;
+  --ds-purple-500: #a855f7;
+  --ds-purple-700: #7e22ce;
+  --ds-fuchsia-600: #c026d3;
+  --ds-pink-50: #fdf2f8;
+  --ds-pink-100: #fce7f3;
+  --ds-pink-200: #fbcfe8;
+  --ds-pink-500: #ec4899;
+  --ds-pink-600: #db2777;
+  --ds-rose-100: #ffe4e6;
+  --ds-rose-200: #fecdd3;
+  --ds-rose-600: #e11d48;
+  --ds-orange-100: #ffedd5;
+  --ds-orange-500: #f97316;
+  --ds-orange-600: #ea580c;
+  --ds-orange-800: #9a3412;
+  --ds-yellow-50: #fefce8;
+  --ds-yellow-100: #fef9c3;
+  --ds-yellow-500: #eab308;
+  --ds-yellow-700: #a16207;
+  --ds-amber-300: #fcd34d;
+  --ds-amber-400: #fbbf24;
+  --ds-green-300: #86efac;
+  --ds-green-400: #4ade80;
+  --ds-green-800: #166534;
+  --ds-green-900: #14532d;
+  --ds-emerald-400: #34d399;
+  --ds-emerald-800: #065f46;
+  --ds-emerald-900: #064e3b;
+  --ds-sky-200: #bae6fd;
+  --ds-sky-500: #0ea5e9;
+  --ds-sky-600: #0284c7;
+  --ds-sky-800: #075985;
+  --ds-sky-900: #0c4a6e;
+
+  /* Prévia de mensagem do WhatsApp (imita o app, não é cor da marca) */
+  --ds-whatsapp-chat-bg: #efeae2;
+  --ds-whatsapp-meta: #667781;
+  --ds-whatsapp-icon: #8696a0;
+}

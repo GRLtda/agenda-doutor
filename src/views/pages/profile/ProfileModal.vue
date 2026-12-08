@@ -222,8 +222,8 @@ watch(
 .profile-mobile-branding {
   padding: 0.62rem 0.65rem;
   border-radius: 0.75rem;
-  border: 1px solid #edf2f7;
-  background-color: #fbfcff;
+  border: 1px solid var(--ds-slate-100);
+  background-color: var(--ds-slate-50);
   display: flex;
   align-items: center;
   gap: 0.75rem;
@@ -241,14 +241,14 @@ watch(
 
 .brand-name {
   font-weight: 700;
-  color: #334155;
+  color: var(--ds-slate-700);
   font-size: 0.85rem;
   line-height: 1.1;
 }
 
 .version-text {
   font-size: 0.65rem;
-  color: #94a3b8;
+  color: var(--ds-slate-400);
   font-weight: 500;
 }
 </style>

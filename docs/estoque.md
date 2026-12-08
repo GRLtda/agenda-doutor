@@ -26,16 +26,34 @@ são apresentadas como ausência de cadastros. Vazios usam `StockDashboardEmpty`
 com a ilustração local do estoque e distinguem ausência de dados de filtros
 sem resultado, sem duplicar a ação de cadastro do cabeçalho.
 
-As tabelas de itens dos kits e de lotes no detalhe de produto seguem os mesmos
-cabeçalhos e espaçamentos, com rolagem horizontal em telas estreitas. Kits
-preserva seus cards expansíveis e usa a paginação compartilhada.
+Todas as tabelas do estoque usam `StockTableList` (que envolve o `AppTableList`):
+Produtos, Lotes, Movimentações, **Kits** e os **Lotes do detalhe do produto**. Kits é
+uma tabela (caixa de seleção, Kit, Itens, Status e Ações com menu Editar/Desativar); clicar
+na linha (ou Enter/Espaço) expande os insumos do kit logo abaixo, e a paginação é a compartilhada.
+
+**Seleção em lote (Kits):** marque kits (caixa por linha ou no cabeçalho) e a barra flutua
+no centro do rodapé da janela com "N kits selecionados", "Limpar seleção" e "Ações ▾ › Desativar
+kits". Desativar, em um kit ou em vários, sempre pede confirmação (`AppConfirmDialog`),
+desativa um a um pela rota já existente (`DELETE` do kit, que apenas marca como inativo; nenhuma
+rota nova) e avisa o resultado: "2 kits desativados."; se algum falhar, "Não foi possível
+desativar N kits." com o motivo devolvido pela API. Kits já inativos na seleção são ignorados
+(se todos forem inativos, o aviso diz isso). A seleção some ao concluir e quando o kit sai da
+página. O `StockTableList` aceita `selectable`, `items`, `v-model:selected-keys`,
+`selection-item-singular/plural` e o slot `#selection-actions`, repassados ao `AppTableList`,
+e o slot padrão recebe `isSelected`, `selectRow`, `selectAll`, `allSelected` e `someSelected`.
+O `StockTableList` só mostra a faixa de filtros quando a tela passa o slot `filters`
+(o detalhe do produto não tem). Nova tabela do estoque deve usar o mesmo componente,
+nunca `<table>` solta.
 Produtos mantém 20 registros por página; Lotes e Movimentações, 25; Kits, 20.
 As consultas, permissões e confirmações das ações de negócio permanecem as
-existentes. Seleção e ações em lote não foram adicionadas.
+existentes. Só Kits tem seleção em lote por enquanto; Produtos, Lotes e Movimentações não (a barra
+de seleção é a [AppTableSelectionBar](componentes-compartilhados.md#apptableselectionbar)).
 
 ### Verificação das listagens
 
-`npm run test:stock` inclui `stock-table-list.spec.js`: filtros no painel,
+`npm run test:stock` inclui `stock-kits.spec.js` (tabela de Kits, expansão, erro, vazio e desativação em lote),
+`stock-selection-bar.spec.js` (barra de seleção flutuante no `<body>`) e
+`stock-table-list.spec.js`: filtros no painel,
 evento da paginação compartilhada, skeleton, vazio com ilustração e erro com
 nova tentativa. Com `npm run dev`, abra
 `/tests/fixtures/stock-tables-preview.html`: dados fictícios sem chamadas à API,

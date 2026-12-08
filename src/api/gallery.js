@@ -54,3 +54,7 @@ export function uploadPatientPhoto(patientId, photo, folderId, onUploadProgress)
     onUploadProgress,
   })
 }
+
+// Descrição e tags visíveis de uma foto (a API mantém as tags automáticas).
+export const updateGalleryFileDetails = (patientId, uploadId, details) =>
+  api.patch(`${patientPath(patientId)}/files/${uploadId}`, details).then((response) => response.data)

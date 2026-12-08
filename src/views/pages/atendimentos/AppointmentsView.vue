@@ -1010,13 +1010,13 @@ onUnmounted(() => {
 .title {
   font-size: 2rem;
   font-weight: 700;
-  color: #1e293b;
+  color: var(--ds-slate-800);
   margin-bottom: 0.25rem;
   letter-spacing: -0.02em;
 }
 
 .subtitle {
-  color: #64748b;
+  color: var(--ds-slate-500);
   font-size: 0.95rem;
 }
 
@@ -1032,9 +1032,9 @@ onUnmounted(() => {
   padding: 0 0.55rem;
   display: none;
   border-radius: 999px;
-  border: 1px solid #dbeafe;
-  background: #eff6ff;
-  color: #2563eb;
+  border: 1px solid var(--ds-brand-100);
+  background: var(--ds-brand-75);
+  color: var(--azul-principal);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1089,7 +1089,7 @@ onUnmounted(() => {
 }
 
 .separator {
-  color: #94a3b8;
+  color: var(--ds-slate-400);
   font-size: 0.85rem;
   font-weight: 400;
 }
@@ -1111,16 +1111,16 @@ onUnmounted(() => {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  background-color: #f8fafc;
+  background-color: var(--ds-slate-50);
   border-radius: 0.75rem;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--ds-slate-200);
   height: 75vh;
   transition: border-color 0.22s ease, box-shadow 0.22s ease, background-color 0.22s ease;
 }
 
 .kanban-column.is-drop-target {
-  background-color: #fbfdff;
-  border-color: #bfdbfe;
+  background-color: var(--branco);
+  border-color: var(--ds-brand-200);
   box-shadow: inset 0 0 0 1px rgba(59, 130, 246, 0.1), 0 6px 16px rgba(15, 23, 42, 0.04);
 }
 
@@ -1129,7 +1129,7 @@ onUnmounted(() => {
   align-items: center;
   justify-content: space-between;
   padding: 0.75rem 0.75rem;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--ds-slate-200);
   background: var(--column-bg);
   border-radius: 0.75rem 0.75rem 0 0;
   overflow: hidden;
@@ -1151,7 +1151,7 @@ onUnmounted(() => {
 .column-title {
   font-weight: 600;
   font-size: 0.95rem;
-  color: #1e293b;
+  color: var(--ds-slate-800);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1190,7 +1190,7 @@ onUnmounted(() => {
 /* Appointment Card */
 .appointment-card {
   background-color: var(--branco);
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.5rem;
   padding: 0.6rem;
   display: flex;
@@ -1206,7 +1206,7 @@ onUnmounted(() => {
 .appointment-card:hover {
   transform: translateY(-1px);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-  border-color: #cbd5e1;
+  border-color: var(--ds-slate-300);
 }
 
 .appointment-card.is-draggable {
@@ -1243,7 +1243,7 @@ onUnmounted(() => {
   pointer-events: none;
   background: rgba(255, 255, 255, 0.94);
   border: 1px solid rgba(148, 163, 184, 0.35);
-  border-top-color: color-mix(in srgb, var(--ghost-color) 45%, #ffffff);
+  border-top-color: color-mix(in srgb, var(--ghost-color) 45%, var(--branco));
   border-radius: 14px;
   padding: 0.65rem;
   box-shadow: 0 18px 44px rgba(15, 23, 42, 0.18), 0 0 0 4px rgba(255, 255, 255, 0.35);
@@ -1277,7 +1277,7 @@ onUnmounted(() => {
   width: 28px;
   height: 28px;
   border-radius: 6px;
-  background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
+  background: linear-gradient(135deg, var(--ds-slate-50) 0%, var(--ds-slate-200) 100%);
   color: var(--avatar-color, var(--azul-principal));
   display: flex;
   align-items: center;
@@ -1285,7 +1285,7 @@ onUnmounted(() => {
   font-weight: 600;
   font-size: 0.75rem;
   flex-shrink: 0;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--ds-slate-200);
 }
 
 .patient-details {
@@ -1296,7 +1296,7 @@ onUnmounted(() => {
 
 .patient-name {
   font-weight: 600;
-  color: #1e293b;
+  color: var(--ds-slate-800);
   font-size: 0.75rem;
   line-height: 1.2;
   white-space: nowrap;
@@ -1306,7 +1306,7 @@ onUnmounted(() => {
 
 .patient-phone {
   font-size: 0.65rem;
-  color: #94a3b8;
+  color: var(--ds-slate-400);
 }
 
 .status-wrapper {
@@ -1340,9 +1340,9 @@ onUnmounted(() => {
 }
 
 .tag-reminder {
-  background-color: #fffbeb;
-  color: #b45309;
-  border: 1px solid #fde68a;
+  background-color: var(--ds-amber-50);
+  color: var(--ds-amber-700);
+  border: 1px solid var(--ds-amber-200);
 }
 
 .time-row {
@@ -1354,13 +1354,13 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 0.35rem;
-  background-color: #f8fafc;
+  background-color: var(--ds-slate-50);
   padding: 0.25rem 0.4rem;
   border-radius: 4px;
-  color: #475569;
+  color: var(--ds-slate-600);
   font-weight: 500;
   font-size: 0.7rem;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--ds-slate-200);
 }
 
 .card-footer {
@@ -1368,7 +1368,7 @@ onUnmounted(() => {
   gap: 0.35rem;
   margin-top: auto;
   padding-top: 0.4rem;
-  border-top: 1px solid #f1f5f9;
+  border-top: 1px solid var(--ds-slate-100);
   flex-wrap: wrap; /* ✨ Allow buttons to wrap on small screens */
 }
 
@@ -1415,7 +1415,7 @@ onUnmounted(() => {
   align-items: center;
   justify-content: center;
   padding: 2rem 1rem;
-  color: #94a3b8;
+  color: var(--ds-slate-400);
   gap: 0.5rem;
   text-align: center;
 }
@@ -1438,7 +1438,7 @@ onUnmounted(() => {
   padding: 4rem 2rem;
   background-color: var(--branco);
   border-radius: 1rem;
-  border: 1px dashed #e2e8f0;
+  border: 1px dashed var(--ds-slate-200);
 }
 
 .empty-state-icon {
@@ -1448,20 +1448,20 @@ onUnmounted(() => {
   width: 80px;
   height: 80px;
   border-radius: 50%;
-  background-color: #f8fafc;
+  background-color: var(--ds-slate-50);
   margin-bottom: 1.5rem;
-  color: #94a3b8;
+  color: var(--ds-slate-400);
 }
 
 .empty-state-title {
   font-size: 1.25rem;
   font-weight: 600;
-  color: #1e293b;
+  color: var(--ds-slate-800);
   margin-bottom: 0.5rem;
 }
 
 .empty-state-text {
-  color: #64748b;
+  color: var(--ds-slate-500);
   max-width: 400px;
   margin-bottom: 1.5rem;
 }
@@ -1469,7 +1469,7 @@ onUnmounted(() => {
 /* Skeleton Card */
 .skeleton-card {
   background-color: var(--branco);
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.75rem;
   padding: 1rem;
   display: flex;
@@ -1495,7 +1495,7 @@ onUnmounted(() => {
 
 .skeleton-footer {
   padding-top: 0.75rem;
-  border-top: 1px solid #f1f5f9;
+  border-top: 1px solid var(--ds-slate-100);
 }
 
 /* Card Transitions */
@@ -1550,22 +1550,22 @@ onUnmounted(() => {
   background: transparent;
   font-family: inherit;
   font-size: 0.9rem;
-  color: #334155;
+  color: var(--ds-slate-700);
   outline: none;
   cursor: pointer;
 }
 
 .date-separator {
-  color: #94a3b8;
+  color: var(--ds-slate-400);
   font-size: 0.85rem;
 }
 
 .view-switcher {
   display: flex;
-  background: #f1f5f9;
+  background: var(--ds-slate-100);
   padding: 0.2rem;
   border-radius: 0.5rem;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--ds-slate-200);
 }
 
 .view-btn {
@@ -1576,7 +1576,7 @@ onUnmounted(() => {
   height: 32px;
   border: none;
   background: transparent;
-  color: #64748b;
+  color: var(--ds-slate-500);
   border-radius: 0.35rem;
   cursor: pointer;
   transition: all 0.2s;
@@ -1584,7 +1584,7 @@ onUnmounted(() => {
 
 .view-btn:hover {
   background: rgba(255,255,255,0.5);
-  color: #334155;
+  color: var(--ds-slate-700);
 }
 
 .view-btn.active {
@@ -1623,18 +1623,18 @@ onUnmounted(() => {
   z-index: 10;
   text-align: left;
   padding: 1rem;
-  background: #f8fafc;
-  color: #64748b;
+  background: var(--ds-slate-50);
+  color: var(--ds-slate-500);
   font-weight: 600;
   font-size: 0.85rem;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--ds-slate-200);
   box-shadow: 0 1px 2px rgba(0,0,0,0.05); /* Subtle shadow for sticky header */
 }
 
 .appointments-table td {
   padding: 1rem;
-  border-bottom: 1px solid #f1f5f9;
-  color: #334155;
+  border-bottom: 1px solid var(--ds-slate-100);
+  color: var(--ds-slate-700);
   font-size: 0.95rem;
 }
 
@@ -1644,7 +1644,7 @@ onUnmounted(() => {
 }
 
 .appointment-row:hover {
-  background: #f8fafc;
+  background: var(--ds-slate-50);
 }
 
 .status-badge-list {
@@ -1668,8 +1668,8 @@ onUnmounted(() => {
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: #eff6ff;
-  color: #3b82f6;
+  background: var(--ds-brand-75);
+  color: var(--ds-blue-500);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1684,12 +1684,12 @@ onUnmounted(() => {
 
 .datetime-cell .date {
   font-weight: 500;
-  color: #1e293b;
+  color: var(--ds-slate-800);
 }
 
 .datetime-cell .time {
   font-size: 0.8rem;
-  color: #64748b;
+  color: var(--ds-slate-500);
 }
 
 .text-right {
@@ -1765,7 +1765,7 @@ onUnmounted(() => {
 
 .patient-name-list {
   font-weight: 600;
-  color: #1e293b;
+  color: var(--ds-slate-800);
   font-size: 0.95rem;
   white-space: nowrap;
   overflow: hidden;
@@ -1774,7 +1774,7 @@ onUnmounted(() => {
 
 .patient-phone-list {
   font-size: 0.8rem;
-  color: #64748b;
+  color: var(--ds-slate-500);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1797,7 +1797,7 @@ onUnmounted(() => {
 }
 
 .icon-slate {
-  color: #94a3b8; /* slate-400 equivalent */
+  color: var(--ds-slate-400); /* slate-400 equivalent */
 }
 
 .centered-header {
@@ -1836,7 +1836,7 @@ onUnmounted(() => {
   .appointments-table tr {
     margin-bottom: 1rem;
     background: white;
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--ds-slate-200);
     border-radius: 0.75rem;
     box-shadow: 0 1px 2px rgba(0,0,0,0.05);
     padding: 0.5rem;
@@ -1847,7 +1847,7 @@ onUnmounted(() => {
     justify-content: space-between;
     align-items: center;
     padding: 0.75rem 0.5rem;
-    border-bottom: 1px solid #f1f5f9;
+    border-bottom: 1px solid var(--ds-slate-100);
     text-align: right;
   }
 
@@ -1862,7 +1862,7 @@ onUnmounted(() => {
     gap: 0.5rem;
     font-weight: 600;
     font-size: 0.85rem;
-    color: #64748b;
+    color: var(--ds-slate-500);
   }
 
   /* Reset alignment for mobile card view */

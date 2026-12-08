@@ -58,13 +58,13 @@ function updateDay(index, field, value) {
 }
 .day-card {
   padding: 1rem;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.75rem;
   background: white;
   min-width: 0;
 }
 .day-card.closed {
-  background: #f9fafb;
+  background: var(--ds-slate-50);
 }
 .day-header {
   display: flex;
@@ -83,7 +83,7 @@ function updateDay(index, field, value) {
   margin-bottom: 0;
 }
 .closed-text {
-  color: #6b7280;
+  color: var(--ds-slate-500);
   padding: 1rem 0;
   text-align: center;
 }

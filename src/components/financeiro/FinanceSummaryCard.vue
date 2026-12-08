@@ -254,8 +254,8 @@ function animateValue(fromValue, toValue) {
 <style scoped>
 .summary-card {
   padding: 1rem 1.05rem;
-  background: linear-gradient(180deg, #ffffff 0%, #fdfefe 100%);
-  border: 1px solid #e9edf3;
+  background: linear-gradient(180deg, var(--branco) 0%, var(--branco) 100%);
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.75rem;
   display: flex;
   flex-direction: column;
@@ -270,7 +270,7 @@ function animateValue(fromValue, toValue) {
   gap: 0.75rem;
 }
 .summary-card__top > span {
-  color: #64748b;
+  color: var(--ds-slate-500);
   font-size: 0.78rem;
   font-weight: 600;
   line-height: 1.25;
@@ -278,7 +278,7 @@ function animateValue(fromValue, toValue) {
   letter-spacing: 0.03em;
 }
 .summary-card strong {
-  color: #111827;
+  color: var(--ds-slate-900);
   font-family: var(--fonte-principal);
   font-size: clamp(1.28rem, 1.15vw + 0.9rem, 1.62rem);
   font-weight: 500;
@@ -310,7 +310,7 @@ function animateValue(fromValue, toValue) {
   width: min(68%, 11rem);
   height: 1.75rem;
   border-radius: 999px;
-  background: linear-gradient(90deg, #eef3f8 0%, #f8fafc 45%, #eef3f8 90%);
+  background: linear-gradient(90deg, var(--ds-slate-100) 0%, var(--ds-slate-50) 45%, var(--ds-slate-100) 90%);
   background-size: 220% 100%;
   animation: summary-card-pulse 1.2s ease-in-out infinite;
 }
@@ -339,20 +339,20 @@ function animateValue(fromValue, toValue) {
 }
 .summary-card small,
 .summary-card__trend {
-  color: #94a3b8;
+  color: var(--ds-slate-400);
   font-size: 0.78rem;
   line-height: 1.35;
 }
 .summary-card__trend {
   flex-shrink: 0;
-  color: #059669;
+  color: var(--ds-emerald-600);
   font-weight: 600;
 }
 .txt-green {
-  color: #059669 !important;
+  color: var(--ds-emerald-600) !important;
 }
 .txt-red {
-  color: #dc2626 !important;
+  color: var(--ds-red-600) !important;
 }
 
 @keyframes summary-card-pulse {

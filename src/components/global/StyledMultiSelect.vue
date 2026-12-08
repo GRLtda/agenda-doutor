@@ -142,11 +142,11 @@ function clearAll(event) {
       <button
         ref="selectButtonRef"
         type="button"
-        class="select-button"
+        class="select-button ds-control"
         :aria-label="label || placeholder"
         :aria-expanded="isOpen"
         @keydown.esc.prevent="isOpen = false"
-        :class="{ 'has-error': error, 'has-value': selectedItems.length > 0 }"
+        :class="{ 'has-error': error, 'is-open': isOpen, 'has-value': selectedItems.length > 0 }"
         @click="isOpen = !isOpen"
       >
         <div class="selected-display">
@@ -178,7 +178,7 @@ function clearAll(event) {
       </button>
 
       <Teleport :to="dropdownTarget">
-        <Transition name="fade">
+        <Transition name="ds-menu">
           <div v-if="isOpen" ref="optionsListRef" class="options-dropdown" :style="dropdownStyle" @keydown.esc.prevent="isOpen = false; selectButtonRef?.focus()">
             <!-- Search input -->
             <div v-if="searchable" class="search-container">
@@ -193,7 +193,7 @@ function clearAll(event) {
             </div>
             
             <!-- Options list -->
-            <ul class="options-list">
+            <ul class="options-list ds-scroll">
               <li
                 v-for="option in filteredOptions"
                 :key="option.value"
@@ -233,7 +233,7 @@ function clearAll(event) {
   font-size: 0.875rem;
 }
 .required-asterisk {
-  color: #ef4444;
+  color: var(--ds-red-500);
   margin-left: 0.25rem;
 }
 .styled-multi-select {
@@ -245,25 +245,12 @@ function clearAll(event) {
   justify-content: space-between;
   align-items: center;
   width: 100%;
-  min-height: 40px;
-  padding: 0.5rem 0.75rem;
-  background-color: var(--branco);
-  border: 1px solid #d1d5db;
-  border-radius: 0.75rem;
+  /* Cresce com as etiquetas; o piso de altura e o visual vêm de .ds-control. */
+  padding: 0.375rem var(--ds-control-padding-x);
   font-size: 0.875rem;
   cursor: pointer;
   text-align: left;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
   gap: 0.5rem;
-}
-.select-button.has-error {
-  border-color: #ef4444;
-}
-.select-button:focus,
-.select-button:focus-visible {
-  outline: none;
-  border-color: var(--azul-principal);
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.3);
 }
 .selected-display {
   display: flex;
@@ -273,15 +260,15 @@ function clearAll(event) {
   align-items: center;
 }
 .placeholder-text {
-  color: #9ca3af;
+  color: var(--ds-slate-400);
 }
 .selected-pill {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
   padding: 0.25rem 0.5rem;
-  background-color: #e0e7ff;
-  color: #4338ca;
+  background-color: var(--ds-indigo-100);
+  color: var(--ds-indigo-700);
   border-radius: 0.375rem;
   font-size: 0.75rem;
   font-weight: 500;
@@ -289,7 +276,7 @@ function clearAll(event) {
   transition: background-color 0.15s;
 }
 .selected-pill:hover {
-  background-color: #c7d2fe;
+  background-color: var(--ds-indigo-200);
 }
 .remove-icon {
   opacity: 0.7;
@@ -303,8 +290,8 @@ function clearAll(event) {
   align-items: center;
   justify-content: center;
   padding: 0.25rem 0.5rem;
-  background-color: #f3f4f6;
-  color: #4b5563;
+  background-color: var(--ds-slate-100);
+  color: var(--ds-slate-600);
   border-radius: 0.375rem;
   font-size: 0.75rem;
   font-weight: 500;
@@ -316,18 +303,18 @@ function clearAll(event) {
   flex-shrink: 0;
 }
 .clear-icon {
-  color: #9ca3af;
+  color: var(--ds-slate-400);
   cursor: pointer;
   padding: 0.125rem;
   border-radius: 0.25rem;
   transition: color 0.15s, background-color 0.15s;
 }
 .clear-icon:hover {
-  color: #ef4444;
-  background-color: #fef2f2;
+  color: var(--ds-red-500);
+  background-color: var(--ds-red-50);
 }
 .arrow-icon {
-  color: #6b7281;
+  color: var(--ds-slate-500);
   transition: transform 0.2s ease;
 }
 .arrow-icon.is-open {
@@ -336,21 +323,22 @@ function clearAll(event) {
 .options-dropdown {
   position: absolute;
   background-color: var(--branco);
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.75rem;
   box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
-  z-index: 5000;
+  /* Acima do SideDrawer (7000) e dos modais, como o StyledSelect. */
+  z-index: 50000;
   overflow: hidden;
   max-height: calc(100vh - 16px);
 }
 .search-container {
   padding: 0.5rem;
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid var(--ds-slate-200);
 }
 .search-input {
   width: 100%;
   padding: 0.5rem 0.75rem;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.5rem;
   font-size: 0.875rem;
   outline: none;
@@ -361,7 +349,6 @@ function clearAll(event) {
 }
 .options-list {
   max-height: 220px;
-  overflow-y: auto;
   padding: 0.5rem;
   list-style: none;
   margin: 0;
@@ -378,11 +365,11 @@ function clearAll(event) {
   transition: background-color 0.15s;
 }
 .option-item:hover, .option-item:focus-visible {
-  background-color: #f3f4f6;
+  background-color: var(--ds-slate-100);
 }
 .option-item.is-selected {
-  background-color: #eef2ff;
-  color: #4338ca;
+  background-color: var(--ds-indigo-50);
+  color: var(--ds-indigo-700);
 }
 .option-checkbox {
   display: flex;
@@ -390,29 +377,20 @@ function clearAll(event) {
   justify-content: center;
   width: 18px;
   height: 18px;
-  border: 2px solid #d1d5db;
+  border: 2px solid var(--ds-slate-300);
   border-radius: 0.25rem;
   flex-shrink: 0;
   transition: all 0.15s;
 }
 .option-item.is-selected .option-checkbox {
-  background-color: #4f46e5;
-  border-color: #4f46e5;
+  background-color: var(--ds-indigo-600);
+  border-color: var(--ds-indigo-600);
   color: white;
 }
 .no-results {
   padding: 1rem;
   text-align: center;
-  color: #9ca3af;
+  color: var(--ds-slate-400);
   font-size: 0.875rem;
-}
-.fade-enter-active,
-.fade-leave-active {
-  transition: opacity 0.2s ease, transform 0.2s ease;
-}
-.fade-enter-from,
-.fade-leave-to {
-  opacity: 0;
-  transform: translateY(-5px);
 }
 </style>

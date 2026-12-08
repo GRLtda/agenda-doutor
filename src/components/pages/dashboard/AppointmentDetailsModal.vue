@@ -6,7 +6,6 @@ import { useAppointmentsStore } from '@/stores/appointments'
 import { useAuthStore } from '@/stores/auth'
 import { useToast } from 'vue-toastification'
 import {
-  X,
   Calendar,
   Phone,
   Mail,
@@ -33,7 +32,8 @@ import {
 import { useStatusBadge } from '@/composables/useStatusBadge.js'
 import { formatPhone } from '@/directives/phone-mask.js'
 import AppButton from '@/components/global/AppButton.vue'
-import SideDrawer from '@/components/global/SideDrawer.vue'
+import StepDrawer from '@/components/global/StepDrawer.vue'
+import StepDrawerAction from '@/components/global/StepDrawerAction.vue'
 import WorkflowRunsTable from '@/components/pages/workflows/WorkflowRunsTable.vue'
 import WorkflowRunDetails from '@/components/pages/workflows/WorkflowRunDetails.vue'
 import workflowsApi from '@/api/workflows'
@@ -61,6 +61,13 @@ const router = useRouter()
 
 const patient = computed(() => props.event?.originalEvent?.patient || {})
 const appointment = computed(() => props.event?.originalEvent || {})
+// ID curto exibido sob o título ("ID #3B3066"), os 6 últimos caracteres do identificador.
+const appointmentCode = computed(() => {
+  const id = props.event?.originalEvent?._id
+  return id ? `ID #${String(id).slice(-6).toUpperCase()}` : ''
+})
+// "1 de 0" não faz sentido: sem lista de agendamentos não há contador nem setas.
+const hasList = computed(() => props.totalCount > 0)
 const executionsOpen = ref(false)
 const selectedExecution = ref(null)
 const executionsHeading = ref(null)
@@ -75,6 +82,7 @@ function closeExecutions() {
   if (selectedExecution.value) selectedExecution.value = null
   else executionsOpen.value = false
 }
+const hasExecutions = computed(() => (executionSummary.value?.pagination?.total || 0) > 0)
 function executionChanged() { executionsRevision.value++; refreshExecutions() }
 function toggleExecutions() { executionsOpen.value = !executionsOpen.value }
 const location = ref(null)
@@ -204,6 +212,18 @@ watch(reasonDraft, () => {
 })
 
 const isConfirmingCancel = ref(false)
+
+// Rodapé no padrão das sidebars: no máximo uma ação principal (à direita) e duas do meio.
+const showFooterActions = computed(() => !props.loading && !props.error && !!props.event)
+const canCancel = computed(() => !['Cancelado', 'Realizado'].includes(appointment.value.status))
+const primaryAction = computed(() => {
+  if (!showFooterActions.value) return null
+  const status = appointment.value.status
+  if (status === 'Iniciado') return { label: 'Continuar', icon: Play, run: handleContinueService }
+  if (status === 'Confirmado') return { label: 'Iniciar atendimento', icon: Play, run: handleStartService }
+  if (!['Cancelado', 'Realizado', 'Em Atendimento'].includes(status)) return { label: 'Confirmar', icon: Check, run: handleApprove }
+  return null
+})
 const cancelConfirmTimer = ref(null)
 
 function clearCancelTimer() {
@@ -408,47 +428,60 @@ function handleApprove() {
 </script>
 
 <template>
-  <SideDrawer :secondary-open="executionsOpen" secondary-label="Execuções do atendimento" @close-secondary="closeExecutions" @close="$emit('close')">
+  <StepDrawer
+    size="md"
+    title="Detalhes do agendamento"
+    :subtitle="appointmentCode"
+    subtitle-badge
+    actions-footer
+    :hide-finish="!primaryAction"
+    :finish-label="primaryAction?.label || 'Continuar'"
+    :finish-icon="primaryAction?.icon"
+    :secondary-open="executionsOpen"
+    secondary-label="Execuções do atendimento"
+    @finish="primaryAction?.run()"
+    @close-secondary="closeExecutions"
+    @close="$emit('close')"
+  >
+    <template #aside>
+      <div v-if="!loading && !error && (hasList || hasExecutions)" class="details-aside">
+        <span v-if="hasList" class="details-count">{{ currentIndex + 1 }} de {{ totalCount }}</span>
+        <div class="details-nav">
+          <template v-if="hasList">
+            <button type="button" class="nav-btn" :disabled="!hasPrevious" aria-label="Agendamento anterior" title="Anterior" @click="$emit('previous')"><ChevronLeft :size="16" /></button>
+            <button type="button" class="nav-btn" :disabled="!hasNext" aria-label="Próximo agendamento" title="Próximo" @click="$emit('next')"><ChevronRight :size="16" /></button>
+          </template>
+          <button v-if="hasExecutions" type="button" class="nav-btn executions-toggle" :class="{ active: executionsOpen }" :aria-expanded="executionsOpen" :aria-label="executionsOpen ? 'Recolher execuções' : 'Ver execuções'" :title="executionsOpen ? 'Recolher execuções' : 'Ver execuções'" @click="toggleExecutions"><Activity :size="16" /></button>
+        </div>
+      </div>
+    </template>
+
+    <template v-if="showFooterActions" #footer-middle>
+      <StepDrawerAction v-if="canCancel" :icon="XCircle" label="Cancelar" aria-label="Cancelar agendamento" @click="handleCancelClick" />
+      <StepDrawerAction
+        tone="danger"
+        :icon="isDeleteConfirming ? Check : Trash2"
+        :icon-only="!isDeleteConfirming"
+        :label="isDeleteConfirming ? 'Confirmar?' : 'Excluir'"
+        :aria-label="isDeleteConfirming ? 'Confirmar exclusão do agendamento' : 'Excluir agendamento'"
+        @click="handleDeleteClick"
+      />
+    </template>
+
+    <template #overlay>
+      <CancelAppointmentSheet
+        v-if="showCancelInput"
+        :loading="isCancelling"
+        :absolute="true"
+        @close="cancelCancellation"
+        @confirm="handleCancelConfirm"
+      />
+    </template>
+
     <template #secondary>
       <header ref="executionsHeading" class="executions-heading"><div class="executions-heading-title"><span class="executions-heading-icon"><Activity :size="19" /></span><div><h2>{{ selectedExecution ? 'Detalhes da execução' : 'Execuções do atendimento' }}</h2><p>Automações vinculadas a este atendimento</p></div></div><AppButton variant="outline" size="sm" :aria-label="selectedExecution ? 'Voltar à lista' : 'Voltar ao atendimento'" @click="closeExecutions"><ChevronLeft :size="14" />Voltar</AppButton></header>
       <div v-if="selectedExecution" class="execution-detail-scroll"><WorkflowRunDetails :run-id="selectedExecution" @changed="executionChanged" @view-appointment="executionsOpen = false" /></div>
       <WorkflowRunsTable v-else :key="executionsRevision" :appointment-id="appointment._id" compact @select="selectedExecution = $event" />
-    </template>
-    <template #header>
-      <header class="drawer-header">
-        <div class="header-left">
-          <h2>Detalhes do Agendamento</h2>
-          <span v-if="appointment._id" class="appointment-id">ID #{{ appointment._id.slice(-6).toUpperCase() }}</span>
-        </div>
-        <div class="header-right">
-          <button v-if="!loading && !error && executionSummary?.pagination.total > 0" class="nav-btn executions-toggle" :class="{ active: executionsOpen }" :aria-expanded="executionsOpen" :aria-label="executionsOpen ? 'Recolher execuções' : 'Ver execuções'" :title="executionsOpen ? 'Recolher execuções' : 'Ver execuções'" @click="toggleExecutions"><Activity :size="16" /></button>
-          <button @click="$emit('close')" class="mobile-close-btn">
-            <X :size="24" />
-          </button>
-           <!-- Paginação visual -->
-          <div v-if="!loading && !error" class="pagination-controls">
-            <span class="page-info">{{ currentIndex + 1 }} de {{ totalCount }}</span>
-            <div class="nav-buttons">
-              <button
-                class="nav-btn"
-                :disabled="!hasPrevious"
-                @click="$emit('previous')"
-                title="Anterior"
-              >
-                <ChevronLeft :size="16" />
-              </button>
-              <button
-                class="nav-btn"
-                :disabled="!hasNext"
-                @click="$emit('next')"
-                title="Próximo"
-              >
-                <ChevronRight :size="16" />
-              </button>
-            </div>
-          </div>
-        </div>
-      </header>
     </template>
 
     <template #default>
@@ -700,136 +733,31 @@ function handleApprove() {
       </template>
     </template>
 
-    <template #footer>
-      <footer v-if="!loading && !error && event" class="drawer-footer">
-
-         <AppButton
-            v-if="appointment.status === 'Iniciado'"
-            @click="handleContinueService"
-            variant="primary"
-         >
-            <Play :size="18" />
-            Continuar
-         </AppButton>
-         <AppButton
-            v-if="appointment.status !== 'Cancelado' && appointment.status !== 'Realizado'"
-            @click="handleCancelClick"
-            :variant="isConfirmingCancel ? 'dangerous' : 'default'"
-         >
-            <XCircle :size="18" />
-            {{ isConfirmingCancel ? 'Confirmar?' : 'Cancelar' }}
-         </AppButton>
-
-         <!-- Se não confirmado, mostra Confirmar -->
-         <AppButton
-            v-if="appointment.status !== 'Confirmado' && appointment.status !== 'Cancelado' && appointment.status !== 'Realizado' && appointment.status !== 'Em Atendimento' && appointment.status !== 'Iniciado'"
-            @click="handleApprove"
-            variant="secondary"
-         >
-            <Check :size="18" />
-            Confirmar
-         </AppButton>
-
-         <!-- Se Confirmado, mostra Iniciar Atendimento -->
-         <AppButton
-            v-if="appointment.status === 'Confirmado'"
-            @click="handleStartService"
-            variant="primary"
-         >
-            <Play :size="18" />
-            Iniciar
-         </AppButton>
-
-
-         <!-- ✨ Delete Button -->
-         <button
-           @click="handleDeleteClick"
-           class="btn-delete-modal"
-           :class="{ 'confirming': isDeleteConfirming }"
-           :title="isDeleteConfirming ? 'Confirmar Exclusão' : 'Excluir Agendamento'"
-         >
-            <Check v-if="isDeleteConfirming" :size="18" />
-            <Trash2 v-else :size="18" />
-            <div class="progress-bg"></div>
-         </button>
-      </footer>
-       <!-- Bottom Sheet de Cancelamento (Inside Footer slot to avoid body overflow clipping) -->
-      <CancelAppointmentSheet
-        v-if="showCancelInput"
-        :loading="isCancelling"
-        :absolute="true"
-        @close="cancelCancellation"
-        @confirm="handleCancelConfirm"
-      />
-    </template>
-  </SideDrawer>
+  </StepDrawer>
 </template>
 
 <style scoped>
-.executions-toggle{order:2}.header-right .pagination-controls{order:1}.header-right .mobile-close-btn{order:3}.header-right:has(.executions-toggle){gap:8px}.executions-toggle.active{color:#2563eb;background:#eff6ff;border-color:#bfdbfe}.executions-heading-title{display:flex;align-items:center;gap:10px;min-width:0}.executions-heading-icon{display:flex;align-items:center;justify-content:center;flex-shrink:0;width:36px;height:36px;background:#fff;border:1px solid #e5e7eb;border-radius:9px;color:#2563eb}.executions-heading-title p{font-size:.7rem;color:#64748b;margin:3px 0 0}.executions-heading-title h2{font-size:.875rem!important}.executions-heading .app-button{flex-shrink:0}@media(max-width:480px){.executions-heading-title p{display:none}.executions-heading{padding:14px!important}.executions-heading-icon{display:none}}.executions-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px;border-bottom:1px solid #d1d5db;flex-shrink:0}.executions-heading h2{font-size:1rem;font-weight:600;color:#111827}.execution-detail-scroll{flex:1;min-height:0;overflow:auto;padding:20px}
+.executions-toggle.active{color:var(--azul-principal);background:var(--ds-brand-75);border-color:var(--ds-brand-200)}.executions-heading-title{display:flex;align-items:center;gap:10px;min-width:0}.executions-heading-icon{display:flex;align-items:center;justify-content:center;flex-shrink:0;width:36px;height:36px;background:var(--branco);border:1px solid var(--ds-slate-200);border-radius:9px;color:var(--azul-principal)}.executions-heading-title p{font-size:.7rem;color:var(--ds-slate-500);margin:3px 0 0}.executions-heading-title h2{font-size:.875rem!important}.executions-heading .app-button{flex-shrink:0}@media(max-width:480px){.executions-heading-title p{display:none}.executions-heading{padding:14px!important}.executions-heading-icon{display:none}}.executions-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px;border-bottom:1px solid var(--ds-slate-300);flex-shrink:0}.executions-heading h2{font-size:1rem;font-weight:600;color:var(--ds-slate-900)}.execution-detail-scroll{flex:1;min-height:0;overflow:auto;padding:20px}
 .details-loading { display: flex; flex-direction: column; gap: 1.5rem; padding: 0; }
 .loading-patient { display: flex; align-items: center; gap: 1rem; }
 .loading-patient > div:first-child { flex-shrink: 0; }
 .loading-patient > div:last-child { flex: 1; display: flex; flex-direction: column; gap: .75rem; }
-.location-box { background: #f9fafb; padding: 1rem; border: 1px solid #e5e7eb; border-radius: .75rem; }
-.location-label { display: flex; align-items: center; gap: .5rem; margin: 0 0 .75rem; font-size: .75rem; font-weight: 600; color: #6b7280; }
+.location-box { background: var(--ds-slate-50); padding: 1rem; border: 1px solid var(--ds-slate-200); border-radius: .75rem; }
+.location-label { display: flex; align-items: center; gap: .5rem; margin: 0 0 .75rem; font-size: .75rem; font-weight: 600; color: var(--ds-slate-500); }
 .location-label svg { color: var(--azul-principal); }
-.location-name { margin: 0 0 .25rem; font-size: .875rem; font-weight: 600; color: #374151; }
-.location-address { margin: 0; font-size: .8125rem; line-height: 1.5; color: #6b7280; overflow-wrap: anywhere; }
-.location-error { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; font-size: .8125rem; color: #b42318; }
+.location-name { margin: 0 0 .25rem; font-size: .875rem; font-weight: 600; color: var(--ds-slate-700); }
+.location-address { margin: 0; font-size: .8125rem; line-height: 1.5; color: var(--ds-slate-500); overflow-wrap: anywhere; }
+.location-error { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; font-size: .8125rem; color: var(--ds-red-700); }
 /* Header */
-.drawer-header {
-  padding: 1.5rem;
-  border-bottom: 1px solid #f3f4f6;
+
+/* Contador e botões lado a lado: anterior, próximo e, por último, ver execuções. */
+.details-aside { display: flex; align-items: center; gap: 12px; width: 100%; }
+.details-count { font-size: var(--ds-font-sm); color: var(--ds-slate-500); font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.details-nav {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.header-left {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-
-.header-left h2 {
-  font-size: 1.125rem;
-  font-weight: 700;
-  color: #111827;
-  margin: 0;
-}
-
-.appointment-id {
-  font-size: 0.75rem;
-  color: #6b7280;
-  background: #f3f4f6;
-  padding: 0.125rem 0.5rem;
-  border-radius: 4px;
-  width: fit-content;
-  font-weight: 500;
-}
-
-.header-right {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-}
-
-.pagination-controls {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.page-info {
-  font-size: 0.875rem;
-  color: #6b7280;
-  font-weight: 500;
-}
-
-.nav-buttons {
-  display: flex;
-  gap: 0.25rem;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-left: auto;
 }
 
 .nav-btn {
@@ -838,30 +766,30 @@ function handleApprove() {
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid #e5e7eb;
-  background: #fff;
+  border: 1px solid var(--ds-slate-200);
+  background: var(--branco);
   border-radius: 6px;
-  color: #6b7280;
+  color: var(--ds-slate-500);
   cursor: pointer;
   transition: all 0.2s;
 }
 
 .nav-btn:hover:not(:disabled) {
-  background: #f9fafb;
-  color: #111827;
-  border-color: #d1d5db;
+  background: var(--ds-slate-50);
+  color: var(--ds-slate-900);
+  border-color: var(--ds-slate-300);
 }
 
 .nav-btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
-  background: #f3f4f6;
+  background: var(--ds-slate-100);
 }
 
 .section-title {
   font-size: 1rem;
   font-weight: 600;
-  color: #111827;
+  color: var(--ds-slate-900);
   margin-bottom: 1rem;
 }
 
@@ -871,7 +799,7 @@ function handleApprove() {
   gap: 1rem;
   align-items: center;
   padding: 1rem;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.75rem;
   position: relative;
 }
@@ -880,8 +808,8 @@ function handleApprove() {
   width: 48px;
   height: 48px;
   border-radius: 50%;
-  background: #e0e7ff;
-  color: #4f46e5;
+  background: var(--ds-brand-75);
+  color: var(--azul-principal);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -903,7 +831,7 @@ function handleApprove() {
 .patient-name {
   font-size: 1rem;
   font-weight: 600;
-  color: #111827;
+  color: var(--ds-slate-900);
   margin: 0 0 0.25rem 0;
   cursor: pointer;
   white-space: nowrap;
@@ -911,7 +839,7 @@ function handleApprove() {
   text-overflow: ellipsis;
 }
 .patient-name:hover {
-  color: #4f46e5;
+  color: var(--ds-indigo-600);
 }
 
 .contact-row {
@@ -925,7 +853,7 @@ function handleApprove() {
   align-items: center;
   gap: 0.375rem;
   font-size: 0.75rem;
-  color: #6b7280;
+  color: var(--ds-slate-500);
 }
 
 .patient-actions {
@@ -937,29 +865,29 @@ function handleApprove() {
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  border: 1px solid #e5e7eb;
-  background: #fff;
+  border: 1px solid var(--ds-slate-200);
+  background: var(--branco);
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   transition: all 0.2s;
-  color: #6b7280;
+  color: var(--ds-slate-500);
 }
 .action-btn:hover {
-  background: #f9fafb;
-  border-color: #d1d5db;
-  color: #374151;
+  background: var(--ds-slate-50);
+  border-color: var(--ds-slate-300);
+  color: var(--ds-slate-700);
 }
 .action-btn.profile:hover {
-  background: #eff6ff;
-  color: #2563eb;
-  border-color: #bfdbfe;
+  background: var(--ds-brand-75);
+  color: var(--azul-principal);
+  border-color: var(--ds-brand-200);
 }
 
 /* Reason Box */
 .reason-box {
-  background: #f9fafb;
+  background: var(--ds-slate-50);
   padding: 1rem;
   border-radius: 0.5rem;
 }
@@ -975,17 +903,17 @@ function handleApprove() {
 .reason-title {
   font-size: 0.75rem;
   font-weight: 600;
-  color: #6b7280;
+  color: var(--ds-slate-500);
   margin: 0;
 }
 
 .reason-edit-btn {
   width: 28px;
   height: 28px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.375rem;
-  background: #fff;
-  color: #6b7280;
+  background: var(--branco);
+  color: var(--ds-slate-500);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -995,14 +923,14 @@ function handleApprove() {
 }
 
 .reason-edit-btn:hover {
-  border-color: #bfdbfe;
-  background: #eff6ff;
-  color: #2563eb;
+  border-color: var(--ds-brand-200);
+  background: var(--ds-brand-75);
+  color: var(--azul-principal);
 }
 
 .reason-text {
   font-size: 0.875rem;
-  color: #374151;
+  color: var(--ds-slate-700);
   line-height: 1.5;
   margin: 0;
   max-width: 100%;
@@ -1019,10 +947,10 @@ function handleApprove() {
   width: 100%;
   min-height: 96px;
   padding: 0.75rem 0.75rem 1.75rem;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--ds-slate-300);
   border-radius: 0.5rem;
-  background: #fff;
-  color: #111827;
+  background: var(--branco);
+  color: var(--ds-slate-900);
   font-family: inherit;
   font-size: 0.875rem;
   line-height: 1.5;
@@ -1038,14 +966,14 @@ function handleApprove() {
 }
 
 .reason-textarea::placeholder {
-  color: #9ca3af;
+  color: var(--ds-slate-400);
 }
 
 .reason-counter {
   position: absolute;
   right: 0.75rem;
   bottom: 0.55rem;
-  color: #6b7280;
+  color: var(--ds-slate-500);
   font-size: 0.75rem;
   line-height: 1;
   pointer-events: none;
@@ -1057,10 +985,10 @@ function handleApprove() {
   gap: 0.75rem;
   margin-top: 0.75rem;
   padding: 0.75rem;
-  border: 1px solid #fbbf24;
+  border: 1px solid var(--ds-amber-400);
   border-radius: 0.5rem;
-  background: #fffbeb;
-  color: #92400e;
+  background: var(--ds-amber-50);
+  color: var(--ds-amber-800);
 }
 
 .reason-confirm-box svg {
@@ -1076,7 +1004,7 @@ function handleApprove() {
 
 .reason-confirm-content strong {
   font-size: 0.8125rem;
-  color: #78350f;
+  color: var(--ds-amber-900);
 }
 
 .reason-confirm-content p {
@@ -1110,7 +1038,7 @@ function handleApprove() {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  color: #6b7280;
+  color: var(--ds-slate-500);
 }
 .block-header h4 {
   font-size: 0.75rem;
@@ -1120,15 +1048,15 @@ function handleApprove() {
 
 .block-content {
   font-size: 0.875rem;
-  color: #111827;
+  color: var(--ds-slate-900);
   font-weight: 500;
   margin: 0;
 }
 
 .badge-return {
   display: inline-block;
-  background: #eff6ff;
-  color: #2563eb;
+  background: var(--ds-brand-75);
+  color: var(--azul-principal);
   font-size: 0.75rem;
   font-weight: 600;
   padding: 0.25rem 0.5rem;
@@ -1138,7 +1066,7 @@ function handleApprove() {
 
 /* Booking Info */
 .booking-info-card {
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.75rem;
   padding: 1rem;
 }
@@ -1171,7 +1099,7 @@ function handleApprove() {
 
 .booking-item .label {
   font-size: 0.75rem;
-  color: #6b7280;
+  color: var(--ds-slate-500);
   line-height: 1.2;
 }
 
@@ -1181,7 +1109,7 @@ function handleApprove() {
   gap: 0.5rem;
   font-size: 0.875rem;
   font-weight: 500;
-  color: #111827;
+  color: var(--ds-slate-900);
   line-height: 1.3;
 }
 
@@ -1198,11 +1126,11 @@ function handleApprove() {
 }
 
 .icon-blue {
-  color: #2563eb;
+  color: var(--azul-principal);
 }
 
 .icon-violet {
-  color: #7c3aed;
+  color: var(--ds-violet-600);
 }
 
 .appointment-time {
@@ -1211,8 +1139,8 @@ function handleApprove() {
   gap: 0.25rem;
   width: fit-content;
   border-radius: 999px;
-  background: #eff6ff;
-  color: #2563eb;
+  background: var(--ds-brand-75);
+  color: var(--azul-principal);
   padding: 0.1875rem 0.5rem;
   font-size: 0.75rem;
   font-weight: 600;
@@ -1244,8 +1172,8 @@ function handleApprove() {
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  background: #e0e7ff;
-  color: #4f46e5;
+  background: var(--ds-brand-75);
+  color: var(--azul-principal);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1300,8 +1228,8 @@ function handleApprove() {
 }
 
 .cancel-box {
-    background: #fef2f2;
-    border: 1px solid #fee2e2;
+    background: var(--ds-red-50);
+    border: 1px solid var(--ds-red-100);
     border-radius: 0.75rem;
     padding: 1rem;
 }
@@ -1309,7 +1237,7 @@ function handleApprove() {
 .cancel-textarea {
     width: 100%;
     padding: 0.75rem;
-    border: 1px solid #e5e7eb;
+    border: 1px solid var(--ds-slate-200);
     border-radius: 0.5rem;
     font-family: inherit;
     font-size: 0.875rem;
@@ -1320,7 +1248,7 @@ function handleApprove() {
 
 .cancel-textarea:focus {
     outline: none;
-    border-color: #ef4444;
+    border-color: var(--ds-red-500);
     box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.1);
 }
 
@@ -1330,11 +1258,11 @@ function handleApprove() {
 }
 
 .text-red-600 {
-    color: #dc2626;
+    color: var(--ds-red-600);
 }
 
 .text-gray-500 {
-    color: #6b7280;
+    color: var(--ds-slate-500);
 }
 
 .mb-2 {
@@ -1360,33 +1288,33 @@ function handleApprove() {
     display: flex;
     gap: 0.75rem;
     padding: 0.75rem;
-    background-color: #fef2f2;
+    background-color: var(--ds-red-50);
     border-radius: 0.5rem;
-    border: 1px solid #fee2e2;
+    border: 1px solid var(--ds-red-100);
     align-items: flex-start;
 }
 
 .cancel-textarea {
     width: 100%;
     padding: 0.75rem;
-    border: 1px solid #e5e7eb;
+    border: 1px solid var(--ds-slate-200);
     border-radius: 0.5rem;
     font-family: inherit;
     font-size: 0.875rem;
     resize: none;
     transition: all 0.2s;
-    background-color: #fff;
-    color: #111827;
+    background-color: var(--branco);
+    color: var(--ds-slate-900);
 }
 
 .cancel-textarea:focus {
     outline: none;
-    border-color: #ef4444;
+    border-color: var(--ds-red-500);
     box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.1);
 }
 
-.text-red-500 { color: #ef4444; }
-.text-gray-700 { color: #374151; }
+.text-red-500 { color: var(--ds-red-500); }
+.text-gray-700 { color: var(--ds-slate-700); }
 .font-medium { font-weight: 500; }
 .block { display: block; }
 .flex-shrink-0 { flex-shrink: 0; }
@@ -1404,7 +1332,7 @@ function handleApprove() {
   left: 11px; /* Centralizado com o marker (24px width / 2 - 1px) */
   bottom: 0;
   width: 2px;
-  background-color: #e5e7eb; /* Cor clara e suave */
+  background-color: var(--ds-slate-200); /* Cor clara e suave */
   z-index: 0;
 }
 
@@ -1417,24 +1345,24 @@ function handleApprove() {
   justify-content: center;
   z-index: 1;
   flex-shrink: 0;
-  background-color: #10b981; /* Verde esmeralda vibrante */
-  color: #fff;
-  /* border: 2px solid #fff; Borda branca para separar da linha */
-  box-shadow: 0 0 0 1px #e5e7eb; /* Anel sutil externo */
+  background-color: var(--ds-emerald-500); /* Verde esmeralda vibrante */
+  color: var(--branco);
+  /* border: 2px solid var(--branco); Borda branca para separar da linha */
+  box-shadow: 0 0 0 1px var(--ds-slate-200); /* Anel sutil externo */
 }
 
 /* Estilo para o item mais recente */
 .history-item:first-child .history-marker {
-  background-color: #fff;
-  border: 2px solid #f59e0b; /* Amarelo/Laranja moderno */
-  box-shadow: 0 0 0 4px #fef3c7; /* Anel de foco suave */
+  background-color: var(--branco);
+  border: 2px solid var(--ds-amber-500); /* Amarelo/Laranja moderno */
+  box-shadow: 0 0 0 4px var(--ds-amber-100); /* Anel de foco suave */
   padding: 0;
 }
 
 .marker-dot {
   width: 8px;
   height: 8px;
-  background-color: #f59e0b;
+  background-color: var(--ds-amber-500);
   border-radius: 50%;
 }
 
@@ -1458,20 +1386,20 @@ function handleApprove() {
 .history-date {
   font-size: 0.75rem;
   font-weight: 600;
-  color: #9ca3af;
+  color: var(--ds-slate-400);
 }
 
 .history-user {
   font-size: 0.75rem;
-  color: #6b7280;
-  background: #f3f4f6;
+  color: var(--ds-slate-500);
+  background: var(--ds-slate-100);
   padding: 0.125rem 0.375rem;
   border-radius: 4px;
 }
 
 .history-description {
   font-size: 0.875rem;
-  color: #374151;
+  color: var(--ds-slate-700);
   margin: 0;
   line-height: 1.4;
 }
@@ -1482,41 +1410,27 @@ function handleApprove() {
   align-items: center;
   justify-content: center;
   padding: 2rem 1rem;
-  background: #f9fafb;
+  background: var(--ds-slate-50);
   border-radius: 0.75rem;
-  color: #6b7280;
+  color: var(--ds-slate-500);
   text-align: center;
   gap: 0.5rem;
-  border: 1px dashed #e5e7eb;
+  border: 1px dashed var(--ds-slate-200);
 }
 
 .timeline-placeholder p {
   font-size: 0.875rem;
   font-weight: 500;
-  color: #374151;
+  color: var(--ds-slate-700);
   margin: 0;
 }
 
 .sub-text {
   font-size: 0.75rem;
-  color: #9ca3af;
+  color: var(--ds-slate-400);
 }
 
 /* Footer */
-.drawer-footer {
-  padding: 1rem;
-  border-top: 1px solid #f3f4f6;
-  display: flex;
-  justify-content: flex-end;
-  gap: 1rem;
-  background: #fff;
-}
-
-.drawer-footer > * {
-  flex: 1;
-}
-
-
 
 /* Action Buttons */
 .actions-grid {
@@ -1531,17 +1445,17 @@ function handleApprove() {
   text-align: left;
   gap: 0.75rem;
   padding: 1rem;
-  background: #fff;
-  border: 1px solid #e5e7eb;
+  background: var(--branco);
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.75rem;
   cursor: pointer;
   transition: all 0.2s;
-  color: #374151;
+  color: var(--ds-slate-700);
 }
 
 .action-card-btn:hover {
-  background: #f9fafb;
-  border-color: #d1d5db;
+  background: var(--ds-slate-50);
+  border-color: var(--ds-slate-300);
   transform: translateY(-1px);
   box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
 }
@@ -1550,16 +1464,16 @@ function handleApprove() {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #6b7280;
-  background: #f3f4f6;
+  color: var(--ds-slate-500);
+  background: var(--ds-slate-100);
   padding: 0.5rem;
   border-radius: 0.5rem;
   transition: all 0.2s;
 }
 
 .action-card-btn:hover .icon-box {
-  color: #4f46e5;
-  background: #e0e7ff;
+  color: var(--ds-indigo-600);
+  background: var(--ds-indigo-100);
 }
 
 .action-text {
@@ -1570,49 +1484,21 @@ function handleApprove() {
 .action-label {
   font-size: 0.875rem;
   font-weight: 600;
-  color: #111827;
+  color: var(--ds-slate-900);
 }
 
 .action-desc {
   font-size: 0.75rem;
-  color: #6b7280;
+  color: var(--ds-slate-500);
   margin-top: 0.125rem;
 }
 
 /* Mobile Close Button */
-.mobile-close-btn {
-  display: none;
-  background: transparent;
-  border: none;
-  color: #6b7280;
-  padding: 0.25rem;
-  cursor: pointer;
-  border-radius: 0.375rem;
-  transition: background-color 0.2s;
-}
-
-.mobile-close-btn:hover {
-  background-color: #f3f4f6;
-  color: #111827;
-}
 
 @media (max-width: 768px) {
-  .close-btn-outside {
-    display: none;
-  }
-
-  .mobile-close-btn {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
 
   .drawer-content {
     max-width: 100%;
-  }
-
-  .pagination-controls {
-    display: none;
   }
 
   .date-time-value {
@@ -1665,69 +1551,9 @@ function handleApprove() {
     margin-left: 1.5rem;
   }
 
-  .drawer-footer {
-    padding: 1rem;
-    gap: 0.5rem;
-  }
-
-  .drawer-footer :deep(button) {
-    padding-left: 0.5rem;
-    padding-right: 0.5rem;
-    font-size: 0.8rem;
-    min-width: 0;
-  }
-}
-
-.btn-delete-modal {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 8px;
-  border: 1px solid #fee2e2;
-  background-color: #fef2f2;
-  color: #ef4444;
-  cursor: pointer;
-  transition: all 0.2s;
-  flex: 0 0 40px !important; /* Force width */
-  position: relative;
-  overflow: hidden;
-  z-index: 1;
-}
-
-.btn-delete-modal:hover {
-  background-color: #fee2e2;
-  color: #dc2626;
-}
-
-.btn-delete-modal.confirming {
-  border-color: #ef4444;
-  background-color: #fef2f2;
-  color: #dc2626;
-}
-
-.progress-bg {
-  position: absolute;
-  top: 0;
-  left: 0;
-  height: 100%;
-  width: 0%;
-  background-color: #fee2e2; /* Darker red fill */
-  z-index: -1;
-  transition: width 0s linear; /* Reset instantâneo */
-}
-
-.btn-delete-modal.confirming .progress-bg {
-  width: 100%;
-  transition: width 3s linear; /* Anima o preenchimento */
 }
 
 /* Ensure icons stay on top */
-.btn-delete-modal svg {
-  position: relative;
-  z-index: 2;
-}
 
 /* Cancel Sheet Styles */
 .cancel-sheet-content {
@@ -1739,33 +1565,33 @@ function handleApprove() {
     display: flex;
     gap: 0.75rem;
     padding: 0.75rem;
-    background-color: #fef2f2;
+    background-color: var(--ds-red-50);
     border-radius: 0.5rem;
-    border: 1px solid #fee2e2;
+    border: 1px solid var(--ds-red-100);
     align-items: flex-start;
 }
 
 .cancel-textarea {
     width: 100%;
     padding: 0.75rem;
-    border: 1px solid #e5e7eb;
+    border: 1px solid var(--ds-slate-200);
     border-radius: 0.5rem;
     font-family: inherit;
     font-size: 0.875rem;
     resize: none;
     transition: all 0.2s;
-    background-color: #fff;
-    color: #111827;
+    background-color: var(--branco);
+    color: var(--ds-slate-900);
 }
 
 .cancel-textarea:focus {
     outline: none;
-    border-color: #ef4444;
+    border-color: var(--ds-red-500);
     box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.1);
 }
 
-.text-red-500 { color: #ef4444; }
-.text-gray-700 { color: #374151; }
+.text-red-500 { color: var(--ds-red-500); }
+.text-gray-700 { color: var(--ds-slate-700); }
 .font-medium { font-weight: 500; }
 .block { display: block; }
 .flex-shrink-0 { flex-shrink: 0; }
@@ -1813,12 +1639,12 @@ function handleApprove() {
 }
 
 .reason-chip {
-    background: #fff;
-    border: 1px solid #e5e7eb;
+    background: var(--branco);
+    border: 1px solid var(--ds-slate-200);
     border-radius: 99px;
     padding: 0.375rem 1rem;
     font-size: 0.8125rem;
-    color: #4b5563;
+    color: var(--ds-slate-600);
     cursor: pointer;
     transition: all 0.2s;
     font-weight: 500;
@@ -1827,13 +1653,13 @@ function handleApprove() {
 }
 
 .reason-chip:hover {
-    border-color: #d1d5db;
-    background: #f9fafb;
-    color: #111827;
+    border-color: var(--ds-slate-300);
+    background: var(--ds-slate-50);
+    color: var(--ds-slate-900);
 }
 
 .reason-chip.active {
-    background: #eff6ff;
+    background: var(--ds-brand-75);
     border-color: var(--azul-principal);
     color: var(--azul-principal);
 }
@@ -1851,7 +1677,7 @@ function handleApprove() {
 }
 
 .cancel-reason-display .label {
-    color: #dc2626; /* Red 600 */
+    color: var(--ds-red-600); /* Red 600 */
     font-weight: 600;
 }
 
@@ -1867,7 +1693,7 @@ function handleApprove() {
     width: 42px;
     height: 42px;
     border-radius: 50%;
-    background-color: #fef2f2;
+    background-color: var(--ds-red-50);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1883,14 +1709,14 @@ function handleApprove() {
 .header-title {
     font-size: 1.125rem;
     font-weight: 600;
-    color: #111827;
+    color: var(--ds-slate-900);
     margin: 0;
     line-height: 1.2;
 }
 
 .header-subtitle {
     font-size: 0.875rem;
-    color: #6b7280;
+    color: var(--ds-slate-500);
     margin: 0;
     font-weight: 400;
 }

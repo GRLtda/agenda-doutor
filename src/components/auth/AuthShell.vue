@@ -140,7 +140,7 @@ function forwardWheel(event) {
   height: 100vh;
   height: 100dvh;
   overflow: hidden; /* a página não rola: foto fixa, só o formulário tem scroll */
-  background-color: #fff;
+  background-color: var(--branco);
   background-image:
     radial-gradient(circle at 12% 8%, rgba(0, 87, 255, 0.1) 0, transparent 34%),
     radial-gradient(circle at 92% 92%, rgba(124, 58, 237, 0.06) 0, transparent 30%),
@@ -263,7 +263,7 @@ function forwardWheel(event) {
   border: 1px solid rgba(255, 255, 255, 0.28);
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
-  color: #fff;
+  color: var(--branco);
 }
 .auth-quote-icon {
   display: flex;
@@ -364,7 +364,7 @@ function forwardWheel(event) {
     margin: -100px 0 0;
     padding: 44px 20px calc(28px + env(safe-area-inset-bottom, 0px));
     border-radius: 28px 28px 0 0;
-    background: #fff;
+    background: var(--branco);
     box-shadow: 0 -10px 30px rgba(15, 23, 42, 0.1);
   }
   .auth-sheet::before {
@@ -376,7 +376,7 @@ function forwardWheel(event) {
     height: 4px;
     margin-left: -18px;
     border-radius: 9999px;
-    background: #e2e8f0;
+    background: var(--ds-slate-200);
   }
 }
 @media (max-width: 900px) and (min-width: 560px) {

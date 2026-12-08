@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sidebar com etapas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Direção: página de referência do Design System. Telas de produto sempre claras (o app é claro);
+   só a moldura da página acompanha o tema. Anotações em laranja para não confundir com o azul da marca. */
+:root{
+  --bg:#f6f8fb; --surface:#ffffff; --text:#0f172a; --muted:#64748b; --line:#e2e8f0;
+  --accent:#0057ff; --accent-soft:#eef2ff; --note:#ea580c; --ok:#047857; --ok-bg:#ecfdf5; --no:#b91c1c; --no-bg:#fef2f2;
+  --code-bg:#0f172a; --code-text:#e2e8f0;
+  --font:'DM Sans',system-ui,-apple-system,'Segoe UI',sans-serif; --mono:'DM Mono',Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0b1220; --surface:#121a2b; --text:#e6ecf7; --muted:#94a3b8; --line:#243049;
+    --accent:#6b9bff; --accent-soft:#16213a; --note:#fb923c; --ok:#34d399; --ok-bg:#0f2a22; --no:#f87171; --no-bg:#2d1618;
+    --code-bg:#070d18; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0b1220; --surface:#121a2b; --text:#e6ecf7; --muted:#94a3b8; --line:#243049;
+  --accent:#6b9bff; --accent-soft:#16213a; --note:#fb923c; --ok:#34d399; --ok-bg:#0f2a22; --no:#f87171; --no-bg:#2d1618;
+  --code-bg:#070d18; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);font-size:15px;line-height:1.55}
+h1,h2,h3{text-wrap:balance;margin:0}
+button{font-family:inherit}
+.wrap{max-width:1120px;margin:0 auto;padding:0 16px}
+.sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ---------- Página ---------- */
+.hero{padding:36px 0 20px}
+.eyebrow{display:inline-flex;gap:8px;align-items:center;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--note)}
+.hero h1{font-size:clamp(1.7rem,3vw,2.3rem);font-weight:700;letter-spacing:-.02em;margin-top:8px}
+.hero p{color:var(--muted);max-width:68ch;margin:10px 0 0}
+.controls{background:var(--surface);border-block:1px solid var(--line);padding:12px 0;z-index:30}
+@media (min-width:900px){.controls{position:sticky;top:0}}
+.controls .wrap{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center}
+.ctl{display:flex;align-items:center;gap:10px}
+.ctl>span{font-size:13px;font-weight:600;color:var(--muted)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:transparent;color:var(--text);padding:6px 14px;font-size:14px;font-weight:500;cursor:pointer;min-width:42px;min-height:34px}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:#fff;font-weight:600}
+.seg button:focus-visible,.p-step:focus-visible,.p-btn:focus-visible,.p-close:focus-visible,.outside-x:focus-visible,.copy:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+section.block{padding:40px 0 8px}
+section.block>.wrap>h2{font-size:1.4rem;font-weight:700;letter-spacing:-.01em}
+section.block>.wrap>.lead{color:var(--muted);margin:6px 0 20px;max-width:70ch}
+.tag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.05em;padding:2px 8px;border-radius:999px;vertical-align:middle}
+.tag.web{background:#dbeafe;color:#1e40af}.tag.cel{background:#fde68a;color:#78350f}.tag.both{background:var(--line);color:var(--text)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .tag.web{background:#1e3a8a;color:#dbeafe}:root:not([data-theme="light"]) .tag.cel{background:#78350f;color:#fde68a}}
+:root[data-theme="dark"] .tag.web{background:#1e3a8a;color:#dbeafe}:root[data-theme="dark"] .tag.cel{background:#78350f;color:#fde68a}
+.pill{display:inline-block;font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px}
+.pill.yes{background:var(--ok-bg);color:var(--ok)}.pill.no{background:var(--no-bg);color:var(--no)}
+
+/* Regra do X */
+.rule{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.rule table{width:100%;border-collapse:collapse;font-size:14px}
+.rule th,.rule td{padding:12px 16px;text-align:left;border-bottom:1px solid var(--line);vertical-align:middle}
+.rule tr:last-child td{border-bottom:0}
+.rule th{font-size:12px;color:var(--muted);font-weight:600;background:var(--bg)}
+.rule td.name{font-weight:600}
+.rule-note{margin:0;padding:12px 16px;background:var(--accent-soft);font-size:14px;border-top:1px solid var(--line)}
+@media (max-width:560px){.rule th,.rule td{padding:10px 10px;font-size:13px}}
+
+/* Pinos de anotação */
+.pin{position:absolute;top:-9px;left:-9px;width:20px;height:20px;border-radius:50%;background:var(--note);color:#fff;font:700 11px/20px var(--font);text-align:center;font-style:normal;z-index:5;box-shadow:0 0 0 2px #fff;pointer-events:none}
+.pin-inline{position:static;display:inline-block;flex:none;box-shadow:none;vertical-align:middle}
+
+/* ---------- Moldura WEB ---------- */
+.web-scroll{overflow-x:auto;border-radius:14px;border:1px solid var(--line)}
+.web-frame{position:relative;min-width:860px;height:700px;background:#f6f8fb;overflow:hidden}
+.fake-chrome{height:34px;background:#e2e8f0;display:flex;align-items:center;gap:6px;padding:0 14px}
+.fake-chrome i{width:10px;height:10px;border-radius:50%;background:#94a3b8;display:block}
+.fake-chrome span{margin-left:12px;font-size:12px;color:#475569}
+.fake-app{position:absolute;inset:34px 0 0 0;display:flex}
+.fake-side{width:72px;background:#fff;border-right:1px solid #e2e8f0;display:flex;flex-direction:column;gap:14px;align-items:center;padding-top:18px}
+.fake-side i{width:28px;height:28px;border-radius:8px;background:#e2e8f0;display:block}
+.fake-main{flex:1;padding:24px;display:flex;flex-direction:column;gap:16px}
+.fake-main i{display:block;border-radius:12px;background:#e8edf5}
+.web-overlay{position:absolute;inset:34px 0 0 0;background:rgba(0,0,0,.3);backdrop-filter:blur(2px);display:flex;justify-content:flex-end;padding:8px}
+.drawer-wrap{position:relative;width:680px;max-width:100%;height:100%}
+.outside-x{position:absolute;top:16px;left:-66px;width:42px;height:42px;border-radius:50%;background:#fff;border:1px solid #e2e8f0;color:#64748b;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.outside-x:hover{color:#0f172a;transform:scale(1.08)}
+
+/* ---------- Moldura CELULAR ---------- */
+.cel-grid{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:32px;align-items:start}
+@media (max-width:860px){.cel-grid{grid-template-columns:1fr}}
+.phone{width:min(100%,395px);margin:0 auto;border:10px solid #0f172a;border-radius:46px;background:#0f172a;overflow:hidden}
+.phone-screen{position:relative;height:760px;background:#fff;border-radius:34px;overflow:hidden;display:flex;flex-direction:column}
+.status{height:40px;flex:none;display:flex;justify-content:space-between;align-items:center;padding:0 24px;font-size:13px;font-weight:600;color:#0f172a;background:#fff}
+.home-bar{position:absolute;bottom:6px;left:50%;transform:translateX(-50%);width:120px;height:4px;border-radius:99px;background:#0f172a;opacity:.85}
+.phone .p-drawer{flex:1;min-height:0}
+.notes-card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.notes-card+.notes-card{margin-top:14px}
+.notes-card h3{font-size:1rem;margin-bottom:8px}
+.notes-card ul{margin:0;padding-left:18px;color:var(--text)}
+.notes-card li{margin:4px 0}
+.notes-card p{margin:0 0 8px;color:var(--muted)}
+
+/* ---------- Produto (sempre claro) ---------- */
+.product{--s50:#f8fafc;--s100:#f1f5f9;--s200:#e2e8f0;--s300:#cbd5e1;--s400:#94a3b8;--s500:#64748b;--s700:#334155;--s900:#0f172a;
+  --blue:#0057ff;--blue400:#5b8bf7;--blue200:#c7d7fe;--blue700:#0046cc;--indigo50:#eef2ff;--green500:#10b981;--green700:#047857;--red50:#fef2f2;--red200:#fecaca;--red900:#7f1d1d;--red700:#b91c1c;
+  font-family:var(--font);color:var(--s900);font-size:14px;line-height:1.5}
+.p-drawer{display:flex;flex-direction:column;background:#fff;overflow:hidden;position:relative}
+.p-drawer.web{height:100%;border:1.3px solid var(--s400);border-radius:18px}
+.p-drawer.cel{border:0;border-radius:0}
+.p-header{padding:20px 24px 16px;display:flex;align-items:flex-start;gap:16px;border-bottom:1px solid var(--s100)}
+.p-title{position:relative;flex:1;min-width:0}
+.p-title h2{margin:0;font-size:20px;font-weight:600;line-height:1.3;letter-spacing:0}
+.p-title p{margin:4px 0 0;color:var(--s500);font-size:14px}
+.p-aside{position:relative;text-align:right}
+.p-aside span{font-size:12px;color:var(--s500)}
+.p-aside strong{display:block;font-size:22px;font-weight:650;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.p-close{position:relative;width:36px;height:36px;border:0;border-radius:8px;background:var(--s100);color:var(--s700);display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none;padding:0}
+.p-close:hover{background:var(--s200)}
+.p-ghost{position:relative;flex:none;height:36px;padding:0 10px;border:1.5px dashed var(--s300);border-radius:8px;color:var(--s400);display:flex;align-items:center;gap:6px;font-size:11px;font-weight:600;white-space:nowrap}
+.p-steps{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:8px;padding:16px 24px;border-bottom:1px solid var(--s100)}
+.p-step{position:relative;display:flex;flex-direction:column;gap:8px;border:0;background:none;padding:0;text-align:left;cursor:pointer;min-width:0;color:inherit}
+.p-step:disabled{cursor:default}
+.p-step .bar{display:block;height:4px;border-radius:999px;background:var(--s200);transition:background-color .25s ease}
+.p-step.is-current .bar{background:var(--blue)}
+.p-step.is-done .bar{background:var(--green500)}
+.p-step .txt{display:flex;flex-direction:column;gap:1px;min-width:0}
+.p-step .lbl{font-size:14px;font-weight:500;color:var(--s500);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.p-step.is-current .lbl{font-weight:600;color:var(--s900)}
+.p-step.is-done .lbl{color:var(--green700)}
+.p-step .desc{font-size:12px;color:var(--s500);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.p-scroll{flex:1;min-height:0;overflow-y:auto}
+.p-body{position:relative;padding:20px 24px;display:flex;flex-direction:column;gap:14px}
+.p-section{display:flex;flex-direction:column;gap:12px;animation:p-in .22s cubic-bezier(.16,1,.3,1)}
+@keyframes p-in{from{opacity:0;transform:translate3d(0,4px,0)}to{opacity:1;transform:none}}
+.p-section h3{font-size:15px;font-weight:600}
+.p-section .sub{margin:2px 0 0;font-size:13px;color:var(--s500)}
+.p-card{border:1px solid var(--s200);border-radius:12px;background:#fff}
+.p-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 16px}
+.p-row+.p-row{border-top:1px solid var(--s100)}
+.p-row b{font-weight:500}.p-row small{display:block;color:var(--s500);font-size:12px}
+.p-row .v{font-weight:600;font-variant-numeric:tabular-nums}
+.p-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.p-field{display:flex;flex-direction:column;gap:6px}
+.p-field label{font-size:13px;font-weight:500;color:var(--s700)}
+.p-input{height:44px;border:1px solid var(--s200);border-radius:12px;padding:0 14px;display:flex;align-items:center;color:var(--s400);font-size:15px}
+.p-dashed{border:1px dashed var(--s300);border-radius:12px;padding:18px;text-align:center;color:var(--s500);font-size:13px}
+.p-footer{border-top:1px solid var(--s100);padding:14px 24px;display:flex;flex-direction:column;gap:12px;background:#fff;position:relative}
+.p-alert{display:flex;gap:10px;padding:10px 12px;border-radius:10px;background:var(--red50);border:1px solid var(--red200);color:var(--red900);font-size:13px;line-height:1.5}
+.p-alert svg{flex:none;margin-top:2px}
+.p-row-foot{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px}
+.f-left,.f-right{position:relative;display:flex}
+.f-mid{position:relative;display:flex;justify-content:center;justify-self:center;align-items:center;gap:8px;min-width:0}
+.p-title .pin{left:-10px;top:-14px}
+.p-body>.pin{top:-4px;left:-4px}
+.p-btn{position:relative;height:40px;padding:0 14px;border-radius:8px;font-weight:500;font-size:14px;display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;white-space:nowrap;transition:filter .15s ease,background-color .15s ease,transform .15s ease}
+.p-btn:active{transform:scale(.98)}
+.p-btn.muted{border:1px solid var(--s200);background:var(--s100);color:var(--s700)}
+.p-btn.muted:hover{background:var(--s200)}
+.p-btn.outline{border:1px solid var(--s200);background:#fff;color:var(--s700)}
+.p-btn.outline:hover{background:var(--s100)}
+.p-btn.primary{padding:0 18px;border:0;background:linear-gradient(180deg,var(--blue400) 0%,var(--blue) 100%);color:#fff;font-weight:600}
+.p-btn.primary:hover{filter:brightness(1.05)}
+/* Variante "ações lado a lado" (actions-footer): ação final primeiro e ocupando o espaço, botões do meio depois, sem botão à esquerda */
+.p-row-foot.actions{display:flex}
+.p-row-foot.actions .f-right{order:1;flex:1}
+.p-row-foot.actions .f-right .p-btn{width:100%}
+.p-row-foot.actions .f-mid{order:2;justify-self:auto}
+.p-btn.danger{border:1px solid var(--red200);background:var(--red50);color:#dc2626}
+.p-btn.danger.icon-only{width:40px;padding:0}
+/* Celular: mesma estrutura, medidas de toque */
+.cel .p-header,.cel .p-steps,.cel .p-body,.cel .p-footer{padding-left:16px;padding-right:16px}
+.cel .p-body{padding-top:16px;padding-bottom:16px}
+.cel .p-step .lbl{font-size:13px}
+.cel .p-step .desc{display:none}
+.cel .p-header{flex-wrap:wrap;row-gap:10px}
+.cel .p-aside{order:3;flex:1 0 100%;display:flex;justify-content:space-between;align-items:baseline;text-align:left;padding-top:10px;border-top:1px solid var(--s100)}
+.cel .p-aside strong{font-size:20px}
+.cel .p-fields{grid-template-columns:1fr}
+.cel .p-footer{padding-bottom:28px}
+.cel .p-row-foot{grid-template-columns:44px auto 1fr}
+.cel .p-row-foot.no-mid{grid-template-columns:44px 1fr}
+.cel .p-btn{height:44px}
+.cel .p-btn.muted{width:44px;padding:0}
+.cel .p-btn.icon-only{width:44px;padding:0}
+.cel .f-right .p-btn{width:100%;min-width:0}
+.cel .f-mid{justify-content:flex-start;justify-self:start}
+.strip .p-footer{border:1px solid var(--s200);border-radius:12px}
+.strip{display:grid;gap:14px}
+.strip-title{font-size:12px;font-weight:600;color:var(--muted);margin:0 0 6px;display:flex;gap:8px;align-items:center}
+.strip-cols{display:grid;grid-template-columns:minmax(0,680px) 375px;gap:28px;align-items:start}
+@media (max-width:1130px){.strip-cols{grid-template-columns:minmax(0,680px)}}
+@media (max-width:720px){.strip-cols{grid-template-columns:minmax(0,1fr)}}
+.strip-cel{width:min(100%,375px)}
+.live{min-height:24px;margin:10px 2px 0;font-size:13px;color:var(--muted)}
+
+/* Legenda */
+.legend{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:10px}
+.legend li{list-style:none;display:flex;gap:12px;align-items:flex-start;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.legend{margin:0;padding:0}
+.legend .pin{position:static;flex:none;margin-top:2px}
+.legend b{display:block;font-weight:600}
+.legend span.d{display:block;color:var(--muted);font-size:14px}
+
+/* Código */
+.code{background:var(--code-bg);color:var(--code-text);border-radius:14px;overflow:hidden}
+.code-head{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;border-bottom:1px solid rgba(255,255,255,.1);font-size:12px;color:#94a3b8}
+.copy{border:1px solid rgba(255,255,255,.2);background:transparent;color:#e2e8f0;border-radius:8px;padding:4px 12px;font-size:12px;cursor:pointer}
+.code pre{margin:0;padding:16px;overflow-x:auto;font:400 13px/1.65 var(--mono);tab-size:2}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-top:16px}
+.decisions{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--note);border-radius:14px;padding:18px 20px}
+.decisions h3{font-size:1rem;margin-bottom:8px}
+.decisions ol{margin:0;padding-left:20px}
+.decisions li{margin:6px 0}
+footer.end{padding:40px 0 64px;color:var(--muted);font-size:14px}
+@media (prefers-reduced-motion:reduce){.p-section{animation:none}.p-step .bar,.p-btn{transition:none}}
+</style>
+</head>
+<body>
+
+<header class="hero"><div class="wrap">
+  <span class="eyebrow">Modelo aprovado · Design System</span>
+  <h1>Sidebar com etapas: um padrão só</h1>
+  <p>Toda sidebar com etapas usa o componente <code>StepDrawer</code> (<code>src/components/global/StepDrawer.vue</code>), que implementa exatamente este modelo. O exemplo é o <strong>Finalizar atendimento</strong>. Regras e contrato: <code>docs/sidebar-etapas.md</code>. Clique em Continuar, Voltar e nas etapas, e mude as opções abaixo para ver como o padrão se comporta.</p>
+</div></header>
+
+<div class="controls"><div class="wrap" role="group" aria-label="Opções do modelo">
+  <div class="ctl"><span id="l-n">Etapas</span>
+    <div class="seg" role="group" aria-labelledby="l-n" data-ctl="n"><button type="button" data-v="2">2</button><button type="button" data-v="3">3</button><button type="button" data-v="4">4</button></div></div>
+  <div class="ctl"><span id="l-m">Botões no meio</span>
+    <div class="seg" role="group" aria-labelledby="l-m" data-ctl="mids"><button type="button" data-v="0">0</button><button type="button" data-v="1">1</button><button type="button" data-v="2">2</button></div></div>
+  <div class="ctl"><span id="l-a">Informação à direita</span>
+    <div class="seg" role="group" aria-labelledby="l-a" data-ctl="aside"><button type="button" data-v="1">Sim</button><button type="button" data-v="0">Não</button></div></div>
+  <div class="ctl"><span id="l-e">Faixa de erro</span>
+    <div class="seg" role="group" aria-labelledby="l-e" data-ctl="err"><button type="button" data-v="0">Não</button><button type="button" data-v="1">Sim</button></div></div>
+  <div class="ctl"><span id="l-o">Anotações</span>
+    <div class="seg" role="group" aria-labelledby="l-o" data-ctl="notes"><button type="button" data-v="1">Ligadas</button><button type="button" data-v="0">Desligadas</button></div></div>
+</div></div>
+
+<section class="block"><div class="wrap">
+  <h2>O botão de fechar: um por plataforma, nunca os dois</h2>
+  <p class="lead">Na web o <code>SideDrawer</code> já desenha um botão redondo fora do painel. Por isso o X de dentro do cabeçalho só existe no celular.</p>
+  <div class="rule">
+    <table>
+      <thead><tr><th>Botão</th><th>Web (acima de 768px)</th><th>Celular (até 768px)</th></tr></thead>
+      <tbody>
+        <tr><td class="name"><span class="pin pin-inline" style="top:0;left:0">1</span> X redondo, fora do painel</td><td><span class="pill yes">Aparece</span></td><td><span class="pill no">Não aparece</span></td></tr>
+        <tr><td class="name"><span class="pin pin-inline" style="top:0;left:0">2</span> X quadrado, dentro do cabeçalho</td><td><span class="pill no">Não aparece</span></td><td><span class="pill yes">Só aqui</span></td></tr>
+      </tbody>
+    </table>
+    <p class="rule-note">Hoje o X de dentro aparece nas duas plataformas em várias sidebars, e na web fica duplicado com o de fora. No padrão ele nasce escondido e só é exibido no celular.</p>
+  </div>
+</div></section>
+
+<section class="block"><div class="wrap">
+  <h2>Web <span class="tag web">COMPUTADOR</span></h2>
+  <p class="lead">Painel de 680px colado à direita, com o botão de fechar fora dele. O quadro tracejado no cabeçalho só aparece com as anotações ligadas e marca o lugar onde o X de dentro existiria no celular.</p>
+  <div class="web-scroll"><div class="web-frame">
+    <div class="fake-chrome"><i></i><i></i><i></i><span>Agenda Doutor · tela atrás do painel</span></div>
+    <div class="fake-app"><div class="fake-side"><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="fake-main"><i style="height:48px;width:40%"></i><i style="height:120px"></i><i style="height:220px"></i></div></div>
+    <div class="web-overlay">
+      <div class="drawer-wrap">
+        <button type="button" class="outside-x" data-act="close" aria-label="Fechar painel" id="outside-x"></button>
+        <div class="p-drawer web product" id="web-drawer" role="dialog" aria-label="Finalizar atendimento"></div>
+      </div>
+    </div>
+  </div></div>
+  <p class="live" id="live" aria-live="polite"></p>
+</div></section>
+
+<section class="block"><div class="wrap">
+  <h2>Celular <span class="tag cel">ATÉ 768PX</span></h2>
+  <p class="lead">Tela cheia, sem borda arredondada. O botão de fechar passa a ficar dentro do cabeçalho e o rodapé troca texto por ícone para caber.</p>
+  <div class="cel-grid">
+    <div class="phone"><div class="phone-screen">
+      <div class="status"><span>9:41</span><span>5G ▮▮▮</span></div>
+      <div class="p-drawer cel product" id="cel-drawer" role="dialog" aria-label="Finalizar atendimento"></div>
+      <div class="home-bar"></div>
+    </div></div>
+    <div>
+      <div class="notes-card"><h3>O que muda do web para o celular</h3>
+        <ul>
+          <li><strong>Fechar:</strong> some o círculo de fora, aparece o X de dentro (2).</li>
+          <li><strong>Informação à direita:</strong> desce para uma linha própria abaixo do título, com o rótulo à esquerda e o valor à direita. Assim o título não fica espremido.</li>
+          <li><strong>Etapas:</strong> as barras continuam, mas só com o nome. O resumo vivo (“R$ 450,00 recebido”) fica escondido.</li>
+          <li><strong>Voltar:</strong> vira só ícone, 44px, na ponta esquerda. O leitor de tela ainda lê “Voltar” ou “Cancelar”.</li>
+          <li><strong>Continuar:</strong> ocupa todo o espaço que sobra, na ponta direita.</li>
+          <li><strong>Botões do meio:</strong> com 1 botão, ícone mais nome curto. Com 2 botões, só ícone.</li>
+          <li><strong>Altura dos botões:</strong> 44px no celular, 40px na web.</li>
+        </ul>
+      </div>
+      <div class="notes-card"><h3>Mexa nas opções lá em cima</h3>
+        <p>As duas telas respondem às mesmas opções e à mesma etapa. Troque “Botões no meio” para 2 e compare como o rodapé se adapta em cada plataforma.</p>
+      </div>
+    </div>
+  </div>
+</div></section>
+
+<section class="block"><div class="wrap">
+  <h2>Como adicionar botões no meio</h2>
+  <p class="lead">Voltar fica sempre na ponta esquerda e Continuar na ponta direita. Tudo o que for extra vai no centro, entre os dois. Abaixo, os três casos lado a lado, na etapa 2.</p>
+  <div class="strip-cols">
+    <div class="strip" id="strip-web"></div>
+    <div class="strip strip-cel" id="strip-cel"></div>
+  </div>
+  <div class="two">
+    <div class="notes-card"><h3>Regras dos botões do meio</h3>
+      <ul>
+        <li>No máximo <strong>2</strong>. Mais que isso vira ação dentro do conteúdo da etapa.</li>
+        <li>Sempre secundários (borda cinza, fundo branco). Só Continuar é azul.</li>
+        <li>Sempre com ícone. Quem declara o botão informa o nome completo e um nome curto para o celular.</li>
+        <li>Valem para todas as etapas. Para aparecer só em uma etapa, a tela decide pelo <code>v-if</code>.</li>
+      </ul>
+    </div>
+    <div class="notes-card"><h3>Primeira e última etapa</h3>
+      <ul>
+        <li>Etapa 1: o botão da esquerda é <strong>Cancelar</strong> (X) e fecha o painel.</li>
+        <li>Demais etapas: <strong>Voltar</strong> (seta).</li>
+        <li>Última etapa: Continuar vira a ação final, com o nome dela (Finalizar, Salvar…) e ícone de check.</li>
+        <li>Salvando: o botão final mostra o carregamento e os demais ficam desabilitados.</li>
+        <li>Falha ao salvar: faixa vermelha acima dos botões, com o motivo e o próximo passo. Sem toast.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="code" style="margin-top:16px">
+    <div class="code-head"><span>Uso do componente <code>StepDrawer</code> e do botão <code>StepDrawerAction</code>.</span><button type="button" class="copy" id="copy">Copiar</button></div>
+<pre id="code"><code>&lt;StepDrawer
+  title="Finalizar atendimento"
+  subtitle="Maria Souza · 12/12 às 14:30"
+  :steps="steps"            // [{ label: 'Resumo', description: '3 procedimentos' }, ...]
+  v-model:step="step"
+  finish-label="Finalizar"
+  :loading="isLoading"
+  :error="submitError"      // faixa vermelha acima dos botões
+  :before-next="validateStep" // opcional: devolve false para bloquear e mostrar o erro no campo
+  :first-step="2"           // opcional: edição que começa numa etapa adiante (a primeira mostra Cancelar)
+  @finish="submit"
+  @close="$emit('close')"
+&gt;
+  &lt;!-- Opcional: informação à direita do título --&gt;
+  &lt;template #aside&gt;
+    &lt;span&gt;Total&lt;/span&gt;&lt;strong&gt;{{ formatCurrency(total) }}&lt;/strong&gt;
+  &lt;/template&gt;
+
+  &lt;!-- Opcional: botões do meio, no máximo 2 --&gt;
+  &lt;template #footer-middle&gt;
+    &lt;StepDrawerAction :icon="Calendar" label="Agendar retorno" short-label="Retorno" @click="agendarRetorno" /&gt;
+    &lt;StepDrawerAction :icon="Save" label="Salvar rascunho" short-label="Rascunho" @click="salvarRascunho" /&gt;
+  &lt;/template&gt;
+
+  &lt;!-- Conteúdo da etapa atual --&gt;
+  &lt;EtapaResumo v-if="step === 1" /&gt;
+  &lt;EtapaRecebimento v-else-if="step === 2" /&gt;
+  &lt;EtapaSaldo v-else /&gt;
+&lt;/StepDrawer&gt;</code></pre>
+  </div>
+  <p class="lead" style="margin-top:12px">O componente cuida de tudo que não muda: X de fora na web, X de dentro no celular, barras, troca de rótulos do rodapé e adaptação para o celular. A tela entrega só título, etapas, conteúdo e botões do meio. Assim ninguém consegue “fazer diferente”.</p>
+</div></section>
+
+<section class="block"><div class="wrap">
+  <h2>Anatomia: o que cada número é</h2>
+  <p class="lead">Os mesmos números aparecem nas telas acima quando as anotações estão ligadas.</p>
+  <ul class="legend">
+    <li><i class="pin">1</i><div><b>Fechar de fora <span class="tag web">SÓ WEB</span></b><span class="d">Círculo branco à esquerda do painel. Já vem do <code>SideDrawer</code>.</span></div></li>
+    <li><i class="pin">2</i><div><b>Fechar de dentro <span class="tag cel">SÓ CELULAR</span></b><span class="d">Quadrado cinza de 36px no canto do cabeçalho. Escondido na web.</span></div></li>
+    <li><i class="pin">3</i><div><b>Título e subtítulo <span class="tag both">AMBOS</span></b><span class="d">Título 20px/600 e uma linha de apoio em cinza. <strong>Sem ícone</strong> no título.</span></div></li>
+    <li><i class="pin">4</i><div><b>Informação à direita <span class="tag both">OPCIONAL</span></b><span class="d">Um rótulo pequeno e um valor grande, como o Total. Alinhado à direita.</span></div></li>
+    <li><i class="pin">5</i><div><b>Etapas em barras <span class="tag both">AMBOS</span></b><span class="d">Uma barra de 4px por etapa, todas do mesmo tamanho. Concluída verde, atual azul, próximas cinza. Abaixo, “1. Nome” e o resumo vivo (resumo só na web).</span></div></li>
+    <li><i class="pin">6</i><div><b>Conteúdo <span class="tag both">AMBOS</span></b><span class="d">Uma etapa por vez, com rolagem própria. Cabeçalho, barras e rodapé ficam fixos.</span></div></li>
+    <li><i class="pin">7</i><div><b>Voltar / Cancelar <span class="tag both">AMBOS</span></b><span class="d">Ponta esquerda. Texto e ícone na web, só ícone no celular.</span></div></li>
+    <li><i class="pin">8</i><div><b>Botões do meio <span class="tag both">OPCIONAL</span></b><span class="d">Centralizados entre as pontas. De 0 a 2, sempre secundários.</span></div></li>
+    <li><i class="pin">9</i><div><b>Continuar / ação final <span class="tag both">AMBOS</span></b><span class="d">Ponta direita, único botão azul. Na última etapa vira Finalizar, Salvar etc.</span></div></li>
+  </ul>
+</div></section>
+
+<section class="block"><div class="wrap">
+  <div class="decisions">
+    <h3>Decisões do padrão</h3>
+    <ol>
+      <li><strong>Sem ícone no título.</strong> Segui o Finalizar atendimento. As sidebars com ícone (Novo orçamento, Contas a pagar e receber) perdem o ícone.</li>
+      <li><strong>Botões do meio centralizados.</strong> No Finalizar atendimento de hoje, “Agendar retorno” fica colado no Voltar. No padrão ele vai para o centro, como você descreveu.</li>
+      <li><strong>Etapa futura não é clicável.</strong> Só dá para voltar a uma etapa já concluída. Avançar é sempre pelo Continuar, que valida a etapa. Hoje o Finalizar atendimento deixa pular direto.</li>
+      <li><strong>As barras substituem as bolinhas</strong> (<code>Stepper</code>) em todas as sidebars com etapas.</li>
+    </ol>
+  </div>
+</div></section>
+
+<section class="block"><div class="wrap">
+  <h2>Variante: ações lado a lado (<code>actions-footer</code>)</h2>
+  <p class="lead">Para painéis de detalhe com ações sobre o próprio registro (Detalhes do agendamento). Não há botão à esquerda: a ação final vem primeiro e ocupa o espaço, e os botões do meio (Cancelar, Excluir) ficam logo depois. Excluir é só o ícone, em vermelho, e pede um segundo toque para confirmar. O fechar continua sendo o círculo de fora (web) ou o X do cabeçalho (celular).</p>
+  <div class="strip-cols">
+    <div class="strip"><p class="strip-title"><span class="tag web">WEB</span> Confirmar, Cancelar e Excluir</p>
+      <div class="product web"><footer class="p-footer"><div class="p-row-foot actions"><div class="f-right"><button type="button" class="p-btn primary">Confirmar</button></div><div class="f-mid"><button type="button" class="p-btn outline">Cancelar</button><button type="button" class="p-btn danger icon-only" aria-label="Excluir agendamento"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg></button></div></div></footer></div></div>
+    <div class="strip strip-cel"><p class="strip-title"><span class="tag cel">CELULAR</span> mesmos botões, só ícone nos extras</p>
+      <div class="product cel"><footer class="p-footer"><div class="p-row-foot actions"><div class="f-right"><button type="button" class="p-btn primary">Confirmar</button></div><div class="f-mid"><button type="button" class="p-btn outline icon-only" aria-label="Cancelar agendamento"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg></button><button type="button" class="p-btn danger icon-only" aria-label="Excluir agendamento"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg></button></div></div></footer></div></div>
+  </div>
+</div></section>
+
+<footer class="end"><div class="wrap">Para mudar o padrão, altere o <code>StepDrawer</code>, este modelo e o documento <code>docs/sidebar-etapas.md</code> na mesma entrega.</div></footer>
+
+<script>
+(function(){
+  var P={
+    x:'<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+    'arrow-left':'<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
+    'chevron-right':'<path d="m9 18 6-6-6-6"/>',
+    check:'<path d="M20 6 9 17l-5-5"/>',
+    calendar:'<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>',
+    save:'<path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/>',
+    alert:'<circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/>'
+  };
+  var STEPS={
+    2:[['Dados','Paciente e data'],['Revisão','Confira e conclua']],
+    3:[['Resumo','3 procedimentos'],['Recebimento','R$ 450,00 recebido'],['Saldo pendente','Quitado']],
+    4:[['Paciente','Maria Souza'],['Procedimentos','3 itens'],['Pagamento','R$ 450,00'],['Revisão','Pronto para concluir']]
+  };
+  var MIDS=[{icon:'calendar',label:'Agendar retorno',short:'Retorno'},{icon:'save',label:'Salvar rascunho',short:'Rascunho'}];
+  var S={n:3,mids:1,aside:1,err:0,notes:1,step:1};
+
+  function ic(name,size){size=size||16;return '<svg width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+P[name]+'</svg>'}
+  function pin(n){return S.notes?'<i class="pin" aria-hidden="true">'+n+'</i>':''}
+
+  function header(kind){
+    var cel=kind==='cel',close='';
+    if(cel) close='<button type="button" class="p-close" data-act="close" aria-label="Fechar">'+pin(2)+ic('x',18)+'</button>';
+    else if(S.notes) close='<div class="p-ghost" aria-hidden="true">'+pin(2)+ic('x',14)+'só no celular</div>';
+    return '<header class="p-header"><div class="p-title">'+pin(3)+'<h2>Finalizar atendimento</h2><p>Maria Souza · 12/12 às 14:30</p></div>'+
+      (S.aside?'<div class="p-aside">'+pin(4)+'<span>Total</span><strong>R$ 450,00</strong></div>':'')+close+'</header>';
+  }
+  function steps(){
+    var list=STEPS[S.n];
+    return '<nav class="p-steps" style="--n:'+S.n+'" aria-label="Etapas">'+list.map(function(s,i){
+      var id=i+1,cls=id===S.step?'is-current':(id<S.step?'is-done':'');
+      return '<button type="button" class="p-step '+cls+'" data-act="goto" data-step="'+id+'"'+(id>S.step?' disabled':'')+(id===S.step?' aria-current="step"':'')+'>'+(i===0?pin(5):'')+
+        '<span class="bar" aria-hidden="true"></span><span class="txt"><span class="lbl">'+id+'. '+s[0]+'</span><span class="desc">'+s[1]+'</span></span></button>';
+    }).join('')+'</nav>';
+  }
+  function body(){
+    var s=STEPS[S.n][S.step-1];
+    var rows=[['Toxina botulínica','1x · 15% de desconto','R$ 280,00'],['Preenchimento labial','1x','R$ 120,00'],['Limpeza de pele','1x','R$ 50,00']];
+    return '<div class="p-scroll"><div class="p-body">'+pin(6)+'<section class="p-section" key="'+S.step+'">'+
+      '<div><h3>'+s[0]+'</h3><p class="sub">Texto de apoio curto da etapa.</p></div>'+
+      '<div class="p-card">'+rows.slice(0,S.step===1?3:2).map(function(r){return '<div class="p-row"><div><b>'+r[0]+'</b><small>'+r[1]+'</small></div><span class="v">'+r[2]+'</span></div>'}).join('')+'</div>'+
+      '<div class="p-fields"><div class="p-field"><label>Campo da etapa</label><div class="p-input">Digite aqui</div></div><div class="p-field"><label>Outro campo</label><div class="p-input">Selecione</div></div></div>'+
+      '<div class="p-dashed">Aqui entra o conteúdo da etapa '+S.step+' de '+S.n+'</div></section></div></div>';
+  }
+  function footer(kind,mids,step,n,err){
+    var cel=kind==='cel',first=step===1,last=step===n;
+    var back='<button type="button" class="p-btn muted" data-act="back">'+pin(7)+ic(first?'x':'arrow-left')+'<span'+(cel?' class="sr"':'')+'>'+(first?'Cancelar':'Voltar')+'</span></button>';
+    var mid='';
+    if(mids>0||!cel){
+      mid='<div class="f-mid">'+(mids>0?pin(8):'')+MIDS.slice(0,mids).map(function(m){
+        if(!cel) return '<button type="button" class="p-btn outline" data-act="mid">'+ic(m.icon)+m.label+'</button>';
+        if(mids===1) return '<button type="button" class="p-btn outline" data-act="mid">'+ic(m.icon)+m.short+'</button>';
+        return '<button type="button" class="p-btn outline icon-only" data-act="mid" aria-label="'+m.label+'">'+ic(m.icon)+'</button>';
+      }).join('')+'</div>';
+    }
+    var label=last?(err?(cel?'Tentar de novo':'Tentar finalizar de novo'):'Finalizar'):'Continuar';
+    var prim='<button type="button" class="p-btn primary" data-act="'+(last?'finish':'next')+'">'+pin(9)+(last?ic('check'):'')+label+(last?'':ic('chevron-right'))+'</button>';
+    var alert=err?'<div class="p-alert" role="alert">'+ic('alert')+'<span><strong>Não foi possível finalizar.</strong> A conexão caiu antes de salvar. Confira a internet e tente de novo.</span></div>':'';
+    return '<footer class="p-footer">'+alert+'<div class="p-row-foot'+(cel&&mids===0?' no-mid':'')+'"><div class="f-left">'+back+'</div>'+mid+'<div class="f-right">'+prim+'</div></div></footer>';
+  }
+  function drawer(kind){return header(kind)+steps()+body()+footer(kind,S.mids,S.step,S.n,S.err)}
+
+  function strip(kind){
+    var titles=['Sem botão no meio','Com 1 botão no meio','Com 2 botões no meio'];
+    return [0,1,2].map(function(m){
+      return '<div><p class="strip-title">'+titles[m]+'</p><div class="product '+kind+'">'+footer(kind,m,2,3,false)+'</div></div>';
+    }).join('');
+  }
+  function $(s){return document.querySelector(s)}
+  function render(){
+    S.step=Math.min(S.step,S.n);
+    $('#web-drawer').innerHTML=drawer('web');
+    $('#cel-drawer').innerHTML=drawer('cel');
+    var ox=$('#outside-x');ox.innerHTML=(S.notes?'<i class="pin" aria-hidden="true">1</i>':'')+ic('x',22);
+    $('#strip-web').innerHTML='<p class="strip-title"><span class="tag web">WEB</span> rodapé de 680px</p>'+strip('web');
+    $('#strip-cel').innerHTML='<p class="strip-title"><span class="tag cel">CELULAR</span> rodapé de 375px</p>'+strip('cel');
+    document.querySelectorAll('.seg').forEach(function(seg){
+      var key=seg.getAttribute('data-ctl');
+      seg.querySelectorAll('button').forEach(function(b){b.setAttribute('aria-pressed',String(+b.getAttribute('data-v')===S[key]))});
+    });
+  }
+  function say(t){$('#live').textContent=t}
+
+  document.addEventListener('click',function(e){
+    var seg=e.target.closest('.seg button');
+    if(seg){S[seg.parentNode.getAttribute('data-ctl')]=+seg.getAttribute('data-v');render();return}
+    var el=e.target.closest('[data-act]');if(!el)return;
+    var act=el.getAttribute('data-act');
+    if(el.closest('.strip')) return;
+    if(act==='next'){S.step=Math.min(S.n,S.step+1);say('')}
+    else if(act==='back'){if(S.step===1){say('Cancelar fecharia o painel. No modelo, ele continua aberto.')}else{S.step-=1;say('')}}
+    else if(act==='goto'){S.step=+el.getAttribute('data-step');say('')}
+    else if(act==='finish'){say(S.err?'No produto, aqui o painel continuaria aberto com a faixa de erro e o botão “Tentar finalizar de novo”.':'Finalizar salvaria e fecharia o painel. No modelo, voltamos à etapa 1.');if(!S.err)S.step=1}
+    else if(act==='close'){say('Fechar fecharia o painel. No modelo, ele continua aberto.')}
+    else if(act==='mid'){say('Botão do meio: abriria a ação extra sem sair da etapa.')}
+    render();
+  });
+  $('#copy').addEventListener('click',function(){
+    var b=this;
+    try{navigator.clipboard.writeText($('#code').innerText).then(function(){b.textContent='Copiado'},function(){b.textContent='Selecione e copie'})}catch(x){b.textContent='Selecione e copie'}
+    setTimeout(function(){b.textContent='Copiar'},1800);
+  });
+  render();
+})();
+</script>
+</body>
+</html>

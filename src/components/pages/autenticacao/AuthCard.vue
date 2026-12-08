@@ -61,7 +61,7 @@ const containerClasses = computed(() => {
   height: 100vh;
   height: 100dvh;
   overflow: hidden; /* a página não rola: imagem fixa, só o formulário rola */
-  background-color: #ffffff;
+  background-color: var(--branco);
   background-image:
     /* Pontos de luz (Radial Gradients) */
     radial-gradient(circle at 15% 50%, rgba(59, 130, 246, 0.05) 0%, transparent 25%),

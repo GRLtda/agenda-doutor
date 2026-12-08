@@ -25,6 +25,12 @@ As fundações de bordas, cores, fontes e skeleton ficam no
   Preservação de sessão, critérios de falha, recuperação e testes estão em
   [Autenticação e indisponibilidade](autenticacao.md).
 
+- `StepBars` mostra as etapas de um formulário em página em barras de 4px (props `steps`
+  `[{ label, description, icon }]`, `current`, `disabled`; evento `select` só nas etapas
+  concluídas). `FormAlert` é o aviso dentro de formulário (props `variant`
+  `error|info|success`, `title`, `icon`; slots padrão e `action`). Sidebar com etapas
+  continua sendo `StepDrawer`.
+
 - `FinanceSummaryCard` é reutilizado pelo [Resumo do estoque](estoque.md)
   para os quatro indicadores, com `label`, `value`, `subtext` e `loading`.
   A navegação fica em um botão externo com foco visível. Não recebe séries
@@ -70,7 +76,7 @@ As fundações de bordas, cores, fontes e skeleton ficam no
   scoped após Teleport. Cursor padrão permanece sobre o contato.
 
 - `AppointmentDetailsModal`: aceita `loading` e `error` opcionais; durante a
-  carga, `event` pode ser nulo. O mesmo SideDrawer mostra skeleton no corpo,
+  carga, `event` pode ser nulo. O mesmo StepDrawer mostra skeleton no corpo,
   mantendo o título/fechamento e ocultando ações até existir o evento completo.
   Erro exibe nova tentativa via evento `retry`. Padrões antigos sem essas props
   mantêm o comportamento. Primeiro uso: [Pacientes](listagem-pacientes.md).
@@ -86,8 +92,16 @@ As fundações de bordas, cores, fontes e skeleton ficam no
   `_id`) e `v-model:selectedKeys`. O slot padrão recebe `isSelected(item)`,
   `selectRow(item, checked)`, `selectAll(checked)`, `allSelected`, `someSelected`
   e `selectable`. O consumidor renderiza os seletores e impede propagação do
-  clique. Selecionar todos afeta apenas `items`; a seleção não chama API nem
-  executa ações em lote. Desabilitado por padrão, preserva os consumidores
+  clique. Selecionar todos afeta apenas `items`; a seleção não chama API.
+  Para ações em lote, preencha o slot `#selection-actions` (itens do menu "Ações",
+  recebe `{ selectedKeys, clear, close }`) e/ou `#selection-buttons` (botões
+  soltos): a [barra de seleção](#apptableselectionbar) aparece sozinha quando há
+  linhas marcadas e, por padrão, **flutua sobre a tela**, centralizada no rodapé da janela
+  (não fica presa à tabela). Props da barra: `selection-position` (`floating` padrão,
+  `top`, `bottom`, `inline`), `selection-item-singular`/`selection-item-plural`
+  (texto da contagem), `selection-actions-label`, `show-selection-count` e
+  `show-selection-clear`. A ação em lote é sempre decidida pela tela; o componente
+  não chama API. Desabilitado por padrão, preserva os consumidores
   existentes. Primeiro uso: [Tabela de pacientes](listagem-pacientes.md).
 
 - `SideDrawer`: aceita `teleportTo` (seletor ou elemento DOM), com padrão `body`.
@@ -95,8 +109,30 @@ As fundações de bordas, cores, fontes e skeleton ficam no
   manter o drawer visível. O destino é reativo e preserva o estado do formulário.
   O planejador facial usa esse contrato no formulário de novo planejamento;
   confira abertura, fechamento e saída de fullscreen com o formulário aberto.
-  Rodapés de fluxos por etapas usam `step-navigation-footer`.
-  Contrato, telas e verificação: [SideDrawer com Stepper](side-drawer-stepper-pattern.md).
+  Nenhuma tela usa o `SideDrawer` direto: todas as sidebars usam o `StepDrawer`
+  (com uma ou mais etapas), que o contém. O `StepDrawer` repassa `teleportTo` e o painel
+  secundário.
+
+- `StepDrawer` e `StepDrawerAction`: padrão único de sidebar com etapas (cabeçalho
+  sem ícone, barras de etapa, X de fechar só no celular, rodapé com Voltar e
+  Continuar nas pontas e até 2 botões no meio). Props `title`, `subtitle`, `steps`,
+  `v-model:step`, `first-step`, `finish-label`, `loading`, `error`, `before-next`;
+  slots `aside` e `footer-middle`. Contrato, uso, telas e teste:
+  [Sidebar com etapas](sidebar-etapas.md). Modelo visual:
+  [modelo-sidebar-etapas.html](Design%20System/modelo-sidebar-etapas.html).
+
+- `PatientTabHeader`: cabeçalho de cada aba dos detalhes do paciente (ícone ao lado do
+  título, subtítulo curto embaixo, botões da aba no slot `actions`). Props `icon`,
+  `title`, `subtitle`, `icon-size`, `title-tag`. Usado em todas as abas, inclusive na
+  Galeria. Tabela de títulos e subtítulos: [Detalhes do paciente](detalhes-paciente.md#cabeçalho-das-abas).
+
+- `StepSuccess` e `StepLinkCard`: tela de sucesso dos StepDrawers (check Lottie, “Tudo pronto”,
+  título e texto; cartão com o link somente leitura e Copiar). Usados com `StepDrawer success`.
+  Contrato: [Celebração de conclusão](sidebar-etapas.md#celebração-de-conclusão).
+
+- `PatientRecordsTable` e `PatientStatusBadge`: tabela (sobre `AppTableList`, sem seleção
+  em lote) e selo de situação das abas Anamneses e Termos do paciente. Props, slots e
+  colunas: [Tabelas de Anamneses e Termos](detalhes-paciente.md#tabelas-de-anamneses-e-termos).
 
 - `AppDateRangePicker`: padrão de Financeiro → A receber reutilizado em todas
   as seleções de intervalo. `modelValue` é `[Date, Date]` ou `null`; emite
@@ -109,16 +145,47 @@ As fundações de bordas, cores, fontes e skeleton ficam no
   Erros são exibidos junto ao campo e associados ao botão para acessibilidade.
   O componente não acessa API nem converte as datas em parâmetros de consulta.
 
+- <a id="patientnotecard"></a>`PatientNoteCard` (`components/pages/pacientes`): cartão de anotação do
+  paciente, o mesmo no histórico de notas (`PatientNotesTab`) e na visão geral do atendimento
+  (`AttendanceOverview`). Props: `note` (`_id`, `content` em markdown, `isPinned`, `createdAt`,
+  `author` com `name`/`nickname`), `readonly` (esconde fixar e excluir) e `maxLines` (limita as
+  linhas do texto; 0 mostra tudo). Eventos: `toggle-pin` (recebe a nota) e `delete` (recebe o id).
+
+- <a id="apptableselectionbar"></a>`AppTableSelectionBar`: barra "N modelos selecionados · Limpar
+  seleção" com botões soltos (`#buttons`) e o menu "Ações ▾" (`#actions`, itens
+  `.dropdown-item`; use `.delete` na exclusão). Props: `count`, `item-singular`,
+  `item-plural`, `position` (`floating` padrão, `top`, `bottom`, `inline`), `show-count`,
+  `show-clear`, `actions-label`, `menu-width`; evento `clear`. No modo `floating` a
+  cápsula é teletransportada para o `<body>` (`position: fixed`, centro do rodapé da janela,
+  `z-index: 6500`: acima dos modais de configurações e do perfil, abaixo de gavetas, menus e
+  confirmações), então `overflow`/`transform` da tabela, de modais ou de gavetas não a prendem.
+  O `AppTableList` já a usa; use-a sozinha só para posicioná-la fora da tabela (`position="inline"`).
+  Primeiro uso: tabelas de modelos de [termos e anamneses](termos-e-anamneses.md#modelos-em-tabela).
+
+- `AppConfirmDialog`: confirmação de ação destrutiva (`v-model`, `title`,
+  `description`, `confirm-label`, `cancel-label`, `variant`, `loading`; evento
+  `confirm`). Escape, clique fora e Cancelar fecham, exceto durante `loading`.
+
 - `AppDropdownActions`: botão de ações, apenas um menu aberto entre suas instâncias,
   fechamento por clique externo ou Escape, com retorno de foco no Escape. O painel
   usa Teleport para `body`, acompanha rolagem e redimensionamento e abre acima
-  quando falta espaço abaixo. Aceita `disabled` e `menuWidth` (padrão `180px`).
+  quando falta espaço abaixo. Aceita `disabled`, `menuWidth` (padrão `180px`) e `label`: com texto, o gatilho
+  vira o botão "Ações ▾" (usado na barra de seleção). A animação é `ds-menu` e a
+  rolagem, `.ds-scroll` (sem setas), como nos selects. `label-variant` escolhe o visual do
+  gatilho com texto: `outline` (padrão) ou `primary` (gradiente azul, usado na barra de seleção).
   O slot recebe `close`; cada ação deve chamá-lo explicitamente, inclusive links
   e handlers com `.stop`. As classes dos itens são `dropdown-item`, `delete`
   (ou `delete-item`), `success` e `primary`. As telas mantêm suas condições de
   visibilidade, permissões, confirmações e handlers de negócio.
   No financeiro, a exclusão permanece visível e confirma o estorno automático;
   veja [Contas a receber e a pagar](financeiro-contas.md).
+- `AppSearchInput`: campo de busca único do sistema (ícone, limpar, `v-model`,
+  `@enter`). Substitui as buscas escritas à mão em listas, filtros, modais e
+  drawers; migrados Pacientes, Workflows, Produtos, Galeria da clínica e do
+  paciente, Anexos do atendimento, Anamneses, Termos, Modelos de mensagem,
+  Financeiro (contas e rankings), Central de ajuda e os modais de procedimento
+  e termo. Visual na classe `.ds-control`: veja
+  [Controles](Design%20System/controles.md).
 - `StyledSelect`: seleção simples por `v-model`, com opções `{ value, label,
   image?, icon? }`. Usa o valor exato da opção, incluindo string vazia e zero.
   Suporta imagens, iniciais de fallback, estado de erro e direção do painel.
@@ -173,11 +240,11 @@ listagens; usar dados descartáveis para ações de edição, exclusão e confir
 | Tela / acesso | Conferir |
 | --- | --- |
 | Pacientes (`/pacientes`) | Menu Editar/Excluir nas representações desktop e celular; clique na linha continua abrindo o paciente. |
-| Procedimentos (`/procedimentos`) | Menu Editar/Excluir, fechamento após ação e confirmação de exclusão. No sidebar de criação/edição, manter Cancelar/Voltar à esquerda e Próximo/Salvar à direita, com espaço entre os botões. A seta de Próximo é branca sobre o botão azul; os demais ícones preservam suas cores. Conferir as etapas em desktop e celular. |
+| Procedimentos (`/procedimentos`) | Menu Editar/Excluir, fechamento após ação e confirmação de exclusão. A sidebar de criação/edição usa o `StepDrawer` ([Sidebar com etapas](sidebar-etapas.md)): Cancelar/Voltar à esquerda e Continuar/ação final à direita. Conferir as etapas em desktop e celular. |
 | Estoque → Produtos (`/estoque/produtos`) | Menu Ver detalhes/Editar/Excluir nas duas representações. |
 | Workflows (`/workflows`) | [Tabela e cards](listagem-workflows.md): filtros, seleção, altura fixa, paginação e menu editar/excluir sem abrir a linha; clique na linha abre o editor. |
 | Editor de workflow (`/workflows/:id`) | [Editor flutuante](editor-workflows.md): clique/arraste de etapas, conexões, edição isolada, proteções de saída e publicação. Conferir prazo/unidade, presets e seletores; salvar/reabrir para validar. |
-| Configurações → Membros da Equipe | Visibilidade por permissão; Alterar Cargo/Demitir; menu ausente para proprietário. Abrir pelo menu da clínica. |
+| Configurações → Membros da Equipe | [Tabela da equipe e convites pendentes](equipe.md): foto/inicial, botão que alterna Equipe ativa e Convites pendentes, Copiar link, Cancelar convite, Alterar cargo e Demitir com confirmação; menu ausente para proprietário e para quem não gerencia a equipe. |
 | Atendimentos (`/atendimentos`) | Na lista: Confirmar/Atender/Detalhes conforme status; bloqueio enquanto atualização está pendente. |
 | Paciente → Orçamentos (`/pacientes/:id/orcamentos`) | Menu no celular; PDF, editar, enviar WhatsApp e excluir; ações bloqueadas para importados ou WhatsApp desconectado; mensagem de indisponibilidade. |
 | Calendário (`/calendario`) | Todos os profissionais, profissional com foto e sem foto; atualização dos atendimentos filtrados. |
@@ -250,6 +317,6 @@ WorkflowLoading usa AppSkeleton e estado acessível para o carregamento do canva
 
 ## SideDrawer com painel secundário
 
-Props secondaryOpen/secondaryLabel, slot secondary e evento close-secondary compõem dois painéis contíguos em um overlay. bodyClass permite aplicar o fundo de uma tela ao corpo sem alterar outros consumidores. ResizeObserver reposiciona o X externo; o fechamento pelo overlay anima o grupo inteiro. Contrato, responsividade e foco: [Execuções](execucoes-workflows.md).
+Usado pelo `StepDrawer` (props `secondary-open`/`secondary-label`, slot `secondary`). Props secondaryOpen/secondaryLabel, slot secondary e evento close-secondary compõem dois painéis contíguos em um overlay. bodyClass permite aplicar o fundo de uma tela ao corpo sem alterar outros consumidores. ResizeObserver reposiciona o X externo; o fechamento pelo overlay anima o grupo inteiro. Contrato, responsividade e foco: [Execuções](execucoes-workflows.md).
 
 WorkflowActionDialog reutiliza BottomSheet para confirmar ações de workflow, escolher o modo de inativação e aguardar três segundos antes de cancelamentos. Contrato: [Execuções](execucoes-workflows.md).

@@ -14,19 +14,15 @@ import '@vuepic/vue-datepicker/dist/main.css'
 import { useStatusBadge } from '@/composables/useStatusBadge'
 
 import {
-  FileDown,
   ArrowLeft,
   Edit,
   X,
   Clipboard,
   FileText,
-  CheckSquare,
-  Copy,
   History,
   Eye,
   ClipboardList,
   MapPin,
-  ClipboardCheck,
   ClipboardPlus,
   CalendarPlus,
   AlertTriangle,
@@ -43,13 +39,14 @@ import {
   Briefcase,
   Play,
   Folder,
-  Loader2,
+  Plus,
   RefreshCw
 } from 'lucide-vue-next'
 import FormInput from '@/components/global/FormInput.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
 import AppButton from '@/components/global/AppButton.vue'
 import AppSkeleton from '@/components/global/AppSkeleton.vue'
+import PatientAnamnesesTable from '@/components/pages/pacientes/PatientAnamnesesTable.vue'
 import PatientPhoneDisplay from '@/components/global/PatientPhoneDisplay.vue'
 import PhoneInputWithDDI from '@/components/global/PhoneInputWithDDI.vue'
 import { fetchAddressByCEP } from '@/api/external'
@@ -59,6 +56,7 @@ import CreateAppointmentModal from '@/components/pages/dashboard/CreateAppointme
 import AppointmentDetailsModal from '@/components/pages/dashboard/AppointmentDetailsModal.vue'
 import PdfPreviewModal from '@/components/pages/pacientes/modals/PdfPreviewModal.vue'
 import AddProcedureModal from '@/components/modals/AddProcedureModal.vue'
+import PatientTabHeader from '@/components/pages/pacientes/PatientTabHeader.vue'
 import PatientNotesTab from '@/components/pages/pacientes/PatientNotesTab.vue'
 import PatientBudgetsTab from '@/components/pages/pacientes/PatientBudgetsTab.vue'
 import PatientConsentTermsTab from '@/components/pages/pacientes/PatientConsentTermsTab.vue'
@@ -421,6 +419,8 @@ const missingInfo = computed(() => {
 
 // --- PROCEDIMENTOS ---
 const isAddProcedureModalOpen = ref(false)
+const isAddingProcedure = ref(false)
+const addProcedureError = ref(null)
 const currentPatientId = computed(() => patient.value?._id || route.params.id)
 
 const formatCurrency = (value) => {
@@ -436,13 +436,17 @@ async function handleAddProcedure(payload) {
     return
   }
 
+  addProcedureError.value = null
+  isAddingProcedure.value = true
   const { success } = await patientsStore.addProcedureToPatient(currentPatientId.value, payload)
+  isAddingProcedure.value = false
   if (success) {
     toast.success('Procedimento adicionado com sucesso!')
     isAddProcedureModalOpen.value = false
     // Não precisamos recarregar tudo, pois o addProcedureToPatient atualiza o selectedPatient
   } else {
-    toast.error(patientsStore.error || 'Erro ao adicionar procedimento.')
+    // O painel mostra o motivo no rodapé, com os valores preenchidos.
+    addProcedureError.value = { message: patientsStore.error || 'Não foi possível adicionar agora. Tente de novo em alguns segundos.' }
   }
 }
 
@@ -549,7 +553,11 @@ async function deleteAppointment(appointment) {
     />
     <AddProcedureModal
       v-if="isAddProcedureModalOpen"
-      @close="isAddProcedureModalOpen = false"
+      :subtitle="patient?.name || ''"
+      :is-loading="isAddingProcedure"
+      :submit-error="addProcedureError"
+      @close="isAddProcedureModalOpen = false; addProcedureError = null"
+      @dismiss-error="addProcedureError = null"
       @save="handleAddProcedure"
     />
     <AppointmentDetailsModal
@@ -665,6 +673,13 @@ async function deleteAppointment(appointment) {
                 <PatientMediaGallery :patient-id="patient._id" />
             </div>
             <div v-if="activeTab === 'details'">
+              <div class="tab-header-block">
+                <PatientTabHeader
+                  :icon="ClipboardList"
+                  title="Detalhes do paciente"
+                  subtitle="Dados pessoais, endereço e atendimentos recentes."
+                />
+              </div>
               <div v-if="isEditing && editablePatient">
                 <form class="patient-edit-form" @submit.prevent="handleSaveChanges">
                   <section class="card-section">
@@ -875,127 +890,61 @@ async function deleteAppointment(appointment) {
             </div>
 
             <div v-if="activeTab === 'anamneses'" class="card-section">
-              <div class="anamnesis-section">
-                <div class="section-title-row">
-                  <h3 class="section-title"><CheckSquare class="title-icon" :size="18" /> Respondidas</h3>
-                  <button
-                    type="button"
-                    class="btn-icon reload-btn"
+              <PatientTabHeader
+                :icon="FileText"
+                title="Anamneses"
+                subtitle="Fichas respondidas, pendentes e expiradas do paciente."
+              >
+                <template #actions>
+                  <AppButton
+                    v-if="expiredAnamneses.length > 0"
+                    variant="default"
+                    size="sm"
+                    :aria-pressed="showExpiredAnamneses"
+                    @click="showExpiredAnamneses = !showExpiredAnamneses"
+                  >
+                    <AlertTriangle :size="16" />
+                    {{ showExpiredAnamneses ? 'Ocultar' : 'Mostrar' }} expiradas ({{ expiredAnamneses.length }})
+                  </AppButton>
+                  <AppButton
+                    variant="default"
+                    size="sm"
                     :disabled="isReloadingAnamneses"
                     :aria-busy="isReloadingAnamneses"
-                    title="Recarregar respondidas"
-                    aria-label="Recarregar anamneses respondidas"
+                    title="Recarregar anamneses"
+                    aria-label="Recarregar anamneses"
                     @click="reloadAnamneses"
                   >
-                    <RefreshCw class="title-icon" :class="{ spinning: isReloadingAnamneses }" :size="16" />
-                  </button>
-                </div>
-                <ul v-if="anamnesisStore.isLoading" class="anamnesis-list" role="status" aria-label="Carregando anamneses respondidas" aria-busy="true">
-                  <li v-for="n in 2" :key="n" class="anamnesis-item">
-                    <div class="anamnesis-info">
-                      <AppSkeleton width="12rem" height="1rem" />
-                      <AppSkeleton width="9rem" height="0.75rem" />
-                    </div>
-                    <AppSkeleton width="2rem" height="2rem" border-radius="50%" />
-                  </li>
-                </ul>
-                <ul v-else-if="answeredAnamneses.length > 0" class="anamnesis-list">
-                  <li v-for="item in answeredAnamneses" :key="item._id" class="anamnesis-item">
-                    <div class="anamnesis-info clickable" @click="viewingAnamnesis = item">
-                      <span class="anamnesis-name">{{ getAnamnesisTemplateName(item) }}</span>
-                      <span class="anamnesis-date"
-                        >Respondida em {{ formatSimpleDate(item.updatedAt) }}</span
-                      >
-                    </div>
-                    <button
-                      @click.stop="handleGeneratePdf(item)"
-                      class="btn-icon"
-                      :class="{ 'btn-loading': generatingPdfId === item._id }"
-                      :disabled="generatingPdfId !== null"
-                      :title="generatingPdfId === item._id ? 'Gerando PDF...' : 'Baixar PDF'"
-                    >
-                      <Loader2 v-if="generatingPdfId === item._id" class="title-icon spinning" :size="16" />
-                      <FileDown v-else class="title-icon" :size="16" />
-                    </button>
-                  </li>
-                </ul>
-
-                <div v-else class="empty-state-card">
-                  <div class="empty-state-icon">
-                    <ClipboardCheck :size="40" />
-                  </div>
-                  <h4 class="empty-state-title">Nenhuma anamnese respondida</h4>
-                  <p class="empty-state-text">
-                    As anamneses preenchidas pelo paciente aparecerão aqui.
-                  </p>
-                </div>
-              </div>
-
-              <div class="anamnesis-section">
-                <h3 class="section-title"><FileText class="title-icon" :size="18" /> Pendentes</h3>
-                <ul v-if="anamnesisStore.isLoading" class="anamnesis-list" role="status" aria-label="Carregando anamneses pendentes" aria-busy="true">
-                  <li class="anamnesis-item">
-                    <div class="anamnesis-info">
-                      <AppSkeleton width="12rem" height="1rem" />
-                      <AppSkeleton width="8rem" height="0.75rem" />
-                    </div>
-                    <AppSkeleton width="2rem" height="2rem" border-radius="50%" />
-                  </li>
-                </ul>
-                <ul v-else-if="pendingAnamneses.length > 0" class="anamnesis-list">
-                  <li v-for="item in pendingAnamneses" :key="item._id" class="anamnesis-item">
-                    <div class="anamnesis-info">
-                      <span class="anamnesis-name">{{ getAnamnesisTemplateName(item) }}</span>
-                      <span class="anamnesis-date"
-                        >Vence em {{ formatSimpleDate(item.patientAccessTokenExpires) }}</span
-                      >
-                    </div>
-                    <button
-                      @click.stop="handleCopyLink(item.patientAccessToken)"
-                      class="btn-icon"
-                      title="Copiar link de resposta"
-                    >
-                      <Copy :size="16" />
-                    </button>
-                  </li>
-                </ul>
-                <div v-else class="empty-state-card">
-                  <div class="empty-state-icon">
-                    <ClipboardPlus :size="40" />
-                  </div>
-                  <h4 class="empty-state-title">Nenhuma anamnese pendente</h4>
-                  <p class="empty-state-text">
-                    Você pode aplicar um modelo de anamnese para gerar um link de resposta para o
-                    paciente.
-                  </p>
-                  <AppButton @click="isAssignModalOpen = true" variant="secondary">
-                    <Clipboard :size="16" />
+                    <RefreshCw :size="16" :class="{ spinning: isReloadingAnamneses }" />
+                  </AppButton>
+                  <AppButton variant="primary" size="sm" @click="isAssignModalOpen = true">
+                    <Plus :size="16" />
                     Aplicar Anamnese
                   </AppButton>
-                </div>
-              </div>
-              <div class="anamnesis-section" v-if="expiredAnamneses && expiredAnamneses.length > 0">
-                <div class="flex items-center justify-between mb-4 mt-2">
-                  <h3 class="section-title !mb-0 text-slate-500"><AlertTriangle class="title-icon" :size="18" /> Expiradas ({{ expiredAnamneses.length }})</h3>
-                  <button @click="showExpiredAnamneses = !showExpiredAnamneses" class="text-xs text-slate-500 hover:text-slate-700 font-medium">
-                    {{ showExpiredAnamneses ? 'Ocultar' : 'Mostrar' }} expiradas
-                  </button>
-                </div>
-
-                <ul v-if="showExpiredAnamneses" class="anamnesis-list">
-                  <li v-for="item in expiredAnamneses" :key="item._id" class="anamnesis-item opacity-60">
-                    <div class="anamnesis-info">
-                      <span class="anamnesis-name">{{ getAnamnesisTemplateName(item) }}</span>
-                      <span class="anamnesis-date">Expirou em {{ formatSimpleDate(item.patientAccessTokenExpires) }}</span>
-                    </div>
-                  </li>
-                </ul>
-              </div>
+                </template>
+              </PatientTabHeader>
+              <PatientAnamnesesTable
+                :answered="answeredAnamneses"
+                :pending="pendingAnamneses"
+                :expired="expiredAnamneses"
+                :show-expired="showExpiredAnamneses"
+                :loading="anamnesisStore.isLoading"
+                :generating-pdf-id="generatingPdfId"
+                :get-name="getAnamnesisTemplateName"
+                @view="viewingAnamnesis = $event"
+                @download-pdf="handleGeneratePdf"
+                @copy-link="handleCopyLink"
+                @assign="isAssignModalOpen = true"
+              />
             </div>
 
             <div v-if="activeTab === 'history'" class="card-section">
               <div class="history-section">
-                <h3 class="title-historico"><History class="title-icon" :size="20" /> Histórico de Atendimentos</h3>
+                <PatientTabHeader
+                  :icon="History"
+                  title="Histórico de Atendimentos"
+                  subtitle="Atendimentos anteriores deste paciente."
+                />
                 <div v-if="appointmentsStore.isLoading" class="loading-state">
                   Carregando histórico...
                 </div>
@@ -1115,17 +1064,18 @@ async function deleteAppointment(appointment) {
 
             <div v-if="activeTab === 'procedures'" class="card-section">
               <div class="procedures-section">
-                <div class="section-header-row">
-                  <h3 class="title-procedures"><Stethoscope class="title-icon" :size="20" /> Procedimentos Realizados</h3>
-                  <AppButton
-                    variant="primary"
-                    class="add-patient-procedure-btn"
-                    @click="isAddProcedureModalOpen = true"
-                  >
-                    <ClipboardPlus :size="16" />
-                    Adicionar Procedimento
-                  </AppButton>
-                </div>
+                <PatientTabHeader
+                  :icon="Stethoscope"
+                  title="Procedimentos Realizados"
+                  subtitle="Procedimentos registrados para o paciente e seus valores."
+                >
+                  <template #actions>
+                    <AppButton variant="primary" @click="isAddProcedureModalOpen = true">
+                      <ClipboardPlus :size="16" />
+                      Adicionar Procedimento
+                    </AppButton>
+                  </template>
+                </PatientTabHeader>
 
                 <ul v-if="patient.procedures && patient.procedures.length > 0" class="procedures-list">
                   <li v-for="proc in patient.procedures" :key="proc._id" class="procedure-item">
@@ -1167,8 +1117,15 @@ async function deleteAppointment(appointment) {
             <div v-if="activeTab === 'budgets'" class="card-section">
               <PatientBudgetsTab :patient-id="patient._id" />
             </div>
-            <div v-if="activeTab === 'facial-planning'" class="card-section full-width-section">
-              <FacialPlanningHofTab :patient-id="patient._id" :patient-gender="patient.gender" />
+            <div v-if="activeTab === 'facial-planning'" class="card-section full-width-section facial-tab">
+              <PatientTabHeader
+                :icon="Syringe"
+                title="Planejamento Facial"
+                subtitle="Marque no rosto onde cada procedimento será aplicado."
+              />
+              <div class="facial-tab-body">
+                <FacialPlanningHofTab :patient-id="patient._id" :patient-gender="patient.gender" />
+              </div>
             </div>
             <div v-if="activeTab === 'termos'" class="card-section">
               <PatientConsentTermsTab :patient-id="patient._id" />
@@ -1190,8 +1147,8 @@ async function deleteAppointment(appointment) {
 
 /*
   Cores Laranja (Aviso):
-  - #f59e0b (Amber-500) para o ícone.
-  - #fffbe6 (Amber-50) para o background.
+  - var(--ds-amber-500) (Amber-500) para o ícone.
+  - var(--ds-yellow-50) (Amber-50) para o background.
 */
 
 /* ESTILO DO TOOLTIP/AVISO */
@@ -1203,8 +1160,8 @@ async function deleteAppointment(appointment) {
 .missing-info-badge {
   position: relative;
   cursor: help;
-  color: #f59e0b; /* Laranja Icone */
-  background-color: #fffbe6; /* Laranja Background Claro */
+  color: var(--ds-amber-500); /* Laranja Icone */
+  background-color: var(--ds-yellow-50); /* Laranja Background Claro */
   padding: 0.25rem;
   border-radius: 50%;
   display: flex;
@@ -1217,9 +1174,9 @@ async function deleteAppointment(appointment) {
   opacity: 0;
   width: 250px;
   /* ALTERAÇÕES PARA FUNDO CLARO (ESTILO DROPDOWN) */
-  background-color: var(--branco, #ffffff);
-  color: #374151; /* Texto escuro */
-  border: 1px solid #e5e7eb; /* Borda leve */
+  background-color: var(--branco);
+  color: var(--ds-slate-700); /* Texto escuro */
+  border: 1px solid var(--ds-slate-200); /* Borda leve */
 
   text-align: left;
   border-radius: 0.5rem;
@@ -1253,7 +1210,7 @@ async function deleteAppointment(appointment) {
   right: auto;
   border-width: 5px;
   border-style: solid;
-  border-color: transparent transparent var(--branco, #ffffff) transparent; /* Cor do triângulo branca */
+  border-color: transparent transparent var(--branco) transparent; /* Cor do triângulo branca */
 }
 .missing-info-badge:hover .missing-info-tooltip {
   visibility: visible;
@@ -1264,11 +1221,11 @@ async function deleteAppointment(appointment) {
     display: inline-flex;
     align-items: center;
     gap: 0.25rem;
-    background-color: #fef2f2;
-    color: #ef4444;
+    background-color: var(--ds-red-50);
+    color: var(--ds-red-500);
     padding: 2px 6px;
     border-radius: 4px;
-    border: 1px solid #fca5a5;
+    border: 1px solid var(--ds-red-300);
     font-size: 0.75rem;
     font-weight: 500;
 }
@@ -1276,17 +1233,17 @@ async function deleteAppointment(appointment) {
     font-weight: 700;
     display: block;
     margin-bottom: 0.5rem;
-    color: #1f2937; /* Cor do título mais escura */
+    color: var(--ds-slate-800); /* Cor do título mais escura */
 }
 
 /* Delete Button Style */
 .delete-btn {
-  color: #ef4444; /* Vermelho */
+  color: var(--ds-red-500); /* Vermelho */
   opacity: 0.7;
 }
 .delete-btn:hover {
-  background-color: #fef2f2;
-  color: #dc2626;
+  background-color: var(--ds-red-50);
+  color: var(--ds-red-600);
   opacity: 1;
 }
 
@@ -1308,7 +1265,7 @@ async function deleteAppointment(appointment) {
     align-items: center;
     height: 300px;
     font-size: 1.2rem;
-    color: var(--cinza-texto, #6b7280);
+    color: var(--cinza-texto);
 }
 
 .patient-loading-info {
@@ -1347,9 +1304,9 @@ async function deleteAppointment(appointment) {
   align-items: center;
   margin-bottom: 0.5rem;
   padding: 0.9rem 1rem;
-  border: 1px solid #e3e9f2;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 1rem;
-  background: #ffffff;
+  background: var(--branco);
   box-shadow: 0 1px 2px rgba(25, 45, 84, 0.04);
   flex-wrap: wrap;
   gap: 1rem;
@@ -1370,7 +1327,7 @@ async function deleteAppointment(appointment) {
   height: 64px;
   flex-shrink: 0;
   border-radius: 50%;
-  background-color: #eef2ff;
+  background-color: var(--ds-indigo-50);
   color: var(--azul-principal);
   display: flex;
   align-items: center;
@@ -1422,7 +1379,7 @@ async function deleteAppointment(appointment) {
 }
 .tabs-nav {
   display: flex;
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid var(--ds-slate-200);
   margin-bottom: 2rem;
   overflow-x: auto; /* Permitir scroll em telas pequenas */
 }
@@ -1435,26 +1392,20 @@ async function deleteAppointment(appointment) {
   gap: 1.5rem;
 }
 
-.section-header-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 1rem;
-  flex-wrap: wrap;
+/* Cabeçalho (ícone, título e subtítulo) das abas: PatientTabHeader. */
+.tab-header-block {
+  padding: 1.3rem 1.3rem 0;
 }
-
-.title-procedures {
-  font-size: 1rem;
-  font-weight: 600;
-  color: var(--preto);
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin: 0;
+.tab-header-block :deep(.tab-header) {
+  margin-bottom: 0;
 }
-
-.add-patient-procedure-btn {
-  margin-left: auto;
+.facial-tab {
+  display: flex;
+  flex-direction: column;
+}
+.facial-tab-body {
+  flex: 1 1 0;
+  min-height: 0;
 }
 
 .procedures-list {
@@ -1472,7 +1423,7 @@ async function deleteAppointment(appointment) {
   align-items: center;
   padding: 1rem;
   background-color: var(--branco);
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.75rem;
   transition: box-shadow 0.2s;
   min-width: 0;
@@ -1499,7 +1450,7 @@ async function deleteAppointment(appointment) {
 
 .proc-name {
   font-weight: 600;
-  color: #111827;
+  color: var(--ds-slate-900);
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1508,7 +1459,7 @@ async function deleteAppointment(appointment) {
 
 .proc-alias-badge {
   font-size: 0.75rem;
-  background-color: #eef2ff;
+  background-color: var(--ds-indigo-50);
   color: var(--azul-principal);
   padding: 0.125rem 0.5rem;
   border-radius: 999px;
@@ -1529,8 +1480,8 @@ async function deleteAppointment(appointment) {
 
 .discount-tag {
   font-size: 0.75rem;
-  color: #ef4444;
-  background-color: #fef2f2;
+  color: var(--ds-red-500);
+  background-color: var(--ds-red-50);
   padding: 0.125rem 0.5rem;
   border-radius: 0.25rem;
   font-weight: 600;
@@ -1550,7 +1501,7 @@ async function deleteAppointment(appointment) {
 
 .final-price {
   font-weight: 600;
-  color: #059669;
+  color: var(--ds-emerald-600);
   font-size: 1rem;
 }
 
@@ -1575,7 +1526,7 @@ async function deleteAppointment(appointment) {
   gap: 0.25rem;
   padding: 0.5rem;
   background-color: var(--branco);
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 1rem;
 }
 
@@ -1589,7 +1540,7 @@ async function deleteAppointment(appointment) {
   border: 1px solid transparent;
   border-radius: 0.625rem;
   background: transparent;
-  color: #475569;
+  color: var(--ds-slate-600);
   font-size: 0.875rem;
   font-weight: 600;
   text-align: left;
@@ -1602,19 +1553,19 @@ async function deleteAppointment(appointment) {
 }
 
 .patient-tab-button:hover {
-  background-color: #f8fafc;
-  color: #0f172a;
+  background-color: var(--ds-slate-50);
+  color: var(--ds-slate-900);
 }
 
 .patient-tab-button.active {
-  background-color: #eef4ff;
-  border-color: #dbeafe;
+  background-color: var(--ds-slate-100);
+  border-color: var(--ds-brand-100);
   color: var(--azul-principal);
 }
 
 .unified-card {
   background-color: var(--branco);
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 1rem;
   height: calc(100vh - 220px);
   min-height: 620px;
@@ -1640,22 +1591,9 @@ async function deleteAppointment(appointment) {
   color: var(--preto);
   margin: 0 0 1.5rem 0;
 }
-.section-title-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  margin: 0 0 1.5rem 0;
-}
-.section-title-row .section-title {
-  margin: 0;
-}
-.reload-btn {
-  flex-shrink: 0;
-}
 .divider {
   height: 1px;
-  background-color: #f3f4f6;
+  background-color: var(--ds-slate-100);
 }
 .section-content.grid-2-cols {
   display: grid;
@@ -1682,8 +1620,8 @@ async function deleteAppointment(appointment) {
   justify-content: flex-end;
   gap: 1rem;
   padding: 1.5rem 2rem;
-  border-top: 1px solid #f3f4f6;
-  background-color: #f9fafb;
+  border-top: 1px solid var(--ds-slate-100);
+  background-color: var(--ds-slate-50);
 }
 .btn-primary,
 .btn-secondary {
@@ -1704,9 +1642,9 @@ async function deleteAppointment(appointment) {
   color: var(--branco);
 }
 .btn-secondary {
-  background-color: #f3f4f6;
-  color: #374151;
-  border: 1px solid #e5e7eb;
+  background-color: var(--ds-slate-100);
+  color: var(--ds-slate-700);
+  border: 1px solid var(--ds-slate-200);
 }
 
 /* ESTILO ADICIONADO PARA MENSAGENS DE LISTA VAZIA */
@@ -1716,11 +1654,9 @@ async function deleteAppointment(appointment) {
   padding: 0.5rem 0;
 }
 
-.anamnesis-section,
 .history-section {
   margin-bottom: 2.5rem;
 }
-.anamnesis-section h3,
 .history-section h3 {
   font-size: 1rem;
   font-weight: 600;
@@ -1730,7 +1666,6 @@ async function deleteAppointment(appointment) {
   gap: 0.5rem;
   color: var(--preto);
 }
-.anamnesis-list,
 .history-list {
   list-style: none;
   display: flex;
@@ -1748,7 +1683,7 @@ async function deleteAppointment(appointment) {
 
 .history-card {
   background-color: var(--branco);
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.75rem;
   cursor: pointer;
   transition: all 0.2s ease;
@@ -1760,7 +1695,7 @@ async function deleteAppointment(appointment) {
 .history-card:hover {
   transform: translateY(-3px);
   box-shadow: 0 12px 24px -8px rgba(0, 0, 0, 0.12);
-  border-color: #d1d5db;
+  border-color: var(--ds-slate-300);
 }
 
 
@@ -1770,7 +1705,7 @@ async function deleteAppointment(appointment) {
   justify-content: space-between;
   align-items: flex-start;
   padding: 0.875rem 1rem;
-  border-bottom: 1px solid #f3f4f6;
+  border-bottom: 1px solid var(--ds-slate-100);
 }
 
 .card-header-content {
@@ -1790,7 +1725,7 @@ async function deleteAppointment(appointment) {
   align-items: center;
   gap: 0.25rem;
   font-size: 0.8125rem;
-  color: #6b7280;
+  color: var(--ds-slate-500);
 }
 
 .card-header-left {
@@ -1825,32 +1760,32 @@ async function deleteAppointment(appointment) {
   align-items: center;
   gap: 0.25rem;
   font-size: 0.6875rem;
-  color: #9ca3af;
+  color: var(--ds-slate-400);
   text-transform: uppercase;
   letter-spacing: 0.02em;
 }
 
 .card-type {
   font-size: 0.875rem;
-  color: #374151;
+  color: var(--ds-slate-700);
 }
 
 .card-date {
   font-size: 0.875rem;
-  color: #6b7280;
+  color: var(--ds-slate-500);
   margin-bottom: 0.5rem;
 }
 
 .card-revenue {
   font-size: 1.5rem;
   font-weight: 700;
-  color: #111827;
+  color: var(--ds-slate-900);
 }
 
 .card-no-revenue {
   font-size: 1.5rem;
   font-weight: 700;
-  color: #d1d5db;
+  color: var(--ds-slate-300);
 }
 
 /* Card Header Date */
@@ -1859,7 +1794,7 @@ async function deleteAppointment(appointment) {
   align-items: center;
   gap: 0.5rem;
   font-weight: 600;
-  color: #111827;
+  color: var(--ds-slate-900);
   font-size: 0.9375rem;
 }
 
@@ -1869,8 +1804,8 @@ async function deleteAppointment(appointment) {
   justify-content: space-between;
   align-items: center;
   padding: 0.75rem 1rem;
-  border-top: 1px solid #f3f4f6;
-  background-color: #fafafa;
+  border-top: 1px solid var(--ds-slate-100);
+  background-color: var(--ds-slate-50);
 }
 
 .card-footer-actions {
@@ -1886,18 +1821,18 @@ async function deleteAppointment(appointment) {
   padding: 0.375rem 0.75rem;
   font-size: 0.75rem;
   font-weight: 500;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.375rem;
   background: white;
-  color: #4b5563;
+  color: var(--ds-slate-600);
   cursor: pointer;
   text-decoration: none;
   transition: all 0.15s;
 }
 
 .btn-footer-action:hover {
-  background: #f9fafb;
-  border-color: #d1d5db;
+  background: var(--ds-slate-50);
+  border-color: var(--ds-slate-300);
 }
 
 .btn-footer-action.primary {
@@ -1941,15 +1876,15 @@ async function deleteAppointment(appointment) {
 .card-revenue-inline {
   font-size: 0.875rem;
   font-weight: 700;
-  color: #059669;
+  color: var(--ds-emerald-600);
 }
 
 .card-revenue-inline.zero {
-  color: #9ca3af;
+  color: var(--ds-slate-400);
 }
 
 .card-divider {
-  color: #d1d5db;
+  color: var(--ds-slate-300);
   font-size: 0.75rem;
 }
 
@@ -1958,7 +1893,7 @@ async function deleteAppointment(appointment) {
   align-items: center;
   gap: 0.375rem;
   font-size: 0.8125rem;
-  color: #6b7280;
+  color: var(--ds-slate-500);
 }
 
 .card-view-btn {
@@ -1984,26 +1919,26 @@ async function deleteAppointment(appointment) {
   width: 32px;
   height: 32px;
   border-radius: 0.375rem;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   background: white;
   cursor: pointer;
   transition: all 0.15s;
 }
 
 .btn-icon-action.delete {
-  color: #9ca3af;
+  color: var(--ds-slate-400);
 }
 
 .btn-icon-action.delete:hover {
-  background-color: #fef2f2;
-  border-color: #fecaca;
-  color: #ef4444;
+  background-color: var(--ds-red-50);
+  border-color: var(--ds-red-200);
+  color: var(--ds-red-500);
 }
 
 /* Legacy styles */
 .history-item-new {
   background-color: var(--branco);
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.75rem;
   overflow: hidden;
   position: relative;
@@ -2015,12 +1950,12 @@ async function deleteAppointment(appointment) {
   box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
 }
 
-.history-item-new.realizado { border-left-color: #94a3b8; }
-.history-item-new.agendado { border-left-color: #3b82f6; }
-.history-item-new.confirmado { border-left-color: #eab308; }
-.history-item-new.cancelado { border-left-color: #ef4444; }
-.history-item-new.em-atendimento { border-left-color: #a855f7; }
-.history-item-new.iniciado { border-left-color: #22c55e; }
+.history-item-new.realizado { border-left-color: var(--ds-slate-400); }
+.history-item-new.agendado { border-left-color: var(--ds-blue-500); }
+.history-item-new.confirmado { border-left-color: var(--ds-yellow-500); }
+.history-item-new.cancelado { border-left-color: var(--ds-red-500); }
+.history-item-new.em-atendimento { border-left-color: var(--ds-purple-500); }
+.history-item-new.iniciado { border-left-color: var(--ds-green-500); }
 
 .history-item-content {
   display: flex;
@@ -2039,7 +1974,7 @@ async function deleteAppointment(appointment) {
 
 .history-date-new {
   font-weight: 500;
-  color: #1f2937;
+  color: var(--ds-slate-800);
   font-size: 0.9375rem;
 }
 
@@ -2055,7 +1990,7 @@ async function deleteAppointment(appointment) {
 }
 
 .history-item-header:hover {
-  background-color: #fafafa;
+  background-color: var(--ds-slate-50);
 }
 
 .history-header-left {
@@ -2073,8 +2008,8 @@ async function deleteAppointment(appointment) {
 
 .appointment-id {
   font-size: 0.75rem;
-  color: #6b7280;
-  background: #f3f4f6;
+  color: var(--ds-slate-500);
+  background: var(--ds-slate-100);
   padding: 0.125rem 0.5rem;
   border-radius: 4px;
   font-weight: 500;
@@ -2085,8 +2020,8 @@ async function deleteAppointment(appointment) {
   justify-content: space-between;
   align-items: center;
   padding: 0.75rem 1.25rem;
-  border-top: 1px solid #f3f4f6;
-  background-color: #fafafa;
+  border-top: 1px solid var(--ds-slate-100);
+  background-color: var(--ds-slate-50);
 }
 
 .history-footer-left {
@@ -2100,13 +2035,13 @@ async function deleteAppointment(appointment) {
   align-items: center;
   gap: 0.375rem;
   font-size: 0.8125rem;
-  color: #059669;
+  color: var(--ds-emerald-600);
   font-weight: 500;
 }
 
 .no-procedures {
   font-size: 0.8125rem;
-  color: #9ca3af;
+  color: var(--ds-slate-400);
 }
 
 .procedures-info {
@@ -2116,14 +2051,14 @@ async function deleteAppointment(appointment) {
 }
 
 .procedures-divider {
-  color: #d1d5db;
+  color: var(--ds-slate-300);
   font-size: 0.75rem;
 }
 
 .procedures-revenue {
   font-size: 0.8125rem;
   font-weight: 600;
-  color: #059669;
+  color: var(--ds-emerald-600);
 }
 
 .history-footer-actions {
@@ -2146,20 +2081,20 @@ async function deleteAppointment(appointment) {
 }
 
 .btn-icon-action.reopen {
-  color: #2563eb;
+  color: var(--azul-principal);
 }
 
 .btn-icon-action.reopen:hover {
-  background-color: #eff6ff;
+  background-color: var(--ds-brand-75);
 }
 
 .btn-icon-action.delete {
-  color: #9ca3af;
+  color: var(--ds-slate-400);
 }
 
 .btn-icon-action.delete:hover {
-  background-color: #fef2f2;
-  color: #ef4444;
+  background-color: var(--ds-red-50);
+  color: var(--ds-red-500);
 }
 
 .history-action-btn {
@@ -2168,8 +2103,8 @@ async function deleteAppointment(appointment) {
   gap: 0.5rem;
   padding: 0.5rem 0.875rem;
   border-radius: 0.5rem;
-  background-color: #f8fafc;
-  color: #64748b;
+  background-color: var(--ds-slate-50);
+  color: var(--ds-slate-500);
   font-size: 0.8125rem;
   font-weight: 600;
   text-decoration: none;
@@ -2178,72 +2113,18 @@ async function deleteAppointment(appointment) {
 }
 
 .history-action-btn:hover {
-  background-color: #f1f5f9;
-  color: #1e293b;
-  border-color: #cbd5e1;
+  background-color: var(--ds-slate-100);
+  color: var(--ds-slate-800);
+  border-color: var(--ds-slate-300);
 }
 
 .history-date {
   font-weight: 600;
-  color: #374151;
+  color: var(--ds-slate-700);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.anamnesis-date {
-  font-size: 0.875rem;
-  color: var(--cinza-texto);
-}
-.btn-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: none;
-  border: none;
-  color: var(--cinza-texto);
-  cursor: pointer;
-  padding: 0.5rem;
-  border-radius: 50%;
-  transition: all 0.2s ease;
-}
-.btn-icon:hover {
-  background-color: #f3f4f6;
-  color: var(--preto);
-}
-
-.anamnesis-item {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 1rem;
-  background-color: var(--branco);
-  border: 1px solid #e5e7eb;
-  border-radius: 0.75rem;
-  transition: all 0.2s ease;
-}
-
-.anamnesis-item:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
-}
-
-.anamnesis-info {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  flex-grow: 1;
-}
-
-.anamnesis-info.clickable {
-  cursor: pointer;
-}
-
-.anamnesis-name {
-  font-weight: 600;
-  color: #111827;
-  font-size: 1rem;
-}
-
 .status-badge {
   font-weight: 600;
   padding: 0.25rem 0.75rem;
@@ -2253,19 +2134,19 @@ async function deleteAppointment(appointment) {
   white-space: nowrap;
 }
 .status-badge.realizado {
-  background-color: #f0fdf4;
-  color: #16a34a;
+  background-color: var(--ds-green-50);
+  color: var(--ds-green-600);
 }
 .status-badge.agendado {
-  background-color: #eff6ff;
-  color: #2563eb;
+  background-color: var(--ds-brand-75);
+  color: var(--azul-principal);
 }
 .empty-state-card {
   display: flex;
   flex-direction: column;
   align-items: center;
   padding: 2.5rem;
-  border: 2px dashed #d1d5db;
+  border: 2px dashed var(--ds-slate-300);
   border-radius: 1rem;
 }
 .empty-state-icon {
@@ -2275,7 +2156,7 @@ async function deleteAppointment(appointment) {
 .empty-state-title {
   font-size: 1.125rem;
   font-weight: 600;
-  color: #1f2937;
+  color: var(--ds-slate-800);
   margin-bottom: 0.5rem;
 }
 .empty-state-text {
@@ -2332,12 +2213,15 @@ async function deleteAppointment(appointment) {
   .card-section {
     padding: 0rem;
   }
+  .tab-header-block {
+    padding: 0 0 1rem;
+  }
   .patient-details-readonly .card-section,
   .patient-edit-form .card-section {
     padding: 1.25rem;
     margin-bottom: 0.75rem;
-    background: #ffffff;
-    border: 1px solid #e5e7eb;
+    background: var(--branco);
+    border: 1px solid var(--ds-slate-200);
     border-radius: 0.875rem;
   }
   .patient-details-readonly .divider,
@@ -2364,9 +2248,9 @@ async function deleteAppointment(appointment) {
     gap: 0.75rem;
     padding: 1rem;
     margin-bottom: 0.75rem;
-    border: 1px solid #e5e7eb;
+    border: 1px solid var(--ds-slate-200);
     border-radius: 0.875rem;
-    background: #ffffff;
+    background: var(--branco);
   }
   .patient-details-readonly .detail-item,
   .patient-details-readonly .last-appointment-item {
@@ -2426,13 +2310,13 @@ async function deleteAppointment(appointment) {
   }
 
   /* Estilos específicos para o tooltip em telas pequenas para evitar corte */
-  .section-header-row {
-    align-items: stretch;
-  }
-
-  .add-patient-procedure-btn {
+  .procedures-section :deep(.tab-header-actions) {
     width: 100%;
     margin-left: 0;
+  }
+
+  .procedures-section :deep(.tab-header-actions .app-button) {
+    width: 100%;
     justify-content: center;
   }
 
@@ -2456,13 +2340,13 @@ async function deleteAppointment(appointment) {
   margin-bottom: 0.5rem;
   font-weight: 500;
   font-size: 0.875rem;
-  color: #374151;
+  color: var(--ds-slate-700);
 }
 .custom-date-trigger {
   width: 100%;
   padding: 0.75rem 1rem;
   border-radius: 0.75rem;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   background-color: var(--branco);
   font-size: 1rem;
   transition:
@@ -2477,18 +2361,7 @@ async function deleteAppointment(appointment) {
   border-color: var(--azul-principal);
 }
 .placeholder-text {
-  color: #9ca3af;
-}
-
-/* Loading spinner para botão de PDF */
-.btn-icon.btn-loading {
-  opacity: 0.7;
-  cursor: wait;
-}
-
-.btn-icon:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+  color: var(--ds-slate-400);
 }
 
 .spinning {

@@ -12,9 +12,9 @@
   /* Bordas mais arredondadas */
   box-shadow: 0 5px 20px rgba(0, 0, 0, 0.08);
   /* Sombra sutil */
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   background-color: var(--branco);
-  color: #374151;
+  color: var(--ds-slate-700);
   /* Cor de texto mais suave */
   font-family: var(--fonte-principal);
   font-weight: 500;
@@ -34,29 +34,29 @@
 
 /* Cores específicas para cada tipo de toast */
 .Vue-Toastification__toast--success {
-  background-color: #f0fdf4;
-  border-color: #bbf7d0;
-  color: #15803d;
+  background-color: var(--ds-green-50);
+  border-color: var(--ds-green-200);
+  color: var(--ds-green-700);
 }
 
 .Vue-Toastification__toast--success .Vue-Toastification__toast-icon {
-  color: #22c55e;
+  color: var(--ds-green-500);
 }
 
 .Vue-Toastification__toast--error {
-  background-color: #fef2f2;
-  border-color: #fecaca;
-  color: #b91c1c;
+  background-color: var(--ds-red-50);
+  border-color: var(--ds-red-200);
+  color: var(--ds-red-700);
 }
 
 .Vue-Toastification__toast--error .Vue-Toastification__toast-icon {
-  color: #ef4444;
+  color: var(--ds-red-500);
 }
 
 .Vue-Toastification__toast--info {
-  background-color: #eff6ff;
-  border-color: #bfdbfe;
-  color: #1d4ed8;
+  background-color: var(--ds-brand-75);
+  border-color: var(--ds-brand-200);
+  color: var(--ds-brand-700);
 }
 
 .Vue-Toastification__toast--info .Vue-Toastification__toast-icon {
@@ -65,7 +65,7 @@
 
 /* Estilo do botão de fechar */
 .Vue-Toastification__close-button {
-  color: #9ca3af;
+  color: var(--ds-slate-400);
   opacity: 1;
 }
 

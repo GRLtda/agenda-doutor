@@ -72,7 +72,7 @@ onMounted(async () => {
   border-radius: 12px;
   width: 100%;
   max-width: 100%;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--ds-slate-200);
 }
 
 .tabs-scroll-area {
@@ -94,7 +94,7 @@ onMounted(async () => {
   top: 0;
   left: 0;
   height: 100%;
-  background-color: #f1f5f9; /* Slate 100/200 mix */
+  background-color: var(--ds-slate-100); /* Slate 100/200 mix */
   border-radius: 8px;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   pointer-events: none;
@@ -111,7 +111,7 @@ onMounted(async () => {
   border-radius: 8px;
   border: none;
   background: transparent;
-  color: #64748b;
+  color: var(--ds-slate-500);
   font-weight: 600;
   font-size: 0.9rem;
   cursor: pointer;
@@ -121,13 +121,13 @@ onMounted(async () => {
 }
 
 .tab-button:hover {
-  color: #0f172a;
+  color: var(--ds-slate-900);
   /* background: rgba(0,0,0,0.03); */
 }
 
 .tab-button.active {
   background: transparent; /* Disable static bg */
-  color: var(--azul-principal, #3b82f6);
+  color: var(--azul-principal);
   /* box-shadow handled by indicator if needed, or text clear */
 }
 
@@ -152,16 +152,16 @@ onMounted(async () => {
 
   .tab-button {
     background: white;
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--ds-slate-200);
     border-radius: 9999px; /* Pill shape */
     padding: 0.5rem 1rem;
-    color: #64748b;
+    color: var(--ds-slate-500);
     box-shadow: 0 1px 2px rgba(0,0,0,0.05);
     font-size: 0.85rem;
   }
 
   .tab-button.active {
-    background: var(--azul-principal, #3b82f6);
+    background: var(--azul-principal);
     color: white;
   }
 }

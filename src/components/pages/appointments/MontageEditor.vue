@@ -1,1326 +1,705 @@
 <script setup>
-import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
-import { LayoutGrid, Plus, Trash2, Save, X, Image as ImageIcon, Download } from 'lucide-vue-next'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { ArrowLeft, ArrowRight, Crosshair, Download, Image as ImageIcon, LayoutGrid, Loader2, Minus, Plus, Trash2, Upload, X } from 'lucide-vue-next'
 import { useToast } from 'vue-toastification'
 import { useAuthStore } from '@/stores/auth'
-import SideDrawer from '@/components/global/SideDrawer.vue'
+import { IMAGE_ACCEPT, isSupportedPhoto } from '@/utils/imageUpload'
+import { MONTAGE_GAP, MONTAGE_LAYOUTS, MONTAGE_RATIOS, cellRects, clamp, cropRect, layoutFor, montageCaption, panOffset, previewImageStyle } from '@/utils/montage'
 
-const authStore = useAuthStore()
-
-onMounted(() => {
-  window.addEventListener('mousemove', handlePointerMove)
-  window.addEventListener('mouseup', handlePointerUp)
-  window.addEventListener('touchmove', handlePointerMove, { passive: false })
-  window.addEventListener('touchend', handlePointerUp)
-})
-
-onUnmounted(() => {
-  window.removeEventListener('mousemove', handlePointerMove)
-  window.removeEventListener('mouseup', handlePointerUp)
-  window.removeEventListener('touchmove', handlePointerMove)
-  window.removeEventListener('touchend', handlePointerUp)
-})
-
+// Criar montagem: escolhe layout e formato, preenche os espaços com fotos do
+// atendimento ou do computador, enquadra arrastando/aproximando e salva como
+// uma nova foto. Documentação: docs/galeria-pacientes.md#criar-montagem
 const props = defineProps({
-  visible: {
-    type: Boolean,
-    default: false,
-  },
-  initialImages: {
-    type: Array,
-    default: () => [],
-  },
+  visible: { type: Boolean, default: false },
+  // Fotos já escolhidas (seleção da grade): [{ id, src, thumb, createdAt, tags }]
+  initialImages: { type: Array, default: () => [] },
+  // Fotos disponíveis para escolher (as do atendimento), no mesmo formato.
+  sources: { type: Array, default: () => [] },
 })
-
 const emit = defineEmits(['close', 'save'])
-
 const toast = useToast()
+const authStore = useAuthStore()
+const clinicLogoUrl = computed(() => authStore.user?.clinic?.logoUrl || '')
 
-// Layouts disponíveis
-const layouts = [
-  { id: 'grid-2x2', name: 'Grid 2x2', slots: 4, grid: 'repeat(2, 1fr) / repeat(2, 1fr)' },
-  { id: 'layout-1-2', name: '1 + 2', slots: 3, grid: '1fr 1fr / 1fr 1fr', areas: '"a a" "b c"' },
-  { id: 'layout-2-1', name: '2 + 1', slots: 3, grid: '1fr 1fr / 1fr 1fr', areas: '"a b" "c c"' },
-  { id: 'cols-2', name: '2 Colunas', slots: 2, grid: '1fr / repeat(2, 1fr)' },
-  { id: 'cols-3', name: '3 Colunas', slots: 3, grid: '1fr / repeat(3, 1fr)' },
-  { id: 'rows-2', name: '2 Linhas', slots: 2, grid: 'repeat(2, 1fr) / 1fr' },
-]
+const layout = ref(MONTAGE_LAYOUTS[0])
+const ratio = ref(MONTAGE_RATIOS[0])
+const slots = ref([])
+const active = ref(0)
+const withGap = ref(true)
+const withCaptions = ref(false)
+const withLogo = ref(true)
+const alsoDownload = ref(false)
+const generating = ref(false)
+const confirmingDiscard = ref(false)
+const fileInput = ref(null)
+const canvasEl = ref(null)
+const canvasPx = ref(0)
+const dropTarget = ref(-1)
+const mobile = ref(false)
+// Celular: o painel vira abas para a prévia ficar grande.
+const MOBILE_TABS = [{ id: 'fotos', label: 'Fotos' }, { id: 'ajustar', label: 'Ajustar' }, { id: 'layout', label: 'Layout' }, { id: 'acabamento', label: 'Acabamento' }]
+const mobileTab = ref('fotos')
+const showSec = (id) => !mobile.value || mobileTab.value === id
+let fileTarget = -1
+let resizeObserver = null
+let media = null
 
-// Proporções disponíveis
-const aspectRatios = [
-  { id: '1:1', name: '1:1', width: 1080, height: 1080 },
-  { id: '3:4', name: '3:4', width: 1080, height: 1440 },
-  { id: '9:16', name: '9:16', width: 1080, height: 1920 },
-]
-
-const selectedLayout = ref(layouts[0])
-const selectedAspectRatio = ref(aspectRatios[0])
-const images = ref([])
-const isGenerating = ref(false)
-const showWatermark = ref(true) // Toggle para marca d'água
-const saveToDevice = ref(false) // Toggle para salvar no dispositivo
-const showSaveConfirm = ref(false) // Popup de confirmação
-
-// Computed para verificar se a clínica tem logo
-const clinicLogoUrl = computed(() => authStore.user?.clinic?.logoUrl)
-
-const layoutStyle = computed(() => {
-  const layout = selectedLayout.value
-  const ratio = selectedAspectRatio.value
-  const aspectRatio = ratio.id === '9:16' ? '9 / 16' : '1 / 1'
-  
-  if (layout.areas) {
-    return {
-      display: 'grid',
-      gridTemplate: layout.grid,
-      gridTemplateAreas: layout.areas,
-      gap: '4px',
-      aspectRatio: aspectRatio,
-    }
-  }
-  return {
-    display: 'grid',
-    gridTemplate: layout.grid,
-    gap: '4px',
-    aspectRatio: aspectRatio,
-  }
+const gap = computed(() => (withGap.value ? MONTAGE_GAP : 0))
+const rects = computed(() => cellRects(layout.value, ratio.value.width, ratio.value.height, gap.value))
+const filled = computed(() => slots.value.filter(Boolean).length)
+const canSave = computed(() => filled.value >= 2 && !generating.value)
+const usedIds = computed(() => new Map(slots.value.map((s, i) => [s?.id, i]).filter(([id]) => id)))
+const activeSlot = computed(() => slots.value[active.value] || null)
+const scaleToScreen = computed(() => (canvasPx.value ? canvasPx.value / ratio.value.width : 0))
+const summary = computed(() => {
+  const total = layout.value.cells.length
+  if (filled.value < 2) return `Escolha pelo menos 2 fotos · ${filled.value} de ${total} espaços`
+  return `${filled.value} de ${total} espaços · ${ratio.value.width}×${ratio.value.height}`
 })
 
-const slotAreas = computed(() => {
-  const layout = selectedLayout.value
-  if (layout.id === 'layout-1-2') return ['a', 'b', 'c']
-  if (layout.id === 'layout-2-1') return ['a', 'b', 'c']
-  return Array(layout.slots).fill(null)
-})
-
-function selectLayout(layout) {
-  selectedLayout.value = layout
-  images.value = Array(layout.slots).fill(null)
+function makeSlot(photo, extra = {}) {
+  return { id: photo.id || null, src: photo.src, thumb: photo.thumb || photo.src, createdAt: photo.createdAt || null, tags: photo.tags || [], objectUrl: extra.objectUrl || '', width: 0, height: 0, offsetX: 0, offsetY: 0, scale: 1, failed: false }
+}
+function revoke(slot) { if (slot?.objectUrl) URL.revokeObjectURL(slot.objectUrl) }
+function resetAll() {
+  slots.value.forEach(revoke)
+  const initial = props.initialImages.slice(0, 4)
+  layout.value = initial.length >= 2 ? layoutFor(initial.length) : MONTAGE_LAYOUTS[0]
+  ratio.value = MONTAGE_RATIOS[0]
+  slots.value = layout.value.cells.map((_, i) => (initial[i] ? makeSlot(initial[i]) : null))
+  active.value = Math.max(0, slots.value.findIndex((s) => !s))
+  mobileTab.value = 'fotos'
+  withGap.value = true
+  withCaptions.value = false
+  withLogo.value = true
+  alsoDownload.value = false
+  confirmingDiscard.value = false
 }
 
-function triggerFileInput(index) {
-  const input = document.createElement('input')
-  input.type = 'file'
-  input.accept = 'image/*'
-  input.onchange = (e) => handleImageSelect(e, index)
-  input.click()
-}
-
-function handleImageSelect(event, index) {
-  const file = event.target.files[0]
-  if (!file) return
-
-  const reader = new FileReader()
-  reader.onload = (e) => {
-    const newImages = [...images.value]
-    newImages[index] = {
-      src: e.target.result,
-      file: file,
-      offsetX: 0,   // offset horizontal (0 = centralizado)
-      offsetY: 0,   // offset vertical (0 = centralizado)
-      scale: 1,     // zoom (1 = normal, 2 = 2x, etc.)
-    }
-    images.value = newImages
-  }
-  reader.readAsDataURL(file)
-}
-
-function removeImage(index) {
-  const newImages = [...images.value]
-  newImages[index] = null
-  images.value = newImages
-}
-
-// ==========================================
-// Funcionalidade de Reposicionamento (Long Press + Drag)
-// ==========================================
-const isDragging = ref(false)
-const dragIndex = ref(null)
-const dragStartPos = ref({ x: 0, y: 0 })
-const longPressTimer = ref(null)
-const LONG_PRESS_DURATION = 100 // ms
-
-// Pinch-to-zoom
-const isPinching = ref(false)
-const initialPinchDistance = ref(0)
-const pinchIndex = ref(null)
-
-function getDistance(touch1, touch2) {
-  const dx = touch1.clientX - touch2.clientX
-  const dy = touch1.clientY - touch2.clientY
-  return Math.sqrt(dx * dx + dy * dy)
-}
-
-function handlePointerDown(event, index) {
-  if (!images.value[index]) return
-  
-  // Previne comportamento de drag padrão do navegador
-  event.preventDefault()
-  
-  const isTouch = !!event.touches
-  
-  if (isTouch) {
-    // Detecta pinch (2 dedos)
-    if (event.touches.length === 2) {
-      isPinching.value = true
-      pinchIndex.value = index
-      initialPinchDistance.value = getDistance(event.touches[0], event.touches[1])
-      clearTimeout(longPressTimer.value)
-      return
-    }
-  }
-  
-  const clientX = isTouch ? event.touches[0].clientX : event.clientX
-  const clientY = isTouch ? event.touches[0].clientY : event.clientY
-  
-  dragStartPos.value = { x: clientX, y: clientY }
-  dragIndex.value = index
-  
-  if (isTouch) {
-    // Mobile: Long press recomendado para UX
-    longPressTimer.value = setTimeout(() => {
-      isDragging.value = true
-      if (navigator.vibrate) navigator.vibrate(50)
-    }, 500)
+watch(() => props.visible, async (visible) => {
+  if (visible) {
+    resetAll()
+    window.addEventListener('keydown', onKeydown)
+    await nextTick()
+    observeCanvas()
   } else {
-    // Desktop: Drag imediato
-    isDragging.value = true
+    window.removeEventListener('keydown', onKeydown)
+    resizeObserver?.disconnect()
+    slots.value.forEach(revoke)
+    slots.value = []
   }
+}, { immediate: true })
+
+function observeCanvas() {
+  resizeObserver?.disconnect()
+  if (!canvasEl.value || typeof ResizeObserver === 'undefined') return
+  resizeObserver = new ResizeObserver(([entry]) => { canvasPx.value = entry.contentRect.width })
+  resizeObserver.observe(canvasEl.value)
 }
 
-function handlePointerMove(event) {
-  // Handle pinch zoom
-  if (isPinching.value && event.touches?.length === 2 && pinchIndex.value !== null) {
-    event.preventDefault()
-    const currentDistance = getDistance(event.touches[0], event.touches[1])
-    const scaleDelta = currentDistance / initialPinchDistance.value
-    
-    const img = images.value[pinchIndex.value]
-    if (img) {
-      const baseScale = img.scale || 1
-      const newScale = Math.max(1, Math.min(3, baseScale * scaleDelta))
-      
-      const newImages = [...images.value]
-      newImages[pinchIndex.value] = {
-        ...img,
-        scale: newScale,
-      }
-      images.value = newImages
-      initialPinchDistance.value = currentDistance
-    }
+// Layout: as fotos ficam na mesma ordem; as que não cabem saem.
+function chooseLayout(next) {
+  if (next.id === layout.value.id) return
+  const kept = slots.value.filter(Boolean)
+  kept.slice(next.cells.length).forEach(revoke)
+  layout.value = next
+  slots.value = next.cells.map((_, i) => kept[i] || null)
+  active.value = Math.min(active.value, next.cells.length - 1)
+  const empty = slots.value.findIndex((s) => !s)
+  if (empty >= 0) active.value = empty
+}
+
+function placeAt(index, slot) {
+  const list = [...slots.value]
+  revoke(list[index])
+  list[index] = slot
+  slots.value = list
+  const empty = list.findIndex((s, i) => !s && i > index)
+  const firstEmpty = list.findIndex((s) => !s)
+  active.value = empty >= 0 ? empty : firstEmpty >= 0 ? firstEmpty : index
+}
+function targetIndex() {
+  if (!slots.value[active.value]) return active.value
+  const empty = slots.value.findIndex((s) => !s)
+  return empty >= 0 ? empty : active.value
+}
+// Foto do atendimento: já usada sai do espaço; senão entra no espaço ativo.
+function toggleSource(photo) {
+  const used = usedIds.value.get(photo.id)
+  if (used !== undefined) {
+    removeSlot(used)
     return
   }
-  
-  if (!isDragging.value || dragIndex.value === null) return
-  
-  event.preventDefault()
-  
-  const clientX = event.touches ? event.touches[0].clientX : event.clientX
-  const clientY = event.touches ? event.touches[0].clientY : event.clientY
-  
-  const deltaX = clientX - dragStartPos.value.x
-  const deltaY = clientY - dragStartPos.value.y
-  
-  const img = images.value[dragIndex.value]
-  if (img) {
-    // Escalar delta para range de -50 a 50 (porcentagem do offset)
-    const newOffsetX = Math.max(-50, Math.min(50, (img.offsetX || 0) + deltaX * 0.5))
-    const newOffsetY = Math.max(-50, Math.min(50, (img.offsetY || 0) + deltaY * 0.5))
-    
-    const newImages = [...images.value]
-    newImages[dragIndex.value] = {
-      ...img,
-      offsetX: newOffsetX,
-      offsetY: newOffsetY,
-    }
-    images.value = newImages
+  placeAt(targetIndex(), makeSlot(photo))
+}
+function pickFromComputer(index = targetIndex()) {
+  fileTarget = index
+  fileInput.value?.click()
+}
+function onFile(event) {
+  const file = event.target.files?.[0]
+  event.target.value = ''
+  if (!file) return
+  if (!isSupportedPhoto(file)) {
+    toast.error('Use uma foto PNG, JPG ou WEBP.')
+    return
   }
-  
-  dragStartPos.value = { x: clientX, y: clientY }
+  const url = URL.createObjectURL(file)
+  placeAt(fileTarget >= 0 ? fileTarget : targetIndex(), makeSlot({ src: url, thumb: url, createdAt: new Date(file.lastModified || Date.now()).toISOString() }, { objectUrl: url }))
 }
-
-function handlePointerUp() {
-  clearTimeout(longPressTimer.value)
-  isDragging.value = false
-  dragIndex.value = null
-  isPinching.value = false
-  pinchIndex.value = null
+function removeSlot(index) {
+  const list = [...slots.value]
+  revoke(list[index])
+  list[index] = null
+  slots.value = list
+  active.value = index
 }
-
-// Zoom com scroll do mouse (desktop)
-const hoverIndex = ref(null)
-
-function handleMouseEnter(index) {
-  hoverIndex.value = index
+function moveSlot(index, direction) {
+  const target = index + direction
+  if (target < 0 || target >= slots.value.length) return
+  const list = [...slots.value]
+  ;[list[index], list[target]] = [list[target], list[index]]
+  slots.value = list
+  active.value = target
 }
-
-function handleMouseLeave() {
-  hoverIndex.value = null
+function updateSlot(index, patch) {
+  const list = [...slots.value]
+  if (!list[index]) return
+  list[index] = { ...list[index], ...patch }
+  slots.value = list
 }
-
-function handleWheel(event, index) {
-  if (!images.value[index]) return
-  
-  event.preventDefault()
-  
-  const img = images.value[index]
-  const currentScale = img.scale || 1
-  const delta = event.deltaY > 0 ? -0.1 : 0.1
-  const newScale = Math.max(1, Math.min(3, currentScale + delta))
-  
-  const newImages = [...images.value]
-  newImages[index] = {
-    ...img,
-    scale: newScale,
-  }
-  images.value = newImages
+function setZoom(index, value) {
+  updateSlot(index, { scale: clamp(Math.round(value * 100) / 100, 1, 3) })
 }
+function onSlotImage(index, event) {
+  updateSlot(index, { width: event.target.naturalWidth, height: event.target.naturalHeight, failed: false })
+}
+function onSlotError(index) { updateSlot(index, { failed: true }) }
 
-// Detectar se é mobile
-const isMobile = computed(() => {
-  if (typeof window === 'undefined') return false
-  return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || 
-         ('ontouchstart' in window)
+function slotStyle(i) {
+  const r = rects.value[i]
+  const { width, height } = ratio.value
+  return { left: `${(r.x / width) * 100}%`, top: `${(r.y / height) * 100}%`, width: `${(r.w / width) * 100}%`, height: `${(r.h / height) * 100}%` }
+}
+function imageStyle(i) {
+  const slot = slots.value[i]
+  const r = rects.value[i]
+  if (!slot?.width) return { width: '100%', height: '100%', left: 0, top: 0, objectFit: 'cover' }
+  return previewImageStyle(slot.width, slot.height, cropRect(slot.width, slot.height, r.w, r.h, slot.offsetX, slot.offsetY, slot.scale))
+}
+// Legenda e logo com o mesmo tamanho relativo da imagem final.
+const captionStyle = computed(() => {
+  const k = scaleToScreen.value
+  return { fontSize: `${30 * k}px`, padding: `${8 * k}px ${14 * k}px`, borderRadius: `${10 * k}px`, left: `${20 * k}px`, bottom: `${20 * k}px` }
+})
+const logoStyle = computed(() => {
+  const size = Math.min(ratio.value.width, ratio.value.height) * 0.2 * scaleToScreen.value
+  return { width: `${size}px`, height: `${size}px`, borderRadius: `${size * 0.15}px` }
 })
 
-async function generateMontage() {
-  const filledImages = images.value.filter(Boolean)
-  if (filledImages.length < 2) {
-    toast.warning('Adicione pelo menos 2 imagens para criar uma montagem.')
+// Enquadrar: arrastar move, roda/pinça aproxima.
+const pointers = new Map()
+let panning = null
+let pinchStart = null
+function onPointerDown(i, event) {
+  active.value = i
+  if (slots.value[i]) mobileTab.value = 'ajustar'
+  const slot = slots.value[i]
+  if (!slot?.width) return
+  event.currentTarget.setPointerCapture?.(event.pointerId)
+  pointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
+  if (pointers.size === 2) {
+    const [a, b] = [...pointers.values()]
+    pinchStart = { distance: Math.hypot(a.x - b.x, a.y - b.y), scale: slot.scale }
+    panning = null
+  } else {
+    panning = { index: i, x: event.clientX, y: event.clientY, width: event.currentTarget.getBoundingClientRect().width }
+  }
+}
+function onPointerMove(i, event) {
+  if (!pointers.has(event.pointerId)) return
+  pointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
+  if (pinchStart && pointers.size === 2) {
+    const [a, b] = [...pointers.values()]
+    setZoom(i, pinchStart.scale * (Math.hypot(a.x - b.x, a.y - b.y) / pinchStart.distance))
     return
   }
+  if (!panning || panning.index !== i) return
+  const slot = slots.value[i]
+  const r = rects.value[i]
+  const next = panOffset(slot, r.w, r.h, panning.width, event.clientX - panning.x, event.clientY - panning.y)
+  panning.x = event.clientX
+  panning.y = event.clientY
+  updateSlot(i, next)
+}
+function onPointerUp(event) {
+  pointers.delete(event.pointerId)
+  if (pointers.size < 2) pinchStart = null
+  if (!pointers.size) panning = null
+}
+function onWheel(i, event) {
+  const slot = slots.value[i]
+  if (!slot?.width) return
+  active.value = i
+  setZoom(i, slot.scale + (event.deltaY > 0 ? -0.1 : 0.1))
+}
 
-  isGenerating.value = true
+// Arrastar uma foto do painel para um espaço (computador).
+function onSourceDrag(photo, event) {
+  event.dataTransfer.effectAllowed = 'copy'
+  event.dataTransfer.setData('text/plain', String(photo.id))
+}
+function onSlotDrop(i, event) {
+  dropTarget.value = -1
+  const id = event.dataTransfer.getData('text/plain')
+  const photo = props.sources.find((p) => String(p.id) === id)
+  if (photo) {
+    const used = usedIds.value.get(photo.id)
+    if (used !== undefined && used !== i) removeSlot(used)
+    placeAt(i, makeSlot(photo))
+    return
+  }
+  const file = [...(event.dataTransfer.files || [])].find(isSupportedPhoto)
+  if (file) {
+    const url = URL.createObjectURL(file)
+    placeAt(i, makeSlot({ src: url, thumb: url, createdAt: new Date().toISOString() }, { objectUrl: url }))
+  }
+}
 
+// Fechar sem perder o trabalho por engano.
+function requestClose() {
+  if (generating.value) return
+  if (filled.value) confirmingDiscard.value = true
+  else emit('close')
+}
+function onKeydown(event) {
+  if (!props.visible || event.key !== 'Escape') return
+  if (confirmingDiscard.value) confirmingDiscard.value = false
+  else requestClose()
+}
+
+// Imagem final
+async function loadForCanvas(src) {
+  // Baixa como blob para não "sujar" o canvas com imagem de outro domínio.
+  let url = src
+  let temporary = false
+  if (/^https?:/i.test(src)) {
+    try {
+      const response = await fetch(src, { mode: 'cors', credentials: 'omit' })
+      if (response.ok) {
+        url = URL.createObjectURL(await response.blob())
+        temporary = true
+      }
+    } catch {
+      // Tenta abaixo pelo próprio elemento de imagem.
+    }
+  }
   try {
+    return await new Promise((resolve, reject) => {
+      const image = new Image()
+      if (!temporary && /^https?:/i.test(url)) image.crossOrigin = 'anonymous'
+      image.onload = () => resolve(image)
+      image.onerror = () => reject(new Error('Foto indisponível.'))
+      image.src = url
+    })
+  } finally {
+    if (temporary) setTimeout(() => URL.revokeObjectURL(url), 0)
+  }
+}
+function roundedRect(ctx, x, y, w, h, r) {
+  ctx.beginPath()
+  ctx.moveTo(x + r, y)
+  ctx.arcTo(x + w, y, x + w, y + h, r)
+  ctx.arcTo(x + w, y + h, x, y + h, r)
+  ctx.arcTo(x, y + h, x, y, r)
+  ctx.arcTo(x, y, x + w, y, r)
+  ctx.closePath()
+}
+async function save() {
+  if (!canSave.value) return
+  generating.value = true
+  try {
+    const { width, height } = ratio.value
     const canvas = document.createElement('canvas')
-    const ctx = canvas.getContext('2d')
-    
-    const { width, height } = selectedAspectRatio.value
-    const gap = 8
     canvas.width = width
     canvas.height = height
-    
+    const ctx = canvas.getContext('2d')
     ctx.fillStyle = '#ffffff'
     ctx.fillRect(0, 0, width, height)
-
-    const loadedImages = await Promise.all(
-      images.value.map((img) => {
-        if (!img) return Promise.resolve(null)
-        return new Promise((resolve) => {
-          const image = new Image()
-          image.crossOrigin = 'anonymous'
-          image.onload = () => resolve(image)
-          image.onerror = () => resolve(null)
-          image.src = img.src
-        })
-      })
-    )
-
-    const layout = selectedLayout.value
-    
-    if (layout.id === 'grid-2x2') {
-      const cellWidth = (width - gap) / 2
-      const cellHeight = (height - gap) / 2
-      const positions = [
-        { x: 0, y: 0 },
-        { x: cellWidth + gap, y: 0 },
-        { x: 0, y: cellHeight + gap },
-        { x: cellWidth + gap, y: cellHeight + gap },
-      ]
-      positions.forEach((pos, i) => {
-        if (loadedImages[i]) {
-          const img = images.value[i]
-          drawImageCover(ctx, loadedImages[i], pos.x, pos.y, cellWidth, cellHeight, img?.offsetX || 0, img?.offsetY || 0, img?.scale || 1)
-        }
-      })
-    } else if (layout.id === 'layout-1-2') {
-      const halfHeight = (height - gap) / 2
-      const halfWidth = (width - gap) / 2
-      if (loadedImages[0]) {
-        const img = images.value[0]
-        drawImageCover(ctx, loadedImages[0], 0, 0, width, halfHeight, img?.offsetX || 0, img?.offsetY || 0, img?.scale || 1)
+    const images = await Promise.all(slots.value.map((s) => (s ? loadForCanvas(s.src) : null)))
+    images.forEach((image, i) => {
+      if (!image) return
+      const slot = slots.value[i]
+      const r = rects.value[i]
+      const crop = cropRect(image.naturalWidth, image.naturalHeight, r.w, r.h, slot.offsetX, slot.offsetY, slot.scale)
+      ctx.drawImage(image, crop.sx, crop.sy, crop.sw, crop.sh, r.x, r.y, r.w, r.h)
+      const caption = withCaptions.value ? montageCaption(slot) : ''
+      if (caption) {
+        ctx.font = '600 30px Inter, Arial, sans-serif'
+        const textW = ctx.measureText(caption).width
+        const boxH = 30 + 16
+        roundedRect(ctx, r.x + 20, r.y + r.h - 20 - boxH, textW + 28, boxH, 10)
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.92)'
+        ctx.fill()
+        ctx.fillStyle = '#0f172a'
+        ctx.textBaseline = 'middle'
+        ctx.fillText(caption, r.x + 34, r.y + r.h - 20 - boxH / 2)
       }
-      if (loadedImages[1]) {
-        const img = images.value[1]
-        drawImageCover(ctx, loadedImages[1], 0, halfHeight + gap, halfWidth, halfHeight, img?.offsetX || 0, img?.offsetY || 0, img?.scale || 1)
+    })
+    if (withLogo.value && clinicLogoUrl.value) {
+      try {
+        const logo = await loadForCanvas(clinicLogoUrl.value)
+        const size = Math.min(width, height) * 0.2
+        const x = (width - size) / 2
+        const y = (height - size) / 2
+        ctx.save()
+        ctx.globalAlpha = 0.4
+        roundedRect(ctx, x, y, size, size, size * 0.15)
+        ctx.clip()
+        ctx.drawImage(logo, x, y, size, size)
+        ctx.restore()
+      } catch {
+        // Sem a logo a montagem continua.
       }
-      if (loadedImages[2]) {
-        const img = images.value[2]
-        drawImageCover(ctx, loadedImages[2], halfWidth + gap, halfHeight + gap, halfWidth, halfHeight, img?.offsetX || 0, img?.offsetY || 0, img?.scale || 1)
-      }
-    } else if (layout.id === 'layout-2-1') {
-      const halfHeight = (height - gap) / 2
-      const halfWidth = (width - gap) / 2
-      if (loadedImages[0]) {
-        const img = images.value[0]
-        drawImageCover(ctx, loadedImages[0], 0, 0, halfWidth, halfHeight, img?.offsetX || 0, img?.offsetY || 0, img?.scale || 1)
-      }
-      if (loadedImages[1]) {
-        const img = images.value[1]
-        drawImageCover(ctx, loadedImages[1], halfWidth + gap, 0, halfWidth, halfHeight, img?.offsetX || 0, img?.offsetY || 0, img?.scale || 1)
-      }
-      if (loadedImages[2]) {
-        const img = images.value[2]
-        drawImageCover(ctx, loadedImages[2], 0, halfHeight + gap, width, halfHeight, img?.offsetX || 0, img?.offsetY || 0, img?.scale || 1)
-      }
-    } else if (layout.id === 'cols-2') {
-      const cellWidth = (width - gap) / 2
-      const positions = [
-        { x: 0, y: 0 },
-        { x: cellWidth + gap, y: 0 },
-      ]
-      positions.forEach((pos, i) => {
-        if (loadedImages[i]) {
-          const img = images.value[i]
-          drawImageCover(ctx, loadedImages[i], pos.x, pos.y, cellWidth, height, img?.offsetX || 0, img?.offsetY || 0, img?.scale || 1)
-        }
-      })
-    } else if (layout.id === 'cols-3') {
-      const cellWidth = (width - gap * 2) / 3
-      const positions = [
-        { x: 0, y: 0 },
-        { x: cellWidth + gap, y: 0 },
-        { x: (cellWidth + gap) * 2, y: 0 },
-      ]
-      positions.forEach((pos, i) => {
-        if (loadedImages[i]) {
-          const img = images.value[i]
-          drawImageCover(ctx, loadedImages[i], pos.x, pos.y, cellWidth, height, img?.offsetX || 0, img?.offsetY || 0, img?.scale || 1)
-        }
-      })
-    } else if (layout.id === 'rows-2') {
-      const cellHeight = (height - gap) / 2
-      const positions = [
-        { x: 0, y: 0 },
-        { x: 0, y: cellHeight + gap },
-      ]
-      positions.forEach((pos, i) => {
-        if (loadedImages[i]) {
-          const img = images.value[i]
-          drawImageCover(ctx, loadedImages[i], pos.x, pos.y, width, cellHeight, img?.offsetX || 0, img?.offsetY || 0, img?.scale || 1)
-        }
-      })
     }
-
-    // Desenhar marca d'água se habilitada e houver logo
-    if (showWatermark.value && clinicLogoUrl.value) {
-      await drawWatermark(ctx, clinicLogoUrl.value, width, height)
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.92))
+    if (!blob) throw new Error('blob')
+    const name = `montagem-${Date.now()}.jpg`
+    const file = new File([blob], name, { type: 'image/jpeg' })
+    if (alsoDownload.value) {
+      const url = URL.createObjectURL(blob)
+      const link = Object.assign(document.createElement('a'), { href: url, download: name })
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      setTimeout(() => URL.revokeObjectURL(url), 0)
     }
-
-    canvas.toBlob((blob) => {
-      if (blob) {
-        const fileName = `montagem-${Date.now()}.jpg`
-        const file = new File([blob], fileName, { type: 'image/jpeg' })
-        
-        // Sempre salva no servidor
-        emit('save', file)
-        
-        // Se marcou para salvar no dispositivo, faz download
-        if (saveToDevice.value) {
-          const url = URL.createObjectURL(blob)
-          const a = document.createElement('a')
-          a.href = url
-          a.download = fileName
-          document.body.appendChild(a)
-          a.click()
-          document.body.removeChild(a)
-          URL.revokeObjectURL(url)
-          toast.success('Montagem salva e baixada!')
-        } else {
-          toast.success('Montagem criada com sucesso!')
-        }
-        
-        emit('close')
-      }
-    }, 'image/jpeg', 0.92)
-
-  } catch (error) {
-    console.error('Erro ao gerar montagem:', error)
-    toast.error('Não foi possível gerar a montagem.')
+    emit('save', file)
+  } catch {
+    toast.error('Não foi possível gerar a montagem. Confira se as fotos abrem e tente de novo.')
   } finally {
-    isGenerating.value = false
+    generating.value = false
   }
 }
 
-function confirmSave() {
-  showSaveConfirm.value = false
-  generateMontage()
-}
-
-function drawImageCover(ctx, img, x, y, width, height, userOffsetX = 0, userOffsetY = 0, scale = 1) {
-  const imgRatio = img.width / img.height
-  const cellRatio = width / height
-  
-  let drawWidth, drawHeight
-  
-  // Calcular dimensões de recorte base (sWidth, sHeight) baseado no cover logic + scale
-  // Basicamente: scale reduz a área da imagem original que será desenhada no slot
-  const scaledWidth = img.width / scale
-  const scaledHeight = img.height / scale
-  
-  if (imgRatio > cellRatio) {
-    // Imagem mais larga (relativa ao slot)
-    drawHeight = scaledHeight
-    drawWidth = scaledHeight * cellRatio
-  } else {
-    // Imagem mais alta (relativa ao slot)
-    drawWidth = scaledWidth
-    drawHeight = scaledWidth / cellRatio
-  }
-
-  // Calcular "Slack" (espaço de sobra) em cada dimensão
-  // Slack = TamanhoRealImagem - TamanhoRecorte
-  // Se Slack > 0, podemos mover nessa direção
-  const slackX = img.width - drawWidth
-  const slackY = img.height - drawHeight
-  
-  // Calcular Offset Final
-  // Base = Slack / 2 (centro)
-  // Ajuste = (userOffset / 50) * (Slack / 2) -> userOffset vai de -50 a 50
-  const maxOffsetX = slackX / 2 // "Raio" de movimento X
-  const maxOffsetY = slackY / 2 // "Raio" de movimento Y
-  
-  let offsetX = maxOffsetX + (userOffsetX / 50) * maxOffsetX
-  let offsetY = maxOffsetY + (userOffsetY / 50) * maxOffsetY
-  
-  // Garantir limites (0 <= offset <= slack)
-  offsetX = Math.max(0, Math.min(slackX, offsetX))
-  offsetY = Math.max(0, Math.min(slackY, offsetY))
-  
-  ctx.drawImage(img, offsetX, offsetY, drawWidth, drawHeight, x, y, width, height)
-}
-
-// Função para desenhar marca d'água com cantos arredondados e opacidade
-async function drawWatermark(ctx, logoUrl, canvasWidth, canvasHeight) {
-  return new Promise((resolve) => {
-    const logoImg = new Image()
-    logoImg.crossOrigin = 'anonymous'
-    logoImg.onload = () => {
-      // Calcular tamanho do logo (20% da menor dimensão)
-      const minDimension = Math.min(canvasWidth, canvasHeight)
-      const logoSize = minDimension * 0.2
-      
-      // Centralizar
-      const x = (canvasWidth - logoSize) / 2
-      const y = (canvasHeight - logoSize) / 2
-      
-      // Border radius (15% do tamanho)
-      const radius = logoSize * 0.15
-      
-      // Salvar estado e aplicar opacidade
-      ctx.save()
-      ctx.globalAlpha = 0.4
-      
-      // Criar clipping path com cantos arredondados
-      ctx.beginPath()
-      ctx.moveTo(x + radius, y)
-      ctx.lineTo(x + logoSize - radius, y)
-      ctx.quadraticCurveTo(x + logoSize, y, x + logoSize, y + radius)
-      ctx.lineTo(x + logoSize, y + logoSize - radius)
-      ctx.quadraticCurveTo(x + logoSize, y + logoSize, x + logoSize - radius, y + logoSize)
-      ctx.lineTo(x + radius, y + logoSize)
-      ctx.quadraticCurveTo(x, y + logoSize, x, y + logoSize - radius)
-      ctx.lineTo(x, y + radius)
-      ctx.quadraticCurveTo(x, y, x + radius, y)
-      ctx.closePath()
-      ctx.clip()
-      
-      // Desenhar o logo dentro do clipping path
-      ctx.drawImage(logoImg, x, y, logoSize, logoSize)
-      
-      // Restaurar estado
-      ctx.restore()
-      resolve()
-    }
-    logoImg.onerror = () => resolve() // Continuar mesmo se falhar
-    logoImg.src = logoUrl
-  })
-}
-
-function handleClose() {
-  emit('close')
-  selectedLayout.value = layouts[0]
-  selectedAspectRatio.value = aspectRatios[0]
-  images.value = []
-}
-
-// Reinicializa quando o modal abre
-watch(() => props.visible, (isVisible) => {
-  if (isVisible) {
-    // Se tiver imagens iniciais, configura elas
-    if (props.initialImages && props.initialImages.length > 0) {
-      const count = props.initialImages.length
-      
-      // Tenta achar layout com número exato de slots
-      const matchingLayout = layouts.find(l => l.slots === count) || layouts[0]
-      selectedLayout.value = matchingLayout
-      selectedAspectRatio.value = aspectRatios[0]
-      
-      // Popula imagens
-      images.value = Array(matchingLayout.slots).fill(null)
-      props.initialImages.forEach((imgData, index) => {
-        if (index < matchingLayout.slots) {
-          images.value[index] = {
-            src: imgData.src, // Espera objeto { src: 'url' }
-            file: null, // Sem file object raw por enquanto
-            offsetX: 0,
-            offsetY: 0,
-            scale: 1,
-          }
-        }
-      })
-    } else {
-      // Reset padrão
-      selectedLayout.value = layouts[0]
-      selectedAspectRatio.value = aspectRatios[0]
-      images.value = Array(selectedLayout.value.slots).fill(null)
-    }
-  }
+function syncMedia() { mobile.value = !!media?.matches }
+onMounted(() => {
+  media = window.matchMedia?.('(max-width: 768px)') || null
+  syncMedia()
+  media?.addEventListener?.('change', syncMedia)
 })
-
-watch(selectedLayout, (newLayout) => {
-  // Se mudar layout, tenta preservar imagens existentes
-  const oldImages = images.value.filter(Boolean)
-  const newImages = Array(newLayout.slots).fill(null)
-  
-  oldImages.forEach((img, i) => {
-    if (i < newLayout.slots) {
-      newImages[i] = img
-    }
-  })
-  
-  images.value = newImages
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKeydown)
+  media?.removeEventListener?.('change', syncMedia)
+  resizeObserver?.disconnect()
+  slots.value.forEach(revoke)
 })
 </script>
 
 <template>
-  <SideDrawer v-if="visible" size="md" @close="handleClose">
-    <template #header>
-      <div class="drawer-header">
-        <div class="header-content">
-          <h2>
-            <LayoutGrid :size="20" />
-            Criar Montagem
-          </h2>
-          <p class="header-description">Combine suas fotos em layouts</p>
-        </div>
-        <button class="close-btn-header" @click="handleClose">
-          <X :size="24" />
-        </button>
-      </div>
-    </template>
-
-    <!-- Linha: Proporção + Toggle Watermark -->
-    <div class="options-row">
-      <div class="aspect-section">
-        <h3>Proporção</h3>
-        <div class="aspect-options">
-          <button
-            v-for="ratio in aspectRatios"
-            :key="ratio.id"
-            class="aspect-option"
-            :class="{ active: selectedAspectRatio.id === ratio.id }"
-            @click="selectedAspectRatio = ratio"
-          >
-            <div class="aspect-preview" :class="'ratio-' + ratio.id.replace(':', '-')"></div>
-            <span>{{ ratio.name }}</span>
-          </button>
-        </div>
-      </div>
-
-      <!-- Toggle Marca d'Água (só mostra se houver logo) -->
-      <button 
-        v-if="clinicLogoUrl" 
-        class="watermark-toggle"
-        :class="{ active: showWatermark }"
-        @click="showWatermark = !showWatermark"
-      >
-        <img :src="clinicLogoUrl" alt="Logo" class="toggle-logo-preview" />
-        <span class="toggle-text">Logo</span>
-      </button>
-    </div>
-
-    <!-- Seleção de Layout -->
-    <div class="layout-section">
-      <h3>Layout</h3>
-      <div class="layout-options">
-        <button
-          v-for="layout in layouts"
-          :key="layout.id"
-          class="layout-option"
-          :class="{ active: selectedLayout.id === layout.id }"
-          @click="selectLayout(layout)"
-        >
-          <div class="layout-preview" :class="layout.id">
-            <span v-for="n in layout.slots" :key="n" class="preview-cell"></span>
-          </div>
-          <span>{{ layout.name }}</span>
-        </button>
-      </div>
-    </div>
-
-    <!-- Área de Montagem -->
-    <div class="montage-area">
-      <h3>Imagens <span v-if="isDragging" class="drag-hint">(Arrastando...)</span></h3>
-      <div 
-        class="montage-grid" 
-        :style="layoutStyle"
-        @mousemove="handlePointerMove"
-        @touchmove="handlePointerMove"
-        @mouseup="handlePointerUp"
-        @touchend="handlePointerUp"
-        @mouseleave="handlePointerUp"
-      >
-        <div
-          v-for="(img, index) in images"
-          :key="index"
-          class="image-slot"
-          :class="{ dragging: isDragging && dragIndex === index }"
-          :style="slotAreas[index] ? { gridArea: slotAreas[index] } : {}"
-          @click="!img && triggerFileInput(index)"
-          @mousedown="handlePointerDown($event, index)"
-          @touchstart="handlePointerDown($event, index)"
-          @wheel="handleWheel($event, index)"
-        >
-          <template v-if="img">
-            <img 
-              :src="img.src" 
-              alt="Imagem selecionada"
-              :style="{ 
-                objectPosition: `${50 + (img.offsetX || 0)}% ${50 + (img.offsetY || 0)}%`,
-                transform: `scale(${img.scale || 1})`
-              }"
-              draggable="false"
-            />
-            <span v-if="img.scale && img.scale > 1" class="zoom-indicator">{{ img.scale.toFixed(1) }}x</span>
-            <button class="remove-btn" @click.stop="removeImage(index)">
-              <Trash2 :size="16" />
-            </button>
-            <div v-if="isDragging && dragIndex === index" class="drag-overlay">
-              <span>Solte para posicionar</span>
+  <Teleport to="body">
+    <Transition name="me-fade">
+      <div v-if="visible" class="me-layer" @click.self="requestClose">
+        <div class="me" role="dialog" aria-modal="true" aria-label="Criar montagem">
+          <header class="me-head">
+            <span class="me-head-icon"><LayoutGrid :size="18" /></span>
+            <div class="me-head-text">
+              <strong>Criar montagem</strong>
+              <span>Junte de 2 a 4 fotos em uma imagem</span>
             </div>
-          </template>
-          <template v-else>
-            <div class="slot-placeholder">
-              <Plus :size="32" />
-              <span>Adicionar</span>
+            <button type="button" class="me-close" aria-label="Fechar" @click="requestClose"><X :size="20" /></button>
+          </header>
+
+          <div class="me-body">
+            <div class="me-left">
+              <div class="me-stage">
+                <div ref="canvasEl" class="me-canvas" :class="{ 'no-gap': !withGap }" :style="{ aspectRatio: `${ratio.width} / ${ratio.height}`, width: `min(100cqw, calc(100cqh * ${ratio.width / ratio.height}))` }">
+                  <div
+                    v-for="(slot, i) in slots"
+                    :key="i"
+                    class="me-slot"
+                    :class="{ 'is-active': active === i, 'is-empty': !slot, 'is-drop': dropTarget === i }"
+                    :style="slotStyle(i)"
+                    @dragover.prevent="dropTarget = i"
+                    @dragleave="dropTarget = -1"
+                    @drop.prevent="onSlotDrop(i, $event)"
+                  >
+                    <template v-if="slot">
+                      <div
+                        class="me-frame"
+                        @pointerdown="onPointerDown(i, $event)"
+                        @pointermove="onPointerMove(i, $event)"
+                        @pointerup="onPointerUp"
+                        @pointercancel="onPointerUp"
+                        @wheel.prevent="onWheel(i, $event)"
+                      >
+                        <img :src="slot.src" :alt="`Foto do espaço ${i + 1}`" :style="imageStyle(i)" draggable="false" @load="onSlotImage(i, $event)" @error="onSlotError(i)" />
+                        <span v-if="slot.failed" class="me-slot-error">Foto indisponível</span>
+                        <span v-if="withCaptions && montageCaption(slot)" class="me-caption" :style="captionStyle">{{ montageCaption(slot) }}</span>
+                      </div>
+                      <span class="me-slot-num">{{ i + 1 }}</span>
+                    </template>
+                    <button v-else type="button" class="me-slot-add" @click="active = i; mobileTab = 'fotos'; sources.length ? null : pickFromComputer(i)">
+                      <Plus :size="22" />
+                      <span>{{ active === i && sources.length ? (mobile ? 'Escolha uma foto abaixo' : 'Escolha uma foto ao lado') : 'Escolher foto' }}</span>
+                    </button>
+                  </div>
+                  <img v-if="withLogo && clinicLogoUrl" :src="clinicLogoUrl" alt="" class="me-logo" :style="logoStyle" />
+                </div>
+              </div>
+              <p class="me-hint">Arraste a foto para enquadrar. {{ mobile ? 'Use dois dedos para aproximar.' : 'Role para aproximar.' }}</p>
             </div>
-          </template>
-        </div>
 
-        <!-- Preview do Watermark -->
-        <div v-if="showWatermark && clinicLogoUrl" class="watermark-preview">
-          <img :src="clinicLogoUrl" alt="Logo da clínica" />
-        </div>
-      </div>
-      <p class="reposition-hint">
-        Segure e arraste para mover • {{ isMobile ? 'Use dois dedos para zoom' : 'Use scroll para zoom' }}
-      </p>
-    </div>
+            <aside class="me-panel">
+              <div v-if="mobile" class="me-tabs" role="tablist" aria-label="Ajustes da montagem">
+                <button v-for="t in MOBILE_TABS" :key="t.id" type="button" role="tab" :aria-selected="mobileTab === t.id ? 'true' : 'false'" :class="{ 'is-on': mobileTab === t.id }" @click="mobileTab = t.id">{{ t.label }}</button>
+              </div>
+              <section v-show="showSec('layout')" class="me-sec">
+                <span class="me-label">Layout</span>
+                <div class="me-layouts">
+                  <button v-for="l in MONTAGE_LAYOUTS" :key="l.id" type="button" class="me-layout" :class="{ 'is-on': layout.id === l.id }" :aria-pressed="layout.id === l.id ? 'true' : 'false'" :aria-label="l.name" :title="l.name" @click="chooseLayout(l)">
+                    <span class="me-layout-art" :style="{ gridTemplateColumns: `repeat(${l.cols}, 1fr)`, gridTemplateRows: `repeat(${l.rows}, 1fr)` }">
+                      <span v-for="(c, n) in l.cells" :key="n" :style="{ gridColumn: `${c[0] + 1} / span ${c[2]}`, gridRow: `${c[1] + 1} / span ${c[3]}` }"></span>
+                    </span>
+                    <small>{{ l.cells.length }} fotos</small>
+                  </button>
+                </div>
+              </section>
 
-    <template #footer>
-      <div class="drawer-footer-wrapper">
-        <!-- Popup de Download (acima do footer) -->
-        <Transition name="slide-up">
-          <div v-if="showSaveConfirm" class="save-popup">
-            <label class="download-checkbox">
-              <input type="checkbox" v-model="saveToDevice" />
-              <Download :size="18" />
-              <span>Também baixar no dispositivo</span>
-            </label>
+              <section v-show="showSec('layout')" class="me-sec">
+                <span class="me-label">Formato</span>
+                <div class="me-seg" role="group" aria-label="Formato">
+                  <button v-for="r in MONTAGE_RATIOS" :key="r.id" type="button" :class="{ 'is-on': ratio.id === r.id }" :aria-pressed="ratio.id === r.id ? 'true' : 'false'" @click="ratio = r">
+                    <strong>{{ r.name }}</strong><small>{{ r.id }}</small>
+                  </button>
+                </div>
+              </section>
+
+              <div v-if="!mobile" class="me-divider"></div>
+
+              <section v-show="showSec('fotos')" class="me-sec">
+                <div class="me-label-row"><span class="me-label">Fotos</span><span class="me-aside">{{ sources.length ? 'toque para pôr ou tirar' : '' }}</span></div>
+                <div class="me-sources">
+                  <button
+                    v-for="photo in sources"
+                    :key="photo.id"
+                    type="button"
+                    class="me-source"
+                    :class="{ 'is-used': usedIds.has(photo.id) }"
+                    :aria-pressed="usedIds.has(photo.id) ? 'true' : 'false'"
+                    :aria-label="usedIds.has(photo.id) ? `Tirar a foto do espaço ${usedIds.get(photo.id) + 1}` : 'Pôr na montagem'"
+                    draggable="true"
+                    @dragstart="onSourceDrag(photo, $event)"
+                    @click="toggleSource(photo)"
+                  >
+                    <img :src="photo.thumb || photo.src" alt="" loading="lazy" />
+                    <span v-if="usedIds.has(photo.id)" class="me-source-num">{{ usedIds.get(photo.id) + 1 }}</span>
+                  </button>
+                  <button type="button" class="me-source is-device" @click="pickFromComputer()"><Upload :size="18" /><span>Do computador</span></button>
+                </div>
+                <p v-if="!sources.length" class="me-note">As fotos deste atendimento aparecem aqui. Você também pode usar fotos do computador.</p>
+              </section>
+
+              <p v-if="mobile && mobileTab === 'ajustar' && !activeSlot" class="me-note">Toque numa foto da montagem para ajustar.</p>
+              <section v-if="activeSlot" v-show="showSec('ajustar')" class="me-sec me-adjust">
+                <div class="me-label-row"><span class="me-label">Foto {{ active + 1 }}</span><span class="me-aside">{{ Math.round(activeSlot.scale * 100) }}%</span></div>
+                <div class="me-zoom">
+                  <button type="button" class="me-icon-btn" aria-label="Afastar" :disabled="activeSlot.scale <= 1" @click="setZoom(active, activeSlot.scale - 0.1)"><Minus :size="16" /></button>
+                  <input type="range" min="1" max="3" step="0.05" :value="activeSlot.scale" aria-label="Aproximar a foto" @input="setZoom(active, Number($event.target.value))" />
+                  <button type="button" class="me-icon-btn" aria-label="Aproximar" :disabled="activeSlot.scale >= 3" @click="setZoom(active, activeSlot.scale + 0.1)"><Plus :size="16" /></button>
+                </div>
+                <div class="me-actions">
+                  <button type="button" class="me-mini" @click="updateSlot(active, { offsetX: 0, offsetY: 0, scale: 1 })"><Crosshair :size="14" />Centralizar</button>
+                  <button type="button" class="me-mini is-icon" aria-label="Trocar com o espaço anterior" :disabled="active === 0" @click="moveSlot(active, -1)"><ArrowLeft :size="14" /></button>
+                  <button type="button" class="me-mini is-icon" aria-label="Trocar com o próximo espaço" :disabled="active === slots.length - 1" @click="moveSlot(active, 1)"><ArrowRight :size="14" /></button>
+                  <span class="me-spacer"></span>
+                  <button type="button" class="me-mini is-danger" @click="removeSlot(active)"><Trash2 :size="14" />Tirar</button>
+                </div>
+              </section>
+
+              <div v-if="!mobile" class="me-divider"></div>
+
+              <section v-show="showSec('acabamento')" class="me-sec me-toggles">
+                <span class="me-label">Acabamento</span>
+                <button type="button" class="me-switch-row" role="switch" :aria-checked="withGap ? 'true' : 'false'" @click="withGap = !withGap">
+                  <span class="me-switch" :class="{ 'is-on': withGap }"><span></span></span><span>Espaço branco entre as fotos</span>
+                </button>
+                <button type="button" class="me-switch-row" role="switch" :aria-checked="withCaptions ? 'true' : 'false'" @click="withCaptions = !withCaptions">
+                  <span class="me-switch" :class="{ 'is-on': withCaptions }"><span></span></span><span>Data e momento em cada foto</span>
+                </button>
+                <button v-if="clinicLogoUrl" type="button" class="me-switch-row" role="switch" :aria-checked="withLogo ? 'true' : 'false'" @click="withLogo = !withLogo">
+                  <span class="me-switch" :class="{ 'is-on': withLogo }"><span></span></span><span>Logo da clínica</span>
+                </button>
+                <button type="button" class="me-switch-row" role="switch" :aria-checked="alsoDownload ? 'true' : 'false'" @click="alsoDownload = !alsoDownload">
+                  <span class="me-switch" :class="{ 'is-on': alsoDownload }"><span></span></span><span>Também baixar neste aparelho</span>
+                </button>
+              </section>
+            </aside>
           </div>
-        </Transition>
+          <input ref="fileInput" type="file" :accept="IMAGE_ACCEPT" hidden @change="onFile" />
 
-        <!-- Footer -->
-        <div class="drawer-footer">
-          <button class="btn-cancel" @click="showSaveConfirm ? (showSaveConfirm = false) : handleClose()">
-            Cancelar
-          </button>
-          <button 
-            class="btn-save" 
-            @click="showSaveConfirm ? confirmSave() : (showSaveConfirm = true)"
-            :disabled="isGenerating"
-          >
-            <Save :size="18" v-if="!isGenerating" />
-            <span>{{ isGenerating ? 'Gerando...' : (showSaveConfirm ? 'Confirmar' : 'Salvar Montagem') }}</span>
-          </button>
+          <footer class="me-foot">
+            <template v-if="confirmingDiscard">
+              <span class="me-discard"><strong>Descartar a montagem?</strong> Nada foi salvo ainda.</span>
+              <span class="me-spacer"></span>
+              <button type="button" class="me-btn me-btn-outline is-grow" @click="confirmingDiscard = false">Continuar editando</button>
+              <button type="button" class="me-btn me-btn-danger is-grow" @click="emit('close')">Descartar</button>
+            </template>
+            <template v-else>
+              <span class="me-summary" :class="{ 'is-warn': filled < 2 }"><ImageIcon :size="16" />{{ summary }}</span>
+              <span class="me-spacer"></span>
+              <button type="button" class="me-btn me-btn-outline" :disabled="generating" @click="requestClose">Cancelar</button>
+              <button type="button" class="me-btn me-btn-primary" :disabled="!canSave" @click="save">
+                <Loader2 v-if="generating" :size="16" class="me-spin" /><Download v-else-if="alsoDownload" :size="16" /><LayoutGrid v-else :size="16" />
+                {{ generating ? 'Gerando…' : 'Salvar montagem' }}
+              </button>
+            </template>
+          </footer>
         </div>
       </div>
-    </template>
-  </SideDrawer>
+    </Transition>
+  </Teleport>
 </template>
 
 <style scoped>
-.drawer-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  padding: 1rem 1.25rem;
-  border-bottom: 1px solid #e5e7eb;
+.me-layer { position: fixed; inset: 0; z-index: 9999; background: rgba(15, 23, 42, 0.42); display: flex; padding: 28px 40px; box-sizing: border-box; }
+.me { flex: 1; min-width: 0; background: var(--branco); border-radius: 20px; box-shadow: 0 30px 80px rgba(15, 23, 42, 0.28); display: flex; flex-direction: column; overflow: hidden; color: var(--ds-slate-900); font-size: 14px; animation: me-up 220ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes me-up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+.me button { font-family: inherit; }
+.me button:focus-visible, .me input:focus-visible { outline: 2px solid var(--azul-principal); outline-offset: 2px; }
+
+.me-head { height: 68px; flex-shrink: 0; display: flex; align-items: center; gap: 14px; padding: 0 20px 0 24px; border-bottom: 1px solid var(--ds-border-subtle); }
+.me-head-icon { width: 38px; height: 38px; border-radius: 11px; background: var(--ds-indigo-50); color: var(--azul-principal); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.me-head-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.me-head-text strong { font-size: 17px; font-weight: 600; }
+.me-head-text span { font-size: 13px; color: var(--ds-slate-500); }
+.me-close { width: 38px; height: 38px; border: none; border-radius: 10px; background: transparent; color: var(--ds-slate-500); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.me-close:hover { background: var(--ds-slate-100); }
+
+.me-body { flex: 1; min-height: 0; display: flex; }
+.me-left { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--ds-slate-50); }
+.me-stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 28px 40px 12px; container-type: size; }
+.me-canvas { position: relative; flex-shrink: 0; background: var(--branco); border-radius: 6px; box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14); overflow: hidden; }
+.me-slot { position: absolute; box-sizing: border-box; background: var(--ds-slate-100); overflow: hidden; }
+.me-slot::after { content: ''; position: absolute; inset: 0; pointer-events: none; border: 2px solid transparent; transition: border-color 150ms ease; }
+.me-slot.is-active::after { border-color: var(--azul-principal); }
+.me-slot.is-drop::after { border-color: var(--azul-principal); background: rgba(0, 87, 255, 0.08); }
+.me-frame { position: absolute; inset: 0; cursor: grab; touch-action: none; }
+.me-frame:active { cursor: grabbing; }
+.me-frame img { position: absolute; max-width: none; user-select: none; pointer-events: none; }
+.me-slot-num { position: absolute; top: 8px; left: 8px; min-width: 22px; height: 22px; padding: 0 6px; box-sizing: border-box; border-radius: 999px; background: rgba(15, 23, 42, 0.6); color: var(--branco); font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center; pointer-events: none; opacity: 0; transition: opacity 150ms ease; }
+.me-slot:hover .me-slot-num, .me-slot.is-active .me-slot-num { opacity: 1; }
+.me-slot-error { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 12px; color: var(--ds-red-700); background: var(--ds-red-50); }
+.me-slot-add { position: absolute; inset: 0; width: 100%; border: none; background: transparent; color: var(--ds-slate-500); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-size: 13px; font-weight: 500; cursor: pointer; padding: 8px; text-align: center; }
+.me-slot-add:hover { background: var(--ds-slate-200); color: var(--ds-slate-700); }
+.me-slot.is-active .me-slot-add { color: var(--ds-brand-700); background: var(--ds-indigo-50); }
+.me-caption { position: absolute; background: rgba(255, 255, 255, 0.92); color: var(--ds-slate-900); font-weight: 600; line-height: 1; white-space: nowrap; pointer-events: none; }
+.me-logo { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); opacity: 0.4; object-fit: cover; pointer-events: none; }
+.me-hint { margin: 0; padding: 4px 24px 16px; text-align: center; font-size: 12px; color: var(--ds-slate-400); flex-shrink: 0; }
+
+.me-panel { width: 380px; flex-shrink: 0; border-left: 1px solid var(--ds-border-subtle); overflow: auto; padding: 20px; box-sizing: border-box; display: flex; flex-direction: column; gap: 22px; }
+.me-sec { display: flex; flex-direction: column; gap: 10px; }
+.me-divider { height: 1px; background: var(--ds-border-subtle); margin: 0 -20px; flex-shrink: 0; }
+.me-label-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.me-label { font-size: 13px; font-weight: 600; color: var(--ds-slate-700); }
+.me-aside { font-size: 12px; color: var(--ds-slate-400); }
+.me-note { margin: 0; font-size: 12px; color: var(--ds-slate-400); line-height: 1.45; }
+.me-layouts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.me-layout { border: 1px solid var(--ds-slate-200); border-radius: 12px; background: var(--branco); padding: 10px 8px 8px; display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; color: var(--ds-slate-500); transition: border-color 150ms ease, background 150ms ease; }
+.me-layout:hover { background: var(--ds-slate-50); }
+.me-layout.is-on { border-color: var(--azul-principal); background: var(--ds-brand-50); color: var(--ds-brand-700); box-shadow: 0 0 0 3px var(--ds-indigo-50); }
+.me-layout-art { width: 44px; height: 44px; display: grid; gap: 3px; }
+.me-layout-art span { background: var(--ds-slate-300); border-radius: 3px; }
+.me-layout.is-on .me-layout-art span { background: var(--ds-brand-400); }
+.me-layout small { font-size: 11px; font-weight: 500; }
+.me-seg { display: grid; grid-template-columns: repeat(3, 1fr); padding: 3px; border-radius: 12px; background: var(--ds-slate-100); gap: 3px; }
+.me-seg button { border: none; border-radius: 9px; background: transparent; padding: 7px 4px; display: flex; flex-direction: column; align-items: center; gap: 1px; cursor: pointer; color: var(--ds-slate-600); }
+.me-seg button strong { font-size: 13px; font-weight: 600; }
+.me-seg button small { font-size: 11px; color: var(--ds-slate-400); }
+.me-seg button.is-on { background: var(--branco); color: var(--ds-slate-900); box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12); }
+.me-sources { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.me-source { position: relative; aspect-ratio: 1; padding: 0; border: 2px solid transparent; border-radius: 10px; overflow: hidden; background: var(--ds-slate-100); cursor: pointer; }
+.me-source img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+.me-source:hover { border-color: var(--ds-brand-200); }
+.me-source.is-used { border-color: var(--azul-principal); }
+.me-source-num { position: absolute; top: 4px; left: 4px; width: 20px; height: 20px; border-radius: 999px; background: var(--azul-principal); color: var(--branco); font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.me-source.is-device { border: 1.5px dashed var(--ds-slate-300); background: var(--branco); color: var(--ds-slate-500); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 11px; font-weight: 500; line-height: 1.15; text-align: center; padding: 4px; }
+.me-source.is-device:hover { background: var(--ds-slate-100); }
+.me-adjust { padding: 12px; border: 1px solid var(--ds-border-subtle); border-radius: 12px; background: var(--ds-slate-50); }
+.me-zoom { display: flex; align-items: center; gap: 8px; }
+.me-zoom input { flex: 1; accent-color: var(--azul-principal); }
+.me-icon-btn { width: 32px; height: 32px; border: 1px solid var(--ds-slate-200); border-radius: 8px; background: var(--branco); color: var(--ds-slate-700); display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; }
+.me-icon-btn:disabled { opacity: 0.4; cursor: default; }
+.me-actions { display: flex; align-items: center; gap: 6px; }
+.me-mini { height: 30px; padding: 0 10px; border: 1px solid var(--ds-slate-200); border-radius: 8px; background: var(--branco); color: var(--ds-slate-700); font-size: 12px; font-weight: 500; display: flex; align-items: center; gap: 5px; cursor: pointer; }
+.me-mini.is-icon { width: 30px; padding: 0; justify-content: center; }
+.me-mini:hover:not(:disabled) { background: var(--ds-slate-100); }
+.me-mini:disabled { opacity: 0.4; cursor: default; }
+.me-mini.is-danger { color: var(--ds-red-700); }
+.me-mini.is-danger:hover { background: var(--ds-red-50); }
+.me-spacer { flex: 1; }
+.me-toggles { gap: 4px; }
+.me-toggles .me-label { margin-bottom: 6px; }
+.me-switch-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border: none; background: none; cursor: pointer; text-align: left; font-size: 13px; color: var(--ds-slate-700); }
+.me-switch { width: 36px; height: 20px; border-radius: 999px; flex-shrink: 0; position: relative; background: var(--ds-slate-300); transition: background 150ms ease; }
+.me-switch span { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 999px; background: var(--branco); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2); transition: left 150ms ease; }
+.me-switch.is-on { background: var(--azul-principal); }
+.me-switch.is-on span { left: 18px; }
+
+.me-foot { min-height: 72px; flex-shrink: 0; display: flex; align-items: center; gap: 10px; padding: 0 20px 0 24px; border-top: 1px solid var(--ds-border-subtle); box-sizing: border-box; }
+.me-summary { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ds-slate-500); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.me-summary svg { color: var(--ds-slate-400); flex-shrink: 0; }
+.me-summary.is-warn { color: var(--ds-amber-800); }
+.me-discard { color: var(--ds-red-900); font-size: 14px; }
+.me-discard strong { font-weight: 600; }
+.me-btn { height: 42px; padding: 0 16px; border-radius: 10px; font-size: 14px; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
+.me-btn:disabled { opacity: 0.5; cursor: default; }
+.me-btn-outline { border: 1px solid var(--ds-slate-200); background: var(--branco); color: var(--ds-slate-700); font-weight: 500; }
+.me-btn-outline:hover:not(:disabled) { background: var(--ds-slate-100); }
+.me-btn-primary { padding: 0 18px; border: none; background: linear-gradient(180deg, var(--azul-escuro), var(--azul-principal)); color: var(--branco); font-weight: 600; }
+.me-btn-danger { border: none; background: var(--ds-red-600); color: var(--branco); font-weight: 600; }
+.me-spin { animation: me-spin 1s linear infinite; }
+@keyframes me-spin { to { transform: rotate(360deg); } }
+
+.me-fade-enter-active, .me-fade-leave-active { transition: opacity 200ms ease; }
+.me-fade-enter-from, .me-fade-leave-to { opacity: 0; }
+
+@media (max-width: 1080px) {
+  .me-layer { padding: 16px; }
+  .me-panel { width: 340px; }
+  .me-stage { padding: 20px 24px 10px; }
+}
+@media (max-width: 768px) {
+  .me-layer { padding: 0; }
+  .me { border-radius: 0; animation: none; }
+  .me-head { height: 56px; padding: 0 16px 0 4px; gap: 4px; }
+  .me-head-icon, .me-head-text span { display: none; }
+  .me-head-text strong { font-size: 16px; }
+  .me-close { order: -1; width: 44px; height: 44px; color: var(--ds-slate-700); }
+  .me-body { flex-direction: column; }
+  /* Prévia ocupa o espaço que sobra; o painel em abas fica embaixo. */
+  .me-left { flex: 1 1 auto; min-height: 0; }
+  .me-stage { padding: 12px 12px 4px; }
+  .me-hint { padding: 0 12px 8px; font-size: 11px; }
+  .me-panel { flex: 0 0 auto; width: auto; max-height: 44%; border-left: none; border-top: 1px solid var(--ds-border-subtle); overflow-y: auto; padding: 0 16px 14px; gap: 12px; }
+  .me-tabs { position: sticky; top: 0; z-index: 1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 0 -16px; padding: 8px 12px; background: var(--branco); border-bottom: 1px solid var(--ds-border-subtle); }
+  .me-tabs button { height: 36px; border: none; border-radius: 10px; background: transparent; color: var(--ds-slate-600); font-size: 13px; font-weight: 500; cursor: pointer; }
+  .me-tabs button.is-on { background: var(--ds-indigo-50); color: var(--ds-brand-700); font-weight: 600; }
+  .me-layouts { grid-template-columns: repeat(6, 1fr); gap: 6px; }
+  .me-layout { padding: 8px 4px 6px; }
+  .me-layout-art { width: 32px; height: 32px; }
+  .me-adjust { padding: 10px 0 0; border: none; background: none; }
+  .me-zoom input { height: 32px; }
+  .me-sources { grid-template-columns: repeat(5, 1fr); }
+  .me-switch-row { padding: 10px 0; }
+  .me-foot { padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); flex-wrap: wrap; }
+  .me-summary { display: none; }
+  .me-discard { flex-basis: 100%; font-size: 13px; }
+  .me-foot .me-spacer { display: none; }
+  .me-btn { flex: 1; }
+  .me-btn.is-grow { flex: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .me, .me-spin { animation: none; }
 }
-
-.header-content {
-  flex: 1;
-}
-
-.drawer-header h2 {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: 1.125rem;
-  font-weight: 600;
-  color: #111827;
-  margin: 0;
-}
-
-.header-description {
-  margin: 0.25rem 0 0 0;
-  font-size: 0.75rem;
-  color: #6b7280;
-}
-
-/* Options Row - Proporção + Watermark Toggle side-by-side */
-.options-row {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
-.watermark-toggle {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.375rem;
-  padding: 0.5rem 0.75rem;
-  background: #f9fafb;
-  border: 2px solid transparent;
-  border-radius: 0.5rem;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.watermark-toggle:hover {
-  background: #f3f4f6;
-}
-
-.watermark-toggle.active {
-  background: #eef2ff;
-  border-color: var(--azul-principal, #3b82f6);
-}
-
-.toggle-logo-preview {
-  width: 28px;
-  height: 28px;
-  object-fit: cover;
-  border-radius: 4px;
-  opacity: 0.5;
-  transition: opacity 0.2s;
-}
-
-.watermark-toggle.active .toggle-logo-preview {
-  opacity: 1;
-}
-
-.toggle-text {
-  font-size: 0.625rem;
-  color: #6b7280;
-  font-weight: 500;
-}
-
-.watermark-toggle.active .toggle-text {
-  color: var(--azul-principal, #3b82f6);
-}
-
-.layout-section h3,
-.montage-area h3,
-.aspect-section h3 {
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: #374151;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  margin: 0 0 0.5rem 0;
-}
-
-/* Aspect Ratio Selection */
-.aspect-options {
-  display: flex;
-  gap: 0.5rem;
-}
-
-.aspect-option {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.375rem;
-  padding: 0.5rem 0.75rem;
-  background: #f9fafb;
-  border: 2px solid transparent;
-  border-radius: 0.5rem;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.aspect-option:hover {
-  background: #f3f4f6;
-}
-
-.aspect-option.active {
-  background: #eef2ff;
-  border-color: var(--azul-principal, #3b82f6);
-}
-
-.aspect-option span {
-  font-size: 0.625rem;
-  color: #6b7280;
-  font-weight: 500;
-}
-
-.aspect-option.active span {
-  color: var(--azul-principal, #3b82f6);
-}
-
-.aspect-preview {
-  background: #d1d5db;
-  border-radius: 3px;
-}
-
-.aspect-preview.ratio-1-1 {
-  width: 24px;
-  height: 24px;
-}
-
-.aspect-preview.ratio-9-16 {
-  width: 18px;
-  height: 32px;
-}
-
-.aspect-preview.ratio-3-4 {
-  width: 21px;
-  height: 28px;
-}
-
-.layout-options {
-  display: flex;
-  gap: 0.5rem;
-  overflow-x: auto;
-  scroll-snap-type: x mandatory;
-  -webkit-overflow-scrolling: touch;
-  padding: 0.25rem 0 0.5rem 0;
-}
-
-.layout-options::-webkit-scrollbar {
-  height: 4px;
-}
-
-.layout-options::-webkit-scrollbar-track {
-  background: #f1f5f9;
-  border-radius: 2px;
-}
-
-.layout-options::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 2px;
-}
-
-.layout-options::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
-}
-
-/* Espaço extra no final do carrossel */
-.layout-options::after {
-  content: '';
-  flex-shrink: 0;
-  width: 1rem;
-}
-
-.layout-option {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.375rem;
-  padding: 0.5rem 0.75rem;
-  background: #f9fafb;
-  border: 2px solid transparent;
-  border-radius: 0.5rem;
-  cursor: pointer;
-  transition: all 0.2s;
-  flex-shrink: 0;
-  scroll-snap-align: start;
-}
-
-.layout-option:hover {
-  background: #f3f4f6;
-}
-
-.layout-option.active {
-  background: #eef2ff;
-  border-color: var(--azul-principal, #3b82f6);
-}
-
-.layout-option span {
-  font-size: 0.625rem;
-  color: #6b7280;
-  font-weight: 500;
-}
-
-.layout-option.active span {
-  color: var(--azul-principal, #3b82f6);
-}
-
-.layout-preview {
-  width: 36px;
-  height: 36px;
-  display: grid;
-  gap: 2px;
-  border-radius: 3px;
-  overflow: hidden;
-}
-
-/* Preview cells - elemento base para cada slot */
-.preview-cell {
-  background: #d1d5db;
-  border-radius: 2px;
-}
-
-/* Grid 2x2 - 4 quadrados */
-.layout-preview.grid-2x2 {
-  grid-template: repeat(2, 1fr) / repeat(2, 1fr);
-}
-
-/* 1+2 - 1 grande em cima, 2 embaixo */
-.layout-preview.layout-1-2 {
-  grid-template: 1fr 1fr / 1fr 1fr;
-  grid-template-areas: "a a" "b c";
-}
-.layout-preview.layout-1-2 .preview-cell:nth-child(1) { grid-area: a; }
-.layout-preview.layout-1-2 .preview-cell:nth-child(2) { grid-area: b; }
-.layout-preview.layout-1-2 .preview-cell:nth-child(3) { grid-area: c; }
-
-/* 2+1 - 2 em cima, 1 grande embaixo */
-.layout-preview.layout-2-1 {
-  grid-template: 1fr 1fr / 1fr 1fr;
-  grid-template-areas: "a b" "c c";
-}
-.layout-preview.layout-2-1 .preview-cell:nth-child(1) { grid-area: a; }
-.layout-preview.layout-2-1 .preview-cell:nth-child(2) { grid-area: b; }
-.layout-preview.layout-2-1 .preview-cell:nth-child(3) { grid-area: c; }
-
-/* 2 Colunas - 2 barras verticais */
-.layout-preview.cols-2 {
-  grid-template: 1fr / repeat(2, 1fr);
-}
-
-/* 3 Colunas - 3 barras verticais */
-.layout-preview.cols-3 {
-  grid-template: 1fr / repeat(3, 1fr);
-}
-
-/* 2 Linhas - 2 barras horizontais */
-.layout-preview.rows-2 {
-  grid-template: repeat(2, 1fr) / 1fr;
-}
-
-.montage-grid {
-  position: relative;
-  background: #f3f4f6;
-  border-radius: 0.5rem;
-  overflow: hidden;
-}
-
-/* Preview do Watermark */
-.watermark-preview {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  width: 20%;
-  aspect-ratio: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  pointer-events: none;
-  z-index: 10;
-}
-
-.watermark-preview img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  border-radius: 15%;
-  opacity: 0.4;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
-}
-
-.image-slot {
-  position: relative;
-  background: #e5e7eb;
-  overflow: hidden;
-  cursor: pointer;
-  transition: all 0.2s;
-  touch-action: none;
-}
-
-.image-slot:hover {
-  background: #d1d5db;
-}
-
-.image-slot img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  /* Desabilita menu de contexto no mobile (Android/iPhone) */
-  -webkit-touch-callout: none;
-  -webkit-user-select: none;
-  -moz-user-select: none;
-  -ms-user-select: none;
-  user-select: none;
-  pointer-events: none;
-}
-
-/* Indicador de Zoom */
-.zoom-indicator {
-  position: absolute;
-  top: 0.375rem;
-  left: 0.375rem;
-  background: rgba(0, 0, 0, 0.6);
-  color: white;
-  padding: 0.125rem 0.375rem;
-  border-radius: 0.25rem;
-  font-size: 0.625rem;
-  font-weight: 600;
-  pointer-events: none;
-}
-
-.slot-placeholder {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  height: 100%;
-  color: #9ca3af;
-  gap: 0.25rem;
-}
-
-.slot-placeholder span {
-  font-size: 0.625rem;
-  font-weight: 500;
-}
-
-.slot-placeholder svg {
-  width: 24px;
-  height: 24px;
-}
-
-.remove-btn {
-  position: absolute;
-  top: 0.375rem;
-  right: 0.375rem;
-  width: 28px;
-  height: 28px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(239, 68, 68, 0.9);
-  color: white;
-  border-radius: 50%;
-  cursor: pointer;
-}
-
-.remove-btn:hover {
-  background: rgb(239, 68, 68);
-  transform: scale(1.1);
-}
-
-/* Estilos de Drag/Reposicionamento */
-.image-slot.dragging {
-  cursor: move;
-  outline: 2px solid var(--azul-principal, #3b82f6);
-  outline-offset: -2px;
-  z-index: 10;
-}
-
-.image-slot.dragging img {
-  transition: object-position 0.05s ease-out;
-}
-
-.drag-overlay {
-  position: absolute;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.5);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: white;
-  font-size: 0.75rem;
-  font-weight: 500;
-  pointer-events: none;
-}
-
-.drag-hint {
-  font-size: 0.5rem;
-  font-weight: 400;
-  color: var(--azul-principal, #3b82f6);
-  text-transform: none;
-  letter-spacing: normal;
-}
-
-.reposition-hint {
-  margin-top: 0.5rem;
-  font-size: 0.625rem;
-  color: #6b728089;
-  text-align: center;
-}
-
-/* Footer Wrapper */
-.drawer-footer-wrapper {
-  position: relative;
-}
-
-.drawer-footer {
-  display: flex;
-  gap: 0.75rem;
-  padding: 1rem 1.25rem;
-  border-top: 1px solid #e5e7eb;
-  background: #f9fafb;
-}
-
-.drawer-footer .btn-cancel,
-.drawer-footer .btn-save {
-  flex: 1;
-  justify-content: center;
-}
-
-/* Popup acima do Footer */
-.save-popup {
-  position: absolute;
-  bottom: 100%;
-  left: 0;
-  right: 0;
-  background: white;
-  border-top: 1px solid #e5e7eb;
-  padding: 1rem 1.25rem;
-  box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.1);
-}
-
-.popup-actions {
-  display: flex;
-  gap: 0.75rem;
-}
-
-.popup-actions .btn-cancel,
-.popup-actions .btn-save {
-  flex: 1;
-  justify-content: center;
-}
-
-.download-checkbox {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.75rem;
-  background: #f8fafc;
-  border-radius: 0.5rem;
-  border: 1px solid #e2e8f0;
-  cursor: pointer;
-  margin-bottom: 1rem;
-  transition: all 0.2s;
-}
-
-.download-checkbox:hover {
-  background: #f1f5f9;
-  border-color: #cbd5e1;
-}
-
-.download-checkbox input {
-  width: 18px;
-  height: 18px;
-  accent-color: var(--azul-principal, #3b82f6);
-  cursor: pointer;
-}
-
-.download-checkbox span {
-  font-size: 0.875rem;
-  color: #374151;
-  font-weight: 500;
-}
-
-.download-checkbox svg {
-  color: #6b7280;
-}
-
-.download-checkbox:has(input:checked) {
-  background: #eef2ff;
-  border-color: var(--azul-principal, #3b82f6);
-}
-
-.download-checkbox:has(input:checked) svg,
-.download-checkbox:has(input:checked) span {
-  color: var(--azul-principal, #3b82f6);
-}
-
-.confirm-actions {
-  display: flex;
-  gap: 0.75rem;
-}
-
-.confirm-actions .btn-cancel,
-.confirm-actions .btn-save {
-  flex: 1;
-}
-
-/* Transição slide-up do popup */
-.slide-up-enter-active,
-.slide-up-leave-active {
-  transition: all 0.2s ease;
-}
-
-.slide-up-enter-from,
-.slide-up-leave-to {
-  opacity: 0;
-  transform: translateY(10px);
-}
-
-.btn-cancel {
-  padding: 0.625rem 1rem;
-  background: white;
-  border: 1px solid #d1d5db;
-  border-radius: 0.5rem;
-  font-size: 0.875rem;
-  font-weight: 500;
-  color: #374151;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.btn-cancel:hover {
-  background: #f3f4f6;
-}
-
-.btn-save {
-  display: flex;
-  align-items: center;
-  gap: 0.375rem;
-  padding: 0.625rem 1rem;
-  background: var(--azul-principal, #3b82f6);
-  border: none;
-  border-radius: 0.5rem;
-  font-size: 0.875rem;
-  font-weight: 500;
-  color: white;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.btn-save:hover:not(:disabled) {
-  background: var(--azul-escuro, #2563eb);
-}
-
-.btn-save:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
 </style>

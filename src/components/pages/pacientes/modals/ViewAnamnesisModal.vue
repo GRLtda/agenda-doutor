@@ -154,7 +154,7 @@ function formatAnswer(answerObj) {
   max-height: 90vh;
   border-radius: 1rem;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   display: flex;
   flex-direction: column;
   animation: slide-up 0.3s ease-out;
@@ -174,7 +174,7 @@ function formatAnswer(answerObj) {
   justify-content: space-between;
   align-items: flex-start;
   padding: 1.5rem;
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid var(--ds-slate-200);
 }
 .title {
   font-size: 1.25rem;
@@ -216,10 +216,10 @@ function formatAnswer(answerObj) {
   width: 100%;
   padding: 0.75rem 1rem;
   border-radius: 0.75rem;
-  border: 1px solid #e5e7eb;
-  background-color: #f9fafb;
+  border: 1px solid var(--ds-slate-200);
+  background-color: var(--ds-slate-50);
   font-size: 1rem;
-  color: #374151;
+  color: var(--ds-slate-700);
   min-height: 44px;
   display: flex;
   align-items: center;
@@ -236,15 +236,15 @@ function formatAnswer(answerObj) {
   width: 100%;
 }
 .answer-field :deep(li) {
-  background-color: #f0f1f3;
-  border: 1px solid #e5e7eb;
+  background-color: var(--ds-slate-100);
+  border: 1px solid var(--ds-slate-200);
   padding: 0.5rem 1rem;
   border-radius: 0.5rem;
   font-size: 0.9rem;
 }
 .answer-field :deep(.no-answer) {
   /* ✨ Estilo para "Não respondido" */
-  color: #9ca3af;
+  color: var(--ds-slate-400);
   font-style: italic;
   font-size: 0.95rem;
 }
@@ -252,7 +252,7 @@ function formatAnswer(answerObj) {
 /* --- ✨ NOVOS ESTILOS --- */
 .conditional-block {
   padding-left: 1.5rem;
-  border-left: 3px solid #e5e7eb;
+  border-left: 3px solid var(--ds-slate-200);
   margin-left: 0.5rem;
   margin-bottom: 1.5rem;
 }
@@ -268,10 +268,10 @@ function formatAnswer(answerObj) {
 .sub-question .question-title {
   font-size: 0.9rem;
   font-weight: 500;
-  color: #374151;
+  color: var(--ds-slate-700);
 }
 .sub-q-icon {
-  color: #9ca3af;
+  color: var(--ds-slate-400);
   flex-shrink: 0;
   margin-top: 3px;
 }

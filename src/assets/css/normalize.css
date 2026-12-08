@@ -36,8 +36,8 @@ body.bloqueado {
   overflow: hidden !important;
 }
 ::selection {
-  color: #ffffff;
-  background-color: #1a55a28b;
+  color: var(--branco);
+  background-color: color-mix(in srgb, var(--ds-brand-700) 55%, transparent);
 }
 a,
 img,

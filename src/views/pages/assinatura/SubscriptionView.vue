@@ -463,13 +463,13 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   gap: 1rem;
-  color: #1e293b;
+  color: var(--ds-slate-800);
 }
 
 .billing-card,
 .state-card {
-  background: #ffffff;
-  border: 1px solid #e5e7eb;
+  background: var(--branco);
+  border: 1px solid var(--ds-slate-200);
   border-radius: 8px;
 }
 
@@ -503,7 +503,7 @@ onMounted(() => {
 
 .billing-card h3 {
   margin: 0.1rem 0 0;
-  color: #111827;
+  color: var(--ds-slate-900);
   font-size: 1.02rem;
   font-weight: 650;
   line-height: 1.2;
@@ -527,7 +527,7 @@ onMounted(() => {
 .section-eyebrow,
 .card-label {
   display: block;
-  color: #94a3b8;
+  color: var(--ds-slate-400);
   font-size: 0.74rem;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -541,9 +541,9 @@ onMounted(() => {
   justify-content: center;
   gap: 0.45rem;
   border-radius: 8px;
-  border: 1px solid #d1d5db;
-  background: #ffffff;
-  color: #374151;
+  border: 1px solid var(--ds-slate-300);
+  background: var(--branco);
+  color: var(--ds-slate-700);
   padding: 0.5rem 0.85rem;
   font-size: 0.82rem;
   font-weight: 600;
@@ -552,14 +552,14 @@ onMounted(() => {
 }
 
 .compact-button:hover:not(:disabled) {
-  background: #f9fafb;
-  border-color: #c4c9d2;
+  background: var(--ds-slate-50);
+  border-color: var(--ds-slate-300);
 }
 
 .compact-button.primary {
   background: var(--azul-principal);
   border-color: var(--azul-principal);
-  color: #ffffff;
+  color: var(--branco);
 }
 
 .compact-button.primary:hover:not(:disabled) {
@@ -585,47 +585,47 @@ onMounted(() => {
 
 .icon-box.success,
 .status-pill.success {
-  background: #ecfdf5;
-  color: #047857;
-  border-color: #a7f3d0;
+  background: var(--ds-emerald-50);
+  color: var(--ds-emerald-700);
+  border-color: var(--ds-emerald-200);
 }
 
 .icon-box.warning,
 .status-pill.warning,
 .notice.warning {
-  background: #fffbeb;
-  color: #b45309;
-  border-color: #fde68a;
+  background: var(--ds-amber-50);
+  color: var(--ds-amber-700);
+  border-color: var(--ds-amber-200);
 }
 
 .icon-box.info,
 .status-pill.info,
 .notice.info {
-  background: #eff6ff;
-  color: #1d4ed8;
-  border-color: #bfdbfe;
+  background: var(--ds-brand-75);
+  color: var(--ds-brand-700);
+  border-color: var(--ds-brand-200);
 }
 
 .icon-box.brand,
 .status-pill.brand {
-  background: #eef2ff;
+  background: var(--ds-indigo-50);
   color: var(--azul-principal);
-  border-color: #c7d2fe;
+  border-color: var(--ds-indigo-200);
 }
 
 .icon-box.neutral,
 .status-pill.neutral {
-  background: #f8fafc;
-  color: #475569;
-  border-color: #e2e8f0;
+  background: var(--ds-slate-50);
+  color: var(--ds-slate-600);
+  border-color: var(--ds-slate-200);
 }
 
 .notice.danger,
 .status-pill.danger,
 .state-icon.error {
-  background: #fef2f2;
-  color: #b91c1c;
-  border-color: #fee2e2;
+  background: var(--ds-red-50);
+  color: var(--ds-red-700);
+  border-color: var(--ds-red-100);
 }
 
 .status-pill {
@@ -642,7 +642,7 @@ onMounted(() => {
 }
 
 .inline-muted {
-  color: #64748b;
+  color: var(--ds-slate-500);
   font-size: 0.78rem;
   font-weight: 500;
 }
@@ -676,15 +676,15 @@ onMounted(() => {
 }
 
 .access-warning.danger .warning-cta {
-  background: #b91c1c;
-  border-color: #b91c1c;
-  color: #ffffff;
+  background: var(--ds-red-700);
+  border-color: var(--ds-red-700);
+  color: var(--branco);
 }
 
 .access-warning.warning .warning-cta {
-  background: #b45309;
-  border-color: #b45309;
-  color: #ffffff;
+  background: var(--ds-amber-700);
+  border-color: var(--ds-amber-700);
+  color: var(--branco);
 }
 
 .inline-action {
@@ -709,9 +709,9 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   padding: 1.1rem;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 18px;
-  background: #ffffff;
+  background: var(--branco);
 }
 
 .plan-card.current {
@@ -719,13 +719,13 @@ onMounted(() => {
 }
 
 .plan-card.highlighted {
-  background: #0f172a;
-  border-color: #0f172a;
-  color: #ffffff;
+  background: var(--ds-slate-900);
+  border-color: var(--ds-slate-900);
+  color: var(--branco);
 }
 
 .plan-card.highlighted.current {
-  border-color: #2563eb;
+  border-color: var(--azul-principal);
 }
 
 .plan-card-top {
@@ -742,26 +742,26 @@ onMounted(() => {
   align-items: center;
   justify-content: center;
   border-radius: 999px;
-  background: #eef2ff;
+  background: var(--ds-indigo-50);
   color: var(--azul-principal);
 }
 
 .highlighted .plan-icon {
   background: rgba(255, 255, 255, 0.14);
-  color: #ffffff;
+  color: var(--branco);
 }
 
 .plan-tag {
-  background: #2563eb;
+  background: var(--azul-principal);
   border-radius: 999px;
-  color: #ffffff;
+  color: var(--branco);
   font-size: 0.72rem;
   font-weight: 800;
   padding: 0.28rem 0.62rem;
 }
 
 .plan-tag.current-tag {
-  background: #eef2ff;
+  background: var(--ds-indigo-50);
   color: var(--azul-principal);
 }
 
@@ -770,7 +770,7 @@ onMounted(() => {
 }
 
 .plan-doctors {
-  color: #6b7280;
+  color: var(--ds-slate-500);
   font-size: 0.85rem;
   font-weight: 800;
 }
@@ -783,7 +783,7 @@ onMounted(() => {
 .plan-copy p {
   margin: 0;
   min-height: 58px;
-  color: #6b7280;
+  color: var(--ds-slate-500);
   font-size: 0.9rem;
   line-height: 1.45;
 }
@@ -808,11 +808,11 @@ onMounted(() => {
 }
 
 .highlighted .option-price strong {
-  color: #ffffff;
+  color: var(--branco);
 }
 
 .option-price span {
-  color: #6b7280;
+  color: var(--ds-slate-500);
   font-size: 0.9rem;
   font-weight: 700;
 }
@@ -827,15 +827,15 @@ onMounted(() => {
   border: none;
   border-radius: 12px;
   background: var(--azul-principal);
-  color: #ffffff;
+  color: var(--branco);
   font-size: 0.95rem;
   font-weight: 800;
   cursor: pointer;
 }
 
 .highlighted .option-button {
-  background: #ffffff;
-  color: #0f172a;
+  background: var(--branco);
+  color: var(--ds-slate-900);
 }
 
 .option-button:disabled {
@@ -850,7 +850,7 @@ onMounted(() => {
   list-style: none;
   margin: 1rem 0 0;
   padding: 1rem 0 0;
-  border-top: 1px solid #e5e7eb;
+  border-top: 1px solid var(--ds-slate-200);
 }
 
 .highlighted .option-features {
@@ -861,7 +861,7 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  color: #374151;
+  color: var(--ds-slate-700);
   font-size: 0.88rem;
 }
 
@@ -870,7 +870,7 @@ onMounted(() => {
 }
 
 .option-features svg {
-  color: #16a34a;
+  color: var(--ds-green-600);
   flex-shrink: 0;
 }
 
@@ -887,7 +887,7 @@ onMounted(() => {
   align-items: center;
   gap: 0.75rem;
   padding: 0.7rem 0;
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid var(--ds-slate-100);
 }
 
 .payments-list li:last-child {
@@ -904,12 +904,12 @@ onMounted(() => {
 }
 
 .payment-main strong {
-  color: #111827;
+  color: var(--ds-slate-900);
   font-size: 0.92rem;
 }
 
 .payment-main span {
-  color: #64748b;
+  color: var(--ds-slate-500);
   font-size: 0.78rem;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -918,7 +918,7 @@ onMounted(() => {
 
 .receipt-link {
   display: inline-flex;
-  color: #64748b;
+  color: var(--ds-slate-500);
 }
 
 .receipt-link:hover {
@@ -932,7 +932,7 @@ onMounted(() => {
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  color: #64748b;
+  color: var(--ds-slate-500);
   font-size: 0.84rem;
 }
 
@@ -941,21 +941,21 @@ onMounted(() => {
   align-items: center;
   gap: 0.75rem;
   padding: 0.85rem;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 8px;
-  background: #f8fafc;
+  background: var(--ds-slate-50);
 }
 
 .brand-card {
   width: 52px;
   height: 36px;
   border-radius: 8px;
-  background: #ffffff;
-  border: 1px solid #e5e7eb;
+  background: var(--branco);
+  border: 1px solid var(--ds-slate-200);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: #64748b;
+  color: var(--ds-slate-500);
   flex-shrink: 0;
 }
 
@@ -967,13 +967,13 @@ onMounted(() => {
 }
 
 .payment-info strong {
-  color: #111827;
+  color: var(--ds-slate-900);
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 0.92rem;
 }
 
 .payment-info span {
-  color: #64748b;
+  color: var(--ds-slate-500);
   font-size: 0.78rem;
 }
 
@@ -982,10 +982,10 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 0.65rem;
-  border: 1px dashed #cbd5e1;
+  border: 1px dashed var(--ds-slate-300);
   border-radius: 8px;
-  background: #f8fafc;
-  color: #94a3b8;
+  background: var(--ds-slate-50);
+  color: var(--ds-slate-400);
   padding: 0.85rem;
 }
 
@@ -998,11 +998,11 @@ onMounted(() => {
 
 .empty-payment strong {
   font-size: 0.86rem;
-  color: #475569;
+  color: var(--ds-slate-600);
 }
 
 .empty-payment span {
-  color: #64748b;
+  color: var(--ds-slate-500);
   font-size: 0.78rem;
   line-height: 1.35;
 }
@@ -1020,14 +1020,14 @@ onMounted(() => {
 
 .state-card h3 {
   margin: 0.1rem 0 0;
-  color: #111827;
+  color: var(--ds-slate-900);
   font-size: 1.02rem;
   font-weight: 600;
 }
 
 .state-card p {
   margin: 0.25rem 0 0;
-  color: #6b7280;
+  color: var(--ds-slate-500);
   font-size: 0.84rem;
 }
 
@@ -1038,7 +1038,7 @@ onMounted(() => {
 .spinner {
   width: 34px;
   height: 34px;
-  border: 3px solid #e2e8f0;
+  border: 3px solid var(--ds-slate-200);
   border-top-color: var(--azul-principal);
   border-radius: 50%;
   animation: spin 0.8s linear infinite;

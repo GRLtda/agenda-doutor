@@ -292,6 +292,10 @@ async function handleSubmit() {
 
   if (success) {
     submissionStatus.value = 'success'
+    // Aberto "neste aparelho" dentro do atendimento: avisa a tela da clínica para voltar sozinha.
+    if (window.parent !== window) {
+      window.parent.postMessage({ type: 'agenda:consent-signed', token }, window.location.origin)
+    }
     confetti({
       particleCount: 150,
       spread: 90,
@@ -575,21 +579,21 @@ async function handleSubmit() {
 
 <style scoped>
 .signature-error {
-  color: #b91c1c;
-  background: #fef2f2;
+  color: var(--ds-red-700);
+  background: var(--ds-red-50);
   padding: 12px;
-  border: 1px solid #fecaca;
+  border: 1px solid var(--ds-red-200);
   border-radius: 8px;
 }
 .signature-section.has-error :is(canvas, input, .upload-label) {
-  border-color: #b91c1c;
-  outline: 1px solid #b91c1c;
+  border-color: var(--ds-red-700);
+  outline: 1px solid var(--ds-red-700);
 }
 .consent-page {
   display: flex;
   flex-direction: column;
   align-items: center;
-  background-color: #f9fafb;
+  background-color: var(--ds-slate-50);
   min-height: 100vh;
 }
 
@@ -597,7 +601,7 @@ async function handleSubmit() {
   padding: 1rem 2rem;
   width: 100%;
   background-color: var(--branco);
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid var(--ds-slate-200);
   display: flex;
   justify-content: center;
 }
@@ -611,7 +615,7 @@ async function handleSubmit() {
   background: var(--branco);
   border-radius: 1rem;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.07);
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   max-width: 800px;
   width: 100%;
   margin: 0 auto;
@@ -635,7 +639,7 @@ async function handleSubmit() {
 .clinic-logo-placeholder {
   width: 40px;
   height: 40px;
-  background-color: #eef2ff;
+  background-color: var(--ds-indigo-50);
   color: var(--azul-principal);
   border-radius: 0.5rem;
   display: flex;
@@ -646,7 +650,7 @@ async function handleSubmit() {
 .clinic-name {
   font-weight: 600;
   font-size: 1.125rem;
-  color: #374151;
+  color: var(--ds-slate-700);
 }
 
 .patient-info-header {
@@ -655,14 +659,14 @@ async function handleSubmit() {
   gap: 1rem;
   margin-bottom: 2rem;
   padding-bottom: 1.5rem;
-  border-bottom: 1px solid #f3f4f6;
+  border-bottom: 1px solid var(--ds-slate-100);
 }
 
 .patient-avatar {
   width: 56px;
   height: 56px;
   border-radius: 50%;
-  background-color: #eef2ff;
+  background-color: var(--ds-indigo-50);
   color: var(--azul-principal);
   display: flex;
   align-items: center;
@@ -702,8 +706,8 @@ async function handleSubmit() {
 }
 
 .term-content {
-  background: #fafafa;
-  border: 1px solid #e5e7eb;
+  background: var(--ds-slate-50);
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.75rem;
   padding: 1.5rem;
   line-height: 1.7;
@@ -716,7 +720,7 @@ async function handleSubmit() {
   font-weight: 700;
   margin-top: 0;
   margin-bottom: 1rem;
-  color: #111827;
+  color: var(--ds-slate-900);
 }
 
 .term-content :deep(h2) {
@@ -724,7 +728,7 @@ async function handleSubmit() {
   font-weight: 600;
   margin-top: 1.5rem;
   margin-bottom: 0.75rem;
-  color: #111827;
+  color: var(--ds-slate-900);
 }
 
 .term-content :deep(h3) {
@@ -732,17 +736,17 @@ async function handleSubmit() {
   font-weight: 600;
   margin-top: 1.25rem;
   margin-bottom: 0.5rem;
-  color: #111827;
+  color: var(--ds-slate-900);
 }
 
 .term-content :deep(p) {
   margin-bottom: 0.75rem;
-  color: #374151;
+  color: var(--ds-slate-700);
 }
 
 .term-content :deep(strong) {
   font-weight: 700;
-  color: #111827;
+  color: var(--ds-slate-900);
 }
 
 .term-content :deep(em) {
@@ -763,17 +767,17 @@ async function handleSubmit() {
 
 .term-content :deep(li) {
   margin-bottom: 0.25rem;
-  color: #374151;
+  color: var(--ds-slate-700);
   line-height: 1.6;
 }
 
 .term-content :deep(.signature-placeholder) {
-  background: #fef3c7;
-  border: 2px dashed #f59e0b;
+  background: var(--ds-amber-100);
+  border: 2px dashed var(--ds-amber-500);
   border-radius: 0.5rem;
   padding: 1rem;
   text-align: center;
-  color: #92400e;
+  color: var(--ds-amber-800);
   font-weight: 500;
   margin: 1rem 0;
 }
@@ -801,7 +805,7 @@ async function handleSubmit() {
   gap: 0.375rem;
   padding: 0.5rem 0.75rem;
   background: none;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--ds-slate-300);
   border-radius: 0.5rem;
   font-size: 0.875rem;
   color: var(--cinza-texto);
@@ -816,9 +820,9 @@ async function handleSubmit() {
 
 .canvas-container {
   position: relative;
-  border: 2px solid #e5e7eb;
+  border: 2px solid var(--ds-slate-200);
   border-radius: 0.75rem;
-  background: #fafafa;
+  background: var(--ds-slate-50);
   overflow: hidden;
 }
 
@@ -835,7 +839,7 @@ async function handleSubmit() {
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  color: #9ca3af;
+  color: var(--ds-slate-400);
   font-size: 0.875rem;
   pointer-events: none;
   margin: 0;
@@ -855,8 +859,8 @@ async function handleSubmit() {
   justify-content: center;
   gap: 0.5rem;
   padding: 0.75rem 1rem;
-  border: 1px solid #e5e7eb;
-  background: #f9fafb;
+  border: 1px solid var(--ds-slate-200);
+  background: var(--ds-slate-50);
   border-radius: 0.5rem;
   font-size: 0.875rem;
   font-weight: 500;
@@ -886,7 +890,7 @@ async function handleSubmit() {
 .typed-signature-input {
   width: 100%;
   padding: 0.75rem 1rem;
-  border: 2px solid #e5e7eb;
+  border: 2px solid var(--ds-slate-200);
   border-radius: 0.5rem;
   font-size: 1rem;
   transition: border-color 0.2s;
@@ -898,15 +902,15 @@ async function handleSubmit() {
 }
 
 .typed-signature-preview {
-  background: #fafafa;
-  border: 2px solid #e5e7eb;
+  background: var(--ds-slate-50);
+  border: 2px solid var(--ds-slate-200);
   border-radius: 0.75rem;
   padding: 1.5rem;
   text-align: center;
   font-family: 'Brush Script MT', cursive;
   font-size: 2rem;
   font-style: italic;
-  color: #1f2937;
+  color: var(--ds-slate-800);
   min-height: 100px;
   display: flex;
   align-items: center;
@@ -933,9 +937,9 @@ async function handleSubmit() {
   justify-content: center;
   gap: 0.5rem;
   padding: 2rem;
-  border: 2px dashed #d1d5db;
+  border: 2px dashed var(--ds-slate-300);
   border-radius: 0.75rem;
-  background: #fafafa;
+  background: var(--ds-slate-50);
   cursor: pointer;
   transition: border-color 0.2s, background-color 0.2s;
   color: var(--cinza-texto);
@@ -943,18 +947,18 @@ async function handleSubmit() {
 
 .upload-label:hover {
   border-color: var(--azul-principal);
-  background: #eef2ff;
+  background: var(--ds-indigo-50);
   color: var(--azul-principal);
 }
 
 .upload-hint {
   font-size: 0.75rem;
-  color: #9ca3af;
+  color: var(--ds-slate-400);
 }
 
 .uploaded-preview {
-  background: #fafafa;
-  border: 2px solid #e5e7eb;
+  background: var(--ds-slate-50);
+  border: 2px solid var(--ds-slate-200);
   border-radius: 0.75rem;
   padding: 1rem;
   display: flex;
@@ -982,8 +986,8 @@ async function handleSubmit() {
   font-size: 0.9rem;
   cursor: pointer;
   padding: 0.75rem 1rem;
-  background: #f9fafb;
-  border: 1px solid #e5e7eb;
+  background: var(--ds-slate-50);
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.5rem;
   transition: border-color 0.2s, background-color 0.2s;
   user-select: none;
@@ -991,14 +995,14 @@ async function handleSubmit() {
 
 .checkbox-item:hover {
   border-color: var(--azul-principal);
-  background-color: #eef2ff;
+  background-color: var(--ds-indigo-50);
 }
 
 .custom-checkbox {
   width: 22px;
   height: 22px;
   min-width: 22px;
-  border: 2px solid #d1d5db;
+  border: 2px solid var(--ds-slate-300);
   border-radius: 4px;
   background: white;
   display: flex;
@@ -1019,7 +1023,7 @@ async function handleSubmit() {
 }
 
 .checkbox-item span {
-  color: #374151;
+  color: var(--ds-slate-700);
   line-height: 1.4;
 }
 
@@ -1148,11 +1152,11 @@ async function handleSubmit() {
 }
 
 .success-icon-bg {
-  background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
+  background: linear-gradient(135deg, var(--ds-emerald-50) 0%, var(--ds-emerald-100) 100%);
 }
 
 .error-icon-bg {
-  background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+  background: linear-gradient(135deg, var(--ds-amber-50) 0%, var(--ds-amber-100) 100%);
 }
 
 .icon-glow {
@@ -1174,11 +1178,11 @@ async function handleSubmit() {
 }
 
 .success-icon {
-  color: #10b981;
+  color: var(--ds-emerald-500);
 }
 
 .error-icon {
-  color: #f59e0b;
+  color: var(--ds-amber-500);
 }
 
 /* Conteúdo */
@@ -1198,27 +1202,27 @@ async function handleSubmit() {
 }
 
 .success-title {
-  color: #065f46;
+  color: var(--ds-emerald-800);
 }
 
 .error-title {
-  color: #92400e;
+  color: var(--ds-amber-800);
 }
 
 .status-subtitle {
   font-size: 1rem;
-  color: #64748b;
+  color: var(--ds-slate-500);
   margin: 0 0 1rem;
   line-height: 1.5;
 }
 
 /* Box de agradecimento */
 .thank-you-box {
-  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+  background: linear-gradient(135deg, var(--ds-slate-50) 0%, var(--ds-slate-100) 100%);
   border-radius: 1rem;
   padding: 1.25rem;
   margin-bottom: 1.5rem;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--ds-slate-200);
   animation: slide-up 0.6s ease-out forwards;
   animation-delay: 0.25s;
   opacity: 0;
@@ -1226,18 +1230,18 @@ async function handleSubmit() {
 
 .thank-you-box p {
   font-size: 0.875rem;
-  color: #475569;
+  color: var(--ds-slate-600);
   line-height: 1.6;
   margin: 0;
 }
 
 /* Box de instruções */
 .instruction-box {
-  background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+  background: linear-gradient(135deg, var(--ds-amber-50) 0%, var(--ds-amber-100) 100%);
   border-radius: 1rem;
   padding: 1.25rem;
   margin-bottom: 1.5rem;
-  border: 1px solid #fde68a;
+  border: 1px solid var(--ds-amber-200);
   text-align: left;
   animation: slide-up 0.6s ease-out forwards;
   animation-delay: 0.25s;
@@ -1257,7 +1261,7 @@ async function handleSubmit() {
 
 .instruction-label {
   font-weight: 600;
-  color: #92400e;
+  color: var(--ds-amber-800);
   font-size: 0.9rem;
 }
 
@@ -1275,7 +1279,7 @@ async function handleSubmit() {
   align-items: flex-start;
   gap: 0.75rem;
   font-size: 0.875rem;
-  color: #78350f;
+  color: var(--ds-amber-900);
   line-height: 1.5;
 }
 
@@ -1283,8 +1287,8 @@ async function handleSubmit() {
   flex-shrink: 0;
   width: 22px;
   height: 22px;
-  background: #fbbf24;
-  color: #78350f;
+  background: var(--ds-amber-400);
+  color: var(--ds-amber-900);
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -1303,13 +1307,13 @@ async function handleSubmit() {
 .footer-divider {
   width: 60px;
   height: 3px;
-  background: linear-gradient(90deg, #10b981 0%, #34d399 100%);
+  background: linear-gradient(90deg, var(--ds-emerald-500) 0%, var(--ds-emerald-400) 100%);
   border-radius: 2px;
   margin: 0 auto 1rem;
 }
 
 .error-divider {
-  background: linear-gradient(90deg, #f59e0b 0%, #fbbf24 100%);
+  background: linear-gradient(90deg, var(--ds-amber-500) 0%, var(--ds-amber-400) 100%);
 }
 
 .footer-text {
@@ -1318,13 +1322,13 @@ async function handleSubmit() {
   justify-content: center;
   gap: 0.5rem;
   font-size: 0.875rem;
-  color: #64748b;
+  color: var(--ds-slate-500);
   margin: 0;
 }
 
 .error-footer-text {
   font-size: 0.8rem;
-  color: #78716c;
+  color: var(--ds-slate-500);
 }
 
 /* Loading */
@@ -1408,7 +1412,7 @@ async function handleSubmit() {
   .status-wrapper {
     padding: 1rem;
     min-height: 100vh;
-    background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
+    background: linear-gradient(135deg, var(--ds-slate-50) 0%, var(--ds-slate-200) 100%);
   }
 
   .status-card {

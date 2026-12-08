@@ -160,11 +160,11 @@ function handleConfirm() {
   align-items: flex-start;
   gap: 0.75rem;
   padding-bottom: 0.75rem;
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid var(--ds-slate-200);
 }
 
 .header-icon-wrapper {
-  background-color: #fef2f2;
+  background-color: var(--ds-red-50);
   border-radius: 9999px;
   padding: 0.5rem;
   display: flex;
@@ -173,7 +173,7 @@ function handleConfirm() {
 }
 
 .icon-danger {
-  color: #dc2626;
+  color: var(--ds-red-600);
 }
 
 .header-texts {
@@ -184,13 +184,13 @@ function handleConfirm() {
 .header-title {
   font-size: 1.125rem;
   font-weight: 600;
-  color: #111827;
+  color: var(--ds-slate-900);
   margin: 0;
 }
 
 .header-subtitle {
   font-size: 0.875rem;
-  color: #6b7280;
+  color: var(--ds-slate-500);
   margin: 0;
 }
 
@@ -200,7 +200,7 @@ function handleConfirm() {
 
 .cancel-description {
   font-size: 0.875rem;
-  color: #6b7280;
+  color: var(--ds-slate-500);
   margin-bottom: 1.5rem;
 }
 
@@ -214,31 +214,31 @@ function handleConfirm() {
 .textarea-label {
   display: block;
   font-size: 0.875rem;
-  color: #374151;
+  color: var(--ds-slate-700);
   font-weight: 500;
 }
 
 .textarea-counter {
   font-size: 0.75rem;
-  color: #6b7280;
+  color: var(--ds-slate-500);
 }
 
 .cancel-textarea {
   width: 100%;
   padding: 0.75rem;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--ds-slate-300);
   border-radius: 0.5rem;
   font-size: 0.875rem;
-  color: #111827;
+  color: var(--ds-slate-900);
   resize: none;
-  background-color: #fff;
+  background-color: var(--branco);
   transition: border-color 0.2s, box-shadow 0.2s;
   font-family: inherit;
 }
 
 .cancel-textarea:focus {
   outline: none;
-  border-color: #ef4444;
+  border-color: var(--ds-red-500);
   box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.2);
 }
 
@@ -266,22 +266,22 @@ function handleConfirm() {
   white-space: nowrap;
   padding: 0.375rem 0.75rem;
   border-radius: 9999px;
-  border: 1px solid #e5e7eb;
-  background-color: #fff;
-  color: #4b5563;
+  border: 1px solid var(--ds-slate-200);
+  background-color: var(--branco);
+  color: var(--ds-slate-600);
   font-size: 0.875rem;
   cursor: pointer;
   transition: all 0.2s ease;
 }
 
 .reason-chip:hover {
-  background-color: #f9fafb;
+  background-color: var(--ds-slate-50);
 }
 
 .reason-chip.active {
-  background-color: #fef2f2;
-  border-color: #fca5a5;
-  color: #b91c1c;
+  background-color: var(--ds-red-50);
+  border-color: var(--ds-red-300);
+  color: var(--ds-red-700);
 }
 
 .cancel-footer-actions {

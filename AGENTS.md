@@ -108,6 +108,16 @@ Para superfícies, bordas, raios, sombras, grid, espaçamento, tipografia,
   procure em `src/components/global`, `src/components/ui`
   e em [Componentes compartilhados](docs/componentes-compartilhados.md).
   Se nenhum servir, estenda o existente com uma prop em vez de criar outro.
+- **Controles na mesma linha são idênticos.** Altura, raio, borda e fundo de
+  campos, selects, buscas, período e botões vêm de
+  [Controles](docs/Design%20System/controles.md) (`.ds-control`, tokens
+  `--ds-control-*`, `--ds-radius-control`). Busca é sempre `AppSearchInput`;
+  botão ao lado de campo é `AppButton size="lg"`. Nunca iguale à mão com
+  `:deep()` nem copie hex de borda, fundo ou foco para o CSS da tela.
+- **Nunca escreva cor em hex em tela ou componente.** Use os tokens de
+  [palette.css](src/assets/css/palette.css) e `tokens.css` (veja
+  [Cores](docs/Design%20System/cores.md#paleta-primitiva)); precisando de um valor
+  novo, nomeie-o na paleta. Rode `npm run test:design-system`.
 - **Nenhum campo pode ser input, select ou textarea nativo.** Use `FormInput`,
   `PasswordInput`, `CurrencyInput`, `PhoneInputWithDDI`, `StyledSelect`,
   `SearchableSelect`, `StyledMultiSelect`, `Switch` e os demais listados em
@@ -130,6 +140,36 @@ Para superfícies, bordas, raios, sombras, grid, espaçamento, tipografia,
 
 Para criar ou alterar estados vazios, siga [docs/estados-vazios.md](docs/estados-vazios.md), incluindo SVG, centralização, cores e checklist.
 
+## Sidebar de navegação (menu principal)
+
+A sidebar principal (`src/components/layout/Sidebar.vue`) está descrita em
+[Componentes → Sidebar](docs/Design%20System/componentes.md#sidebar), incluindo o
+[submenu flutuante da barra recolhida](docs/Design%20System/componentes.md#submenu-flutuante-sidebar-recolhida).
+Rode `npm run test:sidebar`; para ver no navegador, `npm run dev:sidebar-preview`.
+
+## Sidebars com etapas (obrigatório)
+
+Toda sidebar usa o componente `StepDrawer`, com uma ou mais etapas (uma etapa só esconde as barras)
+(`src/components/global/StepDrawer.vue`). **Nunca** monte à mão o cabeçalho, as
+barras de etapa, o botão de fechar ou o rodapé de uma sidebar, nem use `<SideDrawer>` direto numa tela (só o `StepDrawer` o usa): foi
+isso que deixou as sidebars diferentes entre si. Consulte
+[docs/sidebar-etapas.md](docs/sidebar-etapas.md) (contrato, props, botões do meio,
+telas que usam) e o [modelo visual aprovado](docs/Design%20System/modelo-sidebar-etapas.html).
+Rode `npm run test:step-drawer`.
+
+Regras fixas do padrão:
+
+- **Título sem ícone**, com subtítulo cinza. Informação opcional à direita (slot `aside`).
+- **Botão de fechar:** na web só o círculo de fora do `SideDrawer`; o X de dentro do
+  cabeçalho existe **somente no celular** (até 768px). Nunca os dois, nunca um X próprio.
+- **Etapas em barras** de 4px (verde concluída, azul atual, cinza futura), não bolinhas.
+  Etapa futura não é clicável; avançar é pelo Continuar.
+- **Rodapé:** Voltar (Cancelar na etapa 1) na ponta esquerda e Continuar (ação final na
+  última etapa) na ponta direita. Botões extras vão **no meio**, de 0 a 2, pelo slot
+  `footer-middle` com `StepDrawerAction`, sempre com ícone, nome e nome curto para o celular.
+- Falha de envio vai na prop `error` (faixa vermelha acima dos botões), nunca em toast.
+- Ao mudar o padrão, altere na mesma entrega o `StepDrawer`, o modelo HTML e o documento.
+
 ## Whatszu local
 
 A ação de confirmar atendimento nos modelos de mensagem está documentada em
@@ -145,6 +185,14 @@ Consulte [api-clinic/docs/CADASTRO_CLINICAS.md](../api-clinic/docs/CADASTRO_CLIN
 
 Consulte [api-clinic/docs/CADASTRO_PACIENTES.md](../api-clinic/docs/CADASTRO_PACIENTES.md) para a relação de erros de validação e exibição por campo.
 
+## Detalhes do paciente
+
+Cabeçalho das abas (ícone, título e subtítulo), Galeria e demais regras da tela em
+[docs/detalhes-paciente.md](docs/detalhes-paciente.md) e [docs/galeria-pacientes.md](docs/galeria-pacientes.md).
+Toda aba usa `PatientTabHeader`. Anamneses e Termos são tabelas (`PatientRecordsTable`, sem
+seleção em lote enquanto não houver ação em massa), em
+[Tabelas de Anamneses e Termos](docs/detalhes-paciente.md#tabelas-de-anamneses-e-termos). Rode `npm run test:patients` e `npm run test:uploads`.
+
 ## Painel do médico
 
 Consulte [API](../api-clinic/docs/SUMMARY_MEDICO.md) e [Interface](docs/resumo-medico.md) para a Visão Geral do médico logado.
@@ -152,6 +200,18 @@ Consulte [API](../api-clinic/docs/SUMMARY_MEDICO.md) e [Interface](docs/resumo-m
 ## Assinatura do usuario
 
 Consulte [API e trial](../api-clinic/docs/ASSINATURA_E_TRIAL.md) e [Interface da assinatura](docs/assinatura-perfil.md) para plano, avisos de acesso, pagamentos e checkout.
+
+## Atendimento em andamento
+
+Consulte [docs/atendimento.md](docs/atendimento.md) (layout, visão geral, minimizar, salvamento, contrato de erros, checkout e fotos) e o contrato da API em `api-agendadoutor/docs/ATENDIMENTO_CONTRATO.md`. Rode `npm run test:attendance` e `npm run test:uploads`.
+
+## Onboarding (criação da clínica e planos)
+
+Consulte [Onboarding: visual](docs/onboarding-visual.md), [Onboarding: contrato de erros](docs/onboarding-contrato.md) e [Onboarding, teste gratuito e assinatura](docs/onboarding-assinatura-e-trial.md). Rode `npm run test:signup`.
+
+## Membros da Equipe
+
+Consulte [docs/equipe.md](docs/equipe.md) para a tabela da equipe ativa, convites pendentes, cancelamento, permissões, segurança do token do convite e testes. Rode `npm run test:team` no CRM e `npm run test:employees` na API.
 
 ## Avisos de novas funcionalidades
 

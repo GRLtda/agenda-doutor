@@ -630,7 +630,7 @@ async function handleSave() {
   height: calc(100vh - 7.5rem);
   min-height: 0;
   overflow: hidden;
-  color: #0f172a;
+  color: var(--ds-slate-900);
 }
 
 .page-header {
@@ -663,18 +663,18 @@ async function handleSave() {
   width: 38px;
   height: 38px;
   flex-shrink: 0;
-  border: 1px solid #e5eaf1;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.65rem;
-  background: #fff;
-  color: #64748b;
+  background: var(--branco);
+  color: var(--ds-slate-500);
   cursor: pointer;
   transition: border-color 0.18s ease, color 0.18s ease, background 0.18s ease;
 }
 
 .back-button:hover {
-  border-color: #cbd5e1;
-  background: #f8fafc;
-  color: #0f172a;
+  border-color: var(--ds-slate-300);
+  background: var(--ds-slate-50);
+  color: var(--ds-slate-900);
 }
 
 .page-copy {
@@ -683,7 +683,7 @@ async function handleSave() {
 
 .title {
   margin: 0;
-  color: #0f172a;
+  color: var(--ds-slate-900);
   font-family: var(--fonte-titulo);
   font-size: clamp(1.45rem, 1.3vw + 1rem, 2rem);
   font-weight: 650;
@@ -693,7 +693,7 @@ async function handleSave() {
 
 .subtitle {
   margin: 0.25rem 0 0;
-  color: #64748b;
+  color: var(--ds-slate-500);
   font-size: 0.9rem;
 }
 
@@ -703,7 +703,7 @@ async function handleSave() {
   align-items: center;
   justify-content: center;
   gap: 0.65rem;
-  color: #64748b;
+  color: var(--ds-slate-500);
 }
 
 .animate-spin {
@@ -729,9 +729,9 @@ async function handleSave() {
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  border: 1px solid #e8edf4;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.85rem;
-  background: #fff;
+  background: var(--branco);
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.025), 0 12px 28px rgba(15, 23, 42, 0.028);
 }
 
@@ -743,14 +743,14 @@ async function handleSave() {
   flex-shrink: 0;
   min-height: 62px;
   padding: 0.75rem 1rem;
-  border-bottom: 1px solid #edf2f7;
-  background: #fbfcfe;
+  border-bottom: 1px solid var(--ds-slate-100);
+  background: var(--ds-slate-50);
 }
 
 .panel-header h2,
 .interactive-summary h3 {
   margin: 0;
-  color: #0f172a;
+  color: var(--ds-slate-900);
   font-size: 0.95rem;
   font-weight: 650;
   letter-spacing: 0;
@@ -759,13 +759,13 @@ async function handleSave() {
 .panel-header p,
 .interactive-summary p {
   margin: 0.18rem 0 0;
-  color: #64748b;
+  color: var(--ds-slate-500);
   font-size: 0.78rem;
 }
 
 .required-note {
   flex-shrink: 0;
-  color: #94a3b8;
+  color: var(--ds-slate-400);
   font-size: 0.72rem;
   font-weight: 600;
 }
@@ -799,25 +799,25 @@ async function handleSave() {
 
 .field > span,
 .message-label-row > label {
-  color: #334155;
+  color: var(--ds-slate-700);
   font-size: 0.78rem;
   font-weight: 650;
 }
 
 .field b,
 .message-label-row b {
-  color: #ef4444;
+  color: var(--ds-red-500);
   font-weight: 650;
 }
 
 .field input,
 .message-field textarea {
   width: 100%;
-  border: 1px solid #e5eaf1;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.65rem;
   outline: none;
-  background: #fff;
-  color: #0f172a;
+  background: var(--branco);
+  color: var(--ds-slate-900);
   font-family: var(--fonte-principal);
   font-size: 0.88rem;
   transition: border-color 0.18s ease, box-shadow 0.18s ease;
@@ -830,19 +830,19 @@ async function handleSave() {
 
 .field input::placeholder,
 .message-field textarea::placeholder {
-  color: #a1aab8;
+  color: var(--ds-slate-400);
 }
 
 .field input:focus,
 .message-field textarea:focus {
-  border-color: #93c5fd;
+  border-color: var(--ds-blue-300);
   box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.08);
 }
 
 .section-divider {
   height: 1px;
   flex-shrink: 0;
-  background: #f1f5f9;
+  background: var(--ds-slate-100);
 }
 
 .message-field {
@@ -864,9 +864,9 @@ async function handleSave() {
 .format-actions {
   display: inline-flex;
   overflow: hidden;
-  border: 1px solid #e5eaf1;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.5rem;
-  background: #fff;
+  background: var(--branco);
 }
 
 .format-actions button {
@@ -876,9 +876,9 @@ async function handleSave() {
   width: 29px;
   height: 27px;
   border: 0;
-  border-right: 1px solid #e5eaf1;
+  border-right: 1px solid var(--ds-slate-200);
   background: transparent;
-  color: #64748b;
+  color: var(--ds-slate-500);
   cursor: pointer;
   font-size: 0.75rem;
 }
@@ -888,8 +888,8 @@ async function handleSave() {
 }
 
 .format-actions button:hover {
-  background: #f8fafc;
-  color: #0f172a;
+  background: var(--ds-slate-50);
+  color: var(--ds-slate-900);
 }
 
 .message-field textarea {
@@ -904,7 +904,7 @@ async function handleSave() {
   position: absolute;
   right: 0.65rem;
   bottom: 0.45rem;
-  color: #94a3b8;
+  color: var(--ds-slate-400);
   font-size: 0.68rem;
   pointer-events: none;
 }
@@ -918,7 +918,7 @@ async function handleSave() {
 
 .variables-label {
   padding-top: 0.35rem;
-  color: #64748b;
+  color: var(--ds-slate-500);
   font-size: 0.72rem;
   font-weight: 650;
   white-space: nowrap;
@@ -934,10 +934,10 @@ async function handleSave() {
 .variable-chip {
   min-height: 27px;
   padding: 0 0.55rem;
-  border: 1px solid #dbeafe;
+  border: 1px solid var(--ds-brand-100);
   border-radius: 0.45rem;
-  background: #eff6ff;
-  color: #2563eb;
+  background: var(--ds-brand-75);
+  color: var(--azul-principal);
   cursor: pointer;
   font-family: 'SFMono-Regular', Consolas, monospace;
   font-size: 0.7rem;
@@ -947,14 +947,14 @@ async function handleSave() {
 }
 
 .variable-chip:hover {
-  border-color: #93c5fd;
-  background: #dbeafe;
+  border-color: var(--ds-blue-300);
+  background: var(--ds-brand-100);
 }
 
 .variable-chip--more {
-  border-color: #e2e8f0;
-  background: #f8fafc;
-  color: #475569;
+  border-color: var(--ds-slate-200);
+  background: var(--ds-slate-50);
+  color: var(--ds-slate-600);
   font-family: var(--fonte-principal);
 }
 
@@ -973,9 +973,9 @@ async function handleSave() {
   flex-direction: column;
   overflow-y: auto;
   padding: 0.4rem;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.7rem;
-  background: #fff;
+  background: var(--branco);
   box-shadow: 0 14px 32px rgba(15, 23, 42, 0.13);
 }
 
@@ -994,18 +994,18 @@ async function handleSave() {
 }
 
 .variables-popover button:hover {
-  background: #f8fafc;
+  background: var(--ds-slate-50);
 }
 
 .variables-popover code {
-  color: #2563eb;
+  color: var(--azul-principal);
   font-size: 0.72rem;
   font-weight: 650;
 }
 
 .variables-popover span {
   overflow: hidden;
-  color: #64748b;
+  color: var(--ds-slate-500);
   font-size: 0.74rem;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1014,17 +1014,17 @@ async function handleSave() {
 .error-message {
   flex-shrink: 0;
   padding: 0.55rem 0.7rem;
-  border: 1px solid #fecaca;
+  border: 1px solid var(--ds-red-200);
   border-radius: 0.55rem;
-  background: #fef2f2;
-  color: #b91c1c;
+  background: var(--ds-red-50);
+  color: var(--ds-red-700);
   font-size: 0.78rem;
 }
 
 .interactive-section {
   flex-shrink: 0;
   padding-top: 0.7rem;
-  border-top: 1px solid #edf2f7;
+  border-top: 1px solid var(--ds-slate-100);
 }
 
 .interactive-summary {
@@ -1052,7 +1052,7 @@ async function handleSave() {
   width: 38px;
   height: 22px;
   border-radius: 999px;
-  background: #cbd5e1;
+  background: var(--ds-slate-300);
   transition: background 0.2s ease;
 }
 
@@ -1063,14 +1063,14 @@ async function handleSave() {
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--branco);
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.2);
   content: '';
   transition: transform 0.2s ease;
 }
 
 .compact-switch input:checked + span {
-  background: #2563eb;
+  background: var(--azul-principal);
 }
 
 .compact-switch input:checked + span::after {
@@ -1078,7 +1078,7 @@ async function handleSave() {
 }
 
 .compact-switch input:focus-visible + span {
-  outline: 2px solid #60a5fa;
+  outline: 2px solid var(--ds-blue-400);
   outline-offset: 2px;
 }
 
@@ -1095,9 +1095,9 @@ async function handleSave() {
   flex-direction: column;
   overflow: hidden;
   padding: 0.2rem;
-  border: 1px solid #e5eaf1;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.6rem;
-  background: #f8fafc;
+  background: var(--ds-slate-50);
 }
 
 .button-type-control button {
@@ -1106,7 +1106,7 @@ async function handleSave() {
   border: 0;
   border-radius: 0.4rem;
   background: transparent;
-  color: #64748b;
+  color: var(--ds-slate-500);
   text-align: left;
   cursor: pointer;
   font-size: 0.75rem;
@@ -1114,8 +1114,8 @@ async function handleSave() {
 }
 
 .button-type-control button.active {
-  background: #fff;
-  color: #2563eb;
+  background: var(--branco);
+  color: var(--azul-principal);
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
 }
 
@@ -1141,7 +1141,7 @@ async function handleSave() {
 .button-behavior { display: grid; gap: 0.5rem; min-width: 0; }
 .button-action-help {
   margin: 0;
-  color: var(--muted-foreground, #64748b);
+  color: var(--muted-foreground);
   font-size: 0.8125rem;
   line-height: 1.5;
 }
@@ -1154,17 +1154,17 @@ async function handleSave() {
   justify-content: center;
   width: 34px;
   height: 34px;
-  border: 1px solid #e5eaf1;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.55rem;
-  background: #fff;
-  color: #94a3b8;
+  background: var(--branco);
+  color: var(--ds-slate-400);
   cursor: pointer;
 }
 
 .remove-button:hover:not(:disabled) {
-  border-color: #fecaca;
-  background: #fef2f2;
-  color: #dc2626;
+  border-color: var(--ds-red-200);
+  background: var(--ds-red-50);
+  color: var(--ds-red-600);
 }
 
 .remove-button:disabled {
@@ -1184,7 +1184,7 @@ async function handleSave() {
   display: inline-flex;
   align-items: center;
   gap: 0.38rem;
-  color: #64748b;
+  color: var(--ds-slate-500);
   font-size: 0.72rem;
   font-weight: 600;
   white-space: nowrap;
@@ -1194,7 +1194,7 @@ async function handleSave() {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #22c55e;
+  background: var(--ds-green-500);
   box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.12);
 }
 
@@ -1203,7 +1203,7 @@ async function handleSave() {
   flex: 1;
   min-height: 0;
   flex-direction: column;
-  background: #f8fafc;
+  background: var(--ds-slate-50);
 }
 
 .conversation-header {
@@ -1213,8 +1213,8 @@ async function handleSave() {
   flex-shrink: 0;
   min-height: 58px;
   padding: 0.65rem 0.9rem;
-  border-bottom: 1px solid #e5e7eb;
-  background: #fff;
+  border-bottom: 1px solid var(--ds-slate-200);
+  background: var(--branco);
 }
 
 .clinic-avatar {
@@ -1225,8 +1225,8 @@ async function handleSave() {
   height: 36px;
   border-radius: 50%;
   overflow: hidden;
-  background: #e9edef;
-  color: #94a3b8;
+  background: var(--ds-slate-200);
+  color: var(--ds-slate-400);
 }
 
 .clinic-avatar img {
@@ -1242,13 +1242,13 @@ async function handleSave() {
 }
 
 .conversation-header strong {
-  color: #111827;
+  color: var(--ds-slate-900);
   font-size: 0.84rem;
   font-weight: 650;
 }
 
 .conversation-header span {
-  color: #64748b;
+  color: var(--ds-slate-500);
   font-size: 0.68rem;
 }
 
@@ -1260,7 +1260,7 @@ async function handleSave() {
   align-items: flex-start;
   overflow-y: auto;
   padding: 1rem;
-  background-color: #efeae2;
+  background-color: var(--ds-whatsapp-chat-bg);
   background-image:
     linear-gradient(rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.18)),
     radial-gradient(circle at 1px 1px, rgba(91, 80, 68, 0.08) 1px, transparent 0);
@@ -1273,7 +1273,7 @@ async function handleSave() {
   padding: 0.3rem 0.7rem;
   border-radius: 0.35rem;
   background: rgba(255, 255, 255, 0.88);
-  color: #667781;
+  color: var(--ds-whatsapp-meta);
   font-size: 0.65rem;
   box-shadow: 0 1px 1px rgba(15, 23, 42, 0.06);
 }
@@ -1287,8 +1287,8 @@ async function handleSave() {
   min-width: 160px;
   padding: 0.72rem 0.8rem 1.2rem;
   border-radius: 0.25rem 0.7rem 0.7rem 0.7rem;
-  background: #fff;
-  color: #1f2937;
+  background: var(--branco);
+  color: var(--ds-slate-800);
   font-size: 0.86rem;
   line-height: 1.48;
   overflow-wrap: anywhere;
@@ -1301,24 +1301,24 @@ async function handleSave() {
   left: -7px;
   width: 0;
   height: 0;
-  border-top: 8px solid #fff;
+  border-top: 8px solid var(--branco);
   border-left: 8px solid transparent;
   content: '';
 }
 
 .message-bubble.is-empty {
-  color: #94a3b8;
+  color: var(--ds-slate-400);
 }
 
 .bubble-title {
   margin-bottom: 0.3rem;
-  color: #111827;
+  color: var(--ds-slate-900);
   font-weight: 700;
 }
 
 .bubble-footer {
   margin-top: 0.45rem;
-  color: #7c8792;
+  color: var(--ds-slate-500);
   font-size: 0.73rem;
 }
 
@@ -1326,12 +1326,12 @@ async function handleSave() {
   position: absolute;
   right: 0.55rem;
   bottom: 0.3rem;
-  color: #8696a0;
+  color: var(--ds-whatsapp-icon);
   font-size: 0.61rem;
 }
 
 .message-bubble :deep(.variable-preview) {
-  color: #166534;
+  color: var(--ds-green-800);
   font-weight: 600;
 }
 
@@ -1350,8 +1350,8 @@ async function handleSave() {
   min-height: 36px;
   border: 0;
   border-radius: 0.45rem;
-  background: #fff;
-  color: #0284c7;
+  background: var(--branco);
+  color: var(--ds-sky-600);
   cursor: default;
   font-size: 0.8rem;
   font-weight: 650;
@@ -1366,15 +1366,15 @@ async function handleSave() {
   min-height: 42px;
   flex-shrink: 0;
   padding: 0.55rem 0.9rem;
-  border-top: 1px solid #e5e7eb;
-  background: #fff;
-  color: #94a3b8;
+  border-top: 1px solid var(--ds-slate-200);
+  background: var(--branco);
+  color: var(--ds-slate-400);
   font-size: 0.68rem;
 }
 
 .preview-caption span:first-child {
   overflow: hidden;
-  color: #475569;
+  color: var(--ds-slate-600);
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;

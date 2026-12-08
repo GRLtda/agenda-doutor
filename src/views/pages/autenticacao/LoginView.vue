@@ -464,7 +464,7 @@ async function handleResetPassword() {
   gap: 0.25rem;
   text-align: center;
   font-size: 0.875rem;
-  color: var(--ds-text-muted, #64748b);
+  color: var(--ds-text-muted);
   line-height: 1.5;
 }
 .auth-footer p {
@@ -476,7 +476,7 @@ async function handleResetPassword() {
   gap: 0.375rem;
 }
 .link-help {
-  color: #334155;
+  color: var(--ds-slate-700);
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -523,13 +523,13 @@ async function handleResetPassword() {
 .features-list strong {
   font-size: 0.95rem;
   font-weight: 600;
-  color: var(--ds-text, #0f172a);
+  color: var(--ds-text);
 }
 .features-list p {
   margin: 0;
   font-size: 0.875rem;
   line-height: 1.5;
-  color: var(--ds-text-muted, #64748b);
+  color: var(--ds-text-muted);
 }
 
 /* Troca de etapa e aviso */

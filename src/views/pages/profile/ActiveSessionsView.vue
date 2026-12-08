@@ -178,19 +178,19 @@ onMounted(() => {
   justify-content: space-between;
   align-items: center;
   padding-bottom: 1rem;
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid var(--ds-slate-100);
   margin-bottom: 1rem;
 }
 
 .header-text h2 {
   font-size: 1.25rem;
   font-weight: 700;
-  color: #0f172a;
+  color: var(--ds-slate-900);
   margin: 0 0 0.25rem 0;
 }
 
 .header-text p {
-  color: #64748b;
+  color: var(--ds-slate-500);
   font-size: 0.875rem;
   margin: 0;
 }
@@ -200,9 +200,9 @@ onMounted(() => {
   align-items: center;
   gap: 0.5rem;
   padding: 0.5rem 1rem;
-  background-color: #fee2e2;
-  color: #ef4444;
-  border: 1px solid #fecaca;
+  background-color: var(--ds-red-100);
+  color: var(--ds-red-500);
+  border: 1px solid var(--ds-red-200);
   border-radius: 8px;
   font-size: 0.875rem;
   font-weight: 600;
@@ -211,8 +211,8 @@ onMounted(() => {
 }
 
 .logout-all-btn:hover {
-  background-color: #fecaca;
-  border-color: #fca5a5;
+  background-color: var(--ds-red-200);
+  border-color: var(--ds-red-300);
 }
 
 .devices-list {
@@ -229,17 +229,17 @@ onMounted(() => {
 }
 
 .devices-list::-webkit-scrollbar-track {
-  background: #f1f5f9;
+  background: var(--ds-slate-100);
   border-radius: 4px;
 }
 
 .devices-list::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: var(--ds-slate-300);
   border-radius: 4px;
 }
 
 .devices-list::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: var(--ds-slate-400);
 }
 
 .device-item {
@@ -247,21 +247,21 @@ onMounted(() => {
   align-items: center;
   gap: 1rem;
   padding: 1rem;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 12px;
-  background: #f8fafc;
+  background: var(--ds-slate-50);
   transition: all 0.2s;
 }
 
 .device-item:hover {
-  border-color: #cbd5e1;
+  border-color: var(--ds-slate-300);
   background: white;
   box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
 }
 
 .current-device {
-  border-color: #bbf7d0;
-  background: #f0fdf4;
+  border-color: var(--ds-green-200);
+  background: var(--ds-green-50);
 }
 
 .device-icon-wrapper {
@@ -272,8 +272,8 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #3b82f6;
-  border: 1px solid #e2e8f0;
+  color: var(--ds-blue-500);
+  border: 1px solid var(--ds-slate-200);
   flex-shrink: 0;
 }
 
@@ -289,7 +289,7 @@ onMounted(() => {
   justify-content: space-between;
   gap: 0.5rem;
   margin-bottom: 0.25rem;
-  color: #0f172a;
+  color: var(--ds-slate-900);
   font-weight: 600;
 }
 
@@ -306,8 +306,8 @@ onMounted(() => {
 
 .current-badge {
   font-size: 0.7rem;
-  background: #dcfce7;
-  color: #166534;
+  background: var(--ds-green-100);
+  color: var(--ds-green-800);
   padding: 0.15rem 0.5rem;
   border-radius: 9999px;
   font-weight: 700;
@@ -320,7 +320,7 @@ onMounted(() => {
   flex-direction: column;
   gap: 0.25rem;
   font-size: 0.8rem;
-  color: #64748b;
+  color: var(--ds-slate-500);
 }
 
 .meta-item {
@@ -344,7 +344,7 @@ onMounted(() => {
 .revoke-btn {
   background: transparent;
   border: none;
-  color: #cbd5e1;
+  color: var(--ds-slate-300);
   cursor: pointer;
   padding: 0.5rem;
   border-radius: 50%;
@@ -356,8 +356,8 @@ onMounted(() => {
 }
 
 .revoke-btn:hover {
-  background-color: #fee2e2;
-  color: #ef4444;
+  background-color: var(--ds-red-100);
+  color: var(--ds-red-500);
 }
 
 .loading-state, .empty-state {
@@ -367,14 +367,14 @@ onMounted(() => {
   justify-content: center;
   padding: 3rem 0;
   gap: 1rem;
-  color: #94a3b8;
+  color: var(--ds-slate-400);
 }
 
 .spinner {
   width: 32px;
   height: 32px;
-  border: 3px solid #e2e8f0;
-  border-top-color: #3b82f6;
+  border: 3px solid var(--ds-slate-200);
+  border-top-color: var(--ds-blue-500);
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
 }

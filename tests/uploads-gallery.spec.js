@@ -227,8 +227,10 @@ it('seletor respeita fotos já anexadas, limite e envia somente IDs', async () =
   expect(cards[0].attributes('disabled')).toBeDefined()
   await cards[1].trigger('click')
   await cards[2].trigger('click')
-  expect(wrapper.text()).toContain('Selecione até 1 foto(s)')
-  await findButton(wrapper, 'Anexar 1 foto(s)').trigger('click')
+  expect(wrapper.get('.picker-status').text()).toBe('Cabem só mais 1 foto neste atendimento.')
+  expect(wrapper.get('.media-card.chosen .check-circle').text()).toBe('1')
+  expect(wrapper.findAll('.tray-thumb')).toHaveLength(1)
+  await findButton(wrapper, 'Anexar 1 foto').trigger('click')
   expect(wrapper.emitted('choose')).toEqual([[['nova']]])
   expect(mocks.uploadPhoto).not.toHaveBeenCalled()
 })
@@ -331,4 +333,23 @@ it('filtros usam seletor e calendário compartilhados e enviam o período comple
   const params = mocks.files.mock.calls.at(-1)[1]
   expect(new Date(params.from)).toEqual(new Date(2026, 10, 1))
   expect(new Date(params.to)).toEqual(new Date(2026, 10, 7))
+})
+
+it('cabeçalho da galeria segue o das outras abas e os botões são o AppButton', async () => {
+  const wrapper = render()
+  await flushPromises()
+  const header = wrapper.get('.tab-header')
+  expect(header.get('.tab-header-title').text()).toBe('Galeria')
+  expect(header.get('.tab-header-subtitle').text()).toBe('Fotos, evolução e documentos em um só lugar.')
+  expect(header.find('svg.tab-header-icon').exists()).toBe(true)
+  const buttons = header.findAllComponents({ name: 'AppButton' })
+  expect(buttons.map((button) => button.text())).toEqual(['Nova pasta', 'Adicionar fotos'])
+  expect(buttons.map((button) => button.props('variant'))).toEqual(['outline', 'primary'])
+  expect(wrapper.find('button.btn').exists()).toBe(false)
+})
+
+it('no seletor de fotos do atendimento a galeria não mostra o cabeçalho de aba', async () => {
+  const wrapper = render({ picker: true })
+  await flushPromises()
+  expect(wrapper.find('.tab-header').exists()).toBe(false)
 })

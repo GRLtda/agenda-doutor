@@ -148,7 +148,9 @@ it('fotos preparadas preservam metadados e montagens usam o mesmo progresso', as
 
 it('seletor da galeria respeita vagas e vincula as fotos existentes sem upload', async () => {
   const wrapper = render({ record: { _id: 'record', attachments: [{ _id: 'attached' }] } })
-  await wrapper.get('.gallery-picker-card').trigger('click')
+  // "Adicionar foto" abre o menu; "Escolher da galeria" é a segunda opção.
+  await wrapper.get('.add-menu-trigger').trigger('click')
+  await wrapper.findAll('.add-menu-item')[1].trigger('click')
   const picker = wrapper.getComponent('.existing-photos')
   expect(picker.props('maxSelection')).toBe(39)
   expect(picker.props('excludedIds')).toEqual(['attached'])

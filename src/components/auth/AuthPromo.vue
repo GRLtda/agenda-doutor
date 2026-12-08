@@ -40,9 +40,9 @@ const icon = computed(() => ({ campaign: Gift, plan: Building2, invite: Ticket }
   align-items: flex-start;
   gap: 0.875rem;
   padding: 1rem;
-  border: 1px solid #cfdcff;
+  border: 1px solid var(--ds-brand-200);
   border-radius: 16px;
-  background: linear-gradient(135deg, #eff4ff 0%, #f7f9ff 55%, #ffffff 100%);
+  background: linear-gradient(135deg, var(--ds-slate-100) 0%, var(--ds-slate-50) 55%, var(--branco) 100%);
   text-align: left;
 }
 .auth-promo-glow {
@@ -63,8 +63,8 @@ const icon = computed(() => ({ campaign: Gift, plan: Building2, invite: Ticket }
   width: 44px;
   height: 44px;
   border-radius: 14px;
-  background: linear-gradient(160deg, #3d78ff, var(--azul-principal, #0057ff));
-  color: #fff;
+  background: linear-gradient(160deg, var(--azul-escuro), var(--azul-principal));
+  color: var(--branco);
   box-shadow: 0 8px 16px -6px rgba(0, 87, 255, 0.5);
 }
 .auth-promo-body {
@@ -80,14 +80,14 @@ const icon = computed(() => ({ campaign: Gift, plan: Building2, invite: Ticket }
 .auth-promo-head strong {
   font-size: 1rem;
   font-weight: 700;
-  color: var(--ds-text, #0f172a);
+  color: var(--ds-text);
 }
 .auth-promo-tag {
   padding: 2px 9px;
-  border: 1px solid #cfdcff;
+  border: 1px solid var(--ds-brand-200);
   border-radius: 9999px;
-  background: #fff;
-  color: var(--azul-principal, #0057ff);
+  background: var(--branco);
+  color: var(--azul-principal);
   font-size: 0.75rem;
   font-weight: 700;
 }
@@ -95,12 +95,12 @@ const icon = computed(() => ({ campaign: Gift, plan: Building2, invite: Ticket }
   margin-top: 2px;
   font-size: 0.84375rem;
   font-weight: 600;
-  color: #334155;
+  color: var(--ds-slate-700);
 }
 .auth-promo p {
   margin: 0.3rem 0 0;
   font-size: 0.84375rem;
   line-height: 1.45;
-  color: var(--ds-text-muted, #64748b);
+  color: var(--ds-text-muted);
 }
 </style>

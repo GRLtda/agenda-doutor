@@ -194,8 +194,8 @@ const categorias = [
   align-items: center;
   justify-content: space-between;
   padding: 0.75rem 1rem;
-  background: #f9fafb;
-  border: 1px solid #e5e7eb;
+  background: var(--ds-slate-50);
+  border: 1px solid var(--ds-slate-200);
   border-radius: 0.75rem;
 }
 
@@ -208,20 +208,20 @@ const categorias = [
 .label {
   font-size: 0.875rem;
   font-weight: 600;
-  color: #374151;
+  color: var(--ds-slate-700);
 }
 
 .required {
-  color: #ef4444;
+  color: var(--ds-red-500);
 }
 
 .input {
   padding: 0.625rem 0.875rem;
-  border: 1.5px solid #e5e7eb;
+  border: 1.5px solid var(--ds-slate-200);
   border-radius: 0.75rem;
   font-size: 0.9rem;
-  color: #111827;
-  background-color: #fff;
+  color: var(--ds-slate-900);
+  background-color: var(--branco);
   transition: border-color 0.2s;
   outline: none;
   width: 100%;
@@ -234,7 +234,7 @@ const categorias = [
 
 .hint {
   font-size: 0.78rem;
-  color: #9ca3af;
+  color: var(--ds-slate-400);
   margin: 0;
 }
 
@@ -246,7 +246,7 @@ const categorias = [
   border-radius: 12px;
   border: none;
   cursor: pointer;
-  background-color: #d1d5db;
+  background-color: var(--ds-slate-300);
   transition: background-color 0.2s ease;
   flex-shrink: 0;
 }
@@ -272,7 +272,7 @@ const categorias = [
 }
 
 .input--error {
-  border-color: #ef4444 !important;
+  border-color: var(--ds-red-500) !important;
 }
 
 .input--error:focus {
@@ -280,7 +280,7 @@ const categorias = [
 }
 
 .error-msg {
-  color: #ef4444;
+  color: var(--ds-red-500);
   font-size: 0.75rem;
   font-weight: 500;
   margin-top: -0.2rem;

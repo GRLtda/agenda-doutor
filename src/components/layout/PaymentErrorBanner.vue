@@ -36,8 +36,8 @@ const emit = defineEmits(['dismiss', 'open-payment'])
   justify-content: space-between;
   gap: 1rem;
   padding: 0.8rem 1.25rem;
-  background: #b91c1c;
-  color: #fff;
+  background: var(--ds-red-700);
+  color: var(--branco);
 }
 
 .banner-copy,
@@ -55,8 +55,8 @@ const emit = defineEmits(['dismiss', 'open-payment'])
 .verify-button {
   border: none;
   border-radius: 999px;
-  background: #fff;
-  color: #991b1b;
+  background: var(--branco);
+  color: var(--ds-red-800);
   font-weight: 700;
   padding: 0.55rem 1rem;
   cursor: pointer;

@@ -89,7 +89,7 @@ function handleBlur(event) {
         @keydown="checkCapsLock"
         @keyup="checkCapsLock"
         :placeholder="props.placeholder || (props.showValidation ? 'Crie uma senha forte' : 'Digite sua senha')"
-        class="form-input"
+        class="form-input ds-control"
         :class="{ 'has-error': !!error }"
         :autocomplete="autocomplete"
         :aria-invalid="error ? 'true' : undefined"
@@ -163,7 +163,7 @@ function handleBlur(event) {
 
 <style scoped>
 .required-asterisk {
-  color: #ef4444;
+  color: var(--ds-red-500);
   margin-left: 0.25rem;
 }
 .password-input-group {
@@ -182,7 +182,7 @@ function handleBlur(event) {
   left: 0.875rem;
   top: 50%;
   transform: translateY(-50%);
-  color: #94a3b8;
+  color: var(--ds-slate-400);
   pointer-events: none;
   transition: color 0.2s ease;
 }
@@ -197,7 +197,7 @@ function handleBlur(event) {
   align-items: center;
   gap: 0.375rem;
   margin-top: 0.375rem;
-  color: #92400e;
+  color: var(--ds-amber-800);
   font-size: 0.75rem;
   font-weight: 500;
 }
@@ -210,31 +210,16 @@ function handleBlur(event) {
 .input-wrapper {
   position: relative;
 }
+/* Borda, fundo, raio, hover, foco e erro vêm de .ds-control (controls.css). */
 .form-input {
   width: 100%;
-  padding: 0.75rem 2.5rem 0.75rem 1rem;
-  border-radius: 0.75rem;
-  border: 1px solid #e5e7eb;
-  background-color: var(--branco);
-  font-size: 1rem;
-  transition:
-    border-color 0.2s ease,
-    box-shadow 0.2s ease;
-}
-.form-input:focus {
-  outline: none;
-  border-color: var(--azul-principal);
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.3);
-}
-.form-input.has-error {
-  border-color: #ef4444;
-}
-.form-input.has-error:focus {
-  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.2);
+  height: var(--ds-control-height);
+  padding: 0 2.5rem 0 1rem;
+  font-size: 1rem; /* 16px evita o zoom do iOS */
 }
 .error-message {
   display: block;
-  color: #ef4444;
+  color: var(--ds-red-500);
   font-size: 0.75rem;
   margin-top: 0.375rem;
   font-weight: 500;
@@ -253,10 +238,10 @@ function handleBlur(event) {
   border: none;
   border-radius: 0.625rem;
   cursor: pointer;
-  color: #64748b;
+  color: var(--ds-slate-500);
 }
 .visibility-toggle:hover {
-  color: #334155;
+  color: var(--ds-slate-700);
 }
 .visibility-toggle:focus-visible {
   outline: 2px solid var(--azul-principal);
@@ -304,11 +289,11 @@ function handleBlur(event) {
   align-items: center;
   gap: 0.5rem;
   margin-bottom: 0.25rem;
-  color: #ef4444;
+  color: var(--ds-red-500);
   transition: color 0.3s ease;
 }
 .requirements-list li.satisfied {
-  color: #10b981;
+  color: var(--ds-emerald-500);
 }
 
 /* Animação para o conteúdo dentro do wrapper */

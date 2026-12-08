@@ -58,14 +58,14 @@ import { Instagram, MessageCircle } from 'lucide-vue-next'
 
 <style scoped>
 .landing-footer {
-  background: #f8fafc;
-  color: #475569;
+  background: var(--ds-slate-50);
+  color: var(--ds-slate-600);
   padding: 10rem 0 2rem;
   position: relative;
   z-index: 10; /* Lower than CTA but establishes context */
   overflow: hidden;
   font-family: 'Inter', sans-serif;
-  --primary: #2563eb;
+  --primary: var(--azul-principal);
 }
 
 .footer-bg-logo {
@@ -125,7 +125,7 @@ import { Instagram, MessageCircle } from 'lucide-vue-next'
   font-size: 0.95rem;
   line-height: 1.6;
   max-width: 300px;
-  color: #64748b;
+  color: var(--ds-slate-500);
 }
 
 .system-status {
@@ -134,18 +134,18 @@ import { Instagram, MessageCircle } from 'lucide-vue-next'
   gap: 0.5rem;
   padding: 0.5rem 1rem;
   background: white;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 99px;
   font-size: 0.85rem;
   font-weight: 500;
-  color: #0f172a;
+  color: var(--ds-slate-900);
   width: fit-content;
 }
 
 .status-dot {
   width: 8px;
   height: 8px;
-  background-color: #22c55e;
+  background-color: var(--ds-green-500);
   border-radius: 50%;
   box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.2);
 }
@@ -153,7 +153,7 @@ import { Instagram, MessageCircle } from 'lucide-vue-next'
 .footer-col h4 {
   font-size: 0.9rem;
   font-weight: 700;
-  color: #0f172a;
+  color: var(--ds-slate-900);
   text-transform: uppercase;
   letter-spacing: 0.05em;
   margin-bottom: 1.5rem;
@@ -167,7 +167,7 @@ import { Instagram, MessageCircle } from 'lucide-vue-next'
 
 .links-col a {
   font-size: 0.95rem;
-  color: #64748b;
+  color: var(--ds-slate-500);
   text-decoration: none;
   transition: 0.3s;
 }
@@ -180,13 +180,13 @@ import { Instagram, MessageCircle } from 'lucide-vue-next'
 .footer-bottom {
   position: relative;
   z-index: 1;
-  border-top: 1px solid #e2e8f0;
+  border-top: 1px solid var(--ds-slate-200);
   padding-top: 2rem;
   display: flex;
   justify-content: space-between;
   align-items: center;
   font-size: 0.85rem;
-  color: #94a3b8;
+  color: var(--ds-slate-400);
 }
 
 .social-links {
@@ -194,7 +194,7 @@ import { Instagram, MessageCircle } from 'lucide-vue-next'
   gap: 1rem;
 }
 .social-icon {
-  color: #94a3b8;
+  color: var(--ds-slate-400);
   transition: color 0.3s;
 }
 .social-icon:hover {
@@ -245,7 +245,7 @@ import { Instagram, MessageCircle } from 'lucide-vue-next'
   }
   .brand-col {
     grid-column: 1 / -1;
-    border-bottom: 1px solid #e2e8f0;
+    border-bottom: 1px solid var(--ds-slate-200);
     padding-bottom: 2rem;
     margin-bottom: 0;
     align-items: flex-start; /* Ensure left alignment */

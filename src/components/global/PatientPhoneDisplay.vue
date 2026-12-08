@@ -89,6 +89,6 @@ function getFlagUrl(code) {
 }
 
 .ddi-text {
-  color: #6b7280;
+  color: var(--ds-slate-500);
 }
 </style>

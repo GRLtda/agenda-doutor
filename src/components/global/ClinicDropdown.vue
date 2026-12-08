@@ -48,7 +48,7 @@ function openSettingsModal() {
   background-color: var(--branco);
   border-radius: 0.75rem;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   width: 220px;
   z-index: 100;
   animation: fade-in 0.2s ease-out;
@@ -83,11 +83,11 @@ ul {
   text-align: left;
   font-size: 0.875rem;
   font-weight: 500;
-  color: #374151;
+  color: var(--ds-slate-700);
   transition: background-color 0.2s ease;
 }
 
 .dropdown-item:hover {
-  background-color: #f3f4f6;
+  background-color: var(--ds-slate-100);
 }
 </style>

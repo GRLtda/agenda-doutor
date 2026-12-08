@@ -8,33 +8,36 @@
 :root {
   /* Superfícies */
   --ds-canvas: #f6f8fb;
-  --ds-surface: #ffffff;
-  --ds-surface-subtle: #f9fafc;
-  --ds-surface-muted: #f1f4f8;
-  --ds-surface-brand: #eef2ff;
+  --ds-surface: var(--branco);
+  --ds-surface-subtle: var(--ds-slate-50);
+  --ds-surface-muted: var(--ds-slate-100);
+  --ds-surface-brand: var(--ds-indigo-50);
 
   /* Bordas */
-  --ds-border-subtle: #eef1f5;
-  --ds-border: #e6eaf0;
-  --ds-border-control: #e5e7eb;       /* FormInput, StyledSelect, AppButton outline */
-  --ds-border-control-hover: #d1d5db; /* hover do AppButton outline */
+  --ds-border-subtle: var(--ds-slate-100);
+  --ds-border: var(--ds-slate-200);
+  --ds-border-control: var(--ds-slate-200);       /* FormInput, selects, busca, período, AppButton outline */
+  --ds-border-control-hover: var(--ds-slate-300); /* hover de qualquer controle */
   --ds-border-focus: var(--azul-principal, #0057ff);
-  --ds-border-danger: #ef4444;
+  --ds-border-danger: var(--ds-red-500);
 
   /* Texto */
-  --ds-text: #0f172a;
-  --ds-text-secondary: #334155;
-  --ds-text-muted: #64748b;
-  --ds-text-subtle: #94a3b8;
-  --ds-text-danger: #dc2626;
+  --ds-text: var(--ds-slate-900);
+  --ds-text-secondary: var(--ds-slate-700);
+  --ds-text-muted: var(--ds-slate-500);
+  --ds-text-subtle: var(--ds-slate-400);
+  --ds-text-danger: var(--ds-red-600);
 
   /* Raios */
   --ds-radius-xs: 6px;
-  --ds-radius-sm: 8px;  /* AppButton */
-  --ds-radius-md: 12px; /* FormInput, StyledSelect, dropdowns */
+  --ds-radius-sm: 8px;  /* itens de menu, chips */
+  --ds-radius-md: 12px; /* painéis flutuantes (dropdown, popover) */
   --ds-radius-lg: 14px;
   --ds-radius-xl: 18px;
   --ds-radius-full: 9999px;
+  /* Controles interativos (botão, campo, select, busca, período): um só raio,
+     para nada ficar mais arredondado que o vizinho na mesma linha. */
+  --ds-radius-control: 10px;
 
   /* Sombras (tom frio, base rgb(16 24 40)) */
   --ds-shadow-xs: 0 1px 2px rgb(16 24 40 / 0.04);
@@ -50,10 +53,19 @@
   /* Sobreposição de modal e drawer */
   --ds-overlay: rgb(15 23 42 / 0.4);
 
-  /* Controles (alturas do AppButton; FormInput mede ~50px pelo padding) */
+  /* Controles: alturas compartilhadas por AppButton e por todos os campos.
+     Itens na mesma linha usam o mesmo tamanho (campo = lg; botão ao lado = size="lg"). */
   --ds-control-height-sm: 32px;
-  --ds-control-height-md: 38px;
-  --ds-control-height-lg: 48px;
+  --ds-control-height-md: 40px;
+  --ds-control-height-lg: 44px;
+  --ds-control-height: var(--ds-control-height-lg); /* FormInput, selects, busca e período */
+  --ds-control-bg: var(--ds-surface);
+  --ds-control-bg-disabled: var(--ds-slate-100);
+  --ds-control-text-disabled: var(--ds-slate-400);
+  --ds-control-placeholder: var(--ds-text-subtle);
+  --ds-control-icon: var(--ds-text-subtle);
+  --ds-control-shadow: var(--ds-shadow-xs);
+  --ds-control-padding-x: 0.875rem;
 
   /* Espaçamento (base 4px) */
   --ds-space-1: 4px;
@@ -100,11 +112,11 @@
   /* Gráficos */
   --ds-chart-1: var(--azul-principal, #0057ff);
   --ds-chart-2: #7ea6ff;
-  --ds-chart-3: #10b981;
-  --ds-chart-4: #f59e0b;
-  --ds-chart-5: #94a3b8;
-  --ds-chart-grid: #eef1f5;
-  --ds-chart-axis: #64748b;
+  --ds-chart-3: var(--ds-emerald-500);
+  --ds-chart-4: var(--ds-amber-500);
+  --ds-chart-5: var(--ds-slate-400);
+  --ds-chart-grid: var(--ds-slate-100);
+  --ds-chart-axis: var(--ds-slate-500);
 
   /* Movimento */
   --ds-ease: cubic-bezier(0.4, 0, 0.2, 1);
@@ -117,16 +129,16 @@
   --ds-stagger: 40ms;
 
   /* Estados semânticos (texto, fundo e contorno). Sempre acompanhe de ícone ou texto. */
-  --ds-success-text: #047857;
-  --ds-success-bg: #ecfdf5;
-  --ds-success-border: #a7f3d0;
-  --ds-warning-text: #92400e;
-  --ds-warning-bg: #fffbeb;
-  --ds-warning-border: #fde68a;
-  --ds-warning-solid: #f59e0b; /* bolinha de pendência de segurança */
-  --ds-danger-text: #b91c1c;
-  --ds-danger-bg: #fef2f2;
-  --ds-danger-border: #fecaca;
+  --ds-success-text: var(--ds-emerald-700);
+  --ds-success-bg: var(--ds-emerald-50);
+  --ds-success-border: var(--ds-emerald-200);
+  --ds-warning-text: var(--ds-amber-800);
+  --ds-warning-bg: var(--ds-amber-50);
+  --ds-warning-border: var(--ds-amber-200);
+  --ds-warning-solid: var(--ds-amber-500); /* bolinha de pendência de segurança */
+  --ds-danger-text: var(--ds-red-700);
+  --ds-danger-bg: var(--ds-red-50);
+  --ds-danger-border: var(--ds-red-200);
 }
 
 /* Modo escuro: valores dos tokens usados no login social e no perfil. */
@@ -146,6 +158,8 @@
   --ds-text-subtle: #64748b;
   --ds-text-danger: #f87171;
   --ds-ring: 0 0 0 3px rgba(96, 165, 250, 0.45);
+  --ds-control-bg-disabled: #1e293b;
+  --ds-control-text-disabled: #64748b;
   --ds-success-text: #6ee7b7;
   --ds-success-bg: rgba(16, 185, 129, 0.12);
   --ds-success-border: rgba(16, 185, 129, 0.35);

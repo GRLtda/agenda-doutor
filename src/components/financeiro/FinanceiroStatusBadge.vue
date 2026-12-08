@@ -40,27 +40,27 @@ const normalized = computed(() => statusMap[props.status] || statusMap.OPEN)
 }
 
 .badge--open {
-  color: #2563eb;
-  background: #dbeafe;
+  color: var(--azul-principal);
+  background: var(--ds-brand-100);
 }
 
 .badge--partial {
-  color: #b45309;
-  background: #fef3c7;
+  color: var(--ds-amber-700);
+  background: var(--ds-amber-100);
 }
 
 .badge--paid {
-  color: #047857;
-  background: #d1fae5;
+  color: var(--ds-emerald-700);
+  background: var(--ds-emerald-100);
 }
 
 .badge--overdue {
-  color: #dc2626;
-  background: #fee2e2;
+  color: var(--ds-red-600);
+  background: var(--ds-red-100);
 }
 
 .badge--canceled {
-  color: #64748b;
-  background: #f1f5f9;
+  color: var(--ds-slate-500);
+  background: var(--ds-slate-100);
 }
 </style>

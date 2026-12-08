@@ -141,6 +141,8 @@ router.beforeEach(async (to, from, next) => {
   let isAuthenticated = authStore.isAuthenticated
   let hasClinic = authStore.hasClinic
   const isSamePageQueryChange = to.path === from.path && to.name === from.name
+  // Minimizar/voltar ao atendimento não muda a identidade: não refaz o /me a cada troca.
+  const isAttendanceToggle = Boolean(authStore.user) && (to.name === 'atendimento-em-andamento' || from.name === 'atendimento-em-andamento')
 
   if ((to.name === 'login' || to.name === 'register') && isAuthenticated) {
     return next({ name: 'resumo-dashboard' })
@@ -155,7 +157,7 @@ router.beforeEach(async (to, from, next) => {
   }
 
   if (to.meta.requiresAuth && !to.meta.public) {
-    if (isAuthenticated && !isSamePageQueryChange) {
+    if (isAuthenticated && !isSamePageQueryChange && !isAttendanceToggle) {
       await authStore.fetchUser()
       isAuthenticated = authStore.isAuthenticated
       hasClinic = authStore.hasClinic

@@ -321,7 +321,7 @@ onUnmounted(() => crm.stopPolling())
 <style scoped>
 .whatsapp-connection {
   font-family: var(--fonte-principal);
-  color: var(--preto, #16243a);
+  color: var(--preto);
   width: 100%;
   min-height: 100%;
   display: flex;
@@ -349,7 +349,7 @@ h1 {
 }
 .page-header p {
   margin-top: 6px;
-  color: var(--cinza-texto, #64748b);
+  color: var(--cinza-texto);
   font-size: 14px;
   line-height: 1.5;
 }
@@ -362,9 +362,9 @@ h1 {
 }
 .connection-panel { display: flex; flex-direction: column; min-width: 0; }
 .panel {
-  border: 1px solid var(--borda, #e5e7eb);
+  border: 1px solid var(--borda, var(--ds-slate-200));
   border-radius: 16px;
-  background: var(--branco, #fff);
+  background: var(--branco);
   overflow: hidden;
 }
 .panel-heading {
@@ -373,7 +373,7 @@ h1 {
   justify-content: space-between;
   gap: 16px;
   padding: 24px;
-  border-bottom: 1px solid #edf0f5;
+  border-bottom: 1px solid var(--ds-slate-100);
 }
 h2 {
   font-size: 16px;
@@ -384,15 +384,15 @@ h2 {
 .section-description {
   font-size: 13px;
   line-height: 1.6;
-  color: var(--cinza-texto, #64748b);
+  color: var(--cinza-texto);
   margin-top: 5px;
 }
 .status-badge {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  background: #f1f5fb;
-  color: #526580;
+  background: var(--ds-slate-100);
+  color: var(--ds-slate-500);
   border-radius: 99px;
   padding: 6px 10px;
   font-size: 12px;
@@ -406,12 +406,12 @@ h2 {
   background: currentColor;
 }
 .status-badge.connected {
-  color: #11805a;
-  background: #edf9f3;
+  color: var(--ds-emerald-700);
+  background: var(--ds-slate-100);
 }
 .status-badge.error {
-  color: #a14b1c;
-  background: #fff5eb;
+  color: var(--ds-amber-800);
+  background: var(--ds-orange-50);
 }
 .connection-state {
   flex: 1;
@@ -433,7 +433,7 @@ h2 {
   max-width: 380px;
   font-size: 14px;
   line-height: 1.7;
-  color: var(--cinza-texto, #64748b);
+  color: var(--cinza-texto);
 }
 .connection-illustration {
   width: 160px;
@@ -457,15 +457,15 @@ h2 {
 }
 .qr-hint {
   font-size: 12px;
-  color: var(--cinza-texto, #64748b);
+  color: var(--cinza-texto);
   line-height: 1.6;
   max-width: 340px;
 }
 .qr-frame {
   padding: 16px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ds-slate-200);
   border-radius: 16px;
-  background: #fff;
+  background: var(--branco);
   max-width: 100%;
 }
 .qr-frame img {
@@ -479,8 +479,8 @@ h2 {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--azul-fraco, #edf4ff);
-  color: var(--azul-principal, #0057ff);
+  background: var(--azul-fraco, var(--ds-brand-75));
+  color: var(--azul-principal);
   border-radius: 12px;
 }
 .state-icon {
@@ -520,8 +520,8 @@ h2 {
   width: 26px;
   height: 26px;
   border-radius: 50%;
-  background: var(--azul-fraco, #edf4ff);
-  color: var(--azul-principal, #0057ff);
+  background: var(--azul-fraco, var(--ds-brand-75));
+  color: var(--azul-principal);
   font-size: 12px;
   font-weight: 500;
 }
@@ -536,7 +536,7 @@ h2 {
 .connected-note p,
 .disconnect-row p {
   font-size: 13px;
-  color: var(--cinza-texto, #64748b);
+  color: var(--cinza-texto);
   line-height: 1.7;
   margin-top: 4px;
 }
@@ -547,14 +547,14 @@ h2 {
   display: flex;
   align-items: flex-start;
   gap: 9px;
-  border-top: 1px solid #edf0f5;
+  border-top: 1px solid var(--ds-slate-100);
   padding-top: 16px;
   margin-top: 16px;
 }
 .help-note svg {
   flex-shrink: 0;
   margin-top: 4px;
-  color: var(--azul-principal, #0057ff);
+  color: var(--azul-principal);
 }
 .help-note p {
   margin: 0;
@@ -590,40 +590,40 @@ h2 {
 .phone {
   margin-top: 6px;
   font-size: 15px;
-  color: var(--cinza-texto, #64748b);
+  color: var(--cinza-texto);
 }
 .account-type {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   font-size: 13px;
-  color: var(--cinza-texto, #64748b);
+  color: var(--cinza-texto);
 }
-.account-type.is-business { color: var(--azul-principal, #0057ff); }
-.account-details { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; padding: 24px; border: 1px solid #edf0f5; border-radius: 12px; }
+.account-type.is-business { color: var(--azul-principal); }
+.account-details { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; padding: 24px; border: 1px solid var(--ds-slate-100); border-radius: 12px; }
 .biography-detail { grid-column: 1 / -1; }
 .linked-date { font-size: 14px; }
-.linked-age { display: block; margin-top: 4px; font-size: 12px; color: var(--cinza-texto, #64748b); }
+.linked-age { display: block; margin-top: 4px; font-size: 12px; color: var(--cinza-texto); }
 .account-detail { min-width: 0; }
-.account-detail dt { font-size: 12px; color: var(--cinza-texto, #64748b); margin-bottom: 6px; }
+.account-detail dt { font-size: 12px; color: var(--cinza-texto); margin-bottom: 6px; }
 .account-detail dd { margin: 0; line-height: 1.6; }
 .account-bio { font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.not-provided { color: var(--cinza-texto, #64748b); }
+.not-provided { color: var(--cinza-texto); }
 .connected-note {
   display: flex;
   gap: 12px;
-  background: #f5fbf8;
+  background: var(--ds-slate-50);
   border-radius: 12px;
   padding: 18px;
   margin: 0;
 }
 .connected-note svg {
-  color: #11805a;
+  color: var(--ds-emerald-700);
   flex-shrink: 0;
   margin-top: 2px;
 }
 .disconnect-row {
-  border-top: 1px solid #edf0f5;
+  border-top: 1px solid var(--ds-slate-100);
   padding-top: 20px;
   display: flex;
   gap: 24px;

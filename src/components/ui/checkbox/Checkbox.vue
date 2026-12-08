@@ -50,10 +50,10 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
   width: 18px;
   height: 18px;
   padding: 0;
-  border: 1.5px solid #94a3b8;
+  border: 1.5px solid var(--ds-slate-400);
   border-radius: 4px;
-  background: #fff;
-  color: #fff;
+  background: var(--branco);
+  color: var(--branco);
   cursor: pointer;
   transition: border-color 180ms ease;
 }
@@ -63,20 +63,20 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
   inset: -1px;
   z-index: -1;
   border-radius: 3px;
-  background: var(--azul-principal, #0057ff);
+  background: var(--azul-principal);
   transform: scale(0);
   transition: transform 180ms ease-out;
 }
 .app-checkbox[data-state='checked'],
 .app-checkbox[data-state='indeterminate'] {
-  border-color: var(--azul-principal, #0057ff);
-  background: #fff;
-  color: #fff;
+  border-color: var(--azul-principal);
+  background: var(--branco);
+  color: var(--branco);
 }
 .app-checkbox[data-state='checked']::before,
 .app-checkbox[data-state='indeterminate']::before { transform: scale(1); }
 .app-checkbox:focus-visible {
-  outline: 2px solid var(--azul-principal, #0057ff);
+  outline: 2px solid var(--azul-principal);
   outline-offset: 3px;
 }
 .app-checkbox:disabled { cursor: not-allowed; }

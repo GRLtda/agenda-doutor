@@ -112,7 +112,7 @@ onUnmounted(() => {
   padding: 0 1.5rem;
   position: relative; /* Context for absolute nav */
 }
-.logo { display: flex; align-items: center; gap: 0.75rem; font-weight: 700; font-size: 1.25rem; color: #0f172a; }
+.logo { display: flex; align-items: center; gap: 0.75rem; font-weight: 700; font-size: 1.25rem; color: var(--ds-slate-900); }
 
 .desktop-nav { 
   display: flex; 
@@ -122,7 +122,7 @@ onUnmounted(() => {
   left: 50%;
   transform: translateX(-50%);
 }
-.desktop-nav a { font-weight: 500; font-size: 0.95rem; color: #475569; position: relative; cursor: pointer; text-decoration: none; }
+.desktop-nav a { font-weight: 500; font-size: 0.95rem; color: var(--ds-slate-600); position: relative; cursor: pointer; text-decoration: none; }
 .desktop-nav a:hover { color: var(--primary); }
 
 .header-actions { display: flex; align-items: center; gap: 1rem; }
@@ -150,7 +150,7 @@ onUnmounted(() => {
 }
 .btn-login:hover { color: var(--primary); }
 
-.mobile-toggle { display: none; background: none; border: none; cursor: pointer; color: #0f172a; }
+.mobile-toggle { display: none; background: none; border: none; cursor: pointer; color: var(--ds-slate-900); }
 
 /* Mobile Menu */
 .mobile-menu {
@@ -159,16 +159,16 @@ onUnmounted(() => {
   box-shadow: 0 10px 20px rgba(0,0,0,0.1);
   display: flex; flex-direction: column; gap: 1rem;
 }
-.mobile-menu a { font-size: 1.1rem; padding: 0.5rem 0; border-bottom: 1px solid #f1f5f9; display: block; text-decoration: none; color: #1e293b; }
+.mobile-menu a { font-size: 1.1rem; padding: 0.5rem 0; border-bottom: 1px solid var(--ds-slate-100); display: block; text-decoration: none; color: var(--ds-slate-800); }
 .mobile-actions-list { display: flex; flex-direction: column; gap: 1rem; margin-top: 1rem; }
 .mobile-full { width: 100%; text-align: center; }
-.btn-login-mobile { text-align: center; padding: 0.8rem; background: #f8fafc; border-radius: 8px; font-weight: 600; text-decoration: none; color: #1e293b; }
+.btn-login-mobile { text-align: center; padding: 0.8rem; background: var(--ds-slate-50); border-radius: 8px; font-weight: 600; text-decoration: none; color: var(--ds-slate-800); }
 
 .btn-primary {
   background: var(--primary);
   color: white;
   padding: 0.875rem 2rem;
-  box-shadow: 0 4px 14px 0 rgba(37, 99, 235, 0.3);
+  box-shadow: 0 4px 14px 0 rgba(0, 87, 255, 0.3);
   border-radius: 99px;
   display: inline-flex;
   align-items: center;

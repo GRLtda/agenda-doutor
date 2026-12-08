@@ -9,6 +9,7 @@ Tokens em [tokens.css](../../src/assets/css/tokens.css).
 | --- | --- |
 | Sidebar | `--ds-sidebar-width` 240px; recolhida `--ds-sidebar-width-collapsed` 72px. Ao lado do conteúdo, fundo branco. |
 | Canvas | `--ds-canvas` atrás do conteúdo. |
+| Fundo do conteúdo | O `.main-content` do [DefaultLayout](../../src/layouts/DefaultLayout.vue) tem o próprio fundo (`--ds-surface-subtle`) e o raio de 16px no canto superior esquerdo. O contêiner atrás dele usa a cor da sidebar e da TopBar (`--ds-surface`), então a curva do canto fica limpa, sem quadrado de outra cor. |
 | Padding da página | `--ds-page-padding` 24px; `--ds-page-padding-mobile` 16px a partir de 1024px. Bate com o `main-content` de [DefaultLayout](../../src/layouts/DefaultLayout.vue). |
 | Entre seções | `--ds-section-gap` 32px. |
 
@@ -37,6 +38,7 @@ O conteúdo fica alinhado à esquerda. A largura máxima depende do tipo de tela
 | Detalhe | `--ds-container-detail` 960px | Detalhe do paciente, prontuário, atendimento em andamento |
 | Formulário | `--ds-container-form` 720px | Formulários de página, Configurações |
 | Drawer | 480px (md) | Fluxos laterais, conforme [SideDrawer](../../src/components/global/SideDrawer.vue) |
+| Drawer com etapas | 680px (`wide`, padrão do `StepDrawer`) | [Sidebar com etapas](../sidebar-etapas.md); `xl` (800px) só para conteúdo largo |
 
 ## Breakpoints
 
@@ -44,8 +46,8 @@ Variáveis CSS não funcionam em `@media`; use os valores literais.
 
 | Consulta | Comportamento |
 | --- | --- |
-| `max-width: 520px` | Celular: 1 coluna, inputs de 44px, rodapé de drawer empilhado. |
-| `max-width: 768px` | Tablet: 2 colunas; Lia acima da barra flutuante ([Regras de layout](../regras-layout.md#barra-flutuante-e-botão-da-lia-mobile)). |
+| `max-width: 520px` | Celular: 1 coluna, inputs de 44px. |
+| `max-width: 768px` | Tablet e celular nos drawers: o `SideDrawer` ocupa a tela toda, o círculo de fechar de fora some e o X de dentro do `StepDrawer` aparece; 2 colunas; Lia acima da barra flutuante ([Regras de layout](../regras-layout.md#barra-flutuante-e-botão-da-lia-mobile)). |
 | `max-width: 1024px` | Sidebar vira menu; padding da página de 16px. |
 | `min-width: 1280px` | Desktop largo: 4 colunas de KPI, colunas extras em tabelas. |
 
