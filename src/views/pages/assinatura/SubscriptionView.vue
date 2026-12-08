@@ -19,6 +19,7 @@ import {
   Shield,
   ShoppingCart,
   Users,
+  QrCode,
 } from 'lucide-vue-next'
 import { trackClarityEvent } from '@/services/clarity'
 
@@ -146,6 +147,9 @@ function formatCurrency(amount, currency = 'BRL') {
     currency: String(currency).toUpperCase(),
   }).format(amount / 100)
 }
+
+// Pix (Pix Automático) vem do espelho como card.brand === 'pix', sem final nem validade.
+const isPixPayment = computed(() => subscription.value?.card?.brand === 'pix')
 
 function getCardIconUrl(brand) {
   if (!brand) return null
@@ -419,7 +423,15 @@ onMounted(() => {
             </div>
           </div>
 
-          <div v-if="subscription.card" class="payment-card">
+          <div v-if="isPixPayment" class="payment-card">
+            <div class="brand-card"><QrCode :size="20" /></div>
+            <div class="payment-info">
+              <strong>Pix Automático</strong>
+              <span>A mensalidade é debitada via Pix, com a autorização que você deu no seu banco. Se cancelar a autorização, será preciso cadastrar outra forma de pagamento.</span>
+            </div>
+          </div>
+
+          <div v-else-if="subscription.card" class="payment-card">
             <div class="brand-card">
               <img
                 v-if="getCardIconUrl(subscription.card.brand)"
@@ -439,8 +451,8 @@ onMounted(() => {
           <div v-else class="empty-payment">
             <CreditCard :size="18" />
             <div>
-              <strong>Nenhum cartão vinculado</strong>
-              <span>O cartão é cadastrado ao finalizar o checkout.</span>
+              <strong>Nenhuma forma de pagamento vinculada</strong>
+              <span>Cartão ou Pix são cadastrados ao finalizar o checkout.</span>
             </div>
           </div>
 
