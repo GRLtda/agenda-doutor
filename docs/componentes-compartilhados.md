@@ -7,6 +7,15 @@ As fundações de bordas, cores, fontes e skeleton ficam no
 
 ## Contratos de reutilização
 
+- `AppTextarea`: textarea do Design System que cresce sozinho (até `maxRows`), com
+  `error` no próprio campo e modo `bare`. Contrato em
+  [Formulários → AppTextarea](<Design System/formularios.md#apptextarea>).
+
+- Chat do WhatsApp: componentes em `src/features/chat/components` (`ChatConversationList`,
+  `ChatConversation`, `ChatMessage`, `ChatComposer`, `ChatContactPanel`, `ChatWidget` e
+  laterais). Lista e conversa servem à tela cheia e, com `compact`, ao balão flutuante.
+  Ver [Chat do WhatsApp](chat-whatsapp.md#componentes).
+
 - A [Central de Ajuda e tutoriais](tutoriais.md) compõe `TutorialLibrary`,
   `TutorialModuleCard`, `TutorialVideoPlayer` e `HelpFaq` em `features/tutorials`.
   O player recebe `video` (descritor nativo `{ provider: 'native', lessonId }`

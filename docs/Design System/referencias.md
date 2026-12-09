@@ -48,5 +48,8 @@ Todas as decisões abaixo foram tomadas em 10/11/2026.
 | Etapas e avisos em formulário de página | `StepBars` (barras de 4px, verde/azul/cinza) e `FormAlert` (erro, info, sucesso) seguem a linguagem do `StepDrawer`; ver [Componentes compartilhados](../componentes-compartilhados.md). Tokens novos `--ds-blue-50` e `--ds-blue-100` na paleta. |
 | Nome | Documentação única "Design System", sem numeração de versão. |
 | Código de verificação | `VerificationCodeInput` compartilhado: seis casas compostas por FormInput, raio 12px, gap 8px, números de 22px, colagem/autofill e navegação por teclado. Login e perfil usam o mesmo componente. |
+| Chat do WhatsApp e tags | Tokens `--ds-chat-*` (fundo, balão recebido neutro, balão enviado em `brand-75`, meta e "lido") e `--ds-tag-{cor}-bg/-text` para as 8 cores de `colorKey`, todos com contraste AA; `--ds-pink-700` na paleta. O chat parece o CRM, não o WhatsApp. Definidos com o desenho das telas do chat (08/12/2026); ver [Cores → Chat e tags](cores.md#chat-e-tags). |
+| Textarea compartilhado | `AppTextarea`: `.ds-control`, `resize: none`, cresce até `maxRows` e erro no campo; modo `bare` para barras de digitação. Criado com o chat (08/12/2026); ver [Formulários → AppTextarea](formularios.md#apptextarea). |
+| Fundo sobre fotos | `--ds-chat-scrim` (`rgb(15 23 42 / 0.55)`) atrás de hora, duração e play em fotos e vídeos do chat (08/12/2026). |
 
 Registre novas decisões nesta tabela sempre que o Design System mudar.

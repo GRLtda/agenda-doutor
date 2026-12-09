@@ -27,6 +27,7 @@ nativo sem estilo. Use sempre o componente compartilhado correspondente:
 | Período de datas | [AppDateRangePicker](../../src/components/global/AppDateRangePicker.vue) |
 | Checkbox | `FormInput type="checkbox"` ou [Checkbox](../../src/components/ui/checkbox/Checkbox.vue) em tabelas |
 | Opção ligar/desligar | [Switch](../../src/components/global/Switch.vue) |
+| Texto longo (observação, nota, mensagem) | [AppTextarea](../../src/components/global/AppTextarea.vue) |
 
 Antes de criar um campo novo, procure o componente em `src/components/global`
 e em [Componentes compartilhados](../componentes-compartilhados.md). Se
@@ -85,11 +86,28 @@ FormInput e **crescem sozinhas** conforme o texto:
 - Limite de altura de cerca de 240px; depois disso, rola dentro do campo.
 - Ajuste a altura também ao carregar um valor existente (edição).
 
-Ainda não existe um componente compartilhado de textarea. Telas como
+### AppTextarea
+
+[AppTextarea](../../src/components/global/AppTextarea.vue) é o textarea compartilhado:
+`.ds-control` (mesma borda, foco e erro do FormInput), `resize: none` e altura
+automática de `rows` (padrão 1) até `maxRows` (padrão 6), rolando depois disso.
+
+| Prop | Uso |
+| --- | --- |
+| `v-model` | Texto |
+| `label`, `placeholder`, `ariaLabel` | Rótulo visível ou lido pelo leitor de tela |
+| `rows`, `maxRows`, `maxlength` | Altura inicial, altura máxima em linhas e limite |
+| `error` | Mensagem do campo (borda vermelha e texto com `role="alert"`) |
+| `bare` | Sem borda e fundo, para ficar dentro de outra caixa (barra de digitação do chat) |
+| `inputAttrs` | Atributos extras do `<textarea>` (`enterkeyhint`, `aria-*`) |
+
+Repassa `keydown`, `paste`, `focus` e `blur`; expõe `focus()` e `resize()`. Usado nas
+notas internas, legenda de anexo, nova conversa e respostas rápidas do
+[chat](../chat-whatsapp.md). Telas antigas como
 [ProcedureForm](../../src/views/pages/procedimentos/ProcedureForm.vue) e
 [AppointmentDetailsModal](../../src/components/pages/dashboard/AppointmentDetailsModal.vue)
-já fazem o crescimento automático localmente. Algumas telas ainda têm
-`resize: vertical` e ficam fora do padrão até serem ajustadas.
+ainda fazem o crescimento localmente; migre para o AppTextarea quando mexer nelas.
+Algumas telas ainda têm `resize: vertical` e ficam fora do padrão até serem ajustadas.
 
 ## Select (StyledSelect)
 

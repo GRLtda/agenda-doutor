@@ -1,0 +1,223 @@
+// Formatação e regras puras do chat do WhatsApp (sem Vue). Ver docs/chat-whatsapp.md.
+import { isCanceledApiError } from '@/utils/apiErrors'
+
+export const TAG_COLORS = ['blue', 'green', 'yellow', 'orange', 'red', 'purple', 'pink', 'gray']
+export const TAG_COLOR_NAMES = {
+  blue: 'Azul', green: 'Verde', yellow: 'Amarelo', orange: 'Laranja',
+  red: 'Vermelho', purple: 'Roxo', pink: 'Rosa', gray: 'Cinza',
+}
+
+/** Estilo do chip de tag: só tokens do Design System (--ds-tag-<cor>-bg/-text). */
+export function tagStyle(colorKey) {
+  const key = TAG_COLORS.includes(colorKey) ? colorKey : 'gray'
+  return { background: `var(--ds-tag-${key}-bg)`, color: `var(--ds-tag-${key}-text)` }
+}
+
+const NETWORK_MESSAGE = 'Não conseguimos falar com o servidor. Confira a internet e tente de novo.'
+
+/** Mensagem pronta para o usuário: a da API quando existe, senão o fallback (nunca termos técnicos). */
+export function chatErrorMessage(error, fallback) {
+  if (isCanceledApiError(error)) return ''
+  const data = error?.response?.data
+  if (data?.message && typeof data.message === 'string') return data.message
+  if (!error?.response) return NETWORK_MESSAGE
+  if (error.response.status === 429) return 'Muitas ações em pouco tempo. Espere alguns segundos e tente de novo.'
+  return fallback
+}
+
+export function chatErrorCode(error) {
+  return error?.response?.data?.code || ''
+}
+
+/** Erros por campo (`fields`) da API: { campo: mensagem }. */
+export function chatFieldErrors(error) {
+  const fields = error?.response?.data?.fields
+  return fields && typeof fields === 'object' ? fields : {}
+}
+
+export function newClientMessageId() {
+  if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID()
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+    const r = (Math.random() * 16) | 0
+    return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16)
+  })
+}
+
+const pad = n => String(n).padStart(2, '0')
+const startOfDay = d => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+const DAY = 86400000
+const WEEKDAYS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
+const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
+
+export function timeHM(iso) {
+  if (!iso) return ''
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime()) ? '' : `${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+/** Hora relativa da lista: 10:42 · Ontem · Seg · 12/11 · 12/11/25. */
+export function relativeTime(iso, now = new Date()) {
+  if (!iso) return ''
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  const diff = Math.round((startOfDay(now) - startOfDay(d)) / DAY)
+  if (diff <= 0) return timeHM(iso)
+  if (diff === 1) return 'Ontem'
+  if (diff < 7) return WEEKDAYS[d.getDay()]
+  const short = `${pad(d.getDate())}/${pad(d.getMonth() + 1)}`
+  return d.getFullYear() === now.getFullYear() ? short : `${short}/${String(d.getFullYear()).slice(2)}`
+}
+
+/** Separador de dia das mensagens: Hoje · Ontem · 12 de dezembro (· de 2025). */
+export function dayLabel(iso, now = new Date()) {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  const diff = Math.round((startOfDay(now) - startOfDay(d)) / DAY)
+  if (diff === 0) return 'Hoje'
+  if (diff === 1) return 'Ontem'
+  const label = `${d.getDate()} de ${MONTHS[d.getMonth()]}`
+  return d.getFullYear() === now.getFullYear() ? label : `${label} de ${d.getFullYear()}`
+}
+
+export const dayKey = iso => {
+  const d = new Date(iso)
+  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
+}
+
+export function formatDuration(sec) {
+  const s = Math.max(0, Math.round(Number(sec) || 0))
+  return `${Math.floor(s / 60)}:${pad(s % 60)}`
+}
+
+export function fileSize(bytes) {
+  const b = Number(bytes) || 0
+  if (b < 1024) return `${b} B`
+  if (b < 1024 * 1024) return `${Math.round(b / 1024)} KB`
+  return `${(b / 1024 / 1024).toFixed(1).replace('.', ',')} MB`
+}
+
+export function initials(name) {
+  const parts = String(name || '').replace(/[^\p{L}\p{N}\s]/gu, ' ').trim().split(/\s+/).filter(Boolean)
+  if (!parts.length) return '?'
+  if (/^\d/.test(parts[0])) return '#'
+  return ((parts[0][0] || '') + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase()
+}
+
+export function contactName(contact) {
+  if (!contact) return 'Contato do WhatsApp'
+  return contact.name || contact.pushName || contact.phoneFormatted || 'Contato do WhatsApp'
+}
+
+/** Ícone (nome lucide) e texto da prévia da última mensagem. */
+const PREVIEW = {
+  image: ['image', 'Foto'],
+  video: ['video', 'Vídeo'],
+  audio: ['mic', 'Áudio'],
+  voice: ['mic', 'Áudio'],
+  sticker: ['sticker', 'Figurinha'],
+  document: ['file', 'Documento'],
+  location: ['map-pin', 'Localização'],
+  contact: ['user', 'Contato'],
+}
+export function previewInfo(lastMessage) {
+  if (!lastMessage) return { icon: '', text: 'Sem mensagens ainda' }
+  const [icon, label] = PREVIEW[lastMessage.type] || ['', '']
+  const text = (lastMessage.preview || '').trim()
+  return { icon, text: text || label || 'Mensagem' }
+}
+
+/** Status de envio: ícone + texto para leitor de tela (nunca só cor). */
+const STATUS = {
+  queued: { icon: 'clock', label: 'Na fila' },
+  sent: { icon: 'check', label: 'Enviada' },
+  delivered: { icon: 'check-check', label: 'Entregue' },
+  read: { icon: 'check-check', label: 'Lida' },
+  failed: { icon: 'alert', label: 'Não enviada' },
+}
+export const statusInfo = status => STATUS[status] || null
+
+/** Rótulo de origem de mensagens enviadas: nome da equipe, "Pelo celular" ou "Automática". */
+export function sourceLabel(message) {
+  if (!message || message.direction !== 'outbound') return ''
+  if (message.source === 'phone') return 'Pelo celular'
+  if (message.source === 'automation') return 'Automática'
+  if (message.source === 'system') return 'Sistema'
+  return message.sentBy?.name?.split(' ')[0] || ''
+}
+
+/** Divide o texto em trechos e links clicáveis, sem HTML (seguro para renderizar). */
+const URL_RE = /\b((?:https?:\/\/|www\.)[^\s<]+[^\s<.,;:!?)\]'"])/gi
+export function linkify(text) {
+  const value = String(text || '')
+  const out = []
+  let last = 0
+  for (const match of value.matchAll(URL_RE)) {
+    if (match.index > last) out.push({ type: 'text', value: value.slice(last, match.index) })
+    const raw = match[0]
+    out.push({ type: 'link', value: raw, href: raw.startsWith('http') ? raw : `https://${raw}` })
+    last = match.index + raw.length
+  }
+  if (last < value.length) out.push({ type: 'text', value: value.slice(last) })
+  return out
+}
+
+/** Tipo da mensagem a partir do arquivo escolhido. */
+export function kindFromFile(file) {
+  const mime = file?.type || ''
+  if (mime.startsWith('image/')) return 'image'
+  if (mime.startsWith('video/')) return 'video'
+  if (mime.startsWith('audio/')) return 'audio'
+  return 'document'
+}
+
+export const MEDIA_LIMITS = { any: 16 * 1024 * 1024, image: 10 * 1024 * 1024, sticker: 500 * 1024 }
+const BLOCKED_EXT = /\.(exe|bat|cmd|com|msi|scr|js|vbs|ps1|sh|jar|apk|dll)$/i
+
+/** Validação local do anexo, antes de enviar. Devolve a mensagem de erro do próprio anexo ou ''. */
+export function validateAttachment(file) {
+  if (!file) return 'Escolha um arquivo.'
+  if (!file.size) return 'O arquivo está vazio.'
+  if (BLOCKED_EXT.test(file.name || '')) return 'Esse tipo de arquivo não pode ser enviado pelo WhatsApp.'
+  const kind = kindFromFile(file)
+  if (kind === 'image' && file.size > MEDIA_LIMITS.image) return `Imagem de ${fileSize(file.size)}. O limite é 10 MB.`
+  if (file.size > MEDIA_LIMITS.any) return `Arquivo de ${fileSize(file.size)}. O limite é 16 MB.`
+  return ''
+}
+
+/** Ordem da lista: fixadas primeiro, depois a mais recente. */
+export function compareConversations(a, b) {
+  if (!!a.pinned !== !!b.pinned) return a.pinned ? -1 : 1
+  const ta = new Date(a.lastMessageAt || a.updatedAt || 0).getTime()
+  const tb = new Date(b.lastMessageAt || b.updatedAt || 0).getTime()
+  if (tb !== ta) return tb - ta
+  return String(b.id).localeCompare(String(a.id))
+}
+
+/** A conversa entra na lista atual? (usado nos eventos em tempo real). */
+export function matchesFilters(conversation, filters, meId) {
+  if (!conversation) return false
+  const status = filters.status || 'active'
+  if (status === 'active' && !['open', 'pending'].includes(conversation.status)) return false
+  if (!['active', 'all'].includes(status) && conversation.status !== status) return false
+  const assignee = conversation.assignedTo?.id || null
+  if (filters.assigned === 'me' && assignee !== meId) return false
+  if (filters.assigned === 'unassigned' && assignee) return false
+  if (filters.tagId && !(conversation.contact?.tags || []).some(t => t.id === filters.tagId)) return false
+  return true
+}
+
+/** Duração de um arquivo de áudio/vídeo local (segundos), para prévia. */
+export function readMediaDuration(url, kind = 'audio') {
+  return new Promise(resolve => {
+    const el = document.createElement(kind === 'video' ? 'video' : 'audio')
+    el.preload = 'metadata'
+    el.onloadedmetadata = () => resolve(Number.isFinite(el.duration) ? el.duration : 0)
+    el.onerror = () => resolve(0)
+    el.src = url
+  })
+}
+
+/** Maiúscula na primeira letra e depois de . ! ? ou quebra de linha (como o teclado do celular). */
+export function capitalizeSentences(value) {
+  return String(value ?? '').replace(/(^\s*|[.!?…]\s+|\n\s*)(\p{Ll})/gu, (_, before, letter) => before + letter.toUpperCase())
+}

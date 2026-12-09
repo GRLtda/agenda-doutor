@@ -1,0 +1,191 @@
+// Store do chat: lista, envio otimista com clientMessageId, falha com Reenviar e eventos em tempo real.
+// Documentação: docs/chat-whatsapp.md
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
+
+vi.mock('@/services/firebase', () => ({ messaging: null, getToken: vi.fn(), onMessage: vi.fn() }))
+vi.mock('@/features/chat/chatRealtime', () => ({
+  connectChatRealtime: vi.fn(), disconnectChatRealtime: vi.fn(), emitChatTyping: vi.fn(),
+}))
+vi.mock('@/features/chat/chatNotify', () => ({ armChatSound: vi.fn(), playChatSound: vi.fn() }))
+vi.mock('@/api/chat', () => ({
+  getChatSummary: vi.fn().mockResolvedValue({ data: { unreadMessages: 3, mine: 1, unassigned: 2, whatsapp: { connected: true }, permissions: ['chat.read', 'chat.send', 'chat.assign'] } }),
+  listConversations: vi.fn(),
+  getConversation: vi.fn(),
+  listMessages: vi.fn(),
+  sendTextMessage: vi.fn(),
+  markConversationRead: vi.fn().mockResolvedValue({}),
+  getContact: vi.fn().mockResolvedValue({ data: { id: 'k1', name: 'Maria' } }),
+  retryMessage: vi.fn(),
+}))
+
+const api = await import('@/api/chat')
+const realtime = await import('@/features/chat/chatRealtime')
+const notify = await import('@/features/chat/chatNotify')
+const { useChatStore } = await import('@/stores/chat')
+const { useAuthStore } = await import('@/stores/auth')
+
+const conv = (id, extra = {}) => ({
+  id, status: 'open', pinned: false, unreadCount: 0, lastMessageAt: '2026-12-08T10:00:00Z',
+  assignedTo: { id: 'me', name: 'Ana' }, contact: { id: `k-${id}`, name: `Contato ${id}`, tags: [] }, ...extra,
+})
+
+let chat
+beforeEach(() => {
+  setActivePinia(createPinia())
+  const auth = useAuthStore()
+  auth.user = { id: 'me', name: 'Ana Souza' }
+  chat = useChatStore()
+  vi.clearAllMocks()
+})
+
+describe('chat store', () => {
+  it('liga o tempo real só com permissão de leitura', async () => {
+    await chat.init()
+    expect(chat.enabled).toBe(true)
+    expect(realtime.connectChatRealtime).toHaveBeenCalledTimes(1)
+    expect(chat.unreadBadge).toBe(3)
+  })
+
+  it('não conecta quando o perfil não tem acesso ao chat', async () => {
+    api.getChatSummary.mockRejectedValueOnce({ response: { status: 403, data: { message: 'Sem acesso.' } } })
+    await chat.init()
+    expect(chat.denied).toBe(true)
+    expect(realtime.connectChatRealtime).not.toHaveBeenCalled()
+  })
+
+  it('carrega a lista com os filtros e pagina sem duplicar', async () => {
+    api.listConversations
+      .mockResolvedValueOnce({ data: { data: [conv('a'), conv('b')], nextCursor: 'n1' } })
+      .mockResolvedValueOnce({ data: { data: [conv('b'), conv('c')], nextCursor: null } })
+    await chat.loadConversations()
+    expect(api.listConversations.mock.calls[0][0]).toMatchObject({ assigned: 'me', limit: 30 })
+    await chat.loadMoreConversations()
+    expect(chat.conversations.map(c => c.id)).toEqual(['a', 'b', 'c'])
+  })
+
+  it('troca a mensagem otimista pela confirmada (mesmo clientMessageId)', async () => {
+    api.listConversations.mockResolvedValueOnce({ data: { data: [conv('a')], nextCursor: null } })
+    api.listMessages.mockResolvedValueOnce({ data: { data: [], nextBefore: null } })
+    await chat.loadConversations()
+    await chat.open('a')
+    await vi.waitFor(() => expect(chat.thread('a').loaded).toBe(true))
+
+    let resolveSend
+    api.sendTextMessage.mockReturnValueOnce(new Promise(r => { resolveSend = r }))
+    const sending = chat.sendText('a', 'Olá')
+    const local = chat.thread('a').items[0]
+    expect(local).toMatchObject({ _local: true, status: 'queued', text: 'Olá' })
+
+    // O evento pode chegar antes da resposta do POST: não duplica.
+    chat.handleEvent('chat:message.created', { conversationId: 'a', message: { id: 'm1', seq: 1, clientMessageId: local.clientMessageId, direction: 'outbound', status: 'sent', text: 'Olá', sentAt: '2026-12-08T10:01:00Z' } })
+    resolveSend({ data: { id: 'm1', seq: 1, clientMessageId: local.clientMessageId, direction: 'outbound', status: 'queued', text: 'Olá' } })
+    await sending
+    expect(chat.thread('a').items).toHaveLength(1)
+    expect(chat.thread('a').items[0].id).toBe('m1')
+  })
+
+  it('mostra a falha na própria mensagem e reenvia com o mesmo clientMessageId', async () => {
+    api.listMessages.mockResolvedValueOnce({ data: { data: [], nextBefore: null } })
+    api.getConversation.mockResolvedValueOnce({ data: conv('a') })
+    await chat.open('a')
+    await vi.waitFor(() => expect(chat.thread('a').loaded).toBe(true))
+    api.sendTextMessage.mockRejectedValueOnce({ response: { status: 409, data: { message: 'O WhatsApp da clínica está desconectado.' } } })
+    await chat.sendText('a', 'Oi')
+    const failed = chat.thread('a').items[0]
+    expect(failed.status).toBe('failed')
+    expect(failed.errorMessage).toBe('O WhatsApp da clínica está desconectado.')
+
+    api.sendTextMessage.mockResolvedValueOnce({ data: { id: 'm9', clientMessageId: failed.clientMessageId, direction: 'outbound', status: 'queued', text: 'Oi' } })
+    await chat.retry('a', failed)
+    expect(api.sendTextMessage.mock.calls[1][1].clientMessageId).toBe(failed.clientMessageId)
+    expect(chat.thread('a').items).toHaveLength(1)
+    expect(chat.thread('a').items[0].id).toBe('m9')
+  })
+
+  it('tira da lista a conversa que saiu do filtro e mantém a aberta', async () => {
+    api.listConversations.mockResolvedValueOnce({ data: { data: [conv('a'), conv('b')], nextCursor: null } })
+    await chat.loadConversations()
+    chat.handleEvent('chat:conversation.updated', { conversation: conv('a', { assignedTo: { id: 'other', name: 'Bia' } }) })
+    expect(chat.conversations.map(c => c.id)).toEqual(['b'])
+    chat.activeId = 'b'
+    chat.handleEvent('chat:conversation.updated', { conversation: conv('b', { assignedTo: { id: 'other', name: 'Bia' } }) })
+    expect(chat.conversations.map(c => c.id)).toEqual(['b'])
+    // Ao fechar, a que só estava na lista por estar aberta sai dela.
+    await chat.open(null)
+    expect(chat.conversations.map(c => c.id)).toEqual([])
+  })
+
+  it('ignora o próprio "digitando" e mostra o de outra pessoa', () => {
+    chat.handleEvent('chat:typing', { conversationId: 'a', user: { id: 'me', name: 'Ana' } })
+    expect(chat.typing.a).toBeUndefined()
+    chat.handleEvent('chat:typing', { conversationId: 'a', user: { id: 'u2', name: 'Bia Lima' } })
+    expect(chat.typing.a.name).toBe('Bia')
+  })
+
+  it('mostra o "digitando" do cliente quando o provedor informa a presença', () => {
+    chat.handleEvent('chat:typing', { conversationId: 'a', contact: { name: 'Maria Souza' } })
+    expect(chat.typing.a).toMatchObject({ name: 'Maria', contact: true })
+  })
+
+  it('avisa e toca som ao receber mensagem fora da conversa aberta, com foto e prévia', async () => {
+    api.getConversation.mockResolvedValueOnce({ data: conv('a', { contact: { id: 'k', name: 'Maria', photoUrl: 'https://x/f.webp' } }) })
+    const message = { id: 'm1', direction: 'inbound', type: 'text', text: 'Posso remarcar?', sentAt: new Date().toISOString() }
+    chat.handleEvent('chat:message.created', { conversationId: 'a', message })
+    await vi.waitFor(() => expect(chat.incoming).toHaveLength(1))
+    expect(chat.incoming[0]).toMatchObject({ name: 'Maria', photoUrl: 'https://x/f.webp', text: 'Posso remarcar?' })
+    expect(notify.playChatSound).toHaveBeenCalledTimes(1)
+    // A mesma mensagem não avisa duas vezes e a conversa de outra pessoa não incomoda.
+    chat.handleEvent('chat:message.created', { conversationId: 'a', message })
+    expect(chat.incoming).toHaveLength(1)
+    chat.dismissIncoming(chat.incoming[0].key)
+    expect(chat.incoming).toHaveLength(0)
+  })
+
+  it('não avisa quando a conversa está aberta e visível, silenciada ou é de outra pessoa', async () => {
+    api.getConversation
+      .mockResolvedValueOnce({ data: conv('b', { muted: true }) })
+      .mockResolvedValueOnce({ data: conv('c', { assignedTo: { id: 'u9', name: 'Bia' } }) })
+    const base = { direction: 'inbound', type: 'text', text: 'oi', sentAt: new Date().toISOString() }
+    chat.handleEvent('chat:message.created', { conversationId: 'b', message: { ...base, id: 'm2' } })
+    chat.handleEvent('chat:message.created', { conversationId: 'c', message: { ...base, id: 'm3' } })
+    await new Promise(r => setTimeout(r, 20))
+    expect(chat.incoming).toHaveLength(0)
+    expect(notify.playChatSound).not.toHaveBeenCalled()
+  })
+
+  it('mostra na hora uma aba já vista e atualiza em seguida, sem esqueleto', async () => {
+    api.listConversations.mockResolvedValue({ data: { data: [conv('a')], nextCursor: null } })
+    await chat.loadConversations()
+    await chat.setFilters({ assigned: 'unassigned' })
+    let release
+    api.listConversations.mockImplementationOnce(() => new Promise(r => { release = () => r({ data: { data: [conv('a'), conv('z')], nextCursor: null } }) }))
+    const pending = chat.setFilters({ assigned: 'me' })
+    // A rede ainda não respondeu, mas a lista guardada já está na tela.
+    expect(chat.conversations.map(c => c.id)).toEqual(['a'])
+    expect(chat.list.loading).toBe(false)
+    release()
+    await pending
+    expect(chat.conversations.map(c => c.id).sort()).toEqual(['a', 'z'])
+  })
+
+  it('não guarda busca por texto e mantém a lista se a atualização falhar', async () => {
+    api.listConversations.mockResolvedValue({ data: { data: [conv('a')], nextCursor: null } })
+    await chat.loadConversations()
+    await chat.setFilters({ search: 'ma' })
+    api.listConversations.mockRejectedValueOnce({ response: { status: 500, data: {} } })
+    await chat.setFilters({ search: '' })
+    expect(chat.conversations.map(c => c.id)).toEqual(['a'])
+    expect(chat.list.error).toBe('')
+  })
+
+  it('limita as conversas guardadas na memória e preserva a aberta e as com envio pendente', async () => {
+    api.getConversation.mockImplementation(async id => ({ data: conv(id) }))
+    api.listMessages.mockResolvedValue({ data: { data: [], nextBefore: null } })
+    for (let i = 0; i < 20; i += 1) await chat.open(`t${i}`)
+    const kept = Object.keys(chat.threads)
+    expect(kept.length).toBeLessThanOrEqual(15)
+    expect(kept).toContain('t19')
+    expect(kept).not.toContain('t0')
+  })
+})

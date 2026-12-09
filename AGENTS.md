@@ -170,6 +170,17 @@ Regras fixas do padrão:
 - Falha de envio vai na prop `error` (faixa vermelha acima dos botões), nunca em toast.
 - Ao mudar o padrão, altere na mesma entrega o `StepDrawer`, o modelo HTML e o documento.
 
+## Chat do WhatsApp (balão e Marketing → Chat)
+
+Implementado (balão `ChatWidget`, rota `marketing/chat`, store `src/stores/chat.js`,
+componentes em `src/features/chat/`). Funcionamento, eventos, permissões, desempenho e
+limitações em [docs/chat-whatsapp.md](docs/chat-whatsapp.md); prompt das telas em
+[docs/chat-whatsapp-prompt-design.md](docs/chat-whatsapp-prompt-design.md);
+API em [api-clinic/docs/chat/README.md](../api-clinic/docs/chat/README.md).
+Tela de depuração (só dono) em [docs/chat-whatsapp-debug.md](docs/chat-whatsapp-debug.md).
+Cores de tag vêm de `colorKey` mapeado para tokens, nunca hex. URLs de mídia só em
+memória. Rode `npm run test:chat`.
+
 ## Whatszu local
 
 A ação de confirmar atendimento nos modelos de mensagem está documentada em

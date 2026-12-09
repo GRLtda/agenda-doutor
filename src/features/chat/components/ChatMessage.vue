@@ -1,0 +1,316 @@
+<script setup>
+// Balão de uma mensagem, por tipo. Enviadas em tom claro da marca, recebidas em superfície neutra.
+// Mídia: miniatura assinada do DTO (15 min) ou URL pedida sob demanda; nada é guardado fora da memória.
+import { computed, onMounted, ref } from 'vue'
+import { CornerUpLeft, Download, FileText, ImageOff, MapPin, Play, RotateCw, Video } from 'lucide-vue-next'
+import ChatAudioPlayer from './ChatAudioPlayer.vue'
+import { fileSize, formatDuration, linkify, sourceLabel, statusInfo, timeHM } from '../chatFormat'
+import { chatIcon } from '../chatIcons'
+import { downloadMedia, mediaUrl } from '../chatMedia'
+
+const props = defineProps({
+  message: { type: Object, required: true },
+  // Primeira de uma sequência do mesmo lado: mostra o rótulo de origem.
+  first: { type: Boolean, default: true },
+  canReply: { type: Boolean, default: true },
+  // Chegou agora (enviada ou recebida com a conversa aberta): entra com animação de balão.
+  fresh: { type: Boolean, default: false },
+})
+const emit = defineEmits(['reply', 'retry', 'open-media', 'jump'])
+
+const m = computed(() => props.message)
+const out = computed(() => m.value.direction === 'outbound')
+const type = computed(() => m.value.type)
+const media = computed(() => m.value.media || null)
+const mediaState = computed(() => {
+  if (m.value._preview) return 'local'
+  return media.value?.status || 'stored'
+})
+const status = computed(() => (out.value ? statusInfo(m.value.status) : null))
+const statusIcon = computed(() => (status.value ? chatIcon(status.value.icon) : null))
+const source = computed(() => (props.first ? sourceLabel(m.value) : ''))
+const segments = computed(() => linkify(m.value.text))
+const isSticker = computed(() => type.value === 'sticker')
+const isVisual = computed(() => ['image', 'video'].includes(type.value))
+const thumb = computed(() => m.value._preview || media.value?.thumbnailUrl || '')
+const failed = computed(() => m.value.status === 'failed')
+const unavailable = computed(() => ['failed', 'skipped'].includes(media.value?.status))
+const unavailableText = computed(() => media.value?.failureReason || 'Este arquivo não está disponível. Peça para o contato enviar de novo.')
+const typeAlt = { image: 'Foto', video: 'Vídeo', sticker: 'Figurinha' }
+const alt = computed(() => (m.value.text ? `${typeAlt[type.value] || 'Arquivo'}: ${m.value.text}` : `${typeAlt[type.value] || 'Arquivo'} ${out.value ? 'enviada' : 'recebida'}`))
+const ratio = computed(() => {
+  const w = media.value?.width
+  const h = media.value?.height
+  return w && h ? `${w} / ${h}` : '4 / 3'
+})
+const location = computed(() => (type.value === 'location' ? segments.value.find(s => s.type === 'link')?.href || '' : ''))
+const docExt = computed(() => (media.value?.fileName?.split('.').pop() || '').slice(0, 4).toUpperCase())
+const mediaError = ref('')
+
+// Figurinha sem miniatura: pede a URL quando aparece.
+const stickerUrl = ref('')
+onMounted(async () => {
+  if (isSticker.value && !thumb.value && mediaState.value === 'stored') {
+    try { stickerUrl.value = (await mediaUrl(m.value.id)).url } catch (e) { mediaError.value = e.friendly }
+  }
+})
+
+const downloading = ref(false)
+async function download() {
+  if (downloading.value) return
+  downloading.value = true
+  mediaError.value = ''
+  try { await downloadMedia(m.value) } catch (e) { mediaError.value = e.friendly } finally { downloading.value = false }
+}
+
+const srStatus = computed(() => {
+  const who = out.value ? `Enviada${source.value ? ` por ${source.value}` : ''}` : 'Recebida'
+  return `${who} às ${timeHM(m.value.sentAt)}${status.value ? `. ${status.value.label}` : ''}`
+})
+</script>
+
+<template>
+  <div class="chat-msg" :class="[out ? 'is-out' : 'is-in', { 'is-first': first, 'is-failed': failed, 'is-sticker': isSticker, 'is-fresh': fresh }]" :data-id="m.id">
+    <div class="chat-msg__wrap">
+      <span v-if="source" class="chat-msg__source">{{ source }}</span>
+      <div class="chat-msg__bubble" :class="{ 'is-visual': isVisual && !m.text, 'is-bare': isSticker }">
+        <!-- Resposta citada -->
+        <button v-if="m.replyTo" type="button" class="chat-msg__quote" :class="{ 'is-out': m.replyTo.direction === 'outbound' }" @click="emit('jump', m.replyTo.id)">
+          <span class="chat-msg__quote-who">{{ m.replyTo.direction === 'outbound' ? 'Clínica' : 'Contato' }}</span>
+          <span class="chat-msg__quote-text">{{ m.replyTo.preview || 'Mensagem' }}</span>
+        </button>
+
+        <!-- Mídia baixando / indisponível -->
+        <div v-if="media && mediaState === 'pending' && !thumb" class="chat-msg__loading" :style="{ aspectRatio: isVisual ? ratio : undefined }" aria-label="Arquivo carregando">
+          <span class="chat-msg__shimmer" />
+        </div>
+        <div v-else-if="media && unavailable" class="chat-msg__unavailable">
+          <ImageOff :size="18" aria-hidden="true" />
+          <span>{{ unavailableText }}</span>
+        </div>
+
+        <!-- Foto / vídeo -->
+        <button v-else-if="isVisual" type="button" class="chat-msg__visual" :style="{ aspectRatio: ratio }" :aria-label="`Abrir ${alt}`" @click="emit('open-media', m)">
+          <img v-if="thumb" :src="thumb" :alt="alt" loading="lazy" decoding="async" />
+          <span v-else class="chat-msg__visual-ph"><component :is="type === 'video' ? Video : ImageOff" :size="28" aria-hidden="true" /></span>
+          <span v-if="type === 'video'" class="chat-msg__play"><Play :size="22" aria-hidden="true" /></span>
+          <span v-if="type === 'video' && media?.durationSec" class="chat-msg__duration">{{ formatDuration(media.durationSec) }}</span>
+          <span v-if="m._local && m.status === 'queued'" class="chat-msg__uploading">Enviando…</span>
+        </button>
+
+        <!-- Figurinha -->
+        <img v-else-if="isSticker" class="chat-msg__sticker" :src="thumb || stickerUrl" :alt="alt" loading="lazy" decoding="async" width="120" height="120" />
+
+        <!-- Áudio / voz -->
+        <ChatAudioPlayer
+          v-else-if="type === 'audio' || type === 'voice'"
+          :message-id="m._local ? '' : m.id"
+          :local-url="m._preview || ''"
+          :duration="media?.durationSec || 0"
+          :outbound="out"
+          @error="mediaError = $event"
+        />
+
+        <!-- Documento -->
+        <div v-else-if="type === 'document'" class="chat-msg__doc">
+          <span class="chat-msg__doc-icon"><FileText :size="20" aria-hidden="true" /><small v-if="docExt">{{ docExt }}</small></span>
+          <span class="chat-msg__doc-info">
+            <span class="chat-msg__doc-name">{{ media?.fileName || 'Documento' }}</span>
+            <span class="chat-msg__doc-size">{{ fileSize(media?.sizeBytes) }}</span>
+          </span>
+          <button v-if="!m._local" type="button" class="chat-msg__icon-btn" :aria-label="`Baixar ${media?.fileName || 'documento'}`" :disabled="downloading" @click="download">
+            <Download :size="18" aria-hidden="true" />
+          </button>
+        </div>
+
+        <!-- Localização -->
+        <a v-else-if="type === 'location'" class="chat-msg__location" :href="location || undefined" target="_blank" rel="noopener noreferrer">
+          <span class="chat-msg__loc-icon"><MapPin :size="20" aria-hidden="true" /></span>
+          <span><strong>Localização</strong><small>Abrir no mapa</small></span>
+        </a>
+
+        <!-- Texto (ou legenda) -->
+        <p v-if="m.text && type !== 'location'" class="chat-msg__text">
+          <template v-for="(s, i) in segments" :key="i">
+            <a v-if="s.type === 'link'" :href="s.href" target="_blank" rel="noopener noreferrer nofollow">{{ s.value }}</a>
+            <template v-else>{{ s.value }}</template>
+          </template>
+        </p>
+        <p v-else-if="!m.text && !media && !['location', 'sticker'].includes(type)" class="chat-msg__text is-muted">Mensagem sem conteúdo para mostrar aqui.</p>
+
+        <span class="chat-msg__meta" :class="{ 'is-overlay': isVisual && !m.text && !unavailable }">
+          <span aria-hidden="true">{{ timeHM(m.sentAt) }}</span>
+          <component :is="statusIcon" v-if="statusIcon" :size="14" class="chat-msg__status" :class="`is-${m.status}`" aria-hidden="true" />
+          <span class="sr-only">{{ srStatus }}</span>
+        </span>
+      </div>
+
+      <div v-if="m.reactions?.length" class="chat-msg__reactions" :aria-label="`Reações: ${m.reactions.map(r => r.emoji).join(' ')}`">
+        <span v-for="(r, i) in m.reactions" :key="i">{{ r.emoji }}</span>
+      </div>
+
+      <p v-if="mediaError" class="chat-msg__error" role="alert">{{ mediaError }}</p>
+      <div v-if="failed" class="chat-msg__failed" role="alert">
+        <span>{{ m.errorMessage || 'A mensagem não foi enviada.' }}</span>
+        <button type="button" class="chat-msg__retry" @click="emit('retry', m)"><RotateCw :size="14" aria-hidden="true" /> Reenviar</button>
+      </div>
+    </div>
+    <button v-if="canReply && !m._local" type="button" class="chat-msg__reply" aria-label="Responder esta mensagem" title="Responder" @click="emit('reply', m)">
+      <CornerUpLeft :size="16" aria-hidden="true" />
+    </button>
+  </div>
+</template>
+
+<style scoped>
+.chat-msg { min-width: 0; display: flex; align-items: center; gap: var(--ds-space-1); padding: 1px 0; }
+.chat-msg.is-first { padding-top: var(--ds-space-2); }
+.chat-msg.is-out { flex-direction: row-reverse; }
+.chat-msg__wrap { display: flex; flex-direction: column; max-width: min(72%, 520px); min-width: 0; }
+.is-out .chat-msg__wrap { align-items: flex-end; }
+.chat-msg__source { margin: 0 var(--ds-space-2) 2px; font-size: 11px; font-weight: 600; color: var(--ds-chat-meta); }
+.chat-msg__bubble {
+  position: relative;
+  min-width: 72px;
+  max-width: 100%;
+  padding: var(--ds-space-2) var(--ds-space-3) 6px;
+  border: 1px solid var(--ds-chat-in-border);
+  border-radius: var(--ds-radius-lg);
+  background: var(--ds-chat-in-bg);
+  color: var(--ds-text);
+  box-shadow: var(--ds-shadow-xs);
+}
+.is-in.is-first .chat-msg__bubble { border-top-left-radius: var(--ds-radius-xs); }
+/* Rabinho do balão na primeira mensagem de cada sequência, como no WhatsApp. */
+.chat-msg.is-first:not(.is-sticker) .chat-msg__bubble:not(.is-bare)::before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  width: 9px;
+  height: 13px;
+  background: inherit;
+}
+.is-in.is-first .chat-msg__bubble::before { left: -8px; clip-path: polygon(100% 0, 0 0, 100% 100%); }
+.is-out.is-first .chat-msg__bubble::before { right: -8px; clip-path: polygon(0 0, 100% 0, 0 100%); }
+.chat-msg.is-fresh.is-out .chat-msg__bubble { animation: chat-bubble-out 0.32s var(--ds-ease-out) both; transform-origin: bottom right; }
+.chat-msg.is-fresh.is-in .chat-msg__bubble { animation: chat-bubble-in 0.32s var(--ds-ease-out) both; transform-origin: bottom left; }
+@keyframes chat-bubble-out { 0% { opacity: 0; transform: translate(14px, 18px) scale(0.6); } 60% { opacity: 1; transform: translate(0, -2px) scale(1.03); } 100% { opacity: 1; transform: none; } }
+@keyframes chat-bubble-in { 0% { opacity: 0; transform: translate(-14px, 10px) scale(0.7); } 60% { opacity: 1; transform: translate(0, -2px) scale(1.03); } 100% { opacity: 1; transform: none; } }
+.is-out .chat-msg__bubble { border-color: var(--ds-chat-out-border); background: var(--ds-chat-out-bg); }
+.is-out.is-first .chat-msg__bubble { border-top-right-radius: var(--ds-radius-xs); }
+.is-failed .chat-msg__bubble { border-color: var(--ds-danger-border); }
+.chat-msg__bubble.is-visual { padding: 4px; }
+.chat-msg__bubble.is-bare { padding: 0; border: 0; background: transparent; box-shadow: none; }
+.chat-msg__text { margin: 0; font-size: var(--ds-font-base); line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.chat-msg__text.is-muted { color: var(--ds-text-muted); font-style: italic; }
+.chat-msg__text a { color: var(--azul-principal); text-decoration: underline; }
+.chat-msg__visual + .chat-msg__text, .chat-msg__doc + .chat-msg__text, .chat-msg__audio + .chat-msg__text { margin-top: var(--ds-space-2); }
+.chat-msg__meta { display: flex; align-items: center; justify-content: flex-end; gap: 3px; margin-top: 2px; font-size: 11px; color: var(--ds-chat-meta); font-variant-numeric: tabular-nums; }
+.chat-msg__meta.is-overlay {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  padding: 1px 6px;
+  border-radius: var(--ds-radius-full);
+  background: var(--ds-chat-scrim);
+  color: var(--branco);
+}
+.chat-msg__status.is-read { color: var(--ds-chat-read); }
+.is-overlay .chat-msg__status.is-read { color: var(--branco); }
+.chat-msg__status.is-failed { color: var(--ds-text-danger); }
+.chat-msg__quote {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  margin-bottom: var(--ds-space-2);
+  padding: 6px var(--ds-space-2);
+  border: 0;
+  border-left: 3px solid var(--ds-border-control-hover);
+  border-radius: var(--ds-radius-xs);
+  background: var(--ds-surface-muted);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.chat-msg__quote.is-out { border-left-color: var(--azul-principal); }
+.chat-msg__quote-who { font-size: 11px; font-weight: 700; color: var(--ds-text-secondary); }
+.chat-msg__quote-text { font-size: var(--ds-font-sm); color: var(--ds-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-msg__visual {
+  position: relative;
+  display: block;
+  width: 280px;
+  max-width: 100%;
+  max-height: 360px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-surface-muted);
+  cursor: zoom-in;
+}
+.chat-msg__visual img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.chat-msg__visual-ph { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; color: var(--ds-text-subtle); }
+.chat-msg__play {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--ds-radius-full);
+  background: var(--ds-chat-scrim);
+  color: var(--branco);
+}
+.chat-msg__duration, .chat-msg__uploading {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  padding: 1px 6px;
+  border-radius: var(--ds-radius-full);
+  background: var(--ds-chat-scrim);
+  color: var(--branco);
+  font-size: 11px;
+}
+.chat-msg__loading { position: relative; width: 240px; max-width: 100%; min-height: 56px; overflow: hidden; border-radius: var(--ds-radius-md); background: var(--ds-surface-muted); }
+.chat-msg__shimmer { position: absolute; inset: 0; background: linear-gradient(90deg, transparent, var(--ds-surface), transparent); animation: chat-shimmer 1.4s infinite; }
+@keyframes chat-shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+.chat-msg__unavailable { display: flex; align-items: flex-start; gap: var(--ds-space-2); max-width: 280px; padding: var(--ds-space-2); border-radius: var(--ds-radius-sm); background: var(--ds-warning-bg); color: var(--ds-warning-text); font-size: var(--ds-font-sm); }
+.chat-msg__sticker { display: block; width: 120px; height: 120px; object-fit: contain; }
+.chat-msg__doc { display: flex; align-items: center; gap: var(--ds-space-3); width: 280px; max-width: 100%; padding: var(--ds-space-2); border-radius: var(--ds-radius-sm); background: var(--ds-surface-muted); }
+.chat-msg__doc-icon { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 40px; height: 44px; border-radius: var(--ds-radius-xs); background: var(--ds-surface); color: var(--azul-principal); }
+.chat-msg__doc-icon small { font-size: 8px; font-weight: 800; }
+.chat-msg__doc-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.chat-msg__doc-name { font-size: var(--ds-font-sm); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-msg__doc-size { font-size: 11px; color: var(--ds-chat-meta); }
+.chat-msg__icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border: 0; border-radius: var(--ds-radius-full); background: transparent; color: var(--ds-text-secondary); cursor: pointer; }
+.chat-msg__icon-btn:hover { background: var(--ds-surface); }
+.chat-msg__location { display: flex; align-items: center; gap: var(--ds-space-3); width: 240px; max-width: 100%; padding: var(--ds-space-2); border-radius: var(--ds-radius-sm); background: var(--ds-surface-muted); color: var(--ds-text); text-decoration: none; }
+.chat-msg__location strong { display: block; font-size: var(--ds-font-sm); }
+.chat-msg__location small { font-size: 11px; color: var(--azul-principal); }
+.chat-msg__loc-icon { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: var(--ds-radius-full); background: var(--ds-danger-bg); color: var(--ds-danger-text); }
+.chat-msg__reactions { display: flex; gap: 2px; margin: -6px var(--ds-space-2) 0; padding: 1px 6px; border: 1px solid var(--ds-border); border-radius: var(--ds-radius-full); background: var(--ds-surface); font-size: 13px; position: relative; z-index: 1; width: fit-content; }
+.chat-msg__failed { max-width: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--ds-space-2); margin-top: 4px; font-size: var(--ds-font-xs); color: var(--ds-text-danger); text-align: right; }
+.chat-msg__retry { display: inline-flex; align-items: center; gap: 4px; padding: 2px var(--ds-space-2); border: 1px solid var(--ds-danger-border); border-radius: var(--ds-radius-full); background: var(--ds-surface); color: var(--ds-danger-text); font: inherit; font-weight: 600; cursor: pointer; }
+.chat-msg__error { margin: 4px var(--ds-space-2) 0; font-size: var(--ds-font-xs); color: var(--ds-text-danger); }
+.chat-msg__reply {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: var(--ds-radius-full);
+  background: transparent;
+  color: var(--ds-text-muted);
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity var(--ds-duration-fast) var(--ds-ease);
+}
+.chat-msg:hover .chat-msg__reply, .chat-msg__reply:focus-visible { opacity: 1; }
+.chat-msg__reply:hover { background: var(--ds-surface); }
+@media (hover: none) { .chat-msg__reply { display: none; } }
+@media (prefers-reduced-motion: reduce) { .chat-msg__shimmer, .chat-msg.is-fresh .chat-msg__bubble { animation: none; } }
+@media (max-width: 768px) { .chat-msg__wrap { max-width: 85%; } }
+</style>

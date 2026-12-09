@@ -68,6 +68,23 @@
   --ds-chart-5: #94a3b8;
   --ds-chart-grid: #f1f5f9;
   --ds-chart-axis: #64748b;
+  /* Chat e tags (tokens.css) */
+  --ds-chat-bg: #f8fafc;
+  --ds-chat-in-bg: #ffffff;
+  --ds-chat-in-border: #e2e8f0;
+  --ds-chat-out-bg: #edf3ff;
+  --ds-chat-out-border: #dbe6ff;
+  --ds-chat-meta: #475569;
+  --ds-chat-scrim: rgb(15 23 42 / 0.55);
+  --ds-chat-read: #0057ff;
+  --ds-tag-blue-bg: #dbeafe; --ds-tag-blue-text: #0046cc;
+  --ds-tag-green-bg: #dcfce7; --ds-tag-green-text: #15803d;
+  --ds-tag-yellow-bg: #fef9c3; --ds-tag-yellow-text: #a16207;
+  --ds-tag-orange-bg: #ffedd5; --ds-tag-orange-text: #c2410c;
+  --ds-tag-red-bg: #fee2e2; --ds-tag-red-text: #b91c1c;
+  --ds-tag-purple-bg: #f3e8ff; --ds-tag-purple-text: #7e22ce;
+  --ds-tag-pink-bg: #fce7f3; --ds-tag-pink-text: #be185d;
+  --ds-tag-gray-bg: #f1f5f9; --ds-tag-gray-text: #475569;
   --font: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --mono: 'DM Mono', 'SF Mono', Consolas, monospace;
 }
@@ -250,6 +267,15 @@ textarea.input { display: block; min-height: calc(3 * 1.5em + 1.5rem + 2px); max
 
 /* Badges de status do atendimento */
 .badges { display: flex; flex-wrap: wrap; gap: 8px; }
+.chat-demo { background: var(--ds-chat-bg); border-radius: var(--ds-radius-md); padding: 16px; display: flex; flex-direction: column; gap: 6px; }
+.chat-msg { max-width: 70%; padding: 8px 12px 6px; border-radius: var(--ds-radius-lg); border: 1px solid var(--ds-chat-in-border); background: var(--ds-chat-in-bg); font-size: 14px; }
+.chat-msg.in { align-self: flex-start; border-bottom-left-radius: var(--ds-radius-xs); }
+.chat-msg.out { align-self: flex-end; background: var(--ds-chat-out-bg); border-color: var(--ds-chat-out-border); border-bottom-right-radius: var(--ds-radius-xs); }
+.chat-meta { float: right; margin: 4px 0 0 10px; font-size: 11px; color: var(--ds-chat-meta); }
+.chat-meta.read { color: var(--ds-chat-read); }
+.chat-who { align-self: flex-end; font-size: 11px; color: var(--ds-chat-meta); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.tag-chip { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: var(--ds-radius-full); font-size: 12px; font-weight: 600; }
 .badge { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: var(--ds-radius-full); font-size: 12px; font-weight: 500; border: 1px solid transparent; white-space: nowrap; }
 .badge .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .b-pendente { background: #fffbeb; color: #b45309; border-color: #fde68a; }
@@ -561,7 +587,7 @@ tbody tr:hover td { background: #f0f4fc; }
         <p>Padrão visual do Agenda Doutor: sidebar, paleta, botões, campos e tabela dos componentes atuais, mais grid, superfícies, sombras, gráficos, animações e as regras de uso dos componentes existentes.</p>
       </div>
       <nav class="toc" aria-label="Seções">
-        <a href="#fundacoes">Fundações</a><a href="#grid">Grid</a><a href="#tipografia">Tipografia</a><a href="#icones">Ícones</a><a href="#botoes">Botões</a><a href="#formularios">Formulários</a><a href="#controles">Controles</a><a href="#status">Status</a><a href="#composicoes">Composições</a><a href="#graficos">Gráficos</a><a href="#camadas">Camadas</a><a href="#sidebar-etapas">Sidebar com etapas</a><a href="#animacoes">Animações</a><a href="#acessibilidade">Acessibilidade</a><a href="#regras">Regras</a><a href="#referencias">Referências</a>
+        <a href="#fundacoes">Fundações</a><a href="#grid">Grid</a><a href="#tipografia">Tipografia</a><a href="#icones">Ícones</a><a href="#botoes">Botões</a><a href="#formularios">Formulários</a><a href="#controles">Controles</a><a href="#status">Status</a><a href="#chat">Chat e tags</a><a href="#composicoes">Composições</a><a href="#graficos">Gráficos</a><a href="#camadas">Camadas</a><a href="#sidebar-etapas">Sidebar com etapas</a><a href="#animacoes">Animações</a><a href="#acessibilidade">Acessibilidade</a><a href="#regras">Regras</a><a href="#referencias">Referências</a>
       </nav>
     </header>
 
@@ -837,6 +863,31 @@ tbody tr:hover td { background: #f0f4fc; }
         <span class="badge b-realizado"><span class="dot"></span>Realizado</span>
         <span class="badge b-faltou"><span class="dot"></span>Não compareceu</span>
         <span class="badge b-cancelado"><span class="dot"></span>Cancelado</span>
+      </div>
+    </section>
+
+    <!-- Chat e tags -->
+    <section class="block" id="chat">
+      <div class="block-head"><h2>Chat e tags</h2>
+        <p>Balão enviado em tom claro da marca, recebido em superfície neutra; parece o CRM, não o WhatsApp. Hora, status e origem em <code>--ds-chat-meta</code>; "lido" em <code>--ds-chat-read</code>, sempre com texto para leitor de tela. Tags: par <code>--ds-tag-{cor}-bg/-text</code> a partir do <code>colorKey</code>.</p></div>
+      <div class="grid g2">
+        <div class="chat-demo" role="log" aria-label="Exemplo de conversa">
+          <div class="chat-msg in">Ficou essa marquinha depois da sessão, é normal?<span class="chat-meta">10:15</span></div>
+          <div class="chat-msg out">Pode ficar um leve inchaço por até 72h. Se doer, me avise por aqui.<span class="chat-meta read">10:18 ✓✓<span class="sr-only"> Lida</span></span></div>
+          <span class="chat-who">Ana</span>
+          <div class="chat-msg out">Lembrete: seu retorno é amanhã às 15:30.<span class="chat-meta">09:20 ✓<span class="sr-only"> Enviada</span></span></div>
+          <span class="chat-who">Automática · Lembrete</span>
+        </div>
+        <div class="card card-pad badges" style="align-content: flex-start">
+          <span class="tag-chip" style="background: var(--ds-tag-blue-bg); color: var(--ds-tag-blue-text)">Orçamento</span>
+          <span class="tag-chip" style="background: var(--ds-tag-green-bg); color: var(--ds-tag-green-text)">Paciente</span>
+          <span class="tag-chip" style="background: var(--ds-tag-yellow-bg); color: var(--ds-tag-yellow-text)">Novo contato</span>
+          <span class="tag-chip" style="background: var(--ds-tag-orange-bg); color: var(--ds-tag-orange-text)">Pós-procedimento</span>
+          <span class="tag-chip" style="background: var(--ds-tag-red-bg); color: var(--ds-tag-red-text)">Urgente</span>
+          <span class="tag-chip" style="background: var(--ds-tag-purple-bg); color: var(--ds-tag-purple-text)">Harmonização</span>
+          <span class="tag-chip" style="background: var(--ds-tag-pink-bg); color: var(--ds-tag-pink-text)">Botox</span>
+          <span class="tag-chip" style="background: var(--ds-tag-gray-bg); color: var(--ds-tag-gray-text)">Arquivo</span>
+        </div>
       </div>
     </section>
 

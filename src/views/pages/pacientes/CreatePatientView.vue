@@ -45,6 +45,17 @@ const patientData = ref({
   },
 })
 
+// Pré-preenchimento vindo do chat do WhatsApp (Cadastrar paciente). Vem no history.state, não na URL,
+// para o celular não ficar no histórico do navegador: router.push({ path, state: { patientPrefill } }).
+const prefill = typeof window !== 'undefined' ? window.history.state?.patientPrefill : null
+if (prefill && typeof prefill === 'object') {
+  if (typeof prefill.name === 'string') patientData.value.name = prefill.name.slice(0, 120)
+  if (typeof prefill.phone === 'string') {
+    const digits = prefill.phone.replace(/\D/g, '')
+    patientData.value.phone = digits.length >= 12 && digits.startsWith('55') ? digits.slice(2) : digits
+  }
+}
+
 const step1FieldOrder = ['name', 'email', 'cpf', 'phone', 'countryCode', 'birthDate', 'gender', 'referralSource']
 
 function onlyDigits(value) {
