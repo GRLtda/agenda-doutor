@@ -2,7 +2,7 @@
 // Balão de uma mensagem, por tipo. Enviadas em tom claro da marca, recebidas em superfície neutra.
 // Mídia: miniatura assinada do DTO (15 min) ou URL pedida sob demanda; nada é guardado fora da memória.
 import { computed, onMounted, ref } from 'vue'
-import { CornerUpLeft, Download, FileText, ImageOff, MapPin, Play, RotateCw, Video } from 'lucide-vue-next'
+import { CornerUpLeft, Download, ExternalLink, FileText, ImageOff, List, MapPin, Phone, Play, RotateCw, Video } from 'lucide-vue-next'
 import ChatAudioPlayer from './ChatAudioPlayer.vue'
 import { fileSize, formatDuration, linkify, sourceLabel, statusInfo, timeHM } from '../chatFormat'
 import { chatIcon } from '../chatIcons'
@@ -46,6 +46,9 @@ const ratio = computed(() => {
 const location = computed(() => (type.value === 'location' ? segments.value.find(s => s.type === 'link')?.href || '' : ''))
 const docExt = computed(() => (media.value?.fileName?.split('.').pop() || '').slice(0, 4).toUpperCase())
 const mediaError = ref('')
+const interactive = computed(() => (type.value === 'interactive' ? m.value.interactive || null : null))
+const isSystem = computed(() => type.value === 'system')
+const optionIcon = option => (option.kind === 'url' ? ExternalLink : option.kind === 'call' ? Phone : null)
 
 // Figurinha sem miniatura: pede a URL quando aparece.
 const stickerUrl = ref('')
@@ -70,7 +73,8 @@ const srStatus = computed(() => {
 </script>
 
 <template>
-  <div class="chat-msg" :class="[out ? 'is-out' : 'is-in', { 'is-first': first, 'is-failed': failed, 'is-sticker': isSticker, 'is-fresh': fresh }]" :data-id="m.id">
+  <div v-if="isSystem" class="chat-msg-system" :data-id="m.id" role="status"><span>{{ m.text }}</span></div>
+  <div v-else class="chat-msg" :class="[out ? 'is-out' : 'is-in', { 'is-first': first, 'is-failed': failed, 'is-sticker': isSticker, 'is-fresh': fresh }]" :data-id="m.id">
     <div class="chat-msg__wrap">
       <span v-if="source" class="chat-msg__source">{{ source }}</span>
       <div class="chat-msg__bubble" :class="{ 'is-visual': isVisual && !m.text, 'is-bare': isSticker }">
@@ -129,6 +133,9 @@ const srStatus = computed(() => {
           <span><strong>Localização</strong><small>Abrir no mapa</small></span>
         </a>
 
+        <!-- Botões ou lista enviados -->
+        <p v-if="interactive" class="chat-msg__title">{{ interactive.title }}</p>
+
         <!-- Texto (ou legenda) -->
         <p v-if="m.text && type !== 'location'" class="chat-msg__text">
           <template v-for="(s, i) in segments" :key="i">
@@ -136,6 +143,14 @@ const srStatus = computed(() => {
             <template v-else>{{ s.value }}</template>
           </template>
         </p>
+        <ul v-if="interactive" class="chat-msg__options" :aria-label="interactive.kind === 'list' ? 'Opções da lista' : 'Botões'">
+          <li v-if="interactive.kind === 'list'" class="chat-msg__option is-list"><List :size="14" aria-hidden="true" /> {{ interactive.buttonText || 'Ver opções' }}</li>
+          <li v-for="(o, i) in interactive.options" :key="i" class="chat-msg__option" :class="{ 'is-row': interactive.kind === 'list' }">
+            <component :is="optionIcon(o)" v-if="optionIcon(o)" :size="14" aria-hidden="true" />
+            <span class="chat-msg__option-label">{{ o.label }}</span>
+            <small v-if="o.description">{{ o.description }}</small>
+          </li>
+        </ul>
         <p v-else-if="!m.text && !media && !['location', 'sticker'].includes(type)" class="chat-msg__text is-muted">Mensagem sem conteúdo para mostrar aqui.</p>
 
         <span class="chat-msg__meta" :class="{ 'is-overlay': isVisual && !m.text && !unavailable }">
@@ -167,6 +182,15 @@ const srStatus = computed(() => {
 .chat-msg.is-out { flex-direction: row-reverse; }
 .chat-msg__wrap { display: flex; flex-direction: column; max-width: min(72%, 520px); min-width: 0; }
 .is-out .chat-msg__wrap { align-items: flex-end; }
+.chat-msg-system { display: flex; justify-content: center; padding: var(--ds-space-2) 0; }
+.chat-msg-system span { max-width: 80%; padding: 4px var(--ds-space-3); border-radius: var(--ds-radius-pill, 999px); background: var(--ds-surface-subtle); color: var(--ds-text-muted); font-size: var(--ds-font-xs); text-align: center; overflow-wrap: anywhere; }
+.chat-msg__title { margin: 0 0 2px; font-weight: 700; font-size: var(--ds-font-sm); overflow-wrap: anywhere; }
+.chat-msg__options { list-style: none; margin: var(--ds-space-2) 0 2px; padding: 0; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.chat-msg__option { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; min-width: 0; padding: 6px var(--ds-space-3); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-sm); background: var(--ds-surface); color: var(--azul-principal); font-size: var(--ds-font-sm); font-weight: 600; text-align: center; }
+.chat-msg__option-label { overflow-wrap: anywhere; }
+.chat-msg__option small { flex-basis: 100%; font-weight: 400; color: var(--ds-text-muted); overflow-wrap: anywhere; }
+.chat-msg__option.is-row { justify-content: flex-start; text-align: left; font-weight: 500; color: var(--ds-text); }
+.chat-msg__option.is-list { color: var(--azul-principal); }
 .chat-msg__source { margin: 0 var(--ds-space-2) 2px; font-size: 11px; font-weight: 600; color: var(--ds-chat-meta); }
 .chat-msg__bubble {
   position: relative;

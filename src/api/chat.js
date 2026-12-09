@@ -18,6 +18,8 @@ export const markConversationRead = (id, seq) => apiClient.post(`${base}/convers
 
 export const listMessages = (id, params = {}) => apiClient.get(`${base}/conversations/${id}/messages`, { params })
 export const sendTextMessage = (id, payload) => apiClient.post(`${base}/conversations/${id}/messages`, payload)
+export const sendInteractiveMessage = (id, payload) => apiClient.post(`${base}/conversations/${id}/interactive`, payload)
+export const getConversationAppointments = (id) => apiClient.get(`${base}/conversations/${id}/appointments`)
 export const sendMediaMessage = (id, formData, onUploadProgress) =>
   apiClient.post(`${base}/conversations/${id}/media`, formData, {
     headers: { 'Content-Type': 'multipart/form-data' },

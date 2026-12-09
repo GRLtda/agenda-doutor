@@ -287,3 +287,19 @@ em `tests/chat-preview/`, com digitação e mensagem nova chegando sozinhas). Pa
 
 No app real: `npm run dev`, entre com uma clínica que tenha WhatsApp conectado e abra
 Marketing → Chat ou o balão no canto inferior direito.
+
+## Botões e listas
+
+Em **Anexar → Botões e listas** (`ChatInteractiveDrawer`, um `StepDrawer` de uma etapa) a equipe envia uma mensagem com até 3 botões
+ou uma lista de até 10 linhas. Modelos prontos em `src/features/chat/chatInteractive.js`: informações da clínica, confirmar consulta,
+preparo e cuidados, avaliação (lista de 1 a 5 estrelas), link/telefone e personalizada. Cada botão de resposta tem uma ação quando o
+paciente toca: só registrar, responder com um texto, chamar a recepção, confirmar, cancelar (com segundo toque) ou pedir para remarcar
+uma consulta. Botões de link e ligação não executam ação.
+
+- Validação local (`interactiveError`) espelha os limites do WhatsApp e mostra o erro na faixa do painel; a API valida de novo.
+- O texto das ações fica só no servidor: o balão (`ChatMessage`) mostra título, texto e rótulos, nunca a resposta automática.
+- Botões de consulta pedem paciente vinculado e consulta futura (`GET /v2/chat/conversations/:id/appointments`).
+- A resposta do paciente chega como mensagem citando os botões; ações de recepção viram nota de sistema centralizada
+  (`type: 'system'`) e a conversa passa a **pendente**.
+- Envio otimista e reenvio como texto (`sendInteractive` na store). Contrato completo: `api-clinic/docs/chat/BOTOES.md`.
+- Prévia local: `npm run dev:chat-preview` simula o envio e as consultas.

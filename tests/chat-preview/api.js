@@ -176,6 +176,20 @@ export function sendTextMessage(id, { text, clientMessageId, replyToId }) {
   progress(id, msg)
   return wait({ data: clone(msg) }, 250)
 }
+export function sendInteractiveMessage(id, payload) {
+  if (FAIL) return fail(409, 'CHAT_WHATSAPP_DISCONNECTED', 'O WhatsApp da clínica está desconectado. Conecte de novo em Marketing → Conexão.')
+  const c = byId(id)
+  const interactive = {
+    kind: payload.kind, title: payload.title, footer: payload.footer || null, buttonText: payload.buttonText || null,
+    options: payload.options.map(o => ({ label: o.label, description: o.description || null, kind: o.kind || 'reply', url: o.url || null, phone: o.phone || null, action: o.action?.type || 'none' })),
+  }
+  const msg = addMessage(id, { direction: 'outbound', source: 'crm', type: 'interactive', text: payload.body, interactive, status: 'queued', sentAt: new Date().toISOString(), sentBy: ME, clientMessageId: payload.clientMessageId })
+  if (!c.assignedTo) c.assignedTo = ME
+  updated(c)
+  progress(id, msg)
+  return wait({ data: clone(msg) }, 250)
+}
+export const getConversationAppointments = () => wait({ data: { patientLinked: true, data: [{ id: 'a'.repeat(24), startTime: new Date(Date.now() + 2 * 86400000).toISOString(), status: 'Agendado' }] } })
 export function sendMediaMessage(id, form, onProgress) {
   if (FAIL) return fail(413, 'CHAT_MEDIA_TOO_LARGE', 'O arquivo passa de 16 MB. Envie um arquivo menor.')
   const file = form.get('file')

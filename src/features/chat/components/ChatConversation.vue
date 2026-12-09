@@ -12,6 +12,7 @@ import { useChatStore } from '@/stores/chat'
 import { chatErrorCode, chatErrorMessage, contactName } from '../chatFormat'
 import { mediaUrl } from '../chatMedia'
 
+const ChatInteractiveDrawer = defineAsyncComponent(() => import('./ChatInteractiveDrawer.vue'))
 const ChatTransferDrawer = defineAsyncComponent(() => import('./ChatTransferDrawer.vue'))
 
 const props = defineProps({
@@ -31,6 +32,7 @@ const typingName = computed(() => chat.typing[props.conversationId]?.name || '')
 const replyTo = ref(null)
 const busy = ref('')
 const transferOpen = ref(false)
+const interactiveOpen = ref(false)
 watch(() => props.conversationId, () => { replyTo.value = null; transferOpen.value = false })
 
 const assignee = computed(() => conversation.value?.assignedTo || null)
@@ -190,6 +192,7 @@ const viewerTitle = computed(() => {
       :compact="compact"
       @send-text="sendText"
       @send-media="sendMedia"
+      @open-interactive="interactiveOpen = true"
       @typing="chat.notifyTyping(conversationId)"
       @cancel-reply="replyTo = null"
       @take-over="takeOver"
@@ -205,6 +208,8 @@ const viewerTitle = computed(() => {
         <p v-if="viewer.message?.text" class="chat-conv__caption">{{ viewer.message.text }}</p>
       </div>
     </GalleryDialog>
+
+    <ChatInteractiveDrawer v-if="interactiveOpen" :conversation="conversation" @close="interactiveOpen = false" />
 
     <ChatTransferDrawer
       v-if="transferOpen"

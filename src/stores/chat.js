@@ -594,6 +594,32 @@ export const useChatStore = defineStore('chat', () => {
     }
   }
 
+  // Botões ou lista. O texto das ações fica só no servidor; a mensagem local mostra apenas os rótulos.
+  async function sendInteractive(id, payload, existingId = null) {
+    const clientMessageId = existingId || newClientMessageId()
+    const local = {
+      id: `local:${clientMessageId}`, clientMessageId, _local: true, _t: Date.now(), conversationId: id,
+      direction: 'outbound', source: 'crm', type: 'interactive', text: payload.body, status: 'queued', sentAt: new Date().toISOString(),
+      sentBy: me(), replyTo: null, reactions: [], media: null,
+      interactive: {
+        kind: payload.kind, title: payload.title, footer: payload.footer || null, buttonText: payload.buttonText || null,
+        options: payload.options.map(o => ({ label: o.label, description: o.description || null, kind: o.kind || 'reply', url: o.url || null, phone: o.phone || null, action: o.action?.type || 'none' })),
+      },
+    }
+    if (existingId) replaceLocal(id, clientMessageId, local)
+    else addLocal(id, local)
+    try {
+      const { data } = await api.sendInteractiveMessage(id, { ...payload, clientMessageId })
+      replaceLocal(id, clientMessageId, { ...data })
+      claimIfUnassigned(id)
+      return { ok: true }
+    } catch (error) {
+      const message = chatErrorMessage(error, 'Os botões não foram enviados. Tente de novo.')
+      replaceLocal(id, clientMessageId, { ...local, status: 'failed', errorMessage: message, _retry: { kind: 'interactive', payload } })
+      return { ok: false, error }
+    }
+  }
+
   async function sendMedia(id, { file, caption = '', kind = 'auto', durationSec = null, replyTo = null, existingId = null, onProgress }) {
     const clientMessageId = existingId || newClientMessageId()
     const previewUrl = URL.createObjectURL(file)
@@ -631,6 +657,7 @@ export const useChatStore = defineStore('chat', () => {
   }
 
   async function retry(id, message) {
+    if (message._retry?.kind === 'interactive') return sendInteractive(id, message._retry.payload, message.clientMessageId)
     if (message._retry?.kind === 'text') return sendText(id, message._retry.text, message._retry.replyTo, message.clientMessageId)
     if (message._retry?.kind === 'media') {
       const r = message._retry
@@ -814,7 +841,7 @@ export const useChatStore = defineStore('chat', () => {
     // avisos
     dismissIncoming, setSound,
     // conversa
-    open, refreshConversation, loadThread, loadOlder, markRead, notifyTyping, sendText, sendMedia, retry,
+    open, refreshConversation, loadThread, loadOlder, markRead, notifyTyping, sendText, sendInteractive, sendMedia, retry,
     runConversationAction, transfer, updateFlags, startConversation,
     // contato
     loadContact, updateContact, linkPatient, unlinkPatient, setTags, loadNotes, addNote, removeNote,

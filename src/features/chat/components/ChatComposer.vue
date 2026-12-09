@@ -9,7 +9,7 @@ const EMOJIS = ['😀', '😊', '😉', '😍', '🥰', '😘', '🙂', '🤗', 
 // e legenda, gravação de voz (clique ou segurar; arrastar para a esquerda cancela) e estados bloqueados.
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import {
-  FileText, Image as ImageIcon, Lock, Mic, Paperclip, Send, Smile, Sticker, Trash2, X, Zap, CornerUpLeft,
+  FileText, Image as ImageIcon, Lock, Mic, Paperclip, Send, Smile, Sticker, Trash2, X, Zap, CornerUpLeft, ListChecks,
 } from 'lucide-vue-next'
 import AppTextarea from '@/components/global/AppTextarea.vue'
 import AppButton from '@/components/global/AppButton.vue'
@@ -28,7 +28,7 @@ const props = defineProps({
 })
 const phone = useMedia('(max-width: 768px)')
 const small = computed(() => props.compact || phone.value)
-const emit = defineEmits(['send-text', 'send-media', 'typing', 'cancel-reply', 'take-over', 'need-quick-replies'])
+const emit = defineEmits(['send-text', 'send-media', 'typing', 'cancel-reply', 'take-over', 'need-quick-replies', 'open-interactive'])
 
 const text = ref(drafts.get(props.conversationId) || '')
 const field = ref(null)
@@ -390,6 +390,7 @@ defineExpose({ focus: () => field.value?.focus(), setAttachment })
                 <button type="button" role="menuitem" @click="chooseFile('media')"><ImageIcon :size="16" aria-hidden="true" /> Foto ou vídeo</button>
                 <button type="button" role="menuitem" @click="chooseFile('document')"><FileText :size="16" aria-hidden="true" /> Documento</button>
                 <button type="button" role="menuitem" @click="chooseFile('sticker')"><Sticker :size="16" aria-hidden="true" /> Figurinha</button>
+                <button type="button" role="menuitem" @click="attachOpen = false; emit('open-interactive')"><ListChecks :size="16" aria-hidden="true" /> Botões e listas</button>
               </div>
             </transition>
           </div>
