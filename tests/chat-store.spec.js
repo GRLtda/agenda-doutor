@@ -188,4 +188,47 @@ describe('chat store', () => {
     expect(kept).toContain('t19')
     expect(kept).not.toContain('t0')
   })
+  describe('sincronização', () => {
+    const msg = (id, seq, sentAt, extra = {}) => ({ id, seq, sentAt, conversationId: 'c1', direction: 'inbound', type: 'text', text: id, status: 'received', ...extra })
+
+    it('ordena pela data de envio, e o seq só desempata (mensagem antiga que chega depois)', () => {
+      const out = chat.mergeMessages([msg('c', 3, '2026-12-08T10:03:00Z'), msg('a', 4, '2026-12-08T10:01:00Z')], [msg('b', 5, '2026-12-08T10:02:00Z'), msg('b2', 6, '2026-12-08T10:02:00Z')])
+      expect(out.map(m => m.id)).toEqual(['a', 'b', 'b2', 'c'])
+    })
+
+    it('mensagem que chega em tempo real enquanto o histórico carrega não se perde', async () => {
+      api.getConversation.mockResolvedValue({ data: conv('c1') })
+      let release
+      api.listMessages.mockImplementationOnce(() => new Promise(r => { release = () => r({ data: { data: [msg('m1', 1, '2026-12-08T10:00:00Z')], nextBefore: null } }) }))
+      const opening = chat.open('c1')
+      await vi.waitFor(() => expect(api.listMessages).toHaveBeenCalled())
+      chat.handleEvent('chat:message.created', { conversationId: 'c1', message: msg('m2', 2, '2026-12-08T10:01:00Z') })
+      release()
+      await opening
+      await vi.waitFor(() => expect(chat.thread('c1').loaded).toBe(true))
+      expect(chat.thread('c1').items.map(m => m.id)).toEqual(['m1', 'm2'])
+    })
+
+    it('mensagem removida durante o carregamento não volta', async () => {
+      api.getConversation.mockResolvedValue({ data: conv('c1') })
+      let release
+      api.listMessages.mockImplementationOnce(() => new Promise(r => { release = () => r({ data: { data: [msg('m1', 1, '2026-12-08T10:00:00Z'), msg('eco', 2, '2026-12-08T10:01:00Z')], nextBefore: null } }) }))
+      const opening = chat.open('c1')
+      await vi.waitFor(() => expect(api.listMessages).toHaveBeenCalled())
+      chat.handleEvent('chat:message.removed', { conversationId: 'c1', messageId: 'eco' })
+      release()
+      await opening
+      await vi.waitFor(() => expect(chat.thread('c1').loaded).toBe(true))
+      expect(chat.thread('c1').items.map(m => m.id)).toEqual(['m1'])
+    })
+
+    it('o status nunca regride: evento atrasado "enviada" não desfaz "lida"', async () => {
+      api.getConversation.mockResolvedValue({ data: conv('c1') })
+      api.listMessages.mockResolvedValue({ data: { data: [msg('o1', 1, '2026-12-08T10:00:00Z', { direction: 'outbound', status: 'read', readAt: '2026-12-08T10:05:00Z' })], nextBefore: null } })
+      await chat.open('c1')
+      await vi.waitFor(() => expect(chat.thread('c1').loaded).toBe(true))
+      chat.handleEvent('chat:message.updated', { conversationId: 'c1', message: msg('o1', 1, '2026-12-08T10:00:00Z', { direction: 'outbound', status: 'sent' }) })
+      expect(chat.thread('c1').items[0].status).toBe('read')
+    })
+  })
 })

@@ -342,15 +342,23 @@ export const useChatStore = defineStore('chat', () => {
     }
   }
 
+  // Eventos em tempo real que chegam enquanto a lista de mensagens está sendo buscada: a resposta pode
+  // ter sido montada antes deles, então são reaplicados por cima dela (senão a mensagem some até recarregar).
+  const loadingBuffer = new Map() // conversationId -> { messages: [], removed: Set }
   async function loadThread(id) {
+    loadingBuffer.set(id, { messages: [], removed: new Set() })
     setThread(id, { loading: true, error: '' })
     try {
       const { data } = await api.listMessages(id, { limit: MESSAGES_PAGE })
+      const buffered = loadingBuffer.get(id) || { messages: [], removed: new Set() }
       // Mantém mensagens otimistas ainda não confirmadas.
       const pending = thread(id).items.filter(m => m._local)
-      setThread(id, { items: mergeMessages(data?.data || [], pending), nextBefore: data?.nextBefore ?? null, loaded: true, loading: false })
+      const items = mergeMessages(data?.data || [], [...buffered.messages, ...pending]).filter(m => !buffered.removed.has(m.id))
+      setThread(id, { items, nextBefore: data?.nextBefore ?? null, loaded: true, loading: false })
     } catch (error) {
       setThread(id, { loading: false, loaded: true, error: chatErrorMessage(error, 'Não conseguimos carregar as mensagens. Tente de novo.') })
+    } finally {
+      loadingBuffer.delete(id)
     }
   }
   const reloadThread = id => loadThread(id)
@@ -377,17 +385,31 @@ export const useChatStore = defineStore('chat', () => {
       const key = m.clientMessageId || m.id
       const prev = out.get(key)
       if (prev && !prev._local && m._local) continue // a versão do servidor vence a otimista
-      out.set(key, m)
+      out.set(key, keepNewerStatus(prev, m))
     }
     return [...out.values()].sort(compareMessages)
   }
+  // O status só avança (fila < enviada < entregue < lida). Resposta atrasada de um envio ou evento fora de
+  // ordem não pode fazer uma mensagem "lida" voltar a "enviada". Falha → reenvio (queued) é permitido.
+  const STATUS_RANK = { queued: 0, sent: 1, delivered: 2, read: 3 }
+  function keepNewerStatus(prev, next) {
+    if (!prev || prev._local || next._local) return next
+    const before = STATUS_RANK[prev.status]
+    const after = STATUS_RANK[next.status]
+    if (before == null || after == null || after >= before) return next
+    return { ...next, status: prev.status, deliveredAt: next.deliveredAt || prev.deliveredAt, readAt: next.readAt || prev.readAt }
+  }
+  // Ordem cronológica pela data de envio; o seq (ordem de chegada) só desempata. Igual à API, para uma
+  // mensagem antiga que chega depois (histórico, atraso do provedor) cair no lugar certo.
   function compareMessages(a, b) {
     if (a._local || b._local) {
       if (a._local && b._local) return a._t - b._t
       return a._local ? 1 : -1
     }
+    const byDate = new Date(a.sentAt || 0) - new Date(b.sentAt || 0)
+    if (byDate) return byDate
     if (a.seq != null && b.seq != null) return a.seq - b.seq
-    return new Date(a.sentAt || 0) - new Date(b.sentAt || 0)
+    return 0
   }
 
   let readTimer = null
@@ -434,6 +456,7 @@ export const useChatStore = defineStore('chat', () => {
     const message = payload?.message
     if (!id || !message) return
     if (payload && message.direction === 'inbound' && !message.id?.startsWith?.('local:')) notifyInbound(id, message)
+    loadingBuffer.get(id)?.messages.push(message)
     const t = threads.value[id]
     if (!t?.loaded) return
     const items = [...t.items]
@@ -441,15 +464,17 @@ export const useChatStore = defineStore('chat', () => {
     if (index >= 0) {
       // Preserva a prévia local (objectURL) até a mídia do servidor ficar pronta.
       const prev = items[index]
+      const next = keepNewerStatus(prev, message)
       items[index] = prev._local && prev._preview && message.media?.status !== 'stored'
-        ? { ...message, _preview: prev._preview }
-        : message
+        ? { ...next, _preview: prev._preview }
+        : next
     } else items.push(message)
     setThread(id, { items: items.sort(compareMessages) })
     if (message.direction === 'inbound') clearTyping(id)
   }
 
   function onMessageRemoved(payload) {
+    loadingBuffer.get(payload?.conversationId)?.removed.add(payload?.messageId)
     const t = threads.value[payload?.conversationId]
     if (!t?.loaded) return
     setThread(payload.conversationId, { items: t.items.filter(m => m.id !== payload.messageId) })
@@ -543,7 +568,7 @@ export const useChatStore = defineStore('chat', () => {
   }
   function replaceLocal(id, clientMessageId, next) {
     const t = thread(id)
-    const items = t.items.map(m => (m.clientMessageId === clientMessageId ? next : m))
+    const items = t.items.map(m => (m.clientMessageId === clientMessageId ? keepNewerStatus(m, next) : m))
     setThread(id, { items: items.sort(compareMessages) })
   }
 
