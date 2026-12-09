@@ -339,9 +339,9 @@ watch(editingName, v => { if (v) nextTick(() => nameInput.value?.inputRef?.focus
 .chat-panel__top { position: relative; display: flex; flex-direction: column; align-items: center; gap: var(--ds-space-1); padding: var(--ds-space-6) var(--ds-space-4) var(--ds-space-4); text-align: center; border-bottom: 1px solid var(--ds-border-subtle); }
 .chat-panel__close { position: absolute; top: var(--ds-space-2); right: var(--ds-space-2); display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border: 0; border-radius: var(--ds-radius-full); background: transparent; color: var(--ds-text-muted); cursor: pointer; }
 .chat-panel__close:hover { background: var(--ds-surface-subtle); }
-.chat-panel__name { display: inline-flex; align-items: center; gap: var(--ds-space-1); margin: var(--ds-space-2) 0 0; font-size: var(--ds-font-lg); font-weight: 700; color: var(--ds-text); }
+.chat-panel__name { display: inline-flex; align-items: center; gap: var(--ds-space-1); margin: var(--ds-space-2) 0 0; font-size: var(--ds-font-lg); font-weight: 700; color: var(--ds-text); max-width: 100%; min-width: 0; text-align: center; overflow-wrap: anywhere; }
 .chat-panel__name-edit { width: 100%; display: flex; flex-direction: column; gap: var(--ds-space-2); margin-top: var(--ds-space-2); text-align: left; }
-.chat-panel__push { margin: 0; font-size: var(--ds-font-xs); color: var(--ds-text-muted); }
+.chat-panel__push { margin: 0; font-size: var(--ds-font-xs); color: var(--ds-text-muted); max-width: 100%; text-align: center; overflow-wrap: anywhere; }
 .chat-panel__phone { display: inline-flex; align-items: center; gap: var(--ds-space-1); font-size: var(--ds-font-sm); color: var(--ds-text-secondary); }
 .chat-panel__wa { display: inline-flex; align-items: center; gap: 4px; font-size: var(--ds-font-xs); font-weight: 600; color: var(--azul-principal); text-decoration: none; }
 .chat-panel__wa:hover { text-decoration: underline; }

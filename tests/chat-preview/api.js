@@ -77,6 +77,20 @@ addMessage('c1', { direction: 'inbound', source: 'contact', type: 'image', text:
 addMessage('c1', { direction: 'inbound', source: 'contact', type: 'location', text: 'https://maps.google.com/?q=-23.55,-46.63', status: 'received', sentAt: ago(15 * min) })
 addMessage('c1', { direction: 'outbound', source: 'crm', type: 'text', text: 'Pode vir amanhã às 14h, te espero!', status: 'failed', errorMessage: 'O WhatsApp da clínica estava desconectado na hora do envio.', sentAt: ago(10 * min), sentBy: ME })
 addMessage('c1', { direction: 'inbound', source: 'contact', type: 'text', text: 'Combinado, obrigada!', status: 'received', sentAt: ago(37 * min - 36 * min) })
+// ?hostil=1: conteúdo que costuma quebrar layout (texto sem espaços, URL enorme, HTML, nome longo, RTL).
+if (params.get('hostil') === '1') {
+  const long = 'A'.repeat(300)
+  addMessage('c1', { direction: 'inbound', source: 'contact', type: 'text', text: long, status: 'received', sentAt: ago(9 * min) })
+  addMessage('c1', { direction: 'outbound', source: 'crm', type: 'text', text: `https://exemplo.com.br/${'caminho-muito-longo/'.repeat(20)}?utm=${'x'.repeat(200)}`, status: 'sent', sentAt: ago(8 * min), sentBy: ME })
+  addMessage('c1', { direction: 'inbound', source: 'contact', type: 'text', text: '<img src=x onerror="window.__xss=1"><script>window.__xss=1</script> **negrito** {{ 7*7 }}', status: 'received', sentAt: ago(7 * min) })
+  addMessage('c1', { direction: 'inbound', source: 'contact', type: 'text', text: 'مرحبا هذه رسالة من اليمين إلى اليسار ' + 'שלום עולם'.repeat(10), status: 'received', sentAt: ago(6 * min) })
+  addMessage('c1', { direction: 'inbound', source: 'contact', type: 'text', text: '😀'.repeat(150), status: 'received', sentAt: ago(5 * min) })
+  addMessage('c1', { direction: 'outbound', source: 'crm', type: 'document', text: '', status: 'sent', sentAt: ago(4 * min), sentBy: ME, media: { status: 'stored', mimeType: 'application/pdf', sizeBytes: 482000, fileName: `${'relatorio-final-'.repeat(12)}.pdf` } })
+  addMessage('c1', { direction: 'inbound', source: 'contact', type: 'text', text: null, status: 'received', sentAt: ago(3 * min) })
+  addMessage('c1', { direction: 'inbound', source: 'contact', type: 'unsupported', text: '', status: 'received', sentAt: ago(2 * min) })
+  addMessage('c1', { direction: 'inbound', source: 'contact', type: 'text', text: 'linha 1\n\n\n\nlinha 5\n' + 'palavra '.repeat(80), status: 'received', sentAt: 'data-invalida' })
+  Object.assign(contacts.k1, { name: 'Maria de Fátima Albuquerque Cavalcanti de Souza e Silva Junior Neto ' + 'Sobrenome'.repeat(8), pushName: 'x'.repeat(100) })
+}
 // Demais: histórico curto, com muitas na c2 para testar a rolagem para cima.
 conversations.slice(1).forEach((c, i) => {
   const count = c.id === 'c2' ? 95 : 3 + (i % 4)
