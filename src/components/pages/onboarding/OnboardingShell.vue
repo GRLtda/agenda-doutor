@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { MapPin, Building2 } from 'lucide-vue-next'
+import markUrl from '@/assets/logo_brand.svg'
 import ClinicLogo from '@/components/global/ClinicLogo.vue'
 import OnboardingStepper from '@/components/pages/onboarding/OnboardingStepper.vue'
 import '@/assets/css/onboarding.css'
@@ -66,6 +67,7 @@ const confetti = [
         <img class="ob-slide ob-slide--a" :src="imageUrl" alt="" />
         <img v-if="secondImageUrl" class="ob-slide ob-slide--b" :src="secondImageUrl" alt="" />
         <div class="ob-aside-shade"></div>
+        <img :src="markUrl" alt="Agenda Doutor" class="ob-aside-mark" />
         <div class="ob-aside-content">
           <span class="ob-aside-kicker">Prévia ao vivo</span>
           <div class="ob-prev">
@@ -106,6 +108,7 @@ const confetti = [
 .ob-slide { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .ob-slide--b { opacity: 0; animation: ob-xfade 12s infinite; }
 .ob-aside-shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(8, 15, 36, 0.18) 0%, rgba(8, 15, 36, 0.1) 40%, rgba(8, 15, 36, 0.72) 100%); }
+.ob-aside-mark { position: absolute; top: 40px; right: 40px; height: 34px; filter: brightness(0) invert(1); }
 .ob-aside-content { position: absolute; left: 36px; right: 36px; bottom: 36px; display: flex; flex-direction: column; gap: 12px; color: var(--branco); }
 .ob-aside-kicker { font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; opacity: 0.85; }
 .ob-prev { display: flex; align-items: center; gap: 16px; padding: 20px; border-radius: 20px; background: rgba(15, 23, 42, 0.38); border: 1px solid rgba(255, 255, 255, 0.28); }
