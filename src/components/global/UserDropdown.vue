@@ -12,6 +12,12 @@ const props = defineProps({
     default: 'up', // 'up' or 'down'
     validator: (value) => ['up', 'down'].includes(value),
   },
+  // Lado de onde o menu abre: 'right' (padrão) ancora na borda direita do botão; 'left' na esquerda.
+  align: {
+    type: String,
+    default: 'right',
+    validator: (value) => ['left', 'right'].includes(value),
+  },
   variant: {
     type: String,
     default: 'default',
@@ -70,7 +76,7 @@ async function handleLogout() {
 </script>
 
 <template>
-  <div class="dropdown-menu" :class="`direction-${direction}`" role="menu">
+  <div class="dropdown-menu" :class="[`direction-${direction}`, `align-${align}`]" role="menu">
     <div v-if="isOnboarding" class="onboarding-account">
       <strong>{{ authStore.user?.name }}</strong>
       <span>{{ authStore.user?.email }}</span>
@@ -132,6 +138,11 @@ async function handleLogout() {
   width: min(280px, calc(100vw - 24px));
   z-index: 100;
   animation: fade-in 0.2s ease-out;
+}
+
+.dropdown-menu.align-left {
+  left: 0;
+  right: auto;
 }
 
 .dropdown-menu.direction-up {
