@@ -86,7 +86,7 @@ async function syncOnboardingStep() {
       subscriptionStatus.value = authStore.user?.clinic?.subscriptionStatus || null
 
       // Cartão recusado: não espera a confirmação, que nunca virá.
-      if (paymentIssue.value) break
+      if (paymentIssue.value && !canceledReturn) break
       if (!authStore.user?.clinic || hasActiveSubscription.value || attempt === maxAttempts - 1) {
         break
       }
@@ -105,8 +105,9 @@ async function syncOnboardingStep() {
       return
     }
 
-    // Pagamento recusado (retorno do checkout ou assinatura em atraso no cadastro).
-    if (paymentIssue.value && (isPaymentSuccessReturn.value || canceledReturn)) {
+    // Pagamento recusado (retorno de sucesso com falha na cobrança). Quem volta pelo
+    // "cancelar/voltar" da Stripe não tentou pagar: nunca mostra "pagamento falhou".
+    if (paymentIssue.value && isPaymentSuccessReturn.value && !canceledReturn) {
       returnState.value = 'declined'
       currentStep.value = 4
       return

@@ -228,6 +228,14 @@ onMounted(async () => {
   intent.value = typeof intentParam === 'string' ? intentParam : 'login'
   returnTo.value = safeReturn(returnParam)
 
+  // Recarregar (ou voltar para) esta rota já logado, sem código: não é uma tentativa expirada,
+  // a sessão está ativa. Segue para o app; o router decide entre onboarding e painel.
+  const hasOAuthParams = typeof oauthError === 'string' ? !!oauthError : typeof code === 'string' && !!code
+  if (!hasOAuthParams && authStore.isAuthenticated) {
+    router.replace(returnTo.value || { name: 'resumo-dashboard' })
+    return
+  }
+
   // Tira código e parâmetros da barra de endereço (não ficam no histórico nem em compartilhamentos).
   router.replace({ query: {} }).catch(() => {})
 
