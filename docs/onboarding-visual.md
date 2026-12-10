@@ -14,7 +14,7 @@ as mesmas chamadas (`createClinic`, `updateClinicDetails`, `uploadLogo`,
 | 1 Dados | `steps/StepCreateClinic.vue` | Seções numeradas **Identidade** (foto opcional, nome, responsável, CNPJ) e **Endereço** (CEP preenche o restante). |
 | 2 Horário | `steps/StepWorkingHours.vue` | Atalhos (Seg a Sex, Seg a Sáb, todos os dias), `WorkingHoursFields` compartilhado, "copiar o primeiro horário", resumo de dias e horas. Botão **Voltar aos dados da clínica**. |
 | 3 Tudo pronto | `steps/StepReady.vue` | Resumo da clínica salva (foto, endereço, dias abertos) e **Escolher meu plano**. Gradiente verde leve e confete. |
-| 4 Planos | `steps/StepSubscription.vue` | Cabeçalho com **Voltar aos horários**, clínica (foto, nome, CNPJ) e menu da conta (nome, e-mail, clínica, suporte, sair). Sem o card "Pagamento protegido por Stripe". |
+| 4 Planos | `steps/StepSubscription.vue` | Cabeçalho com **Voltar aos horários**, clínica (foto, nome, CNPJ) e menu da conta (nome, e-mail, clínica, suporte, sair). Sem o card "Pagamento protegido por Stripe". Menu da conta abre alinhado à esquerda do botão (`UserDropdown` prop `align="left"`) para não sair da tela. No celular (até 760px): logo + voltar na primeira linha, botão do usuário (com nome) e card da clínica lado a lado com o mesmo raio de borda, e rodapé fixo com o **Total hoje** e o botão **Continuar** (plano selecionado) com anel de borda girando, mesma técnica do "Ver agora" da retrospectiva. O resumo de cobrança em grade fica oculto nesse tamanho. |
 | 5 Retorno | `PaymentSuccess.vue` | Confirmando (etapas) e "tudo certo" com primeiros passos: **WhatsApp em destaque**, paciente, calendário e procedimentos. |
 
 `OnboardingShell.vue` (etapas 1 a 3) tem o formulário à esquerda e, a partir de 900 px, a
