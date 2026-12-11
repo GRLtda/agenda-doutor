@@ -274,3 +274,7 @@ Consulte [Landing page /evento](../landing-page/docs/evento.md),
 [Painel de campanhas no admin](../crm-clinica-admin/docs/CAMPANHAS.md),
 [Testes do fluxo de cadastro e checkout](../api-clinic/docs/TESTES_FLUXO_CADASTRO_CHECKOUT.md)
 e [Filtros do admin](../crm-clinica-admin/docs/LISTAS_ADMINISTRATIVAS.md#origem-do-cadastro-campanha-da-feira).
+
+## Deploy na VPS
+
+Consulte [docs/deploy-vps.md](docs/deploy-vps.md) antes de alterar o `Dockerfile`, o `nginx.conf` ou as variáveis `VITE_*` do build.
