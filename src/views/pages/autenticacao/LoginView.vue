@@ -325,9 +325,9 @@ async function handleResetPassword() {
           </AppButton>
         </form>
 
-        <PasskeyLoginSection :disabled="isLoading" @success="handlePasskeySuccess" />
-
         <SocialLoginSection intent="login" :return-to="oauthReturnTo" :disabled="isLoading" />
+
+        <PasskeyLoginSection :disabled="isLoading" @success="handlePasskeySuccess" />
 
         <footer class="auth-footer">
           <p>

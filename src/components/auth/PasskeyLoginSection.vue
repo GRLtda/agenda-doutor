@@ -88,7 +88,8 @@ async function handleClick() {
 
 <style scoped>
 .passkey-login-section {
-  margin-top: var(--ds-space-5);
+  /* Junto ao bloco de provedores: a mesma folga da lista de botões sociais. */
+  margin-top: var(--ds-space-2);
 }
 /* Mesma altura, raio e estados do botão de provedor (SocialLoginButton) e do AppButton lg. */
 .passkey-button {

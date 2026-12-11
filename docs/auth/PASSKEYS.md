@@ -18,7 +18,8 @@ Testes: `npm run test:webauthn`.
 
 ## Tela de login (`LoginView.vue`)
 
-`PasskeyLoginSection` fica entre o formulário e o bloco de provedores externos:
+`PasskeyLoginSection` fica **abaixo do bloco de provedores externos** (depois do Google, no
+mesmo grupo de botões):
 
 - **Visível** só quando `GET /webauthn/status` devolve `enabled: true` **e** o navegador suporta
   WebAuthn (`browserSupportsWebAuthn()` de `@simplewebauthn/browser`). Caso contrário, some — o
