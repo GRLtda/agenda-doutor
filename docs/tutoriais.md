@@ -4,9 +4,7 @@
 
 **Aprender → Tutoriais** na sidebar e **Central de Ajuda** no menu do perfil abrem
 `/ajuda`. Mantém o DefaultLayout e as guardas de conta, clínica e assinatura;
-assistir não libera funcionalidades de outros planos. As abas são **Vídeos**
-e **Perguntas frequentes**, preservando as seis perguntas anteriores com busca
-e o contato de suporte existente, aberto apenas por clique.
+assistir não libera funcionalidades de outros planos. A central apresenta os vídeos e o contato de suporte pelo WhatsApp, aberto apenas por clique.
 
 `src/features/tutorials/catalog.js` mantém nove módulos e **33 aulas** na ordem
 fornecida, de 01 a 34, **sem o 24**. Não inventar aulas, durações, miniaturas
@@ -65,18 +63,17 @@ não substitui a sessão nova. catalogVideos aceita só IDs conhecidos.
 TutorialVideoPlayer recebe title e video: descritor
 `{ provider: 'native', lessonId: '01' }`, ou ID/link YouTube legado.
 Não aceita objeto com URL/chave arbitrária para reprodução nativa.
-Native `<video controls playsinline preload="none">` só é criado após clique
+Native `<video playsinline preload="none">` só é criado após clique
 e resolução da URL. Arquivo sai direto do CDN, sem cookies/Bearer do Agenda,
 sem baixar tudo para um blob JS. Validação da URL exige HTTPS, sem credenciais
-ou porta alternativa. Browser fornece volume, progresso e tela cheia; o desenho
-dos controles varia por navegador. Autoplay após clique pode ser bloqueado
+ou porta alternativa. O player fornece controles próprios em uma linha, com fundo translúcido, para reprodução, posição, volume, velocidade e tela cheia; o seletor de velocidade usa acionador transparente e lista clara; durante a reprodução a barra desliza para baixo e some após 1,8 segundo sem interação, reaparecendo ao interagir e permanecendo visível ao pausar, usar o teclado ou abrir o menu; o fallback YouTube mantém seus próprios controles. Autoplay após clique pode ser bloqueado
 no celular: controles continuam acessíveis para tocar novamente em reproduzir.
 
 AppSkeleton cobre carga inicial e some ao carregar metadados. Erro da API,
 rede, arquivo/codec ou expiração oferece retry que obtém nova URL; depois
 de 15s de espera, há uma saída visível sem carga infinita. stalled também
 oferece retry. Trocar aula remove o elemento e aborta a resolução anterior.
-Não conclui aula automaticamente. URLs assinadas não são DRM; podem ser
+Abrir ou pausar não conclui a aula. URLs assinadas não são DRM; podem ser
 compartilhadas até expirar. Usar gravações sem dados reais ou credenciais.
 
 ### Compatibilidade opcional com YouTube
@@ -91,11 +88,11 @@ Vídeo não listado não constitui controle de acesso.
 
 ## Navegação e progresso
 
-- Cards abrem primeiro assunto; seletor muda módulo e lista lateral abre aulas.
+- Cards abrem primeiro assunto; seletor mostra apenas os nomes dos módulos e muda de módulo; lista lateral abre aulas.
 - `/ajuda?aula=14` abre orçamentos. Anterior/próxima pula o 24 ausente.
   ID desconhecido volta ao catálogo com orientação; não vira endereço de mídia.
-- Busca ignora caixa/acentos e combina termos em título, número e módulo.
-- `/ajuda?aba=perguntas` abre FAQ. Suporte usa contato existente do produto.
+- Busca ignora caixa/acentos e combina termos em título, número e módulo. Os resultados aparecem junto ao campo sem desmontar a tela atual; setas e Enter selecionam, Escape fecha, e a lista rola quando necessário.
+- Links antigos com `aba=perguntas` continuam abrindo a biblioteca de vídeos. Suporte usa o contato existente do produto.
 - **Marcar como assistida** é reversível e só vale em aulas disponíveis: botão
   grande na aula e círculo em cada item da lista do módulo. Quando um vídeo
   nativo termina (`ended`), a aula é **sempre** marcada como assistida, sem
@@ -111,11 +108,11 @@ Vídeo não listado não constitui controle de acesso.
 
 ## Componentes e visual
 
-TutorialLibrary, TutorialModuleCard, TutorialVideoPlayer e HelpFaq ficam em
-features/tutorials/components. AjudaView compõe com AppTabs, AppButton,
-FormInput, StyledSelect, AppSkeleton e AppEmptyState existentes.
+TutorialLibrary, TutorialModuleCard e TutorialVideoPlayer ficam em
+features/tutorials/components. AjudaView compõe com AppButton,
+AppSearchInput, StyledSelect, AppSkeleton e AppEmptyState existentes.
 Tokens do Design System: tipografia DM Sans, superfícies, bordas, raios,
-espaçamento e foco. Três colunas desktop, duas tablet, uma celular; player e
+espaçamento e foco. O cabeçalho segue o padrão de título e subtítulo das páginas. A biblioteca usa a largura disponível com colunas responsivas; ao abrir uma aula, reúne voltar, seletor de módulo e busca na mesma barra, sem repetir o título introdutório. O player tem cantos arredondados e informações compactas abaixo; a lista lateral destaca a aula atual e mostra o progresso do módulo. Player e
 lista empilhados no celular, sem overflow horizontal. SVG local
 tutorials-empty.svg, hover discreto e respeito a movimento reduzido.
 
@@ -144,3 +141,19 @@ autenticação no produto. Conferir reprodução, áudio, avanço e larguras mob
 o ambiente de release verifica Range 206 e rejeição de URLs sem assinatura,
 vencidas e acesso direto ao S3. Safari/iPhone físico ainda exige conferência
 manual. Não foram alteradas configurações de infraestrutura.
+
+## Plano para sincronizar o progresso
+
+Hoje as aulas assistidas e a última aula ficam no `localStorage` do navegador,
+por usuário; não há sincronização entre dispositivos. A API atual de tutoriais
+lista aulas e fornece reprodução, mas não armazena progresso.
+
+Para sincronizar, criar persistência autenticada na API, isolada pelo usuário
+e contexto de clínica aplicável, validando IDs do catálogo. Oferecer leitura
+e gravação idempotente de marcação e última aula, incluindo desmarcação
+e resolução explícita de edições concorrentes. Migrar uma vez o progresso
+local do usuário autenticado sem apagar marcações remotas, e guardar um
+marcador de migração somente após confirmação do servidor. Tratar falha
+e reconexão visivelmente, sem perder alterações locais; testar isolamento,
+concorrência, migração, troca de usuário e sincronização entre dispositivos.
+Este plano ainda não foi implementado.

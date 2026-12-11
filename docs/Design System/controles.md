@@ -61,6 +61,13 @@ Pacientes, Workflows, Financeiro e Galeria divergiram).
 | **Busca** | [AppSearchInput](../../src/components/global/AppSearchInput.vue) |
 | Botão | [AppButton](../../src/components/global/AppButton.vue) (mesmo raio e alturas) |
 
+### Seletor sobre vídeo
+
+O `StyledSelect` aceita `overlay` para um acionador compacto e transparente sobre
+controles de vídeo escuros. A lista continua clara e usa o menu padrão. Informe
+`aria-label` quando não houver rótulo visível. Campos de formulário e filtros
+continuam usando a apresentação padrão.
+
 ### Prefixo nos seletores de filtro
 
 Todo `StyledSelect` de filtro (sem `<label>` acima) leva prefixo, para a pessoa ver o que

@@ -5,6 +5,8 @@ import { ChevronDown } from 'lucide-vue-next'
 const props = defineProps({
   modelValue: [String, Number],
   label: String,
+  ariaLabel: String,
+  overlay: { type: Boolean, default: false },
   options: { type: Array, required: true },
   required: { type: Boolean, default: false },
   // String antes de Boolean: com [Boolean, String] o Vue converte '' em true e o campo ficava vermelho sem erro.
@@ -23,7 +25,7 @@ const props = defineProps({
     validator: (value) => ['auto', 'up', 'down'].includes(value)
   },
 })
-const emit = defineEmits(['update:modelValue', 'open'])
+const emit = defineEmits(['update:modelValue', 'open', 'update:open'])
 
 const isOpen = ref(false)
 const selectButtonRef = ref(null)
@@ -112,8 +114,9 @@ const handleClickOutside = (event) => {
 
 // 4. Atualizar o watch para adicionar e remover o listener de clique
 watch(isOpen, (newValue) => {
+  emit('update:open', newValue)
   if (newValue) {
-    dropdownTarget.value = selectButtonRef.value?.closest('dialog') || 'body'
+    dropdownTarget.value = selectButtonRef.value?.closest('dialog') || (document.fullscreenElement?.contains(selectButtonRef.value) ? document.fullscreenElement : 'body')
     emit('open')
     activeIndex.value = props.options.findIndex(option => option.value === props.modelValue)
     isPositioned.value = false
@@ -185,7 +188,7 @@ defineExpose({
 </script>
 
 <template>
-  <div class="form-group" :class="{ 'is-dark': dark }">
+  <div class="form-group" :class="{ 'is-dark': dark, 'is-overlay': overlay }">
     <label v-if="label" class="form-label">
       <slot name="label-prefix"></slot>
       {{ label }}
@@ -198,7 +201,7 @@ defineExpose({
         class="select-button ds-control"
         role="combobox"
         aria-haspopup="listbox"
-        :aria-label="label || placeholder"
+        :aria-label="ariaLabel || label || placeholder"
         :aria-expanded="isOpen"
         :disabled="disabled"
         :aria-controls="isOpen ? listId : undefined"
@@ -235,7 +238,7 @@ defineExpose({
             ref="optionsListRef"
             :id="listId"
             role="listbox"
-            :aria-label="label || placeholder"
+            :aria-label="ariaLabel || label || placeholder"
             class="options-list ds-scroll"
             :class="{ 'opens-upward': isDropdownUpward, 'is-positioned': isPositioned, 'is-dark': dark }"
             :style="dropdownStyle"
@@ -288,6 +291,19 @@ defineExpose({
 .options-list.is-dark .option-item:hover, .options-list.is-dark .option-item.is-active { background: var(--ds-slate-800); }
 .is-dark .arrow-icon { color: var(--ds-slate-300); }
 .option-item.is-active { background-color: var(--ds-slate-100); }
+.is-overlay .select-button {
+  min-height: 36px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--ds-radius-sm);
+  background: transparent;
+  box-shadow: none;
+  color: var(--branco);
+  font-weight: 600;
+}
+.is-overlay .select-button:hover { background: var(--ds-overlay); }
+.is-overlay .select-button:focus-visible { outline: 2px solid var(--ds-border-focus); outline-offset: 2px; }
+.is-overlay .arrow-icon { color: inherit; }
 .form-group {
   text-align: left;
 }
