@@ -113,16 +113,15 @@ defineExpose({ focus: () => focus(0) })
 .code-label { display: block; margin-bottom: var(--ds-space-2, 8px); font-size: .875rem; font-weight: 500; }
 .code-required, .code-error { color: var(--ds-text-danger, #dc2626); }
 .code-digits { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--ds-space-2, 8px); width: 100%; max-width: 23rem; }
+/* Aparência (borda, fundo, raio, foco, erro, desabilitado) vem de .ds-control em controls.css.
+   Aqui fica só o layout do dígito: caixa quadrada, número grande e centralizado. */
 .code-digits :deep(.form-group) { min-width: 0; margin: 0; }
 .code-digits :deep(.form-input) {
-  box-sizing: border-box; min-width: 0; min-height: 44px; aspect-ratio: 1;
-  padding: 0; text-align: center; font-size: 1.375rem; font-weight: 600;
-  font-variant-numeric: tabular-nums; border-radius: var(--ds-radius-md, 12px);
-  color: var(--ds-text, #0f172a); background: var(--ds-surface, var(--branco, #fff));
-  border-color: var(--ds-border-control, #e5e7eb);
+  min-width: 0; aspect-ratio: 1;
+  padding: 0; text-align: center;
+  font-size: 1.375rem; font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
-.code-digits :deep(.form-input:focus) { border-color: var(--ds-border-focus, #0057ff); }
-.verification-code-input.has-error :deep(.form-input) { border-color: var(--ds-border-danger, #ef4444); }
 .code-error { font-size: .8125rem; line-height: 1.5; margin: var(--ds-space-2, 8px) 0 0; }
 @media (prefers-reduced-motion: reduce) { .code-digits :deep(.form-input) { transition: none; } }
 </style>

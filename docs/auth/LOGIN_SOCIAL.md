@@ -45,8 +45,8 @@ Lista os provedores configurados (+ qualquer já conectado). Por cartão:
 - **Conectado:** badge, "Conectado como x@gmail.com · desde dd/mm/aaaa", botão **Desconectar**.
 - **Não conectado:** descrição e botão **Conectar** (`SocialLoginButton mode="link"`).
 - Cartão: logo, nome, badge **Conectado** (verde) / **Não conectado** (neutro), skeleton ao carregar, `AppEmptyState` sem provedores, aviso de instabilidade com ícone.
-- **Último método de acesso** (sem senha e só este provedor): botão primário **Definir senha** (emite `go-security`) e explicação em tom de atenção (não de erro).
-- **Confirmação de identidade:** usuário com senha → formulário inline pedindo a senha (erro no campo); sem senha → passa de novo pelo provedor já conectado e retoma a ação ao voltar (`sessionStorage`: `oauth_pending_action`, `oauth_result`).
+- **Último método de acesso** (sem senha, sem chave de acesso e só este provedor): botão primário **Definir senha** (emite `go-security`) e explicação em tom de atenção (não de erro).
+- **Confirmação de identidade:** usuário com senha → formulário inline pedindo a senha (erro no campo); sem senha → usa a chave de acesso (biometria inline, ver [PASSKEYS.md](PASSKEYS.md)) quando tiver uma, ou passa de novo pelo provedor já conectado e retoma a ação ao voltar (`sessionStorage`: `oauth_pending_action`, `oauth_result`).
 - Mensagem de resultado inline (sucesso/erro). Avisos de conexão/desconexão são enviados por notificação interna/push e e-mail; ver [Recuperação por e-mail](../recuperacao-senha.md).
 Evento: `go-security`.
 
@@ -108,4 +108,4 @@ Nenhum componente muda: eles leem `GET /oauth/providers` e `providers.config.js`
 
 ## Armazenamento do navegador
 
-`sessionStorage`: `oauth_binding` (prova de origem do fluxo, apagado ao concluir), `oauth_pending_action` e `oauth_result` (retomada do vínculo), `signupCampaignCode` (campanha, já existente). Nenhum token do provedor é guardado.
+`sessionStorage`: `oauth_binding` (prova de origem do fluxo, apagado ao concluir), `oauth_pending_action` e `oauth_result` (retomada do vínculo; o `oauth_result` também é consumido pelo cartão "Chaves de acesso" quando ele iniciou a confirmação — ver [PASSKEYS.md](PASSKEYS.md)), `signupCampaignCode` (campanha, já existente). Nenhum token do provedor é guardado.

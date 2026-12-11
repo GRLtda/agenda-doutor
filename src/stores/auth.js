@@ -58,6 +58,8 @@ export const useAuthStore = defineStore('auth', () => {
   const securityAlerts = computed(() => user.value?.securityAlerts || [])
   const hasSecurityAlert = computed(() => securityAlerts.value.length > 0)
   const connectedIdentities = computed(() => user.value?.identities || [])
+  // Chaves de acesso (Passkey) cadastradas na conta (vêm do /me).
+  const passkeys = computed(() => user.value?.passkeys || [])
 
   // Mantemos `token` como alias para compatibilidade com código existente
   const token = computed(() => accessToken.value)
@@ -657,6 +659,7 @@ export const useAuthStore = defineStore('auth', () => {
     securityAlerts,
     hasSecurityAlert,
     connectedIdentities,
+    passkeys,
     sessionValidationUnavailable,
 
     notifications,

@@ -11,10 +11,11 @@
  */
 import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
-import { CheckCircle2, AlertTriangle, AlertCircle, Info, KeyRound, ShieldCheck, Link2, Link2Off } from 'lucide-vue-next'
+import { CheckCircle2, AlertTriangle, AlertCircle, Info, KeyRound, ShieldCheck, Link2, Link2Off, Fingerprint } from 'lucide-vue-next'
 import { useAuthStore } from '@/stores/auth'
 import { reauthWithPassword, unlinkOAuthProvider } from '@/api/oauth'
 import { beginOAuthLink, parseOAuthApiError, useOAuthProviders } from '@/composables/useOAuth'
+import { passkeyReauth } from '@/composables/usePasskeys'
 import { getProviderConfig } from '@/components/auth/providers.config'
 import SocialLoginButton from '@/components/auth/SocialLoginButton.vue'
 import AppButton from '@/components/global/AppButton.vue'
@@ -38,9 +39,12 @@ const pending = ref(null) // { type: 'link' | 'unlink', provider }
 const password = ref('')
 const passwordError = ref('')
 const isConfirming = ref(false)
+const isConfirmingWithPasskey = ref(false)
 
 const hasPassword = computed(() => authStore.hasPassword)
 const identities = computed(() => authStore.connectedIdentities)
+// Chaves de acesso contam como método de acesso e servem de confirmação de identidade.
+const passkeys = computed(() => authStore.passkeys)
 
 // Provedores configurados + conectados que não estão mais configurados (para poder desconectar).
 const items = computed(() => {
@@ -56,8 +60,8 @@ const items = computed(() => {
       description: config.description,
       identity,
       connected: Boolean(identity),
-      // Última forma de entrar: sem senha e só esta identidade.
-      isLastMethod: Boolean(identity) && !hasPassword.value && identities.value.length === 1,
+      // Última forma de entrar: sem senha, sem chave de acesso e só esta identidade.
+      isLastMethod: Boolean(identity) && !hasPassword.value && identities.value.length === 1 && passkeys.value.length === 0,
     }
   })
 })
@@ -85,8 +89,9 @@ function startAction(type, providerId) {
   passwordError.value = ''
   pending.value = { type, provider: providerId }
 
-  if (!hasPassword.value) {
-    // Sem senha: confirma pelo provedor já conectado e retoma a ação ao voltar.
+  // Sem senha e sem chave de acesso: confirma pelo provedor já conectado e retoma a ação ao voltar.
+  // Com chave de acesso, o painel de confirmação abre com a opção da biometria.
+  if (!hasPassword.value && passkeys.value.length === 0) {
     confirmWithProvider()
   }
 }
@@ -139,6 +144,24 @@ async function confirmWithPassword() {
     }
   } finally {
     isConfirming.value = false
+  }
+}
+
+/** Confirma a identidade pela própria chave de acesso (biometria), sem sair da tela. */
+async function confirmWithPasskey() {
+  if (isConfirmingWithPasskey.value) return
+  isConfirmingWithPasskey.value = true
+  try {
+    const result = await passkeyReauth()
+    if (!result.ok) {
+      setError(result.error)
+      return
+    }
+    const action = pending.value
+    cancelPending()
+    await proceed(action)
+  } finally {
+    isConfirmingWithPasskey.value = false
   }
 }
 
@@ -289,33 +312,46 @@ onMounted(async () => {
           <span>Esta é sua única forma de entrar. Defina uma senha antes de desconectar, para não perder o acesso.</span>
         </p>
 
-        <!-- Confirmação de identidade (usuário com senha) -->
-        <form
-          v-if="pending && pending.provider === item.id && hasPassword"
+        <!-- Confirmação de identidade: senha (usuário com senha) ou chave de acesso (sem senha) -->
+        <div
+          v-if="pending && pending.provider === item.id && (hasPassword || passkeys.length)"
           class="ce-confirm"
-          novalidate
-          @submit.prevent="confirmWithPassword"
+          role="group"
+          aria-label="Confirmação de identidade"
         >
           <p class="ce-confirm-title">
             <ShieldCheck :size="16" aria-hidden="true" />
             <span>
-              Por segurança, confirme sua senha para
+              Por segurança, confirme sua identidade para
               {{ pending.type === 'link' ? 'conectar' : 'desconectar' }} o {{ item.name }}.
             </span>
           </p>
-          <FormInput
-            v-model="password"
-            type="password"
-            label="Senha atual"
-            autocomplete="current-password"
-            :error="passwordError"
-            @input="passwordError = ''"
-          />
-          <div class="ce-confirm-actions">
-            <AppButton type="submit" variant="primary" size="sm" :loading="isConfirming">Confirmar</AppButton>
-            <AppButton type="button" variant="ghost" size="sm" :disabled="isConfirming" @click="cancelPending">Cancelar</AppButton>
-          </div>
-        </form>
+
+          <AppButton
+            v-if="passkeys.length"
+            variant="primary"
+            size="sm"
+            :loading="isConfirmingWithPasskey"
+            @click="confirmWithPasskey"
+          >
+            <Fingerprint :size="15" aria-hidden="true" /> Confirmar com a chave de acesso
+          </AppButton>
+
+          <form v-if="hasPassword" class="ce-confirm-password" novalidate @submit.prevent="confirmWithPassword">
+            <FormInput
+              v-model="password"
+              type="password"
+              label="Senha atual"
+              autocomplete="current-password"
+              :error="passwordError"
+              @input="passwordError = ''"
+            />
+            <div class="ce-confirm-actions">
+              <AppButton type="submit" variant="primary" size="sm" :loading="isConfirming">Confirmar</AppButton>
+              <AppButton type="button" variant="ghost" size="sm" :disabled="isConfirming" @click="cancelPending">Cancelar</AppButton>
+            </div>
+          </form>
+        </div>
       </li>
     </ul>
 
@@ -467,6 +503,16 @@ onMounted(async () => {
   border: 1px solid var(--ds-border);
   border-radius: var(--ds-radius-md);
   background: var(--ds-surface-subtle);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--ds-space-3);
+}
+.ce-confirm-password {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-2);
+  width: 100%;
 }
 .ce-confirm-title {
   display: flex;

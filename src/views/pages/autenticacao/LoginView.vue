@@ -19,6 +19,7 @@ import AppButton from '@/components/global/AppButton.vue'
 import AuthHeader from '@/components/auth/AuthHeader.vue'
 import AuthBanner from '@/components/auth/AuthBanner.vue'
 import SocialLoginSection from '@/components/auth/SocialLoginSection.vue'
+import PasskeyLoginSection from '@/components/auth/PasskeyLoginSection.vue'
 import {
   Mail,
   ArrowRight,
@@ -186,6 +187,12 @@ async function handleLogin() {
   notice.value = noticeForLoginFailure(result)
 }
 
+async function handlePasskeySuccess() {
+  // Mesmos destinos do login por senha: volta ao link protegido ou vai ao painel.
+  if (redirectQuery.value) router.push(redirectQuery.value)
+  else router.push({ name: 'resumo-dashboard' })
+}
+
 async function handleForgotPassword() {
   if (isLoading.value || isBlocked.value) return
   notice.value = null
@@ -317,6 +324,8 @@ async function handleResetPassword() {
             <template v-else>Entrar <ArrowRight :size="18" aria-hidden="true" /></template>
           </AppButton>
         </form>
+
+        <PasskeyLoginSection :disabled="isLoading" @success="handlePasskeySuccess" />
 
         <SocialLoginSection intent="login" :return-to="oauthReturnTo" :disabled="isLoading" />
 

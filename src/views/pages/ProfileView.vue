@@ -31,6 +31,7 @@ import ActiveSessionsView from './profile/ActiveSessionsView.vue'
 import SubscriptionView from './assinatura/SubscriptionView.vue'
 import StorageUsage from '@/components/global/StorageUsage.vue'
 import ConnectedExperiences from '@/components/profile/ConnectedExperiences.vue'
+import PasskeysManager from '@/components/profile/PasskeysManager.vue'
 import SecurityAlertDot from '@/components/auth/SecurityAlertDot.vue'
 import { useToast } from 'vue-toastification'
 
@@ -552,6 +553,9 @@ const updateFinancialAlerts = async (enabled) => {
                 </div>
               </div>
             </section>
+
+            <!-- Chaves de acesso (Passkey / WebAuthn): criar, renomear e remover. Ver docs/auth/PASSKEYS.md -->
+            <PasskeysManager />
 
             <!-- Definir senha (conta criada pelo Google) / Redefinir senha -->
             <section class="content-card simple-section sec-card password-card" :data-mode="authStore.hasPassword ? 'reset' : 'set'" aria-labelledby="sec-password-title">

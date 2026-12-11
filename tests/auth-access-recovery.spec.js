@@ -4,7 +4,11 @@ import { reactive } from 'vue'
 
 const mocks = vi.hoisted(() => ({ request: vi.fn(), reset: vi.fn(), fetchUser: vi.fn(), logout: vi.fn(), push: vi.fn(), store: null }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => mocks.store }))
-vi.mock('vue-router', () => ({ useRouter: () => ({ push: mocks.push, currentRoute: { value: { query: {} } } }) }))
+vi.mock('vue-router', () => ({
+  useRouter: () => ({ push: mocks.push, currentRoute: { value: { query: {} } } }),
+  // O cartão "Chaves de acesso" usa useRoute para voltar depois da confirmação pelo provedor.
+  useRoute: () => ({ fullPath: '/perfil?tab=security' }),
+}))
 vi.mock('vue-toastification', () => ({ useToast: () => ({ error: vi.fn(), success: vi.fn() }) }))
 
 const field = (password = false) => ({
