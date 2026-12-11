@@ -178,6 +178,9 @@ const saveProfile = async () => {
 const MIN_PASSWORD_LENGTH = 6 // mesma regra da API
 const RESEND_SECONDS = 60
 
+// Fluxo progressivo (padrão do cartão de chaves): uma coisa por vez.
+// idle → pede o código → code → confere → password → salva.
+const pwStep = ref('idle')
 const codeSent = ref(false)
 const cooldown = ref(0)
 const codeError = ref('')
@@ -244,23 +247,63 @@ const sendResetCode = async () => {
   if (result.success) {
     codeSent.value = true
     startCooldown()
-  } else {
-    feedback.value = generalFailure(result, { sending: true })
+    return true
   }
+  feedback.value = generalFailure(result, { sending: true })
+  return false
+}
+
+/** Etapa 1 → começa o fluxo pedindo o código ao e-mail da conta. */
+const startPasswordFlow = async () => {
+  if (pwStep.value !== 'idle' || isSendingResetCode.value || cooldown.value > 0) return
+  codeError.value = ''
+  passwordError.value = ''
+  const sent = await sendResetCode()
+  if (sent) pwStep.value = 'code'
+}
+
+/** Reenvia o código mantendo a etapa atual (cooldown continua valendo). */
+const resendCode = async () => {
+  if (pwStep.value === 'idle') return
+  const sent = await sendResetCode()
+  if (sent) resetPasswordData.token = ''
+}
+
+/** Etapa 2 → só avança com o código completo; a senha aparece em seguida. */
+const continueToPassword = () => {
+  codeError.value = ''
+  const token = resetPasswordData.token.trim()
+  if (!/^\d{6}$/.test(token)) {
+    codeError.value = 'Informe o código de 6 dígitos recebido por e-mail.'
+    return
+  }
+  pwStep.value = 'password'
+}
+
+const backToCode = () => {
+  passwordError.value = ''
+  pwStep.value = 'code'
+}
+
+const cancelPasswordFlow = () => {
+  pwStep.value = 'idle'
+  codeError.value = ''
+  passwordError.value = ''
+  feedback.value = null
+  resetPasswordData.token = ''
+  resetPasswordData.newPassword = ''
 }
 
 const resetPassword = async () => {
   if (isResettingPassword.value) return
-  codeError.value = ''
   passwordError.value = ''
   feedback.value = null
 
   const token = resetPasswordData.token.trim()
-  if (!/^\d{6}$/.test(token)) codeError.value = 'Informe o código de 6 dígitos recebido por e-mail.'
   if (!resetPasswordData.newPassword) passwordError.value = 'Informe a nova senha.'
   else if (resetPasswordData.newPassword.length < MIN_PASSWORD_LENGTH) passwordError.value = `A senha precisa ter pelo menos ${MIN_PASSWORD_LENGTH} caracteres.`
   else if (resetPasswordData.newPassword.length > 128) passwordError.value = 'A senha deve ter no máximo 128 caracteres.'
-  if (codeError.value || passwordError.value) return
+  if (passwordError.value) return
 
   const wasSettingPassword = !authStore.hasPassword
   isResettingPassword.value = true
@@ -268,8 +311,7 @@ const resetPassword = async () => {
   isResettingPassword.value = false
 
   if (result.success) {
-    resetPasswordData.token = ''
-    resetPasswordData.newPassword = ''
+    cancelPasswordFlow()
     codeSent.value = false
     cooldown.value = 0
     clearInterval(cooldownTimer)
@@ -282,10 +324,13 @@ const resetPassword = async () => {
     return
   }
 
-  // Erro de campo fica no campo; só falha geral vira aviso do cartão.
+  // Erro no código devolve à etapa dele, com a mensagem no campo (a senha digitada é preservada).
   if (result.status && result.status < 500 && result.status !== 429) {
     if (/senha/i.test(result.error || '') && !/c[óo]digo/i.test(result.error || '')) passwordError.value = result.error
-    else codeError.value = 'O código está incorreto ou expirou. Confira o e-mail ou peça um novo código.'
+    else {
+      pwStep.value = 'code'
+      codeError.value = 'O código está incorreto ou expirou. Confira o e-mail ou peça um novo código.'
+    }
     return
   }
   feedback.value = generalFailure(result, { sending: false })
@@ -574,16 +619,17 @@ const updateFinancialAlerts = async (enabled) => {
                 <button
                   type="button"
                   class="action-btn sec-send-btn"
-                  :disabled="isSendingResetCode || cooldown > 0"
+                  :disabled="isSendingResetCode || (pwStep === 'idle' && cooldown > 0)"
                   :aria-busy="isSendingResetCode ? 'true' : 'false'"
-                  @click="sendResetCode"
+                  @click="pwStep === 'idle' ? startPasswordFlow() : resendCode()"
                 >
                   <Loader2 v-if="isSendingResetCode" :size="15" class="sec-spin" aria-hidden="true" />
-                  <Clock v-else-if="cooldown > 0" :size="15" aria-hidden="true" />
+                  <Clock v-else-if="pwStep !== 'idle' && cooldown > 0" :size="15" aria-hidden="true" />
                   <KeyRound v-else :size="15" aria-hidden="true" />
                   <span v-if="isSendingResetCode">Enviando código...</span>
-                  <span v-else-if="cooldown > 0">Reenviar em {{ cooldownLabel }}</span>
-                  <span v-else>{{ codeSent ? 'Reenviar código' : 'Enviar código' }}</span>
+                  <span v-else-if="pwStep !== 'idle' && cooldown > 0">Reenviar em {{ cooldownLabel }}</span>
+                  <span v-else-if="pwStep !== 'idle'">Reenviar código</span>
+                  <span v-else>{{ authStore.hasPassword ? 'Redefinir senha' : 'Definir senha' }}</span>
                 </button>
               </div>
 
@@ -616,40 +662,54 @@ const updateFinancialAlerts = async (enabled) => {
                   </div>
                 </Transition>
 
-                <div class="security-form-grid">
-                  <div class="simple-info-item">
-                    <VerificationCodeInput
-                      v-model="resetPasswordData.token"
-                      label="Código de verificação"
-                      :disabled="isResettingPassword"
-                      :error="codeError"
-                    />
-                  </div>
+                <!-- Etapa 1 (repouso): só o destino do código — nenhum campo exposto sem função imediata -->
+                <p v-if="pwStep === 'idle'" class="sec-idle-note">
+                  O código de confirmação vai para o e-mail da conta: <strong>{{ user?.email }}</strong>.
+                </p>
 
-                  <div class="simple-info-item">
-                    <span class="simple-label">Nova senha</span>
-                    <PasswordInput
-                      v-model="resetPasswordData.newPassword"
-                      :show-validation="false"
-                      :error="passwordError"
-                      autocomplete="new-password"
-                    />
-                    <ul class="sec-rules" aria-label="Requisitos da senha">
-                      <li v-for="rule in passwordRules" :key="rule.id" :class="{ 'is-met': rule.met, 'is-bad': rule.bad }">
-                        <CheckCircle2 v-if="rule.met" :size="15" aria-hidden="true" />
-                        <AlertCircle v-else-if="rule.bad" :size="15" aria-hidden="true" />
-                        <Circle v-else :size="15" aria-hidden="true" />
-                        <span>{{ rule.text }}<span v-if="rule.met" class="sec-sr-only"> (atendido)</span></span>
-                      </li>
-                    </ul>
-                  </div>
+                <!-- Etapa 2: código de verificação -->
+                <div v-if="pwStep === 'code'" class="simple-info-item">
+                  <VerificationCodeInput
+                    v-model="resetPasswordData.token"
+                    label="Código de verificação"
+                    :disabled="isResettingPassword"
+                    :error="codeError"
+                  />
                 </div>
 
-                <div class="security-actions">
+                <!-- Etapa 3: nova senha -->
+                <div v-if="pwStep === 'password' && authStore.hasPassword" class="sec-banner is-warning" role="status">
+                  <AlertCircle :size="18" aria-hidden="true" />
+                  <p><strong>Atenção:</strong> ao salvar, todas as sessões ativas são encerradas e você entrará novamente com a nova senha.</p>
+                </div>
+                <div v-if="pwStep === 'password'" class="simple-info-item">
+                  <span class="simple-label">Nova senha</span>
+                  <PasswordInput
+                    v-model="resetPasswordData.newPassword"
+                    :show-validation="false"
+                    :error="passwordError"
+                    autocomplete="new-password"
+                  />
+                  <ul class="sec-rules" aria-label="Requisitos da senha">
+                    <li v-for="rule in passwordRules" :key="rule.id" :class="{ 'is-met': rule.met, 'is-bad': rule.bad }">
+                      <CheckCircle2 v-if="rule.met" :size="15" aria-hidden="true" />
+                      <AlertCircle v-else-if="rule.bad" :size="15" aria-hidden="true" />
+                      <Circle v-else :size="15" aria-hidden="true" />
+                      <span>{{ rule.text }}<span v-if="rule.met" class="sec-sr-only"> (atendido)</span></span>
+                    </li>
+                  </ul>
+                </div>
+
+                <div v-if="pwStep === 'code'" class="security-actions">
+                  <button type="button" class="action-btn save-btn" @click="continueToPassword">Continuar</button>
+                  <button type="button" class="action-btn cancel-btn" @click="cancelPasswordFlow">Cancelar</button>
+                </div>
+                <div v-if="pwStep === 'password'" class="security-actions">
                   <button type="button" class="action-btn save-btn" :disabled="isResettingPassword" :aria-busy="isResettingPassword ? 'true' : 'false'" @click="resetPassword">
                     <Loader2 v-if="isResettingPassword" :size="15" class="sec-spin" aria-hidden="true" />
-                    <span>{{ isResettingPassword ? (authStore.hasPassword ? 'Redefinindo...' : 'Definindo...') : (authStore.hasPassword ? 'Redefinir senha' : 'Definir senha') }}</span>
+                    <span>{{ isResettingPassword ? (authStore.hasPassword ? 'Redefinindo...' : 'Definindo...') : (authStore.hasPassword ? 'Salvar nova senha' : 'Definir senha') }}</span>
                   </button>
+                  <button type="button" class="action-btn cancel-btn" @click="backToCode">Voltar</button>
                 </div>
               </div>
             </section>
@@ -1381,6 +1441,18 @@ const updateFinancialAlerts = async (enabled) => {
   border: 1px solid var(--ds-slate-100);
   border-radius: 12px;
   background: var(--ds-slate-50);
+}
+/* Repouso do cartão de senha: só o destino do código, sem campos expostos. */
+.sec-idle-note {
+  margin: 0;
+  color: var(--ds-slate-500);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.sec-idle-note strong {
+  color: var(--ds-slate-700);
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 .sec-google-note svg {
   flex: none;

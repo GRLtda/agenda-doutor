@@ -57,12 +57,23 @@ it('recuperação usa mensagem genérica e envia código junto da identidade cor
   expect(mocks.request).toHaveBeenCalledWith('ana@example.com')
   expect(w.text()).toContain('Se houver uma conta')
   expect(w.text()).toContain('15 minutos')
+  // Etapa do código primeiro: a senha só aparece depois (fluxo progressivo).
+  expect(w.find('input[type=password]').exists()).toBe(false)
   await w.find('input[name=token]').setValue('123456')
+  await w.find('form').trigger('submit')
   await w.find('input[type=password]').setValue('senha-nova')
   await w.find('form').trigger('submit')
   await flushPromises()
   expect(mocks.reset).toHaveBeenCalledWith({ email: 'ana@example.com', token: '123456', newPassword: 'senha-nova' })
   expect(w.text()).toContain('Faça login para continuar')
+})
+it('código incompleto não avança para a nova senha', async () => {
+  const w = create(Login)
+  await getCode(w)
+  await w.find('input[name=token]').setValue('123')
+  await w.find('form').trigger('submit')
+  expect(w.find('input[type=password]').exists()).toBe(false)
+  expect(w.find('.code-error').text()).toContain('6 dígitos')
 })
 it('indisponibilidade não avança para código nem apaga e-mail', async () => {
   mocks.request.mockResolvedValue({ success: false, status: 503, error: 'A recuperação por e-mail está indisponível no momento.' })
@@ -73,14 +84,18 @@ it('indisponibilidade não avança para código nem apaga e-mail', async () => {
   expect(w.find('input[name=token]').exists()).toBe(false)
   expect(w.text()).toContain('indisponível')
 })
-it('código inválido aparece no campo e conserva a nova senha para correção', async () => {
+it('código inválido volta à etapa dele, no campo, e conserva a nova senha para correção', async () => {
   mocks.reset.mockResolvedValue({ success: false, status: 400, error: 'Código inválido ou expirado' })
   const w = create(Login)
   await getCode(w)
   await w.find('input[name=token]').setValue('123456')
+  await w.find('form').trigger('submit')
   await w.find('input[type=password]').setValue('senha-nova')
   await w.find('form').trigger('submit'); await flushPromises()
+  // Volta à etapa do código, com o erro no campo; a senha digitada continua guardada.
   expect(w.find('.code-error').text()).toContain('Código inválido')
+  expect(w.find('input[type=password]').exists()).toBe(false)
+  await w.find('form').trigger('submit')
   expect(w.find('input[type=password]').element.value).toBe('senha-nova')
 })
 it('envio em andamento bloqueia clique duplo', async () => {
@@ -97,14 +112,32 @@ it.each([true, false])('perfil envia código ao e-mail e mantém o fluxo correto
   mocks.store.hasPassword = hasPassword
   const w = create(Profile, { activeTab: 'security' })
   await flushPromises()
+  // Etapa 1: o botão do cabeçalho inicia o fluxo e já envia o código.
   await w.find('.sec-send-btn').trigger('click'); await flushPromises()
   expect(mocks.request).toHaveBeenCalledWith('ana@example.com')
   expect(w.find('.password-card').text()).toContain('e-mail')
   expect(w.find('.password-card').text()).not.toContain('WhatsApp')
-  const fields = w.findAll('.password-card input')
-  await fields[0].setValue('123456'); await w.find('.password-card input[type=password]').setValue('nova-senha')
+  // A senha só aparece depois do código (progressivo).
+  expect(w.find('.password-card input[type=password]').exists()).toBe(false)
+  await w.find('.password-card input').setValue('123456')
+  await w.find('.password-card .save-btn').trigger('click') // Continuar → etapa da senha
+  expect(w.find('.password-card input[type=password]').exists()).toBe(true)
+  await w.find('.password-card input[type=password]').setValue('nova-senha')
   await w.find('.password-card .save-btn').trigger('click'); await flushPromises()
   expect(mocks.reset).toHaveBeenCalledWith({ email: 'ana@example.com', token: '123456', newPassword: 'nova-senha' })
   if (hasPassword) expect(mocks.logout).toHaveBeenCalledOnce()
   else { expect(mocks.logout).not.toHaveBeenCalled(); expect(mocks.fetchUser).toHaveBeenCalledTimes(2) }
+})
+it('perfil só avança para a nova senha com o código completo e cancela o fluxo limpo', async () => {
+  const w = create(Profile, { activeTab: 'security' })
+  await flushPromises()
+  await w.find('.sec-send-btn').trigger('click'); await flushPromises()
+  await w.find('.password-card input').setValue('123')
+  await w.find('.password-card .save-btn').trigger('click')
+  expect(w.find('.password-card input[type=password]').exists()).toBe(false)
+  expect(w.find('.password-card .code-error').text()).toContain('6 dígitos')
+  await w.find('.password-card .cancel-btn').trigger('click')
+  await flushPromises()
+  expect(w.find('.password-card input').exists()).toBe(false)
+  expect(mocks.reset).not.toHaveBeenCalled()
 })

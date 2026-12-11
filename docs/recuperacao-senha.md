@@ -13,6 +13,13 @@ o envio continua dependendo do botão de salvar. Esqueci minha senha pede
 o e-mail da conta. A mensagem de solicitação é condicional, sem revelar se a
 conta existe; orienta conferir o spam. O código expira em 15 minutos.
 
+**Etapas progressivas**: `esqueci` (só o e-mail) → `reset-code` (só o código de
+6 dígitos, com "Continuar" e "Tentar novamente") → `reset-password` (só a nova
+senha, com o aviso de que as sessões ativas serão encerradas) → volta ao login
+com o e-mail preenchido, sem login automático. Código errado/expirado (400 da
+API) devolve à etapa do código, com a mensagem no campo; a senha digitada é
+preservada para correção. Código incompleto não avança de etapa.
+
 `api/auth.js` envia `{ email }` para `/auth/forgot-password` e
 `{ email, token, newPassword }` para `/auth/reset-password`. O caminho final
 segue o baseURL V1 existente. Não usar telefone nem redefinir só pelo código.
@@ -20,19 +27,34 @@ segue o baseURL V1 existente. Não usar telefone nem redefinir só pelo código.
 Erros de e-mail, código e senha aparecem nos campos. Falhas de conexão e envio
 indisponível aparecem no formulário; o e-mail e a senha digitados são preservados
 para correção. Envios em andamento bloqueiam clique duplo. Limite de pedidos
-mostra contagem regressiva para nova tentativa. Após sucesso, limpa código e
-senha e volta ao login com o e-mail preenchido, sem login automático.
+mostra contagem regressiva para nova tentativa.
 
 ## Perfil → Segurança
 
+Cartão no padrão progressivo das chaves de acesso: uma coisa por vez.
+
+- **Repouso**: nenhum campo exposto — cabeçalho com o botão "Definir/Redefinir
+  senha" e uma linha com o e-mail de destino do código (contas Google sem senha
+  continuam vendo o aviso "Sua conta foi criada com o Google").
+- **Etapa do código**: banner "Confira seu e-mail" + só o `VerificationCodeInput`,
+  com "Continuar" (valida 6 dígitos antes de avançar) e "Cancelar" (volta ao
+  repouso, campos limpos; cooldown continua valendo).
+- **Etapa da nova senha**: `PasswordInput` com requisitos + aviso de encerramento
+  de sessões (quando a conta já tinha senha) + "Salvar"/"Definir" e "Voltar".
+- O cabeçalho muda de função durante o fluxo: vira "Reenviar código" com a
+  contagem regressiva ("Reenviar em 0:59"). Erro de código na API devolve à
+  etapa dele, no campo, preservando a senha digitada.
+
 O e-mail vem da conta autenticada, sem campo para selecionar outro destinatário.
-Reenvio mantém o cooldown existente de 30 segundos. O código também vai junto
+Reenvio mantém o cooldown existente de 30/60 segundos. O código também vai junto
 do e-mail da conta ao salvar a senha.
 
 - **Primeira senha de conta Google:** mantém sessão/vínculo e atualiza o perfil
-  para remover a pendência de senha.
+  para remover a pendência de senha; o cartão volta ao repouso com o banner de
+  sucesso.
 - **Redefinição de senha existente:** backend revoga sessões anteriores e o
-  frontend encerra a sessão local, voltando ao login. A tela avisa isso antes.
+  frontend encerra a sessão local, voltando ao login. A tela avisa isso antes,
+  na etapa da senha.
 
 Avisos de vínculo/desvínculo do Google e de senha agora são enviados por e-mail,
 além da notificação interna/push. Os alertas financeiros por WhatsApp do perfil

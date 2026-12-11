@@ -61,7 +61,7 @@ const renameValue = ref('')
 const renameError = ref('')
 const isRenaming = ref(false)
 
-const passkeys = computed(() => authStore.passkeys)
+const passkeys = computed(() => authStore.passkeys || [])
 const hasPassword = computed(() => authStore.hasPassword)
 const identities = computed(() => authStore.connectedIdentities)
 const canConfirmWithPasskey = computed(() => passkeys.value.length > 0)

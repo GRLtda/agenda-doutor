@@ -68,7 +68,7 @@ Estados: `loading` → `error` | `complete` | redireciona.
 Dois cartões, com animações suaves (avisos entram/saem com altura + opacidade, botões e requisitos com transição, `prefers-reduced-motion` respeitado):
 
 - **Autenticação em duas etapas:** em desenvolvimento. Pílula "Em breve", linha "Aplicativo autenticador" com `Switch` desabilitado e aviso informativo.
-- **Definir senha / Redefinir senha** (`.password-card[data-mode=set|reset]`; escolhido por `authStore.hasPassword`): botão "Enviar código" no cabeçalho (estados: enviando, contagem "Reenviar em 0:59", reenviar), campos "Código de verificação" e "Nova senha" (`PasswordInput`) e botão de confirmação. No modo **Definir senha** há a bolinha amarela no título e o aviso "Sua conta foi criada com o Google".
+- **Definir senha / Redefinir senha** (`.password-card[data-mode=set|reset]`; escolhido por `authStore.hasPassword`): fluxo **progressivo** no padrão dos cartões de segurança — repouso (só o botão do cabeçalho + o e-mail de destino), etapa do código (banner "Confira seu e-mail" + `VerificationCodeInput` + "Continuar"/"Cancelar") e etapa da nova senha (`PasswordInput` + requisitos + aviso de encerramento de sessões + "Salvar"/"Voltar"). O cabeçalho vira "Reenviar código" com contagem durante o fluxo. No modo **Definir senha** há a bolinha amarela no título e o aviso "Sua conta foi criada com o Google".
 
 Tratamento de erros (nunca toast; textos sem termos técnicos):
 

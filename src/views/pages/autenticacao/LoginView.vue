@@ -206,7 +206,7 @@ async function handleForgotPassword() {
   const { success, error, status, message } = await authStore.requestPasswordReset(recoveryEmail.value.trim())
   isLoading.value = false
   if (success) {
-    goToStep('reset')
+    goToStep('reset-code')
     notificationMessage.value = message || 'Se houver uma conta com esse e-mail, enviaremos um código. Confira também a pasta de spam.'
   } else {
     if (status === 400) recoveryErrors.value.email = error || 'Confira o e-mail informado.'
@@ -217,12 +217,19 @@ async function handleForgotPassword() {
   }
 }
 
+// Etapa 2: só avança com o código completo; a nova senha vem em seguida.
+function continueToResetPassword() {
+  notice.value = null
+  recoveryErrors.value.token = /^\d{6}$/.test(token.value.trim()) ? '' : 'Informe o código de 6 dígitos recebido por e-mail.'
+  if (recoveryErrors.value.token) return
+  step.value = 'reset-password'
+}
+
 async function handleResetPassword() {
   if (isLoading.value) return
   notice.value = null
-  recoveryErrors.value.token = /^\d{6}$/.test(token.value.trim()) ? '' : 'Informe o código de 6 dígitos recebido por e-mail.'
   recoveryErrors.value.password = newPassword.value.length >= 6 && newPassword.value.length <= 128 ? '' : 'A senha deve ter de 6 a 128 caracteres.'
-  if (recoveryErrors.value.token || recoveryErrors.value.password) return
+  if (recoveryErrors.value.password) return
   isLoading.value = true
   const { success, error, status } = await authStore.performPasswordReset({ email: recoveryEmail.value.trim(), token: token.value.trim(), newPassword: newPassword.value })
   isLoading.value = false
@@ -233,7 +240,11 @@ async function handleResetPassword() {
     goToStep('login')
     notificationMessage.value = 'Senha redefinida com sucesso. Faça login para continuar.'
   } else {
-    if (status === 400) recoveryErrors.value.token = error || 'O código está incorreto ou expirou. Peça um novo código.'
+    if (status === 400) {
+      // Código errado/expirado volta à etapa dele, com a mensagem no campo; a senha digitada é preservada.
+      step.value = 'reset-code'
+      recoveryErrors.value.token = error || 'O código está incorreto ou expirou. Peça um novo código.'
+    }
     else notice.value = { tone: 'error', title: 'Não foi possível redefinir a senha.', text: error || 'Confira sua conexão e tente novamente.' }
   }
 }
@@ -368,14 +379,14 @@ async function handleResetPassword() {
         </footer>
       </div>
 
-      <!-- REDEFINIR SENHA -->
-      <div v-else-if="step === 'reset'" key="reset" class="step-body">
-        <AuthHeader accent="Redefinir" after="senha" subtitle="Digite o código recebido por e-mail e sua nova senha. O código vale por 15 minutos." />
+      <!-- REDEFINIR SENHA — ETAPA 1: CÓDIGO -->
+      <div v-else-if="step === 'reset-code'" key="reset-code" class="step-body">
+        <AuthHeader accent="Redefinir" after="senha" subtitle="Digite o código de 6 dígitos enviado por e-mail. Ele vale por 15 minutos." />
         <Transition name="notice">
           <AuthBanner v-if="notice" :tone="notice.tone" :title="notice.title">{{ notice.text }}</AuthBanner>
           <AuthBanner v-else-if="notificationMessage" tone="success">{{ notificationMessage }}</AuthBanner>
         </Transition>
-        <form class="auth-form" novalidate @submit.prevent="handleResetPassword">
+        <form class="auth-form" novalidate @submit.prevent="continueToResetPassword">
           <VerificationCodeInput
             v-model="token"
             label="Código de Verificação"
@@ -385,11 +396,25 @@ async function handleResetPassword() {
             :error="recoveryErrors.token"
             @input="recoveryErrors.token = ''"
           />
+          <AppButton type="submit" variant="primary" size="lg" class="auth-cta" :disabled="isLoading">Continuar <ArrowRight :size="18" aria-hidden="true" /></AppButton>
+        </form>
+        <footer class="auth-footer">
+          <p>Não recebeu o código? <a href="#" class="link-accent" @click.prevent="goToStep('forgot')">Tentar novamente</a></p>
+        </footer>
+      </div>
+
+      <!-- REDEFINIR SENHA — ETAPA 2: NOVA SENHA -->
+      <div v-else-if="step === 'reset-password'" key="reset-password" class="step-body">
+        <AuthHeader accent="Nova" after="senha" subtitle="Ao salvar, todas as sessões ativas são encerradas e você entra novamente com a nova senha." />
+        <Transition name="notice">
+          <AuthBanner v-if="notice" :tone="notice.tone" :title="notice.title">{{ notice.text }}</AuthBanner>
+        </Transition>
+        <form class="auth-form" novalidate @submit.prevent="handleResetPassword">
           <PasswordInput v-model="newPassword" label="Nova Senha" :required="true" :icon="true" :error="recoveryErrors.password" @input="recoveryErrors.password = ''" />
           <AppButton type="submit" variant="primary" size="lg" class="auth-cta" :loading="isLoading" :disabled="isLoading">Salvar nova senha</AppButton>
         </form>
         <footer class="auth-footer">
-          <p>Não recebeu o código? <a href="#" class="link-accent" @click.prevent="goToStep('forgot')">Tentar novamente</a></p>
+          <p>Errou o código? <a href="#" class="link-accent" @click.prevent="step = 'reset-code'">Voltar para o código</a></p>
         </footer>
       </div>
 
