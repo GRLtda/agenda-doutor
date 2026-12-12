@@ -1,5 +1,14 @@
 # Modelos de WhatsApp: ação de confirmar consulta
 
+> Conexão por código de pareamento: desde a Etapa 4 do plano de melhorias
+> (`geral/PLANO-MELHORIAS-WHATSAPP.md`), a aba **Marketing → Conexão WhatsApp**
+> oferece, além do QR Code, a opção **Conectar com o número do telefone** — o
+> código de 8 caracteres (`XXXX-XXXX`) é gerado na tela e digitado no celular em
+> WhatsApp → Aparelhos conectados → Conectar aparelho → **Vincular com o número
+> de telefone**. A opção exige o número com o código do país, vale 90 segundos
+> (com regeneração) e não substitui o QR Code, que segue como alternativa. API:
+> `POST /v2/whatsapp/connection/pairing-code`.
+
 A ação está liberada somente para a **Instituição Agenda**, com a conta de dono
 verificada no servidor. As demais clínicas continuam com os botões comuns de
 resposta, link e telefone; a nova opção fica oculta. O editor consulta

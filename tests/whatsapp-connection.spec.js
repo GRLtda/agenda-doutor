@@ -13,10 +13,15 @@ beforeEach(() => {
     isLoading: false,
     isLoadingQrImage: false,
     connectionError: null,
+    pairingCode: null,
+    pairingExpiresAt: null,
     getInitialStatus: vi.fn().mockResolvedValue(),
     stopPolling: vi.fn(),
     initiateOrResetConnection: vi.fn(),
     logoutConnection: vi.fn(),
+    requestPairingCode: vi.fn().mockResolvedValue('ABCD1234'),
+    formatPairingCode: () => 'ABCD-1234',
+    clearPairing: vi.fn(),
   })
 })
 afterEach(() => wrapper?.unmount())
@@ -36,6 +41,62 @@ it('oferece pareamento sem logs, horários e dados de conta simulados', async ()
     .find((button) => button.text().includes('Gerar QR Code'))
     .trigger('click')
   expect(mocks.store.initiateOrResetConnection).toHaveBeenCalledOnce()
+})
+it('pareamento por telefone valida o número, gera o código e permite voltar ao QR', async () => {
+  wrapper = mount(Connection)
+  await flushPromises()
+
+  await wrapper
+    .findAll('button')
+    .find((button) => button.text().includes('Conectar com o número do telefone'))
+    .trigger('click')
+  expect(wrapper.find('.phone-pairing-form').exists()).toBe(true)
+
+  const phoneInput = wrapper.find('input[name="pairing-phone-disconnected"]')
+  await phoneInput.setValue('1199999')
+  await wrapper
+    .findAll('button')
+    .find((button) => button.text().includes('Gerar código de pareamento'))
+    .trigger('click')
+  expect(mocks.store.requestPairingCode).not.toHaveBeenCalled()
+  expect(wrapper.find('.error-message').text()).toContain('código do país')
+
+  await wrapper.find('input[name="pairing-phone-disconnected"]').setValue('5511999991234')
+  await wrapper
+    .findAll('button')
+    .find((button) => button.text().includes('Gerar código de pareamento'))
+    .trigger('click')
+  expect(mocks.store.requestPairingCode).toHaveBeenCalledWith('5511999991234')
+
+  // Código gerado (o spec simula o retorno do store).
+  mocks.store.pairingCode = 'ABCD1234'
+  mocks.store.pairingExpiresAt = Date.now() + 90_000
+  mocks.store.status = 'qrcode_pending'
+  await flushPromises()
+  expect(wrapper.find('.pairing-code').text()).toBe('ABCD-1234')
+  expect(wrapper.text()).toContain('Vincular com o número de telefone')
+
+  await wrapper
+    .findAll('button')
+    .find((button) => button.text().includes('Usar QR Code'))
+    .trigger('click')
+  expect(mocks.store.clearPairing).toHaveBeenCalled()
+})
+it('mostra instruções de pareamento por telefone quando o modo está ativo', async () => {
+  mocks.store.status = 'qrcode_pending'
+  mocks.store.qrCode = 'data:image/png;base64,example'
+  wrapper = mount(Connection)
+  await flushPromises()
+
+  expect(wrapper.text()).not.toContain('Vincular com o número de telefone')
+  await wrapper
+    .findAll('button')
+    .find((button) => button.text().includes('Conectar sem câmera'))
+    .trigger('click')
+  await flushPromises()
+  expect(wrapper.findAll('.steps li h3').map((step) => step.text())).toContain(
+    'Toque em “Vincular com o número de telefone”',
+  )
 })
 it('usa skeleton até terminar a verificação inicial', async () => {
   let finish

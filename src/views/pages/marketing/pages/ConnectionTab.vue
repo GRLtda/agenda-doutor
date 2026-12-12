@@ -11,12 +11,14 @@ import {
   Wifi,
   Info,
   BriefcaseBusiness,
+  KeyRound,
   MessageSquare,
   MonitorOff,
 } from 'lucide-vue-next'
 import AppButton from '@/components/global/AppButton.vue'
 import AppSkeleton from '@/components/global/AppSkeleton.vue'
 import AppEmptyState from '@/components/global/AppEmptyState.vue'
+import FormInput from '@/components/global/FormInput.vue'
 import connectionIllustration from '@/assets/illustrations/whatsapp-connect-empty.svg?raw'
 import { useCrmStore } from '@/stores/crm'
 
@@ -27,6 +29,67 @@ const connected = computed(() => crm.status === 'connected')
 const pairing = computed(() =>
   ['creating_qr', 'initializing', 'qrcode_pending', 'qrcode'].includes(crm.status),
 )
+
+// --- Etapa 4: pareamento com o número do telefone (sem segundo dispositivo) ---
+const pairingByPhone = ref(false)
+const pairingPhone = ref('')
+const pairingError = ref('')
+const nowSeconds = useTimestamp({ interval: 1000 })
+const pairingSecondsLeft = computed(() => {
+  if (!crm.pairingExpiresAt) return 0
+  return Math.max(0, Math.ceil((crm.pairingExpiresAt - nowSeconds.value) / 1000))
+})
+const pairingCodeVisible = computed(() => Boolean(crm.pairingCode) && pairingSecondsLeft.value > 0)
+const pairingCodeFormatted = computed(() => crm.formatPairingCode())
+const phonePairingActive = computed(() => pairingByPhone.value || Boolean(crm.pairingCode))
+
+watch(connected, (isConnected) => {
+  if (isConnected) {
+    crm.clearPairing()
+    pairingByPhone.value = false
+    pairingError.value = ''
+  }
+})
+
+function validatePairingPhone() {
+  const digits = String(pairingPhone.value || '').replace(/\D/g, '')
+  if (digits.length < 10 || digits.length > 15) {
+    pairingError.value =
+      'Informe o número do WhatsApp com o código do país, como aparece no aplicativo (10 a 15 dígitos).'
+    return null
+  }
+  pairingError.value = ''
+  return digits
+}
+
+async function submitPairingRequest() {
+  const digits = validatePairingPhone()
+  if (!digits) return
+  await crm.requestPairingCode(digits)
+}
+
+function startPhonePairing() {
+  pairingByPhone.value = true
+  crm.clearPairing()
+}
+
+function backToQrCode() {
+  crm.clearPairing()
+  pairingByPhone.value = false
+  pairingError.value = ''
+}
+
+async function regeneratePairingCode() {
+  const digits = String(pairingPhone.value || '').replace(/\D/g, '')
+  if (!digits) {
+    pairingByPhone.value = true
+    crm.clearPairing()
+    return
+  }
+  await crm.requestPairingCode(digits)
+}
+// --- fim da Etapa 4 ---
+
 const account = computed(() => crm.connections[0] || {})
 const messagesPrivacyText = 'Esta tela não exibe suas conversas. A integração recebe e armazena mensagens e processa seu conteúdo para os envios e as automações da clínica.'
 const now = useTimestamp({ interval: 60_000 })
@@ -194,6 +257,24 @@ onUnmounted(() => crm.stopPolling())
         </div>
 
         <div v-else-if="pairing" class="connection-state pairing-state">
+          <div v-if="pairingCodeVisible" class="pairing-code-panel">
+            <span class="state-icon"><KeyRound :size="24" /></span>
+            <h3>Digite este código no WhatsApp do celular</h3>
+            <p class="pairing-code" aria-label="Código de pareamento">{{ pairingCodeFormatted }}</p>
+            <span class="qr-hint">
+              Expira em {{ pairingSecondsLeft }}s — no WhatsApp: Aparelhos conectados → Conectar aparelho →
+              Vincular com o número de telefone.
+            </span>
+            <div class="pairing-actions">
+              <AppButton variant="outline" :loading="crm.isLoading" @click="regeneratePairingCode"
+                ><RefreshCw :size="16" />Gerar novo código</AppButton
+              >
+              <AppButton variant="outline" :disabled="busy" @click="backToQrCode"
+                ><QrCode :size="16" />Usar QR Code</AppButton
+              >
+            </div>
+          </div>
+          <template v-else>
           <div class="qr-frame">
             <img
               v-if="crm.qrCode && !crm.isLoadingQrImage"
@@ -217,6 +298,27 @@ onUnmounted(() => crm.stopPolling())
               ? 'Se o código expirar, gere um novo para continuar.'
               : 'Aguarde a confirmação do WhatsApp.'
           }}</span>
+          <div class="phone-pairing-option">
+            <AppButton variant="outline" :disabled="busy" @click="startPhonePairing"
+              ><Smartphone :size="16" />Conectar sem câmera, com o número do telefone</AppButton
+            >
+            <div v-if="pairingByPhone" class="phone-pairing-form">
+              <FormInput
+                v-model="pairingPhone"
+                name="pairing-phone"
+                label="Número do WhatsApp da clínica"
+                placeholder="+55 11 99999-0000"
+                :error="pairingError"
+                :disabled="busy"
+                @keyup.enter="submitPairingRequest"
+              />
+              <p class="qr-hint">Informe com o código do país, exatamente como aparece no WhatsApp do celular.</p>
+              <AppButton variant="primary" :loading="crm.isLoading" @click="submitPairingRequest"
+                ><KeyRound :size="16" />Gerar código de pareamento</AppButton
+              >
+            </div>
+          </div>
+          </template>
         </div>
 
         <div v-else class="connection-state disconnected-state">
@@ -231,12 +333,32 @@ onUnmounted(() => crm.stopPolling())
                 v-html="connectionIllustration"
             /></template>
           </AppEmptyState>
-          <AppButton
-            variant="primary"
-            :loading="crm.isLoading"
-            @click="crm.initiateOrResetConnection"
-            ><QrCode :size="18" />Gerar QR Code</AppButton
-          >
+          <div class="connect-actions">
+            <AppButton
+              variant="primary"
+              :loading="crm.isLoading"
+              @click="crm.initiateOrResetConnection"
+              ><QrCode :size="18" />Gerar QR Code</AppButton
+            >
+            <AppButton variant="outline" :disabled="busy" @click="startPhonePairing"
+              ><Smartphone :size="18" />Conectar com o número do telefone</AppButton
+            >
+          </div>
+          <div v-if="pairingByPhone" class="phone-pairing-form">
+            <FormInput
+              v-model="pairingPhone"
+              name="pairing-phone-disconnected"
+              label="Número do WhatsApp da clínica"
+              placeholder="+55 11 99999-0000"
+              :error="pairingError"
+              :disabled="busy"
+              @keyup.enter="submitPairingRequest"
+            />
+            <p class="qr-hint">Informe com o código do país, exatamente como aparece no WhatsApp do celular.</p>
+            <AppButton variant="primary" :loading="crm.isLoading" @click="submitPairingRequest"
+              ><KeyRound :size="16" />Gerar código de pareamento</AppButton
+            >
+          </div>
           <span class="qr-hint">Não é necessário informar senha ou código recebido por SMS.</span>
         </div>
       </section>
@@ -282,11 +404,25 @@ onUnmounted(() => crm.stopPolling())
                 </p>
               </div>
             </li>
-            <li v-if="!connected">
+            <li v-if="!connected && !phonePairingActive">
               <span>3</span>
               <div>
                 <h3>Leia o QR Code desta tela</h3>
                 <p>Aguarde a confirmação antes de sair desta página.</p>
+              </div>
+            </li>
+            <li v-if="!connected && phonePairingActive">
+              <span>3</span>
+              <div>
+                <h3>Toque em “Vincular com o número de telefone”</h3>
+                <p>A opção aparece abaixo da câmera, na tela de conectar aparelho.</p>
+              </div>
+            </li>
+            <li v-if="!connected && phonePairingActive">
+              <span>4</span>
+              <div>
+                <h3>Digite o código exibido nesta tela</h3>
+                <p>Confirme no celular e aguarde a conexão nesta página.</p>
               </div>
             </li>
           </ol>
@@ -299,7 +435,9 @@ onUnmounted(() => crm.stopPolling())
             {{
               connected
                 ? 'Mantenha o vínculo em Aparelhos conectados. Se houver falha, confira a internet e atualize o status.'
-                : 'Confira a internet do celular e do computador. Use uma versão atualizada do WhatsApp e tente novamente se o QR Code expirar.'
+                : phonePairingActive
+                  ? 'Confira a internet do celular. O código vale pouco tempo: digite-o no WhatsApp imediatamente. Se expirar, gere outro.'
+                  : 'Confira a internet do celular e do computador. Use uma versão atualizada do WhatsApp e tente novamente se o QR Code expirar.'
             }}
           </p>
           <div class="help-note">
@@ -460,6 +598,52 @@ h2 {
   color: var(--cinza-texto);
   line-height: 1.6;
   max-width: 340px;
+}
+/* Etapa 4: pareamento com o número do telefone (tokens do Design System). */
+.connect-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: center;
+}
+.phone-pairing-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin-top: 4px;
+}
+.phone-pairing-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: stretch;
+  width: min(320px, 100%);
+  text-align: left;
+}
+.pairing-code-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+}
+.pairing-code {
+  font-size: 40px;
+  font-weight: 700;
+  letter-spacing: 10px;
+  color: var(--azul-principal);
+  background: var(--ds-brand-75);
+  border: 1px solid var(--ds-brand-100);
+  border-radius: 16px;
+  padding: 18px 24px;
+  font-variant-numeric: tabular-nums;
+}
+.pairing-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
 }
 .qr-frame {
   padding: 16px;

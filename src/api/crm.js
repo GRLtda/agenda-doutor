@@ -23,6 +23,11 @@ export const logoutWhatsAppConnection = () => {
   return apiClient.post('/v2/whatsapp/connection/disconnect')
 }
 
+// Etapa 4: código de pareamento — conectar sem segundo dispositivo.
+export const requestWhatsAppPairingCode = (phoneNumber) => {
+  return apiClient.post('/v2/whatsapp/connection/pairing-code', { phoneNumber })
+}
+
 /**
  * Envia uma mensagem avulsa.
  * Rota: POST /api/crm/send-message

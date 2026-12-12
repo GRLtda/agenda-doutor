@@ -6,13 +6,14 @@ import { useToast } from 'vue-toastification'
 
 // Mapeamento para nomes amigáveis de status
 const logStatusDescriptions = {
-  PENDING: 'Pendente',
-  PENDING_CONNECTION: 'Aguardando conexão',
+  PENDING: 'Na fila',
+  PENDING_CONNECTION: 'Aguardando reconexão',
   SENT_ATTEMPT: 'Tentativa de envio',
   SENT: 'Enviado',
   DELIVERED: 'Entregue',
   READ: 'Lida',
   CANCELLED: 'Cancelado',
+  EXPIRED: 'Expirada',
   ERROR_WHATSAPP: 'Erro WhatsApp',
   ERROR_SYSTEM: 'Erro Sistema',
   ERROR_INVALID_NUMBER: 'Erro Número'
