@@ -4,7 +4,7 @@ Aba **E-mails** no Meu Perfil (`profile=1&profileTab=email`), com o conteúdo em
 `src/components/profile/EmailPreferences.vue` e a API em
 `src/api/emailPreferences.js` (`/v2/email-preferences`). Contrato, catálogo de
 tipos, hierarquia de elegibilidade e variáveis:
-[api-agendadoutor/docs/EMAIL.md](../api-agendadoutor/docs/EMAIL.md).
+[api-agendadoutor/docs/EMAIL.md](../../api-agendadoutor/docs/EMAIL.md).
 
 ## O que o usuário vê
 
