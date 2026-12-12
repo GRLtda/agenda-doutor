@@ -65,8 +65,11 @@ authStore.user = {
 }
 ```
 
-Getters: `authStore.twoFactor` (com default seguro). Depois de qualquer mudança,
-`authStore.fetchUser()` (o cartão já faz).
+O getter reativo `authStore.twoFactor` é exposto pela store, com default seguro.
+O cartão consulta `/2fa/status` ao abrir e atualiza o estado da conta; após ativar,
+desativar ou cancelar a recuperação, atualiza também o perfil por `fetchUser()`.
+Assim, o estado ativo e o reforço forte usados nas demais ações de segurança
+refletem a resposta da API, inclusive após recarregar a página.
 
 ## Armazenamento do navegador
 

@@ -673,6 +673,7 @@ export const useAuthStore = defineStore('auth', () => {
     hasSecurityAlert,
     connectedIdentities,
     passkeys,
+    twoFactor,
     sessionValidationUnavailable,
 
     notifications,

@@ -27,6 +27,7 @@ import {
   AlertTriangle,
   ShieldCheck,
   Smartphone,
+  Cloud,
   Download,
   Copy,
   Trash2,
