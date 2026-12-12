@@ -63,13 +63,13 @@ const showEmailStepUp = ref(false)
 const photoInput = ref(null)
 const isUploadingPhoto = ref(false)
 
-// Tab state: 'personal' | 'security' | 'devices' | 'subscription'
+// O modal controla a aba por prop quando as abas internas estão ocultas.
 const activeTab = ref(props.activeTab || 'personal')
 
 watch(
   () => props.activeTab,
   (value) => {
-    if (['personal', 'security', 'connected', 'devices', 'subscription', 'storage'].includes(value)) {
+    if (['personal', 'security', 'connected', 'devices', 'subscription', 'storage', 'email'].includes(value)) {
       activeTab.value = value
     }
   }
