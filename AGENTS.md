@@ -11,10 +11,12 @@ Atualize a documentação e rode `npm run test:tutorials` e `npm run build`.
 
 ## E-mail e recuperação de senha
 
-Consulte [Recuperação por e-mail](docs/recuperacao-senha.md) e
-[serviço Resend da API](../api-agendadoutor/docs/EMAIL.md). Login e Perfil →
-Segurança enviam e-mail + código na redefinição. Nunca exponha a chave do Resend
-em variáveis VITE nem volte a buscar códigos globalmente sem identificar a conta.
+Consulte [Recuperação por e-mail](docs/recuperacao-senha.md),
+[serviço Resend da API](../api-agendadoutor/docs/EMAIL.md) e
+[Preferências de e-mail](docs/preferencias-email.md) (aba E-mails do perfil).
+Login e Perfil → Segurança enviam e-mail + código na redefinição. Nunca exponha
+a chave do Resend em variáveis VITE nem volte a buscar códigos globalmente sem
+identificar a conta.
 
 ## Unidades de atendimento
 

@@ -27,6 +27,7 @@
     "lint": "eslint . --fix",
     "format": "prettier --write src/",
     "test:design-system": "node --test tests/design-system-controls.test.js tests/design-system-colors.test.js",
+    "test:email-preferences": "vitest run --config vitest.email-preferences.config.js",
     "test:whatsapp": "vitest run --config vitest.whatsapp.config.js",
     "test:lia": "vitest run --config vitest.lia.config.js",
     "dev:lia": "vite --config vite.lia-preview.config.js",

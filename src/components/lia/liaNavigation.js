@@ -7,7 +7,7 @@ const paths = new Set([
   '/estoque/movimentacoes', '/estoque/kits',
 ])
 const settingsTabs = new Set(['unidades', 'identidade', 'horario', 'configuracoes', 'funcionarios', 'auditoria', 'anamnese', 'termos'])
-const profileTabs = new Set(['personal', 'security', 'devices', 'storage', 'subscription'])
+const profileTabs = new Set(['personal', 'security', 'connected', 'devices', 'storage', 'subscription', 'email'])
 const creationTabs = new Set(['termos', 'anamnese', 'unidades'])
 
 export const appointmentDetailsPath = id => /^[a-f0-9]{24}$/i.test(String(id)) ? `/atendimentos?appointment=${id}` : null
