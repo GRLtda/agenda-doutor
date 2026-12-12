@@ -8,7 +8,8 @@ Login social: [LOGIN_SOCIAL.md](auth/LOGIN_SOCIAL.md).
 `LoginView.vue` usa FormInput, PasswordInput, AppButton, AuthHeader e AuthBanner.
 O código utiliza `VerificationCodeInput`, compartilhado com o perfil: seis casas
 numéricas, avanço automático, colagem do código inteiro, preenchimento automático
-e correção com Backspace/setas. Erros são associados ao grupo e aos seis campos;
+e correção com Backspace/setas. As casas ficam centralizadas no espaço disponível.
+Erros são associados ao grupo e aos seis campos;
 o envio continua dependendo do botão de salvar. Esqueci minha senha pede
 o e-mail da conta. A mensagem de solicitação é condicional, sem revelar se a
 conta existe; orienta conferir o spam. O código expira em 15 minutos.

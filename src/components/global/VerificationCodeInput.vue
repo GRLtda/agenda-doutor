@@ -109,13 +109,13 @@ defineExpose({ focus: () => focus(0) })
 </template>
 
 <style scoped>
-.verification-code-input { margin-bottom: var(--ds-space-5, 20px); text-align: left; }
+.verification-code-input { width: 100%; min-width: 0; margin-bottom: var(--ds-space-5, 20px); text-align: left; }
 .code-label { display: block; margin-bottom: var(--ds-space-2, 8px); font-size: .875rem; font-weight: 500; }
 .code-required, .code-error { color: var(--ds-text-danger, #dc2626); }
-.code-digits { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--ds-space-2, 8px); width: 100%; max-width: 23rem; }
+.code-digits { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--ds-space-2, 8px); width: 100%; max-width: 23rem; margin-inline: auto; }
 /* Aparência (borda, fundo, raio, foco, erro, desabilitado) vem de .ds-control em controls.css.
    Aqui fica só o layout do dígito: caixa quadrada, número grande e centralizado. */
-.code-digits :deep(.form-group) { min-width: 0; margin: 0; }
+.verification-code-input .code-digits :deep(.form-group) { min-width: 0; margin: 0; }
 .code-digits :deep(.form-input) {
   min-width: 0; aspect-ratio: 1;
   padding: 0; text-align: center;

@@ -37,7 +37,8 @@ estilo local.
 
 Seis casas numéricas com `v-model` de string, preservando zeros iniciais. Reutiliza
 `FormInput` com raio `--ds-radius-md` (12px), gap `--ds-space-2` (8px), foco e bordas
-do DS. A grade se ajusta ao celular sem rolagem horizontal; fonte de 22px evita o
+do DS. As seis casas ficam centralizadas na largura disponível, mantendo o rótulo
+alinhado à esquerda. A grade se ajusta ao celular sem rolagem horizontal; fonte de 22px evita o
 zoom de foco do iOS. O primeiro campo aceita `autocomplete="one-time-code"`.
 
 Digitação avança e seleciona a próxima casa. Colar código completo preenche as

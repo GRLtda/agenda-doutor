@@ -48,6 +48,6 @@ Todas as decisões abaixo foram tomadas em 10/11/2026.
 | Seleção em tabelas | `AppTableList` mostra a barra de seleção com menu "Ações" a partir dos slots `#selection-actions`/`#selection-buttons`; a posição é uma prop. |
 | Etapas e avisos em formulário de página | `StepBars` (barras de 4px, verde/azul/cinza) e `FormAlert` (erro, info, sucesso) seguem a linguagem do `StepDrawer`; ver [Componentes compartilhados](../componentes-compartilhados.md). Tokens novos `--ds-blue-50` e `--ds-blue-100` na paleta. |
 | Nome | Documentação única "Design System", sem numeração de versão. |
-| Código de verificação | `VerificationCodeInput` compartilhado: seis casas compostas por FormInput; a aparência vem de `.ds-control` (raio 10px e foco/erro idênticos aos demais controles, alinhados em 11/12/2026 — antes duplicava borda, fundo e raio com `:deep()`), e o CSS local fica só com o layout do dígito (caixa quadrada, número de 22px, colagem/autofill e navegação por teclado). Login e perfil usam o mesmo componente. |
+| Código de verificação | `VerificationCodeInput` compartilhado: seis casas centralizadas no espaço disponível, compostas por FormInput; a aparência vem de `.ds-control` (raio 10px e foco/erro idênticos aos demais controles), com dígitos centralizados, colagem/autofill e navegação por teclado. Login, perfil e confirmação de identidade usam o mesmo componente. Pedido do produto em 12/12/2026. |
 
 Registre novas decisões nesta tabela sempre que o Design System mudar.

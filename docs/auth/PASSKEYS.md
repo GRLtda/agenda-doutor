@@ -54,6 +54,8 @@ Cartão entre "Autenticação em duas etapas" e "Definir/Redefinir senha":
   3. **Pelo provedor conectado** (conta sem senha e sem chave): redireciona ao Google com
      `intent: 'reauth'` e retoma a ação ao voltar (`sessionStorage`: `passkey_pending_action` +
      `oauth_result`, resultado escrito pelo retorno em `/auth/callback`; válido por 5 minutos).
+- Quando a 2FA está ativa e também existe chave de acesso, o reforço oferece a
+  chave como alternativa explícita às seis casas do código do autenticador.
 - Se a API pedir confirmação recente (`reauth_required`) durante a ação, o painel reabre em vez de
   falhar. Navegador sem suporte mostra o cartão com aviso informativo (sem botão de adicionar).
 - Todo erro fica no cartão (`role="alert"`); sucesso também (`role="status"`). Sem termos técnicos.

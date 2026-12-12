@@ -35,6 +35,9 @@ Mesma anatomia das chaves de acesso:
 - `loginV2` pode responder **`two_factor_required`** + `challenge_token` (a senha passou; o risco
   decidiu que o código é exigido). `LoginView` abre a etapa **Verificação em duas etapas**:
   código do app + "Confiar neste dispositivo por 30 dias" + link "Não consigo gerar um código agora".
+- Os códigos de seis dígitos usam `VerificationCodeInput`, com casas centralizadas também
+  no reforço de identidade. A opção de confiar no dispositivo usa o checkbox compartilhado
+  `FormInput`, acionável pelo texto, pela caixa e pelo teclado no login e no retorno do Google.
 - Código certo → `POST /2fa/verify` → sessão (mesmos tokens) → painel; código errado → erro no
   campo; desafio expirado → volta ao login com aviso.
 - **Recuperação**: link abre o fluxo por e-mail (código de 6 dígitos) → **janela de 72 h**

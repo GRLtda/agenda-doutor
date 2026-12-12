@@ -15,6 +15,7 @@ import { ref } from 'vue'
 import { Fingerprint, ShieldCheck, Smartphone, KeyRound } from 'lucide-vue-next'
 import AppButton from '@/components/global/AppButton.vue'
 import FormInput from '@/components/global/FormInput.vue'
+import VerificationCodeInput from '@/components/global/VerificationCodeInput.vue'
 import { reauthWithPassword } from '@/api/oauth'
 import { parseOAuthApiError } from '@/composables/useOAuth'
 import { passkeyReauth } from '@/composables/usePasskeys'
@@ -164,20 +165,16 @@ async function confirmWithProvider() {
     </p>
 
     <form v-if="canTotp()" class="step-up-method" novalidate @submit.prevent="confirmWithTotpCode">
-      <FormInput
+      <VerificationCodeInput
         v-model="totpCode"
         label="Código do app autenticador"
-        inputmode="numeric"
-        autocomplete="one-time-code"
+        :disabled="busy"
         :error="totpError"
         @input="totpError = ''"
-      >
-        <template v-if="canPasskey()" #label-action>
-          <button type="button" class="step-up-alt" :disabled="busy" @click="confirmWithPasskey">
-            <Fingerprint :size="13" aria-hidden="true" /> Usar a chave de acesso
-          </button>
-        </template>
-      </FormInput>
+      />
+      <button v-if="canPasskey()" type="button" class="step-up-alt" :disabled="busy" @click="confirmWithPasskey">
+        <Fingerprint :size="13" aria-hidden="true" /> Usar a chave de acesso
+      </button>
       <div class="step-up-actions">
         <AppButton type="submit" variant="primary" size="sm" :loading="busy">
           <Smartphone :size="15" aria-hidden="true" /> Confirmar código

@@ -48,6 +48,7 @@ import {
 import { parseTwoFactorApiError, formatTwoFactorSecret } from '@/composables/useTwoFactor'
 import AppButton from '@/components/global/AppButton.vue'
 import AppEmptyState from '@/components/global/AppEmptyState.vue'
+import FormInput from '@/components/global/FormInput.vue'
 import VerificationCodeInput from '@/components/global/VerificationCodeInput.vue'
 import StepUpPanel from '@/components/profile/StepUpPanel.vue'
 
@@ -393,10 +394,7 @@ onMounted(async () => {
             <button type="button" class="pk-inline-action" @click="copyCodes"><Copy :size="13" aria-hidden="true" /> Copiar todos</button>
             <button type="button" class="pk-inline-action" @click="downloadCodes"><Download :size="13" aria-hidden="true" /> Baixar arquivo</button>
           </div>
-          <label class="pk-check">
-            <input v-model="codesSaved" type="checkbox" />
-            <span>Guardei meus códigos em lugar seguro.</span>
-          </label>
+          <FormInput v-model="codesSaved" class="pk-check" type="checkbox" name="recovery-codes-saved" label="Guardei meus códigos em lugar seguro." />
           <div class="pk-actions">
             <AppButton variant="primary" size="sm" :disabled="!codesSaved" @click="finishActivation">Concluir</AppButton>
             <AppButton variant="ghost" size="sm" :disabled="busy || recoveryCodes.length === 0" @click="runRegenerate">Gerar novos</AppButton>

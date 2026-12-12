@@ -77,6 +77,25 @@ describe('desafio no login', () => {
     expect(routerMocks.push).toHaveBeenCalledWith({ name: 'resumo-dashboard' })
   })
 
+  it('clicar no texto de confiança marca o dispositivo e envia a escolha ao entrar', async () => {
+    apiMocks.twoFactorVerify.mockResolvedValue(apiResponse({ access_token: 'a', refresh_token: 'r', expires_in: 900 }))
+    const w = mount(LoginView, { attachTo: document.body })
+    try {
+      await flushPromises()
+      await loginAndChallenge(w)
+      const checkbox = w.get('input[name="trust-device"]')
+      expect(checkbox.element.checked).toBe(false)
+      await checkbox.element.closest('label').click()
+      await flushPromises()
+      expect(checkbox.element.checked).toBe(true)
+      await w.find('input[autocomplete="one-time-code"]').setValue('123456')
+      await w.find('form').trigger('submit'); await flushPromises()
+      expect(apiMocks.twoFactorVerify).toHaveBeenCalledWith('tok-1234567890', '123456', true)
+    } finally {
+      w.unmount()
+    }
+  })
+
   it('código incompleto não chama a API e mostra o erro no campo', async () => {
     const w = mount(LoginView)
     await flushPromises()

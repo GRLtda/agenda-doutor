@@ -1,7 +1,7 @@
 // Cartão "Verificação em duas etapas": ativação em etapas (QR → código → códigos de
 // recuperação), desativação/regeneração com reforço e dispositivos confiáveis.
 // Rodar: npm run test:twofactor
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 
 const apiMocks = vi.hoisted(() => ({
@@ -60,8 +60,12 @@ beforeEach(() => {
   apiMocks.getTrustedDevices.mockResolvedValue(apiResponse({ devices: [] }))
 })
 
+const mountedCards = []
+afterEach(() => mountedCards.splice(0).forEach(card => card.unmount()))
+
 const mountCard = async () => {
-  const wrapper = mount(TwoFactorManager)
+  const wrapper = mount(TwoFactorManager, { attachTo: document.body })
+  mountedCards.push(wrapper)
   await flushPromises()
   return wrapper
 }
@@ -112,10 +116,10 @@ describe('ativação', () => {
     // "Concluir" sem marcar que guardou: fica desabilitado até confirmar
     const conclude = w.find('.pk-actions .app-button')
     expect(conclude.attributes('disabled')).toBeDefined()
-    await w.find('.pk-check input').setValue(true)
+    await w.find('.pk-check input').element.closest('label').click()
+    await flushPromises()
     expect(w.find('.pk-actions .app-button').attributes('disabled')).toBeUndefined()
 
-    await w.find('.pk-check input').setValue(true)
     await w.find('.pk-actions .app-button').trigger('click')
     await flushPromises()
     expect(storeMock.fetchUser).toHaveBeenCalled()

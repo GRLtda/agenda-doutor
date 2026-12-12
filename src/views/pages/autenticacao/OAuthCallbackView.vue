@@ -314,10 +314,7 @@ onMounted(async () => {
         :disabled="twoFactorBusy"
         @input="twoFactorError = ''"
       />
-      <label class="twofactor-trust">
-        <input v-model="twoFactorTrust" type="checkbox" />
-        <span>Confiar neste dispositivo por 30 dias</span>
-      </label>
+      <FormInput v-model="twoFactorTrust" type="checkbox" name="trust-device" label="Confiar neste dispositivo por 30 dias" :disabled="twoFactorBusy" />
       <div class="oauth-actions">
         <AppButton type="submit" variant="primary" :loading="twoFactorBusy">Entrar</AppButton>
       </div>
@@ -479,20 +476,6 @@ onMounted(async () => {
 <style scoped>
 .callback-view {
   position: relative;
-}
-/* Desafio da verificação em duas etapas (login por Google em conta com 2FA) */
-.twofactor-trust {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: 0.875rem;
-  color: var(--ds-text-secondary);
-  cursor: pointer;
-}
-.twofactor-trust input {
-  width: 16px;
-  height: 16px;
-  accent-color: var(--azul-principal);
 }
 .step-body {
   display: flex;

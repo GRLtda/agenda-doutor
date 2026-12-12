@@ -539,10 +539,7 @@ async function handleResetPassword() {
             :error="twoFactorError"
             @input="twoFactorError = ''"
           />
-          <label class="trust-device">
-            <input v-model="trustDevice" type="checkbox" />
-            <span>Confiar neste dispositivo por 30 dias</span>
-          </label>
+          <FormInput v-model="trustDevice" type="checkbox" name="trust-device" label="Confiar neste dispositivo por 30 dias" :disabled="isLoading" />
           <AppButton type="submit" variant="primary" size="lg" class="auth-cta" :loading="isLoading" :disabled="isLoading">
             <Smartphone :size="18" aria-hidden="true" /> Confirmar e entrar
           </AppButton>
@@ -690,21 +687,6 @@ async function handleResetPassword() {
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 3px;
-}
-
-/* Checkbox do dispositivo confiável (desafio 2FA) */
-.trust-device {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: 0.875rem;
-  color: var(--ds-text-secondary);
-  cursor: pointer;
-}
-.trust-device input {
-  width: 16px;
-  height: 16px;
-  accent-color: var(--azul-principal);
 }
 
 .banner-btn {

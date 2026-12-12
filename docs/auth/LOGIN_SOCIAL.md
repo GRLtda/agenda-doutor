@@ -52,6 +52,7 @@ Evento: `go-security`.
 
 ### `OAuthCallbackView`
 Estados: `loading` → `error` | `complete` | redireciona.
+- Se o login com Google exigir 2FA, a etapa apresenta o código em seis casas centralizadas e o checkbox compartilhado de confiança do dispositivo; a escolha é enviada na confirmação. O fluxo completo está em [TWO_FACTOR.md](TWO_FACTOR.md).
 - **Vínculo/confirmação (`?oauth=link|reauth`):** chama `POST /oauth/link/exchange` (usuário logado + binding), guarda o resultado em `sessionStorage.oauth_result` e volta ao `return`. A troca pública não conclui esses fluxos.
 - **Carregando:** spinner + "Estamos concluindo seu acesso".
 - **Erro:** ícone + mensagem amigável + saídas conforme `action`, com hierarquia: "Tentar novamente" é o botão primário; "Entrar com e-mail e senha" só é primário quando é a única saída (`use_password`); "Falar com o suporte" e "Voltar ao perfil" são secundários.
