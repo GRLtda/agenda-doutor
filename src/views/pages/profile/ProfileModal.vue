@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { CreditCard, Monitor, Shield, User, HardDrive, Link2 } from 'lucide-vue-next'
+import { CreditCard, Monitor, Shield, User, HardDrive, Link2, Mail } from 'lucide-vue-next'
 import { version } from '../../../../package.json'
 import { useAuthStore } from '@/stores/auth'
 import OptionsModalShell from '@/components/global/OptionsModalShell.vue'
@@ -46,6 +46,12 @@ const profileTabs = computed(() => {
       label: 'Armazenamento',
       description: 'Uso da capacidade compartilhada da clínica.',
       icon: HardDrive,
+    },
+    {
+      value: 'email',
+      label: 'E-mails',
+      description: 'Escolha os tipos de e-mail que você recebe da plataforma.',
+      icon: Mail,
     },
   ]
 
