@@ -21,6 +21,7 @@ import {
   AlertCircle,
   MessageCircle,
   Circle,
+  Mail,
 } from 'lucide-vue-next'
 import FormInput from '@/components/global/FormInput.vue'
 import VerificationCodeInput from '@/components/global/VerificationCodeInput.vue'
@@ -31,6 +32,7 @@ import ActiveSessionsView from './profile/ActiveSessionsView.vue'
 import SubscriptionView from './assinatura/SubscriptionView.vue'
 import StorageUsage from '@/components/global/StorageUsage.vue'
 import ConnectedExperiences from '@/components/profile/ConnectedExperiences.vue'
+import EmailPreferences from '@/components/profile/EmailPreferences.vue'
 import PasskeysManager from '@/components/profile/PasskeysManager.vue'
 import StepUpPanel from '@/components/profile/StepUpPanel.vue'
 import TwoFactorManager from '@/components/profile/TwoFactorManager.vue'
@@ -88,6 +90,7 @@ const profileTabItems = computed(() => {
     { value: 'connected', label: 'Experiências Conectadas', icon: Link2 },
     { value: 'devices', label: 'Dispositivos Conectados', icon: Monitor },
     { value: 'storage', label: 'Armazenamento', icon: HardDrive },
+    { value: 'email', label: 'E-mails', icon: Mail },
   ]
 
   if (isOwner.value) {
@@ -729,6 +732,10 @@ const updateFinancialAlerts = async (enabled) => {
 
           <div v-else-if="activeTab === 'storage'" class="storage-tab-wrapper">
             <StorageUsage detailed />
+          </div>
+
+          <div v-else-if="activeTab === 'email'" class="email-prefs-tab-wrapper">
+            <EmailPreferences />
           </div>
 
           <div v-else-if="activeTab === 'subscription' && isOwner" class="subscription-tab-wrapper">
