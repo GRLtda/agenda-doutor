@@ -156,10 +156,10 @@ describe('adicionar chave', () => {
     await flushPromises()
 
     // Painel de confirmação pede a senha primeiro
-    expect(wrapper.find('.pk-confirm').exists()).toBe(true)
+    expect(wrapper.find('.step-up').exists()).toBe(true)
     expect(wrapper.text()).toContain('confirme sua identidade')
-    await wrapper.find('.pk-confirm input').setValue('senha123')
-    await wrapper.find('.pk-confirm form').trigger('submit')
+    await wrapper.find('.step-up input').setValue('senha123')
+    await wrapper.find('.step-up form').trigger('submit')
     await flushPromises()
 
     expect(oauthMocks.reauthWithPassword).toHaveBeenCalledWith('senha123')
@@ -178,7 +178,7 @@ describe('adicionar chave', () => {
     await flushPromises()
 
     // Painel de confirmação oferece o provedor conectado
-    const providerButton = wrapper.findAll('.pk-confirm .app-button').find((b) => b.text().includes('Confirmar pelo Google'))
+    const providerButton = wrapper.findAll('.step-up .app-button').find((b) => b.text().includes('Confirmar pelo Google'))
     expect(providerButton).toBeTruthy()
     await providerButton.trigger('click')
     await flushPromises()
@@ -198,7 +198,7 @@ describe('adicionar chave', () => {
     await wrapper.find('.pk-head .app-button').trigger('click')
     await flushPromises()
 
-    const passkeyConfirm = wrapper.findAll('.pk-confirm .app-button').find((b) => b.text().includes('chave de acesso'))
+    const passkeyConfirm = wrapper.findAll('.step-up .app-button').find((b) => b.text().includes('chave de acesso'))
     await passkeyConfirm.trigger('click')
     await flushPromises()
 
@@ -216,8 +216,8 @@ describe('adicionar chave', () => {
 
     const wrapper = await mountManager()
     await wrapper.find('.pk-head .app-button').trigger('click')
-    await wrapper.find('.pk-confirm input').setValue('senha123')
-    await wrapper.find('.pk-confirm form').trigger('submit')
+    await wrapper.find('.step-up input').setValue('senha123')
+    await wrapper.find('.step-up form').trigger('submit')
     await flushPromises()
 
     expect(wrapper.find('.pk-banner.is-error').text()).toContain('limite')
@@ -265,8 +265,8 @@ describe('remover', () => {
     const wrapper = await mountManager()
     await wrapper.findAll('.pk-row .app-button')[1].trigger('click') // Remover
     await flushPromises()
-    await wrapper.find('.pk-confirm input').setValue('senha123')
-    await wrapper.find('.pk-confirm form').trigger('submit')
+    await wrapper.find('.step-up input').setValue('senha123')
+    await wrapper.find('.step-up form').trigger('submit')
     await flushPromises()
 
     expect(apiMocks.removeWebAuthnCredential).toHaveBeenCalledWith('cred-1')
@@ -284,7 +284,7 @@ describe('remover', () => {
     await wrapper.findAll('.pk-row .app-button')[1].trigger('click')
     await flushPromises()
 
-    expect(wrapper.find('.pk-confirm').exists()).toBe(true)
+    expect(wrapper.find('.step-up').exists()).toBe(true)
   })
 
   it('não pode remover a única forma de acesso: mensagem orienta a definir senha', async () => {
@@ -296,8 +296,8 @@ describe('remover', () => {
 
     const wrapper = await mountManager()
     await wrapper.findAll('.pk-row .app-button')[1].trigger('click')
-    await wrapper.find('.pk-confirm input').setValue('senha123')
-    await wrapper.find('.pk-confirm form').trigger('submit')
+    await wrapper.find('.step-up input').setValue('senha123')
+    await wrapper.find('.step-up form').trigger('submit')
     await flushPromises()
 
     expect(wrapper.find('.pk-banner.is-error').text()).toContain('Defina uma senha')

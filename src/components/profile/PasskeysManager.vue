@@ -29,12 +29,12 @@ import {
 } from 'lucide-vue-next'
 import { useAuthStore } from '@/stores/auth'
 import { removeWebAuthnCredential, renameWebAuthnCredential } from '@/api/webauthn'
-import { reauthWithPassword } from '@/api/oauth'
 import { beginOAuthLink, parseOAuthApiError } from '@/composables/useOAuth'
-import { passkeyRegister, passkeyReauth, parsePasskeyApiError, usePasskeyStatus, deviceSupportsPasskeys } from '@/composables/usePasskeys'
+import { passkeyRegister, parsePasskeyApiError, usePasskeyStatus, deviceSupportsPasskeys } from '@/composables/usePasskeys'
 import AppButton from '@/components/global/AppButton.vue'
 import FormInput from '@/components/global/FormInput.vue'
 import AppEmptyState from '@/components/global/AppEmptyState.vue'
+import StepUpPanel from '@/components/profile/StepUpPanel.vue'
 
 const PENDING_KEY = 'passkey_pending_action'
 const RESULT_KEY = 'oauth_result' // mesma chave escrita pelo retorno do provedor (/auth/callback)
@@ -48,12 +48,8 @@ const feedback = ref(null) // { type: 'success' | 'error', title, text }
 const busy = ref(false) // cerimônia de criação em andamento
 const isRemoving = ref(false)
 
-// Confirmação de identidade (reauth) antes de criar/remover.
+// Confirmação de identidade (reauth) antes de criar/remover — painel compartilhado.
 const pending = ref(null) // { type: 'register' } | { type: 'remove', credentialId, name }
-const password = ref('')
-const passwordError = ref('')
-const isConfirming = ref(false)
-const isConfirmingWithPasskey = ref(false)
 
 // Renomeação inline.
 const renamingId = ref(null)
@@ -64,8 +60,6 @@ const isRenaming = ref(false)
 const passkeys = computed(() => authStore.passkeys || [])
 const hasPassword = computed(() => authStore.hasPassword)
 const identities = computed(() => authStore.connectedIdentities)
-const canConfirmWithPasskey = computed(() => passkeys.value.length > 0)
-const canConfirmWithProvider = computed(() => identities.value.length > 0)
 const showCard = computed(() => webauthnStatus.value.enabled)
 
 function formatDate(value) {
@@ -94,11 +88,17 @@ function clearFeedback() {
 // ---------------------------------------------------------------- confirmação de identidade
 function openPending(action) {
   clearFeedback()
-  password.value = ''
-  passwordError.value = ''
   renamingId.value = null
   pending.value = action
 }
+
+/** Rótulo do reforço conforme a ação pendente. */
+const actionLabel = computed(() => {
+  if (!pending.value) return ''
+  return pending.value.type === 'register'
+    ? 'adicionar uma chave de acesso'
+    : `remover "${pending.value.name}"`
+})
 
 function startAction(type, credential = null) {
   openPending(type === 'register' ? { type: 'register' } : { type: 'remove', credentialId: credential.id, name: credential.name })
@@ -106,53 +106,16 @@ function startAction(type, credential = null) {
 
 function cancelPending() {
   pending.value = null
-  password.value = ''
-  passwordError.value = ''
 }
 
-async function confirmWithPasskey() {
-  if (isConfirmingWithPasskey.value) return
-  isConfirmingWithPasskey.value = true
-  try {
-    const result = await passkeyReauth()
-    if (!result.ok) {
-      setError(result.error)
-      return
-    }
-    const action = pending.value
-    cancelPending()
-    await proceed(action)
-  } finally {
-    isConfirmingWithPasskey.value = false
-  }
-}
+/** Nível do reforço: com 2FA ativa, as ações críticas pedem `strong` (TOTP/código de recuperação). */
+const reauthLevel = computed(() => (authStore.twoFactor?.enabled ? 'strong' : 'base'))
 
-async function confirmWithPassword() {
-  passwordError.value = ''
-  if (!password.value) {
-    passwordError.value = 'Informe sua senha.'
-    return
-  }
-  isConfirming.value = true
-  try {
-    await reauthWithPassword(password.value)
-    const action = pending.value
-    password.value = ''
-    cancelPending()
-    await proceed(action)
-  } catch (error) {
-    const parsed = parseOAuthApiError(error)
-    if (parsed.code === 'reauth_invalid_password') passwordError.value = parsed.fields.password || parsed.message
-    else setError(parsed)
-  } finally {
-    isConfirming.value = false
-  }
-}
-
-/** Sem senha e sem chave: confirma passando de novo pelo provedor conectado e retoma ao voltar. */
+// ---------------------------------------------------------------- confirmação pelo provedor
+/** Sem senha: confirma passando de novo pelo provedor conectado e retoma ao voltar. */
 async function confirmWithProvider() {
   const existing = identities.value[0]
-  if (!existing) {
+  if (!existing || !pending.value) {
     setFeedback('error', '', 'Por segurança, defina uma senha antes de continuar.')
     return
   }
@@ -388,55 +351,21 @@ onMounted(async () => {
         </li>
       </ul>
 
-      <!-- Confirmação de identidade (como conectar/desconectar o Google) -->
-      <div v-if="pending" class="pk-confirm" role="group" aria-label="Confirmação de identidade">
-        <p class="pk-confirm-title">
-          <ShieldCheck :size="16" aria-hidden="true" />
-          <span>
-            Por segurança, confirme sua identidade para
-            {{ pending.type === 'register' ? 'adicionar uma chave de acesso' : `remover "${pending.name}"` }}.
-          </span>
-        </p>
-
-        <AppButton
-          v-if="canConfirmWithPasskey"
-          variant="primary"
-          size="sm"
-          :loading="isConfirmingWithPasskey"
-          @click="confirmWithPasskey"
-        >
-          <Fingerprint :size="15" aria-hidden="true" /> Confirmar com a chave de acesso
-        </AppButton>
-
-        <form v-if="hasPassword" class="pk-confirm-password" novalidate @submit.prevent="confirmWithPassword">
-          <FormInput
-            v-model="password"
-            type="password"
-            label="Senha atual"
-            autocomplete="current-password"
-            :error="passwordError"
-            @input="passwordError = ''"
-          />
-          <div class="pk-confirm-actions">
-            <AppButton type="submit" variant="primary" size="sm" :loading="isConfirming">Confirmar senha</AppButton>
-            <AppButton type="button" variant="ghost" size="sm" :disabled="isConfirming || isConfirmingWithPasskey" @click="cancelPending">Cancelar</AppButton>
-          </div>
-        </form>
-
-        <AppButton
-          v-if="!hasPassword && canConfirmWithProvider"
-          variant="outline"
-          size="sm"
-          :disabled="isConfirmingWithPasskey"
-          @click="confirmWithProvider"
-        >
-          <ShieldCheck :size="15" aria-hidden="true" /> Confirmar pelo Google
-        </AppButton>
-
-        <AppButton v-if="!hasPassword && !canConfirmWithProvider && !canConfirmWithPasskey" variant="outline" size="sm" @click="cancelPending">
-          Voltar
-        </AppButton>
-      </div>
+      <!-- Confirmação de identidade (reforço): senha, biometria, TOTP ou Google — painel compartilhado -->
+      <StepUpPanel
+        v-if="pending"
+        :level="reauthLevel"
+        :has-password="hasPassword"
+        :has-passkeys="passkeys.length > 0"
+        :has-two-factor="authStore.twoFactor?.enabled === true"
+        :provider-id="(identities[0]?.provider || '')"
+        provider-name="Google"
+        :action-label="actionLabel"
+        :return-to="route.fullPath || '/perfil'"
+        @confirmed="proceed(pending)"
+        @cancelled="cancelPending"
+        @confirm-provider="confirmWithProvider"
+      />
 
       <p class="pk-footnote">
         <ShieldCheck :size="14" aria-hidden="true" />

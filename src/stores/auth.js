@@ -60,6 +60,8 @@ export const useAuthStore = defineStore('auth', () => {
   const connectedIdentities = computed(() => user.value?.identities || [])
   // Chaves de acesso (Passkey) cadastradas na conta (vêm do /me).
   const passkeys = computed(() => user.value?.passkeys || [])
+  // Verificação em duas etapas: { enabled, recovery_pending } (vêm do /me).
+  const twoFactor = computed(() => user.value?.twoFactor || { enabled: false, recoveryPending: { active: false } })
 
   // Mantemos `token` como alias para compatibilidade com código existente
   const token = computed(() => accessToken.value)
@@ -363,6 +365,12 @@ export const useAuthStore = defineStore('auth', () => {
       const response = await loginV2(credentials.email, credentials.password)
       const { data } = response.data // API V2 retorna { success, data: { access_token, ... } }
 
+      // Verificação em duas etapas (adaptativa): a senha passou, mas o código
+      // do app ainda é exigido quando há sinal de risco.
+      if (data.two_factor_required) {
+        return { success: false, two_factor_required: true, challenge_token: data.challenge_token, challenge_expires_in: data.challenge_expires_in }
+      }
+
       _saveTokens(data)
 
       // Busca dados completos do usuário
@@ -642,7 +650,12 @@ export const useAuthStore = defineStore('auth', () => {
       return { success: true, user: updatedUser }
     } catch (error) {
       console.error('[Auth] Erro ao atualizar perfil:', error)
-      return { success: false, error: error.response?.data?.message || 'Erro ao atualizar.' }
+      return {
+        success: false,
+        error: error.response?.data?.error?.message || error.response?.data?.message || 'Erro ao atualizar.',
+        code: error.response?.data?.error?.code,
+        status: error.response?.status,
+      }
     }
   }
 

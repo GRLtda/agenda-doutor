@@ -9,6 +9,7 @@
     "test:auth": "vitest run --config vitest.auth.config.js",
     "test:oauth": "vitest run --config vitest.oauth.config.js",
     "test:webauthn": "vitest run --config vitest.webauthn.config.js",
+    "test:twofactor": "vitest run --config vitest.twofactor.config.js",
     "test:signup": "vitest run --config vitest.signup.config.js",
     "test:calendar": "vitest run --config vitest.calendar.config.js",
     "test:stock": "vitest run --config vitest.stock.config.js",

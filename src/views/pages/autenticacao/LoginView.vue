@@ -20,6 +20,9 @@ import AuthHeader from '@/components/auth/AuthHeader.vue'
 import AuthBanner from '@/components/auth/AuthBanner.vue'
 import SocialLoginSection from '@/components/auth/SocialLoginSection.vue'
 import PasskeyLoginSection from '@/components/auth/PasskeyLoginSection.vue'
+import { twoFactorVerify, twoFactorRecoveryStart, twoFactorRecoveryConfirm } from '@/api/twofactor'
+import { parseTwoFactorApiError } from '@/composables/useTwoFactor'
+import { Smartphone, ShieldOff } from 'lucide-vue-next'
 import {
   Mail,
   ArrowRight,
@@ -52,6 +55,15 @@ const recoveryEmail = ref('')
 const recoveryErrors = ref({ email: '', token: '', password: '' })
 const token = ref('')
 const newPassword = ref('')
+// Desafio da verificação em duas etapas (senha OK, código do app pendente).
+const twoFactorChallenge = ref(null) // { challenge_token, expires_in }
+const twoFactorCode = ref('')
+const twoFactorError = ref('')
+const trustDevice = ref(false)
+const recoveryMode = ref(false) // "não consigo gerar um código"
+const recoverySent = ref(false)
+const recoveryEmailCode = ref('')
+const recoveryPendingEndsAt = ref(null)
 const emailInputRef = ref(null)
 const passwordInputRef = ref(null)
 
@@ -169,6 +181,20 @@ async function handleLogin() {
   const result = await authStore.login({ email: emailValue.trim(), password: passwordValue })
   isLoading.value = false
 
+  // Verificação em duas etapas: senha certa + código do app pendente.
+  if (result.two_factor_required) {
+    twoFactorChallenge.value = { challenge_token: result.challenge_token, expires_in: result.challenge_expires_in }
+    twoFactorCode.value = ''
+    twoFactorError.value = ''
+    trustDevice.value = false
+    recoveryMode.value = false
+    recoverySent.value = false
+    recoveryEmailCode.value = ''
+    recoveryPendingEndsAt.value = null
+    step.value = 'twofactor'
+    return
+  }
+
   if (result.success) {
     // Só caminhos internos (redirectQuery já descarta endereços externos e //host).
     if (redirectQuery.value) router.push(redirectQuery.value)
@@ -191,6 +217,86 @@ async function handlePasskeySuccess() {
   // Mesmos destinos do login por senha: volta ao link protegido ou vai ao painel.
   if (redirectQuery.value) router.push(redirectQuery.value)
   else router.push({ name: 'resumo-dashboard' })
+}
+
+// ---------------------------------------------------------------- 2FA: desafio e recuperação
+function finishTwoFactorLogin(tokens) {
+  return authStore.loginWithTokens(tokens).then((session) => {
+    if (!session?.success) {
+      notice.value = { tone: 'error', title: 'Não foi possível concluir o acesso.', text: 'Tente entrar de novo em instantes.' }
+      goToStep('login')
+      return
+    }
+    handlePasskeySuccess()
+  })
+}
+
+async function submitTwoFactorCode() {
+  if (isLoading.value) return
+  twoFactorError.value = ''
+  if (!/^\d{6}$/.test(twoFactorCode.value.trim())) {
+    twoFactorError.value = 'Informe o código de 6 dígitos do app autenticador.'
+    return
+  }
+  isLoading.value = true
+  try {
+    const response = await twoFactorVerify(twoFactorChallenge.value.challenge_token, twoFactorCode.value.trim(), trustDevice.value)
+    isLoading.value = false
+    await finishTwoFactorLogin(response.data?.data)
+  } catch (error) {
+    isLoading.value = false
+    const parsed = parseTwoFactorApiError(error)
+    if (parsed.code === 'challenge_invalid_or_expired') {
+      notice.value = { tone: 'warning', title: 'Essa verificação expirou.', text: 'Entre novamente com e-mail e senha para continuar.' }
+      goToStep('login')
+      return
+    }
+    twoFactorError.value = parsed.message
+  }
+}
+
+async function startTwoFactorRecovery() {
+  if (isLoading.value) return
+  notice.value = null
+  isLoading.value = true
+  try {
+    await twoFactorRecoveryStart({ challenge_token: twoFactorChallenge.value.challenge_token })
+    recoverySent.value = true
+  } catch (error) {
+    const parsed = parseTwoFactorApiError(error)
+    if (parsed.code === 'two_factor_disabled') {
+      notice.value = { tone: 'info', title: 'A verificação em duas etapas não está ativa.', text: 'Você pode entrar com e-mail e senha.' }
+      goToStep('login')
+      return
+    }
+    notice.value = { tone: 'error', title: 'Não foi possível enviar o e-mail.', text: parsed.message }
+  } finally {
+    isLoading.value = false
+  }
+}
+
+async function confirmTwoFactorRecovery() {
+  if (isLoading.value) return
+  if (!/^\d{6}$/.test(recoveryEmailCode.value.trim())) {
+    notice.value = { tone: 'error', title: 'Código inválido.', text: 'Informe o código de 6 dígitos enviado ao seu e-mail.' }
+    return
+  }
+  isLoading.value = true
+  try {
+    const response = await twoFactorRecoveryConfirm(twoFactorChallenge.value.challenge_token, recoveryEmailCode.value.trim())
+    recoveryPendingEndsAt.value = response.data?.data?.ends_at || null
+    step.value = 'twofactor-pending'
+  } catch (error) {
+    notice.value = { tone: 'error', title: 'Não foi possível iniciar a recuperação.', text: parseTwoFactorApiError(error).message }
+  } finally {
+    isLoading.value = false
+  }
+}
+
+function backToLoginFromTwoFactor() {
+  const email = recoveryEmail.value || email.value
+  goToStep('login')
+  email.value = email
 }
 
 async function handleForgotPassword() {
@@ -418,6 +524,76 @@ async function handleResetPassword() {
         </footer>
       </div>
 
+      <!-- VERIFICAÇÃO EM DUAS ETAPAS: desafio do app autenticador -->
+      <div v-else-if="step === 'twofactor'" key="twofactor" class="step-body">
+        <AuthHeader accent="Verificação" after="em duas etapas" subtitle="Notamos algo diferente do habitual neste acesso. Digite o código do app autenticador." />
+        <Transition name="notice">
+          <AuthBanner v-if="notice" :tone="notice.tone" :title="notice.title">{{ notice.text }}</AuthBanner>
+        </Transition>
+
+        <form v-if="!recoveryMode" class="auth-form" novalidate @submit.prevent="submitTwoFactorCode">
+          <VerificationCodeInput
+            v-model="twoFactorCode"
+            label="Código do app autenticador"
+            :disabled="isLoading"
+            :error="twoFactorError"
+            @input="twoFactorError = ''"
+          />
+          <label class="trust-device">
+            <input v-model="trustDevice" type="checkbox" />
+            <span>Confiar neste dispositivo por 30 dias</span>
+          </label>
+          <AppButton type="submit" variant="primary" size="lg" class="auth-cta" :loading="isLoading" :disabled="isLoading">
+            <Smartphone :size="18" aria-hidden="true" /> Confirmar e entrar
+          </AppButton>
+        </form>
+
+        <form v-else class="auth-form" novalidate @submit.prevent="confirmTwoFactorRecovery">
+          <AuthBanner v-if="!recoverySent" tone="info">
+            Vamos enviar um código para o e-mail da conta para iniciar a recuperação do acesso. Ela fica em andamento por 72 horas e pode ser cancelada a qualquer momento por quem ainda tem acesso.
+          </AuthBanner>
+          <AuthBanner v-else tone="success">
+            Código enviado. Confira também a pasta de spam.
+          </AuthBanner>
+          <VerificationCodeInput
+            v-if="recoverySent"
+            v-model="recoveryEmailCode"
+            label="Código recebido por e-mail"
+            :disabled="isLoading"
+          />
+          <AppButton v-if="recoverySent" type="submit" variant="primary" size="lg" class="auth-cta" :loading="isLoading" :disabled="isLoading">
+            Iniciar recuperação
+          </AppButton>
+          <AppButton v-else type="button" variant="primary" size="lg" class="auth-cta" :loading="isLoading" :disabled="isLoading" @click="startTwoFactorRecovery">
+            Receber código por e-mail
+          </AppButton>
+          <footer class="auth-footer">
+            <p>Conseguiu gerar um código no app? <a href="#" class="link-accent" @click.prevent="recoveryMode = false; recoverySent = false">Voltar para a verificação</a></p>
+            <p><a href="#" class="link-accent" @click.prevent="backToLoginFromTwoFactor">Voltar ao login</a></p>
+          </footer>
+        </form>
+
+        <footer v-if="!recoveryMode" class="auth-footer">
+          <p>
+            <ShieldOff :size="14" aria-hidden="true" />
+            <a href="#" class="link-help" @click.prevent="recoveryMode = true">Não consigo gerar um código agora</a>
+          </p>
+          <p><a href="#" class="link-accent" @click.prevent="backToLoginFromTwoFactor">Voltar ao login</a></p>
+        </footer>
+      </div>
+
+      <!-- VERIFICAÇÃO EM DUAS ETAPAS: recuperação em andamento (janela de 72 h) -->
+      <div v-else-if="step === 'twofactor-pending'" key="twofactor-pending" class="step-body">
+        <AuthHeader accent="Recuperação" after="em andamento" subtitle="A verificação em duas etapas será desativada automaticamente ao fim da janela de segurança, a menos que seja cancelada." />
+        <AuthBanner tone="warning">
+          Janela de segurança {{ recoveryPendingEndsAt ? `até ${new Date(recoveryPendingEndsAt).toLocaleDateString('pt-BR')}` : 'em andamento' }}. Avisamos suas sessões e o e-mail da conta; se não foi você, entre com um código válido de qualquer dispositivo confiável para cancelar.
+        </AuthBanner>
+        <AppButton type="button" variant="primary" size="lg" class="auth-cta" @click="backToLoginFromTwoFactor">Entrar agora com minha senha</AppButton>
+        <footer class="auth-footer">
+          <p>Você também pode cancelar a recuperação em Perfil → Segurança depois de entrar.</p>
+        </footer>
+      </div>
+
       <!-- CONTATO -->
       <div v-else-if="step === 'contact'" key="contact" class="step-body">
         <AuthHeader accent="Fale" after="com um especialista" subtitle="Para melhor atendimento, cadastro via consultoria." />
@@ -514,6 +690,21 @@ async function handleResetPassword() {
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+
+/* Checkbox do dispositivo confiável (desafio 2FA) */
+.trust-device {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  color: var(--ds-text-secondary);
+  cursor: pointer;
+}
+.trust-device input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--azul-principal);
 }
 
 .banner-btn {

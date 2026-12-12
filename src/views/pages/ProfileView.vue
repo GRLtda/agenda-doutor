@@ -32,6 +32,8 @@ import SubscriptionView from './assinatura/SubscriptionView.vue'
 import StorageUsage from '@/components/global/StorageUsage.vue'
 import ConnectedExperiences from '@/components/profile/ConnectedExperiences.vue'
 import PasskeysManager from '@/components/profile/PasskeysManager.vue'
+import StepUpPanel from '@/components/profile/StepUpPanel.vue'
+import TwoFactorManager from '@/components/profile/TwoFactorManager.vue'
 import SecurityAlertDot from '@/components/auth/SecurityAlertDot.vue'
 import { useToast } from 'vue-toastification'
 
@@ -53,6 +55,7 @@ const toast = useToast()
 const isLoading = ref(false)
 const isSaving = ref(false)
 const isEditing = ref(false)
+const showEmailStepUp = ref(false)
 
 // Photo upload state
 const photoInput = ref(null)
@@ -159,6 +162,12 @@ const saveProfile = async () => {
     return
   }
 
+  // Trocar o e-mail é sensível: a API pede reforço de identidade quando falta.
+  if (formData.email !== (user.value?.email || '') && emailChangeNeedsReauth) {
+    showEmailStepUp.value = true
+    return
+  }
+
   isSaving.value = true
   const result = await authStore.updateProfile({
     name: formData.name,
@@ -169,10 +178,15 @@ const saveProfile = async () => {
   if (result.success) {
     toast.success('Perfil atualizado com sucesso!')
     isEditing.value = false
+    showEmailStepUp.value = false
+  } else if (result.code === 'reauth_required') {
+    showEmailStepUp.value = true
   } else {
     toast.error(result.error)
   }
 }
+
+const emailChangeNeedsReauth = computed(() => formData.email !== (user.value?.email || ''))
 
 // ---------------------------------------------------------------- Segurança: definir / redefinir senha
 const MIN_PASSWORD_LENGTH = 6 // mesma regra da API
@@ -513,6 +527,20 @@ const updateFinancialAlerts = async (enabled) => {
                 </div>
               </div>
 
+              <StepUpPanel
+                v-if="showEmailStepUp"
+                :level="(authStore.twoFactor?.enabled ? 'strong' : 'base')"
+                :has-password="authStore.hasPassword"
+                :has-passkeys="(authStore.passkeys || []).length > 0"
+                :has-two-factor="authStore.twoFactor?.enabled === true"
+                :provider-id="(authStore.connectedIdentities?.[0]?.provider || '')"
+                provider-name="Google"
+                action-label="alterar o e-mail da conta"
+                return-to="/perfil"
+                @confirmed="saveProfile"
+                @cancelled="showEmailStepUp = false"
+              />
+
               <div class="simple-info-grid">
                 <div class="simple-info-item">
                   <span class="simple-label">Nome completo</span>
@@ -572,32 +600,8 @@ const updateFinancialAlerts = async (enabled) => {
           </div>
 
           <div v-else-if="activeTab === 'security'" class="security-layout">
-            <!-- Autenticação em duas etapas (em desenvolvimento) -->
-            <section class="content-card simple-section sec-card" aria-labelledby="sec-2fa-title">
-              <div class="sec-card-head">
-                <span class="sec-tile is-neutral" aria-hidden="true"><Shield :size="20" /></span>
-                <div class="sec-head-text">
-                  <h2 id="sec-2fa-title">Autenticação em duas etapas</h2>
-                  <p>Adicione uma camada extra de proteção para sua conta.</p>
-                </div>
-                <span class="sec-pill"><Clock :size="13" aria-hidden="true" />Em breve</span>
-              </div>
-
-              <div class="sec-card-body">
-                <div class="sec-option">
-                  <Smartphone :size="20" aria-hidden="true" class="sec-option-icon" />
-                  <div class="sec-option-text">
-                    <strong>Aplicativo autenticador</strong>
-                    <span>Gere um código de acesso no celular a cada entrada.</span>
-                  </div>
-                  <Switch :model-value="false" :disabled="true" aria-label="Autenticação em duas etapas (indisponível)" />
-                </div>
-                <div class="sec-banner is-info" role="status">
-                  <Info :size="18" aria-hidden="true" />
-                  <p>O 2FA ainda não está disponível nesta versão. Em breve você poderá ativar por aplicativo autenticador.</p>
-                </div>
-              </div>
-            </section>
+            <!-- Verificação em duas etapas (TOTP) + dispositivos confiáveis -->
+            <TwoFactorManager />
 
             <!-- Chaves de acesso (Passkey / WebAuthn): criar, renomear e remover. Ver docs/auth/PASSKEYS.md -->
             <PasskeysManager />

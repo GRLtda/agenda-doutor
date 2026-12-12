@@ -11,13 +11,13 @@
  */
 import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
-import { CheckCircle2, AlertTriangle, AlertCircle, Info, KeyRound, ShieldCheck, Link2, Link2Off, Fingerprint } from 'lucide-vue-next'
+import { CheckCircle2, AlertTriangle, AlertCircle, Info, KeyRound, ShieldCheck, Link2, Link2Off } from 'lucide-vue-next'
 import { useAuthStore } from '@/stores/auth'
-import { reauthWithPassword, unlinkOAuthProvider } from '@/api/oauth'
+import { unlinkOAuthProvider } from '@/api/oauth'
 import { beginOAuthLink, parseOAuthApiError, useOAuthProviders } from '@/composables/useOAuth'
-import { passkeyReauth } from '@/composables/usePasskeys'
 import { getProviderConfig } from '@/components/auth/providers.config'
 import SocialLoginButton from '@/components/auth/SocialLoginButton.vue'
+import StepUpPanel from '@/components/profile/StepUpPanel.vue'
 import AppButton from '@/components/global/AppButton.vue'
 import FormInput from '@/components/global/FormInput.vue'
 import AppSkeleton from '@/components/global/AppSkeleton.vue'
@@ -36,10 +36,7 @@ const isLoading = ref(true)
 const busyProvider = ref(null)
 const message = ref(null) // { type: 'success' | 'error', text }
 const pending = ref(null) // { type: 'link' | 'unlink', provider }
-const password = ref('')
-const passwordError = ref('')
-const isConfirming = ref(false)
-const isConfirmingWithPasskey = ref(false)
+const twoFactorEnabled = computed(() => authStore.twoFactor?.enabled === true)
 
 const hasPassword = computed(() => authStore.hasPassword)
 const identities = computed(() => authStore.connectedIdentities)
@@ -83,23 +80,21 @@ function setError(error) {
 }
 
 // ---------------------------------------------------------------- ações
+const reauthLevel = computed(() => (authStore.twoFactor?.enabled ? 'strong' : 'base'))
+
 function startAction(type, providerId) {
   message.value = null
-  password.value = ''
-  passwordError.value = ''
   pending.value = { type, provider: providerId }
 
   // Sem senha e sem chave de acesso: confirma pelo provedor já conectado e retoma a ação ao voltar.
-  // Com chave de acesso, o painel de confirmação abre com a opção da biometria.
-  if (!hasPassword.value && passkeys.value.length === 0) {
+  // Com chave de acesso (ou 2FA ativa), o painel de confirmação abre com as opções.
+  if (!hasPassword.value && passkeys.value.length === 0 && !twoFactorEnabled.value) {
     confirmWithProvider()
   }
 }
 
 function cancelPending() {
   pending.value = null
-  password.value = ''
-  passwordError.value = ''
 }
 
 async function confirmWithProvider() {
@@ -123,50 +118,7 @@ async function confirmWithProvider() {
   }
 }
 
-async function confirmWithPassword() {
-  passwordError.value = ''
-  if (!password.value) {
-    passwordError.value = 'Informe sua senha.'
-    return
-  }
-  isConfirming.value = true
-  try {
-    await reauthWithPassword(password.value)
-    const action = pending.value
-    password.value = ''
-    await proceed(action)
-  } catch (error) {
-    const parsed = parseOAuthApiError(error)
-    if (parsed.code === 'reauth_invalid_password') passwordError.value = parsed.fields.password || parsed.message
-    else {
-      cancelPending()
-      setError(parsed)
-    }
-  } finally {
-    isConfirming.value = false
-  }
-}
-
-/** Confirma a identidade pela própria chave de acesso (biometria), sem sair da tela. */
-async function confirmWithPasskey() {
-  if (isConfirmingWithPasskey.value) return
-  isConfirmingWithPasskey.value = true
-  try {
-    const result = await passkeyReauth()
-    if (!result.ok) {
-      setError(result.error)
-      return
-    }
-    const action = pending.value
-    cancelPending()
-    await proceed(action)
-  } finally {
-    isConfirmingWithPasskey.value = false
-  }
-}
-
-async function proceed(action) {
-  if (!action) return
+async function proceed(action) {  if (!action) return
   busyProvider.value = action.provider
   if (action.type === 'link') {
     const result = await beginOAuthLink(action.provider, { intent: 'link', returnTo: currentPath() })
@@ -312,46 +264,22 @@ onMounted(async () => {
           <span>Esta é sua única forma de entrar. Defina uma senha antes de desconectar, para não perder o acesso.</span>
         </p>
 
-        <!-- Confirmação de identidade: senha (usuário com senha) ou chave de acesso (sem senha) -->
-        <div
-          v-if="pending && pending.provider === item.id && (hasPassword || passkeys.length)"
-          class="ce-confirm"
-          role="group"
-          aria-label="Confirmação de identidade"
-        >
-          <p class="ce-confirm-title">
-            <ShieldCheck :size="16" aria-hidden="true" />
-            <span>
-              Por segurança, confirme sua identidade para
-              {{ pending.type === 'link' ? 'conectar' : 'desconectar' }} o {{ item.name }}.
-            </span>
-          </p>
-
-          <AppButton
-            v-if="passkeys.length"
-            variant="primary"
-            size="sm"
-            :loading="isConfirmingWithPasskey"
-            @click="confirmWithPasskey"
-          >
-            <Fingerprint :size="15" aria-hidden="true" /> Confirmar com a chave de acesso
-          </AppButton>
-
-          <form v-if="hasPassword" class="ce-confirm-password" novalidate @submit.prevent="confirmWithPassword">
-            <FormInput
-              v-model="password"
-              type="password"
-              label="Senha atual"
-              autocomplete="current-password"
-              :error="passwordError"
-              @input="passwordError = ''"
-            />
-            <div class="ce-confirm-actions">
-              <AppButton type="submit" variant="primary" size="sm" :loading="isConfirming">Confirmar</AppButton>
-              <AppButton type="button" variant="ghost" size="sm" :disabled="isConfirming" @click="cancelPending">Cancelar</AppButton>
-            </div>
-          </form>
-        </div>
+        <!-- Confirmação de identidade (reforço): painel compartilhado — senha, biometria,
+             TOTP (com 2FA ativa) ou o provedor conectado -->
+        <StepUpPanel
+          v-if="pending && pending.provider === item.id"
+          :level="reauthLevel"
+          :has-password="hasPassword"
+          :has-passkeys="passkeys.length > 0"
+          :has-two-factor="twoFactorEnabled"
+          :provider-id="(identities[0]?.provider || '')"
+          provider-name="Google"
+          :action-label="`${pending.type === 'link' ? 'conectar' : 'desconectar'} o ${item.name}`"
+          :return-to="currentPath()"
+          @confirmed="proceed(pending)"
+          @cancelled="cancelPending"
+          @confirm-provider="confirmWithProvider"
+        />
       </li>
     </ul>
 

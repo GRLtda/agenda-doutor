@@ -35,6 +35,15 @@ identidade por biometria (reauth) ou o cartao "Chaves de acesso" do perfil, leia
 variaveis, erros, auditoria) e [docs/auth/PASSKEYS.md](docs/auth/PASSKEYS.md) (frontend). Rode
 `npm run test:webauthn` no CRM e na API.
 
+## Verificação em duas etapas (2FA / TOTP)
+
+Antes de alterar o 2FA por aplicativo autenticador, dispositivos confiáveis, recuperação de conta
+ou o painel de reforço de identidade (StepUpPanel), leia
+[TWO_FACTOR.md](../api-agendadoutor/docs/auth/TWO_FACTOR.md) (backend: política adaptativa,
+níveis de reforço, janela de recuperação, variáveis, auditoria) e
+[docs/auth/TWO_FACTOR.md](docs/auth/TWO_FACTOR.md) (frontend). Rode `npm run test:twofactor` no
+CRM e na API.
+
 ## Documentacao obrigatoria e sincronizada
 
 Toda criacao, alteracao, atualizacao ou remocao de codigo, configuracao, modelo de dados, rota, contrato de API, fluxo, regra de negocio, interface, integracao ou teste deve incluir, na mesma entrega, a revisao e a atualizacao da documentacao relacionada.
