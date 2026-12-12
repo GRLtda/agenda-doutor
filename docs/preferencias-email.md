@@ -34,6 +34,10 @@ tipos, hierarquia de elegibilidade e variáveis:
 
 ## Verificação
 
+No desktop, abra **Meu Perfil**, selecione **Armazenamento** e depois
+**E-mails**. O título e o conteúdo devem mudar juntos, sem fechar o perfil.
+O teste de preferências cobre essa troca e a volta para Armazenamento.
+
 ```powershell
 npm run test:email-preferences
 npm run build
