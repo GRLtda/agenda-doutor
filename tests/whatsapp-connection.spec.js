@@ -52,16 +52,19 @@ it('pareamento por telefone valida o número, gera o código e permite voltar ao
     .trigger('click')
   expect(wrapper.find('.phone-pairing-form').exists()).toBe(true)
 
-  const phoneInput = wrapper.find('input[name="pairing-phone-disconnected"]')
+  // Mesmo padrão do cadastro de pacientes: DDI no seletor (+55 padrão) e
+  // número formatado, sem digitar o código do país no campo.
+  const phoneInput = wrapper.find('.phone-pairing-form .phone-input')
   await phoneInput.setValue('1199999')
   await wrapper
     .findAll('button')
     .find((button) => button.text().includes('Gerar código de pareamento'))
     .trigger('click')
   expect(mocks.store.requestPairingCode).not.toHaveBeenCalled()
-  expect(wrapper.find('.error-message').text()).toContain('código do país')
+  expect(wrapper.find('.error-text').text()).toContain('código do país')
 
-  await wrapper.find('input[name="pairing-phone-disconnected"]').setValue('5511999991234')
+  await wrapper.find('.phone-pairing-form .phone-input').setValue('11999991234')
+  expect(wrapper.find('.error-text').exists()).toBe(false)
   await wrapper
     .findAll('button')
     .find((button) => button.text().includes('Gerar código de pareamento'))
@@ -82,7 +85,7 @@ it('pareamento por telefone valida o número, gera o código e permite voltar ao
     .trigger('click')
   expect(mocks.store.clearPairing).toHaveBeenCalled()
 })
-it('mostra instruções de pareamento por telefone quando o modo está ativo', async () => {
+it('valida números internacionais no formulário aberto pelo QR', async () => {
   mocks.store.status = 'qrcode_pending'
   mocks.store.qrCode = 'data:image/png;base64,example'
   wrapper = mount(Connection)
@@ -97,6 +100,18 @@ it('mostra instruções de pareamento por telefone quando o modo está ativo', a
   expect(wrapper.findAll('.steps li h3').map((step) => step.text())).toContain(
     'Toque em “Vincular com o número de telefone”',
   )
+
+  const form = wrapper.get('.phone-pairing-form')
+  await form.get('.ddi-input').setValue('+1')
+  await form.get('.phone-input').setValue('55501999')
+  await form.get('.phone-input').trigger('keyup.enter')
+  expect(mocks.store.requestPairingCode).not.toHaveBeenCalled()
+  expect(form.get('.error-text').text()).toContain('código do país')
+
+  await form.get('.phone-input').setValue('2025550142')
+  expect(form.find('.error-text').exists()).toBe(false)
+  await form.get('.phone-input').trigger('keyup.enter')
+  expect(mocks.store.requestPairingCode).toHaveBeenCalledExactlyOnceWith('12025550142')
 })
 it('usa skeleton até terminar a verificação inicial', async () => {
   let finish

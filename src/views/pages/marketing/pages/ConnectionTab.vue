@@ -18,7 +18,7 @@ import {
 import AppButton from '@/components/global/AppButton.vue'
 import AppSkeleton from '@/components/global/AppSkeleton.vue'
 import AppEmptyState from '@/components/global/AppEmptyState.vue'
-import FormInput from '@/components/global/FormInput.vue'
+import PhoneInputWithDDI from '@/components/global/PhoneInputWithDDI.vue'
 import connectionIllustration from '@/assets/illustrations/whatsapp-connect-empty.svg?raw'
 import { useCrmStore } from '@/stores/crm'
 
@@ -31,8 +31,11 @@ const pairing = computed(() =>
 )
 
 // --- Etapa 4: pareamento com o número do telefone (sem segundo dispositivo) ---
+// Mesmo padrão do cadastro de pacientes: seletor de país (DDI) + número
+// formatado. O valor enviado à API é o número internacional sem "+".
 const pairingByPhone = ref(false)
 const pairingPhone = ref('')
+const pairingCountryCode = ref('55')
 const pairingError = ref('')
 const nowSeconds = useTimestamp({ interval: 1000 })
 const pairingSecondsLeft = computed(() => {
@@ -52,10 +55,12 @@ watch(connected, (isConnected) => {
 })
 
 function validatePairingPhone() {
-  const digits = String(pairingPhone.value || '').replace(/\D/g, '')
-  if (digits.length < 10 || digits.length > 15) {
+  const ddi = String(pairingCountryCode.value || '').replace(/\D/g, '')
+  const number = String(pairingPhone.value || '').replace(/\D/g, '')
+  const digits = `${ddi}${number}`
+  if (!ddi || number.length < 8 || digits.length < 10 || digits.length > 15) {
     pairingError.value =
-      'Informe o número do WhatsApp com o código do país, como aparece no aplicativo (10 a 15 dígitos).'
+      'Digite apenas o número do WhatsApp, como aparece no aplicativo, sem o código do país.'
     return null
   }
   pairingError.value = ''
@@ -80,8 +85,9 @@ function backToQrCode() {
 }
 
 async function regeneratePairingCode() {
-  const digits = String(pairingPhone.value || '').replace(/\D/g, '')
+  const digits = validatePairingPhone()
   if (!digits) {
+    if (!String(pairingPhone.value || '').replace(/\D/g, '')) pairingError.value = ''
     pairingByPhone.value = true
     crm.clearPairing()
     return
@@ -303,16 +309,17 @@ onUnmounted(() => crm.stopPolling())
               ><Smartphone :size="16" />Conectar sem câmera, com o número do telefone</AppButton
             >
             <div v-if="pairingByPhone" class="phone-pairing-form">
-              <FormInput
+              <PhoneInputWithDDI
                 v-model="pairingPhone"
-                name="pairing-phone"
+                v-model:countryCode="pairingCountryCode"
                 label="Número do WhatsApp da clínica"
-                placeholder="+55 11 99999-0000"
                 :error="pairingError"
                 :disabled="busy"
+                @update:model-value="pairingError = ''"
+                @update:country-code="pairingError = ''"
                 @keyup.enter="submitPairingRequest"
               />
-              <p class="qr-hint">Informe com o código do país, exatamente como aparece no WhatsApp do celular.</p>
+              <p class="qr-hint">Escolha o país no seletor e digite o número como aparece no WhatsApp do celular.</p>
               <AppButton variant="primary" :loading="crm.isLoading" @click="submitPairingRequest"
                 ><KeyRound :size="16" />Gerar código de pareamento</AppButton
               >
@@ -345,16 +352,17 @@ onUnmounted(() => crm.stopPolling())
             >
           </div>
           <div v-if="pairingByPhone" class="phone-pairing-form">
-            <FormInput
+            <PhoneInputWithDDI
               v-model="pairingPhone"
-              name="pairing-phone-disconnected"
+              v-model:countryCode="pairingCountryCode"
               label="Número do WhatsApp da clínica"
-              placeholder="+55 11 99999-0000"
               :error="pairingError"
               :disabled="busy"
+              @update:model-value="pairingError = ''"
+              @update:country-code="pairingError = ''"
               @keyup.enter="submitPairingRequest"
             />
-            <p class="qr-hint">Informe com o código do país, exatamente como aparece no WhatsApp do celular.</p>
+            <p class="qr-hint">Escolha o país no seletor e digite o número como aparece no WhatsApp do celular.</p>
             <AppButton variant="primary" :loading="crm.isLoading" @click="submitPairingRequest"
               ><KeyRound :size="16" />Gerar código de pareamento</AppButton
             >
