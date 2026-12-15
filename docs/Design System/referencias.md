@@ -47,6 +47,7 @@ Todas as decisões abaixo foram tomadas em 10/11/2026.
 | Fundo do conteúdo | Fundo e raio no `.main-content`, não no contêiner atrás dele. |
 | Seleção em tabelas | `AppTableList` mostra a barra de seleção com menu "Ações" a partir dos slots `#selection-actions`/`#selection-buttons`; a posição é uma prop. |
 | Etapas e avisos em formulário de página | `StepBars` (barras de 4px, verde/azul/cinza) e `FormAlert` (erro, info, sucesso) seguem a linguagem do `StepDrawer`; ver [Componentes compartilhados](../componentes-compartilhados.md). Tokens novos `--ds-blue-50` e `--ds-blue-100` na paleta. |
+| Cartões da aba Segurança | Iguais ao `content-card` das outras abas do perfil: borda 1px `--ds-border`, raio `--ds-radius-md`, fundo `--ds-surface`, sem sombra (mudar de aba não pode alterar o contorno). Selo de status é `StatusPill`; aviso é `FormAlert` (variante `warning` e prop `borderless`). Modal de segurança usa `--ds-radius-xl`. Ver [Modal de segurança](../security-modal.md). |
 | Nome | Documentação única "Design System", sem numeração de versão. |
 | Código de verificação | `VerificationCodeInput` compartilhado: seis casas centralizadas no espaço disponível, compostas por FormInput; a aparência vem de `.ds-control` (raio 10px e foco/erro idênticos aos demais controles), com dígitos centralizados, colagem/autofill e navegação por teclado. Login, perfil e confirmação de identidade usam o mesmo componente. Pedido do produto em 12/12/2026. |
 

@@ -1,7 +1,7 @@
 // Cartão "Chaves de acesso" do perfil: lista, criar, renomear, remover e confirmação de identidade.
 // Rodar: npm run test:webauthn
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { mount, flushPromises, DOMWrapper } from '@vue/test-utils'
 
 const apiMocks = vi.hoisted(() => ({
   getWebAuthnStatus: vi.fn(),
@@ -97,8 +97,12 @@ beforeEach(async () => {
   await loadPasskeyStatus({ force: true })
 })
 
+const mounted = []
+afterEach(() => mounted.splice(0).forEach((w) => w.unmount()))
+
 const mountManager = async () => {
-  const wrapper = mount(PasskeysManager)
+  const wrapper = mount(PasskeysManager, { attachTo: document.body })
+  mounted.push(wrapper)
   await flushPromises()
   return wrapper
 }
@@ -106,13 +110,13 @@ const mountManager = async () => {
 describe('visibilidade', () => {
   it('mostra o cartão com recurso ativo no ambiente e some quando desativado', async () => {
     const wrapper = await mountManager()
-    expect(wrapper.find('.pk-head').exists()).toBe(true)
+    expect(wrapper.find('.sc-head').exists()).toBe(true)
 
     apiMocks.getWebAuthnStatus.mockResolvedValue(apiResponse({ enabled: false }))
     await loadPasskeyStatus({ force: true })
     const hidden = mount(PasskeysManager)
     await flushPromises()
-    expect(hidden.find('.pk-head').exists()).toBe(false)
+    expect(hidden.find('.sc-head').exists()).toBe(false)
   })
 })
 
@@ -121,7 +125,7 @@ describe('lista', () => {
     storeMock.passkeys = [credential('cred-1'), credential('cred-2', { backedUp: false, deviceType: 'singleDevice' })]
     const wrapper = await mountManager()
 
-    const rows = wrapper.findAll('.pk-row')
+    const rows = wrapper.findAll('.sec-row')
     expect(rows).toHaveLength(2)
     expect(wrapper.text()).toContain('Mac da Ana')
     expect(wrapper.text()).toContain('Sincronizada')
@@ -144,28 +148,73 @@ describe('lista', () => {
   })
 })
 
-describe('adicionar chave', () => {
-  it('usuário com senha confirma pela senha e cria a chave', async () => {
+describe('adicionar chave (SecurityModal)', () => {
+  const page = () => new DOMWrapper(document.body)
+  const next = () => page().findAll('.sm-foot .app-button').at(-1)
+  const open = async () => {
+    await page().find('.sc-head .app-button').trigger('click')
+    await flushPromises()
+  }
+
+  it('usuário com senha confirma pela senha, nomeia e cria a chave', async () => {
     storeMock.passkeys = []
     oauthMocks.reauthWithPassword.mockResolvedValue(apiResponse({ reauthenticated: true }))
     passkeyMocks.passkeyRegister.mockResolvedValue({ ok: true, credential: credential('cred-novo') })
+    apiMocks.renameWebAuthnCredential.mockResolvedValue(apiResponse({}))
     storeMock.fetchUser.mockResolvedValue(undefined)
 
-    const wrapper = await mountManager()
-    await wrapper.find('.pk-head .app-button').trigger('click')
+    await mountManager()
+    await open()
+    expect(page().find('.sm-modal').exists()).toBe(true)
+    expect(page().find('.step-up').classes()).toContain('is-embedded')
+    expect(page().text()).toContain('confirme sua identidade')
+    await page().find('.step-up input').setValue('senha123')
+    await next().trigger('click') // Confirmar
     await flushPromises()
-
-    // Painel de confirmação pede a senha primeiro
-    expect(wrapper.find('.step-up').exists()).toBe(true)
-    expect(wrapper.text()).toContain('confirme sua identidade')
-    await wrapper.find('.step-up input').setValue('senha123')
-    await wrapper.find('.step-up form').trigger('submit')
-    await flushPromises()
-
     expect(oauthMocks.reauthWithPassword).toHaveBeenCalledWith('senha123')
+    expect(passkeyMocks.passkeyRegister).not.toHaveBeenCalled() // só cria quando o usuário pede
+
+    await page().find('.sm-body input').setValue('Notebook do consultório')
+    await next().trigger('click') // Criar chave de acesso
+    await flushPromises()
     expect(passkeyMocks.passkeyRegister).toHaveBeenCalled()
+    expect(apiMocks.renameWebAuthnCredential).toHaveBeenCalledWith('cred-novo', 'Notebook do consultório')
     expect(storeMock.fetchUser).toHaveBeenCalled()
-    expect(wrapper.find('.pk-banner.is-success').exists()).toBe(true)
+    expect(page().text()).toContain('Agora você está mais protegido')
+    expect(page().find('.sm-orb').classes()).toContain('is-done')
+
+    await next().trigger('click') // Concluir
+    await flushPromises()
+    expect(page().find('.sm-modal').exists()).toBe(false)
+    expect(page().find('.form-alert.is-success').exists()).toBe(true)
+  })
+
+  it('nome curto demais aparece no campo e não chama o dispositivo', async () => {
+    oauthMocks.reauthWithPassword.mockResolvedValue(apiResponse({ reauthenticated: true }))
+    await mountManager()
+    await open()
+    await page().find('.step-up input').setValue('senha123')
+    await next().trigger('click'); await flushPromises()
+    await page().find('.sm-body input').setValue('A')
+    await next().trigger('click'); await flushPromises()
+    expect(page().text()).toContain('Informe de 2 a 60 caracteres.')
+    expect(passkeyMocks.passkeyRegister).not.toHaveBeenCalled()
+  })
+
+  it('cancelar no dispositivo vira aviso dentro do modal e permite tentar de novo', async () => {
+    oauthMocks.reauthWithPassword.mockResolvedValue(apiResponse({ reauthenticated: true }))
+    passkeyMocks.passkeyRegister.mockResolvedValue({
+      ok: false,
+      error: { code: 'user_cancelled', message: 'Você cancelou no dispositivo. Toque em adicionar para tentar de novo.', action: 'retry', fields: {} },
+    })
+    await mountManager()
+    await open()
+    await page().find('.step-up input').setValue('senha123')
+    await next().trigger('click'); await flushPromises()
+    await next().trigger('click'); await flushPromises()
+    expect(page().find('.sm-banner.is-warning').exists()).toBe(true)
+    expect(page().find('.sm-modal').exists()).toBe(true)
+    expect(page().text()).toContain('Pronto para criar')
   })
 
   it('sem chave e sem senha, confirma passando pelo Google e retoma ao voltar', async () => {
@@ -173,19 +222,15 @@ describe('adicionar chave', () => {
     storeMock.connectedIdentities = [{ provider: 'google', email: 'ana@gmail.com', linkedAt: '2026-01-01' }]
     beginOAuthLink.mockResolvedValue({ ok: true })
 
-    const wrapper = await mountManager()
-    await wrapper.find('.pk-head .app-button').trigger('click')
-    await flushPromises()
-
-    // Painel de confirmação oferece o provedor conectado
-    const providerButton = wrapper.findAll('.step-up .app-button').find((b) => b.text().includes('Confirmar pelo Google'))
+    await mountManager()
+    await open()
+    const providerButton = page().findAll('.step-up .app-button').find((b) => b.text().includes('Confirmar pelo Google'))
     expect(providerButton).toBeTruthy()
     await providerButton.trigger('click')
     await flushPromises()
 
     expect(beginOAuthLink).toHaveBeenCalledWith('google', { intent: 'reauth', returnTo: '/perfil?tab=security' })
-    const saved = JSON.parse(sessionStorage.getItem('passkey_pending_action'))
-    expect(saved).toEqual({ type: 'register' })
+    expect(JSON.parse(sessionStorage.getItem('passkey_pending_action'))).toEqual({ type: 'register' })
   })
 
   it('usuário sem senha, mas com chave, confirma pela própria biometria', async () => {
@@ -194,34 +239,38 @@ describe('adicionar chave', () => {
     passkeyMocks.passkeyReauth.mockResolvedValue({ ok: true })
     passkeyMocks.passkeyRegister.mockResolvedValue({ ok: true, credential: credential('cred-novo') })
 
-    const wrapper = await mountManager()
-    await wrapper.find('.pk-head .app-button').trigger('click')
-    await flushPromises()
-
-    const passkeyConfirm = wrapper.findAll('.step-up .app-button').find((b) => b.text().includes('chave de acesso'))
+    await mountManager()
+    await open()
+    const passkeyConfirm = page().findAll('.step-up .app-button').find((b) => b.text().includes('chave de acesso'))
     await passkeyConfirm.trigger('click')
     await flushPromises()
-
     expect(passkeyMocks.passkeyReauth).toHaveBeenCalled()
+    await next().trigger('click'); await flushPromises() // Criar
     expect(passkeyMocks.passkeyRegister).toHaveBeenCalled()
   })
 
-  it('limite de chaves da conta vira mensagem amigável, sem texto técnico', async () => {
+  it('limite de chaves da conta vira faixa amigável no modal, sem texto técnico', async () => {
     storeMock.passkeys = []
     oauthMocks.reauthWithPassword.mockResolvedValue(apiResponse({ reauthenticated: true }))
     passkeyMocks.passkeyRegister.mockResolvedValue({
       ok: false,
       error: { code: 'credential_limit_reached', message: 'Sua conta já alcançou o limite de chaves de acesso. Remova uma antes de adicionar outra.', action: 'none', fields: {} },
     })
+    await mountManager()
+    await open()
+    await page().find('.step-up input').setValue('senha123')
+    await next().trigger('click'); await flushPromises()
+    await next().trigger('click'); await flushPromises()
+    expect(page().find('.sm-banner.is-error').text()).toContain('limite')
+    expect(page().text()).not.toMatch(/429|409|limite_reached/i)
+  })
 
-    const wrapper = await mountManager()
-    await wrapper.find('.pk-head .app-button').trigger('click')
-    await wrapper.find('.step-up input').setValue('senha123')
-    await wrapper.find('.step-up form').trigger('submit')
-    await flushPromises()
-
-    expect(wrapper.find('.pk-banner.is-error').text()).toContain('limite')
-    expect(wrapper.text()).not.toMatch(/429|409|limite_reached/i)
+  it('cancelar fecha o modal sem criar nada', async () => {
+    await mountManager()
+    await open()
+    await page().findAll('.sm-foot .app-button')[0].trigger('click')
+    expect(page().find('.sm-modal').exists()).toBe(false)
+    expect(passkeyMocks.passkeyRegister).not.toHaveBeenCalled()
   })
 })
 
@@ -230,7 +279,7 @@ describe('renomear', () => {
     storeMock.passkeys = [credential('cred-1')]
     const wrapper = await mountManager()
 
-    await wrapper.findAll('.pk-row .app-button')[0].trigger('click') // Renomear
+    await wrapper.findAll('.sec-row .app-button')[0].trigger('click') // Renomear
     const input = wrapper.find('.pk-rename input')
     await input.setValue('A')
     await wrapper.find('.pk-rename .app-button').trigger('click')
@@ -245,7 +294,7 @@ describe('renomear', () => {
     apiMocks.renameWebAuthnCredential.mockResolvedValue(apiResponse({ credential: credential('cred-1', { name: 'Chave do notebook' }) }))
 
     const wrapper = await mountManager()
-    await wrapper.findAll('.pk-row .app-button')[0].trigger('click')
+    await wrapper.findAll('.sec-row .app-button')[0].trigger('click')
     await wrapper.find('.pk-rename input').setValue('Chave do notebook')
     await wrapper.find('.pk-rename .app-button').trigger('click')
     await flushPromises()
@@ -263,7 +312,7 @@ describe('remover', () => {
     apiMocks.removeWebAuthnCredential.mockResolvedValue(apiResponse({ removed: true }))
 
     const wrapper = await mountManager()
-    await wrapper.findAll('.pk-row .app-button')[1].trigger('click') // Remover
+    await wrapper.findAll('.sec-row .app-button')[1].trigger('click') // Remover
     await flushPromises()
     await wrapper.find('.step-up input').setValue('senha123')
     await wrapper.find('.step-up form').trigger('submit')
@@ -271,7 +320,7 @@ describe('remover', () => {
 
     expect(apiMocks.removeWebAuthnCredential).toHaveBeenCalledWith('cred-1')
     expect(storeMock.fetchUser).toHaveBeenCalled()
-    expect(wrapper.find('.pk-banner.is-success').text()).toContain('removida')
+    expect(wrapper.find('.form-alert.is-success').text()).toContain('removida')
   })
 
   it('API pedindo confirmação recente reabre o painel de identidade em vez de falhar', async () => {
@@ -281,7 +330,7 @@ describe('remover', () => {
     )
 
     const wrapper = await mountManager()
-    await wrapper.findAll('.pk-row .app-button')[1].trigger('click')
+    await wrapper.findAll('.sec-row .app-button')[1].trigger('click')
     await flushPromises()
 
     expect(wrapper.find('.step-up').exists()).toBe(true)
@@ -295,12 +344,12 @@ describe('remover', () => {
     )
 
     const wrapper = await mountManager()
-    await wrapper.findAll('.pk-row .app-button')[1].trigger('click')
+    await wrapper.findAll('.sec-row .app-button')[1].trigger('click')
     await wrapper.find('.step-up input').setValue('senha123')
     await wrapper.find('.step-up form').trigger('submit')
     await flushPromises()
 
-    expect(wrapper.find('.pk-banner.is-error').text()).toContain('Defina uma senha')
+    expect(wrapper.find('.form-alert.is-error').text()).toContain('Defina uma senha')
   })
 })
 

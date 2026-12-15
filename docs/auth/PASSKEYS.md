@@ -42,9 +42,15 @@ Cartão entre "Autenticação em duas etapas" e "Definir/Redefinir senha":
 - **Lista:** nome (editável), selo **Sincronizada** (passkey com backup na nuvem do messenger) ou
   **Neste dispositivo**, "Desde dd/mm/aaaa" e último uso. Estado vazio com `AppEmptyState`;
   skeleton durante o carregamento.
-- **Adicionar:** confirmação de identidade primeiro (ver abaixo) → cerimônia
-  (`POST /register/options` → navegador → `POST /register/verify`) → aviso verde e
-  `authStore.fetchUser()`. Limite de 10 chaves por conta.
+- **Adicionar:** abre o `SecurityModal` (`flow="passkey"`, 3 etapas — ver
+  [Modal de segurança](../security-modal.md)): **identidade** (painel embutido, ver abaixo) →
+  **nome opcional + cerimônia** (`POST /register/options` → navegador → `POST /register/verify`;
+  a biometria só é pedida ao tocar em "Criar chave de acesso") → **"Agora você está mais
+  protegido"** e, ao concluir, aviso verde no cartão. O nome escolhido (2–60 caracteres, erro no
+  campo) é aplicado logo depois com o endpoint de renomear; se só essa troca falhar, a chave existe
+  e o cartão avisa para usar "Renomear". Cancelar no dispositivo vira aviso âmbar dentro do modal e
+  permite tentar de novo; `reauth_required` volta à etapa de identidade. Limite de 10 chaves por
+  conta (faixa de erro no modal).
 - **Renomear:** inline na própria linha (2–60 caracteres; erro no campo, sem toast).
 - **Remover:** confirmação de identidade → `DELETE /credentials/:id` → aviso verde. A API nunca
   deixa a conta sem método de acesso (`last_login_method`).
@@ -54,6 +60,8 @@ Cartão entre "Autenticação em duas etapas" e "Definir/Redefinir senha":
   3. **Pelo provedor conectado** (conta sem senha e sem chave): redireciona ao Google com
      `intent: 'reauth'` e retoma a ação ao voltar (`sessionStorage`: `passkey_pending_action` +
      `oauth_result`, resultado escrito pelo retorno em `/auth/callback`; válido por 5 minutos).
+     Ao voltar, o modal reabre direto na etapa de criação e já inicia a cerimônia.
+  A remoção continua usando o mesmo painel de reforço, em linha na lista.
 - Quando a 2FA está ativa e também existe chave de acesso, o reforço oferece a
   chave como alternativa explícita às seis casas do código do autenticador.
 - Se a API pedir confirmação recente (`reauth_required`) durante a ação, o painel reabre em vez de

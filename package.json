@@ -17,6 +17,7 @@
     "test:uploads": "vitest run --config vitest.uploads.config.js",
     "test:attendance": "vitest run --config vitest.attendance.config.js",
     "test:step-drawer": "vitest run --config vitest.step-drawer.config.js",
+    "test:security-modal": "vitest run --config vitest.security-modal.config.js",
     "test:sidebar": "vitest run --config vitest.sidebar.config.js",
     "test:team": "vitest run --config vitest.team.config.js",
     "test:patients": "vitest run --config vitest.patients.config.js",

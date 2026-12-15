@@ -28,7 +28,11 @@ As fundações de bordas, cores, fontes e skeleton ficam no
 - `StepBars` mostra as etapas de um formulário em página em barras de 4px (props `steps`
   `[{ label, description, icon }]`, `current`, `disabled`; evento `select` só nas etapas
   concluídas). `FormAlert` é o aviso dentro de formulário (props `variant`
-  `error|info|success`, `title`, `icon`; slots padrão e `action`). Sidebar com etapas
+  `error|info|success|warning`, `title`, `icon`, `borderless` (sem contorno, usado na aba Segurança); slots padrão e `action`).
+  `StatusPill` é o selo de status em pílula (`tone` `success|warning|danger|neutral`, `icon` opcional;
+  ponto colorido por padrão). A aba Segurança do perfil usa `SecurityOverview` (resumo com escudo e
+  medidor de proteções), `SecurityCard` (cartão: ícone, título + selo, descrição, ações e corpo) e
+  `SecurityRow` (linha de chave/dispositivo), `SecurityActionBlock` (ação sensível com lista de riscos) e `StepUpPanel` (pedido de código/senha/chave, modelos inline e `embedded`) em `src/components/profile/`; ver [Aba Segurança](security-modal.md#aba-segurança-do-perfil). Sidebar com etapas
   continua sendo `StepDrawer`.
 
 - `FinanceSummaryCard` é reutilizado pelo [Resumo do estoque](estoque.md)

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { DOMWrapper, flushPromises, mount } from '@vue/test-utils'
 import { reactive } from 'vue'
 
 const mocks = vi.hoisted(() => ({ request: vi.fn(), reset: vi.fn(), fetchUser: vi.fn(), logout: vi.fn(), push: vi.fn(), store: null }))
@@ -19,12 +19,12 @@ const field = (password = false) => ({
 const stubs = {
   FormInput: field(), PasswordInput: field(true), SocialLoginSection: true,
   AppButton: { props: ['disabled', 'loading'], template: '<button type="submit" :disabled="disabled || loading"><slot /></button>' },
-  AppTabs: true, ActiveSessionsView: true, SubscriptionView: true, StorageUsage: true, ConnectedExperiences: true,
+  TwoFactorManager: true, PasskeysManager: true, AppTabs: true, ActiveSessionsView: true, SubscriptionView: true, StorageUsage: true, ConnectedExperiences: true,
 }
 const { default: Login } = await import('@/views/pages/autenticacao/LoginView.vue')
 const { default: Profile } = await import('@/views/pages/ProfileView.vue')
 const mounted = []
-const create = (component, props = {}) => { const w = mount(component, { props, global: { stubs } }); mounted.push(w); return w }
+const create = (component, props = {}) => { const { attachTo, ...rest } = props; const w = mount(component, { props: rest, attachTo, global: { stubs } }); mounted.push(w); return w }
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -108,36 +108,58 @@ it('envio em andamento bloqueia clique duplo', async () => {
   expect(mocks.request).toHaveBeenCalledTimes(1)
   finish({ success: true }); await flushPromises()
 })
-it.each([true, false])('perfil envia código ao e-mail e mantém o fluxo correto (já tinha senha=%s)', async hasPassword => {
+const page = () => new DOMWrapper(document.body)
+const modalNext = () => page().findAll('.sm-foot button').at(-1)
+it.each([true, false])('perfil abre o modal, envia o código ao e-mail e mantém o fluxo correto (já tinha senha=%s)', async hasPassword => {
   mocks.store.hasPassword = hasPassword
-  const w = create(Profile, { activeTab: 'security' })
+  const w = create(Profile, { activeTab: 'security', attachTo: document.body })
   await flushPromises()
-  // Etapa 1: o botão do cabeçalho inicia o fluxo e já envia o código.
+  // Etapa 1: o botão abre o modal; o código só sai quando a pessoa confirma.
   await w.find('.sec-send-btn').trigger('click'); await flushPromises()
+  expect(page().find('.sm-modal').exists()).toBe(true)
+  expect(mocks.request).not.toHaveBeenCalled()
+  expect(page().find('.sm-modal').text()).toContain('ana@example.com')
+  await modalNext().trigger('click'); await flushPromises() // Enviar código
   expect(mocks.request).toHaveBeenCalledWith('ana@example.com')
-  expect(w.find('.password-card').text()).toContain('e-mail')
-  expect(w.find('.password-card').text()).not.toContain('WhatsApp')
+  expect(page().find('.sm-modal').text()).toContain('e-mail')
+  expect(page().find('.sm-modal').text()).not.toContain('WhatsApp')
   // A senha só aparece depois do código (progressivo).
-  expect(w.find('.password-card input[type=password]').exists()).toBe(false)
-  await w.find('.password-card input').setValue('123456')
-  await w.find('.password-card .save-btn').trigger('click') // Continuar → etapa da senha
-  expect(w.find('.password-card input[type=password]').exists()).toBe(true)
-  await w.find('.password-card input[type=password]').setValue('nova-senha')
-  await w.find('.password-card .save-btn').trigger('click'); await flushPromises()
+  expect(page().find('.sm-modal input[type=password]').exists()).toBe(false)
+  await page().find('.sm-modal input').setValue('123456')
+  await modalNext().trigger('click') // Continuar → etapa da senha
+  expect(page().find('.sm-modal input[type=password]').exists()).toBe(true)
+  await page().find('.sm-modal input[type=password]').setValue('nova-senha')
+  await modalNext().trigger('click'); await flushPromises() // Salvar
   expect(mocks.reset).toHaveBeenCalledWith({ email: 'ana@example.com', token: '123456', newPassword: 'nova-senha' })
+  // Etapa final: protegido. Quem redefiniu sai ao concluir; quem definiu continua logado.
+  expect(page().find('.sm-modal').text()).toContain('Agora você está mais protegido')
+  expect(mocks.logout).not.toHaveBeenCalled()
+  await modalNext().trigger('click'); await flushPromises()
   if (hasPassword) expect(mocks.logout).toHaveBeenCalledOnce()
   else { expect(mocks.logout).not.toHaveBeenCalled(); expect(mocks.fetchUser).toHaveBeenCalledTimes(2) }
+  expect(page().find('.sm-modal').exists()).toBe(false)
 })
 it('perfil só avança para a nova senha com o código completo e cancela o fluxo limpo', async () => {
-  const w = create(Profile, { activeTab: 'security' })
+  const w = create(Profile, { activeTab: 'security', attachTo: document.body })
   await flushPromises()
   await w.find('.sec-send-btn').trigger('click'); await flushPromises()
-  await w.find('.password-card input').setValue('123')
-  await w.find('.password-card .save-btn').trigger('click')
-  expect(w.find('.password-card input[type=password]').exists()).toBe(false)
-  expect(w.find('.password-card .code-error').text()).toContain('6 dígitos')
-  await w.find('.password-card .cancel-btn').trigger('click')
+  await modalNext().trigger('click'); await flushPromises()
+  await page().find('.sm-modal input').setValue('123')
+  await modalNext().trigger('click')
+  expect(page().find('.sm-modal input[type=password]').exists()).toBe(false)
+  expect(page().find('.sm-modal .code-error').text()).toContain('6 dígitos')
+  await page().findAll('.sm-foot button')[0].trigger('click') // Voltar
+  await page().find('.sm-close').trigger('click')
   await flushPromises()
-  expect(w.find('.password-card input').exists()).toBe(false)
+  expect(page().find('.sm-modal').exists()).toBe(false)
   expect(mocks.reset).not.toHaveBeenCalled()
+})
+it('falha ao enviar o código aparece na faixa do modal e não avança', async () => {
+  mocks.request.mockResolvedValue({ success: false, status: 503, error: 'A recuperação por e-mail está indisponível no momento.' })
+  const w = create(Profile, { activeTab: 'security', attachTo: document.body })
+  await flushPromises()
+  await w.find('.sec-send-btn').trigger('click'); await flushPromises()
+  await modalNext().trigger('click'); await flushPromises()
+  expect(page().find('.sm-banner.is-error').text()).toContain('indisponível')
+  expect(page().find('.sm-modal input[type=password]').exists()).toBe(false)
 })

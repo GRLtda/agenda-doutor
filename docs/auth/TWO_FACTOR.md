@@ -13,7 +13,9 @@ Testes: `npm run test:twofactor`.
 | `src/api/twofactor.js` | Chamadas à API (`/v2/auth/2fa/*`) |
 | `src/composables/useTwoFactor.js` | Catálogo de erros + reforço pelo app/código de recuperação |
 | `src/components/profile/TwoFactorManager.vue` | Cartão "Verificação em duas etapas" (ativação, gerenciamento, dispositivos confiáveis) |
-| `src/components/profile/StepUpPanel.vue` | Painel de confirmação de identidade compartilhado (níveis `base`/`strong`) |
+| `src/components/profile/StepUpPanel.vue` | Painel de confirmação de identidade compartilhado (níveis `base`/`strong`). **Dois modelos:** inline (padrão: cabeçalho, código, botões e alternativas) e `embedded` dentro do `SecurityModal` (sem cabeçalho nem botões próprios; o rodapé do modal chama `submit()`) |
+| `src/components/profile/SecurityActionBlock.vue` | Bloco de ação sensível: ícone, título, descrição, botão, lista de riscos (`danger` em vermelho) e slot para o painel inline |
+| `src/components/global/SecurityModal.vue` | Modal único dos fluxos de segurança — ver [Modal de segurança](../security-modal.md) |
 | `src/stores/auth.js` | `twoFactor` (do `/me`) e o desafio no login |
 
 ## Cartão no Perfil → Segurança (`TwoFactorManager`)
@@ -22,11 +24,29 @@ Mesma anatomia das chaves de acesso:
 
 - **Repouso**: badge **Ativa/Desativada** + botão "Configurar"/"Gerenciar"; estado de
   **recuperação em andamento** mostra banner crítico com a data e o botão **Cancelar recuperação**.
-- **Ativação em etapas**: reforço de identidade (painel) → **QR + chave manual** (Google
-  Authenticator/Authy/1Password) → **código de confirmação** → **códigos de recuperação** exibidos
-  uma única vez (copiar/baixar `.txt` + "guardei meus códigos" obrigatório para concluir).
-- **Gerenciar (ativa)**: regerar códigos, desativar e **dispositivos confiáveis** (lista com
-  "confiado desde/até" e **Remover confiança**) — todos com reforço; erros inline.
+- **Ativação em etapas, no `SecurityModal`** (`flow="twofactor"`, 5 etapas): reforço de identidade
+  (painel embutido) → **QR + chave manual** (Google Authenticator/Authy/1Password) → **código de
+  confirmação** → **códigos de recuperação** exibidos uma única vez (copiar/baixar `.txt` +
+  "guardei meus códigos" obrigatório para concluir) → **"Agora você está mais protegido"**.
+  **Regerar códigos** usa o mesmo modal em 2 etapas (identidade → códigos). Código errado fica no
+  campo; falha de conexão, limite de tentativas e erros do reforço aparecem na faixa do modal e a
+  etapa é mantida. Enquanto há chamada em andamento, e na etapa dos códigos sem o aceite, o modal
+  não fecha.
+- **Gerenciar (ativa)**: "Gerenciar" abre o `SecurityModal` (flow `twofactor`, sem barras de etapa).
+  O cartão em repouso não lista as ações. O modal tem três telas (estado `manageView`):
+  - **Início — Dispositivos confiáveis**: lista com "confiado desde/até" e **Remover confiança**
+    (a confirmação aparece como nota). No rodapé: **Fechar** à esquerda e, à direita, **Gerar
+    novos códigos** e **Desativar verificação** (no celular os rótulos encurtam e os dois botões
+    ficam numa linha acima de Fechar).
+  - **Gerar novos códigos de recuperação**: só o `SecurityActionBlock` com os riscos e o botão
+    que abre o fluxo de 2 etapas (identidade → códigos). **Voltar** retorna ao Início; o Voltar
+    da primeira etapa do fluxo retorna a esta tela.
+  - **Desativar a verificação**: só o bloco vermelho com os riscos à vista; "Desativar
+    verificação" abre o `StepUpPanel` inline no bloco (reforço `strong`). Só após o código a 2FA
+    é desativada e o modal fecha, com a mensagem de sucesso no cartão. **Voltar** retorna ao Início.
+  Falhas (reforço, desativar, remover confiança) aparecem na faixa do modal. O corpo rola dentro
+  do modal e, no celular, ele vira folha. **Fora do escopo:** trocar o aplicativo autenticador —
+  não há rota na API; hoje é desativar e ativar de novo.
 - **Reforço por nível**: com a 2FA ativa, o painel pede **TOTP, passkey ou código de recuperação**
   (`strong` — senha não basta); sem 2FA ativa, senha/passkey/Google como hoje (`base`).
 
@@ -53,10 +73,15 @@ Componente único usado por **2FA, chaves de acesso, experiências conectadas e 
 
 - Props: `level` (`base`/`strong`), `hasPassword`, `hasPasskeys`, `hasTwoFactor`, `providerId`,
   `providerName`, `actionLabel`, `returnTo`.
-- Eventos: `confirmed` (reforço criado), `cancelled`, `confirm-provider` (o chamador redireciona
+- Eventos: `confirmed` (reforço criado), `cancelled`, `failed` (falha geral, com a mensagem pronta), `confirm-provider` (o chamador redireciona
   ao Google e guarda a ação pendente no `sessionStorage`, como já fazia).
+- **Modelo inline** (padrão): fundo suave sem contorno, ícone e texto na lateral, caixas do código
+  centralizadas, **Cancelar** e **Confirmar** lado a lado e, abaixo, o contêiner azul "Sem acesso
+  ao app?" com **Código de recuperação** e **Chave de acesso** lado a lado (empilham no celular).
+  Com `embedded` (modal) some o cabeçalho e os botões; as alternativas continuam.
 - Mostra as opções na conveniência da conta: TOTP (primário quando 2FA ativa), passkey (biometria
-  inline), código de recuperação (link discreto), senha (nível base) e provedor (nível base).
+  inline), código de recuperação, senha (nível base) e provedor (nível base).
+- Uma falha geral (conexão, limite, conta bloqueada) emite `failed` e `cancelled`, sem exceção solta.
 - Erros de campo no campo; falhas gerais sobem ao cartão chamador (nunca toast).
 
 ## Contrato do `/me` usado pela UI

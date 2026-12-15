@@ -32,27 +32,29 @@ mostra contagem regressiva para nova tentativa.
 
 ## Perfil → Segurança
 
-Cartão no padrão progressivo das chaves de acesso: uma coisa por vez.
+O cartão fica em repouso e o fluxo roda no `SecurityModal` (`flow="password"`, 4 etapas;
+ver [Modal de segurança](security-modal.md)): uma coisa por vez.
 
 - **Repouso**: nenhum campo exposto — cabeçalho com o botão "Definir/Redefinir
   senha" e uma linha com o e-mail de destino do código (contas Google sem senha
   continuam vendo o aviso "Sua conta foi criada com o Google").
-- **Etapa do código**: banner "Confira seu e-mail" + só o `VerificationCodeInput`,
-  com "Continuar" (valida 6 dígitos antes de avançar) e "Cancelar" (volta ao
-  repouso, campos limpos; cooldown continua valendo).
-- **Etapa da nova senha**: `PasswordInput` com requisitos + aviso de encerramento
+- **Etapa 1 — e-mail**: mostra o destino. O código só é enviado ao tocar em
+  "Enviar código" (respeita o cooldown).
+- **Etapa 2 — código**: só o `VerificationCodeInput`, com "Continuar" (valida 6
+  dígitos antes de avançar), "Voltar" e link "Reenviar" com contagem regressiva.
+- **Etapa 3 — nova senha**: `PasswordInput` com requisitos + aviso de encerramento
   de sessões (quando a conta já tinha senha) + "Salvar"/"Definir" e "Voltar".
-- O cabeçalho muda de função durante o fluxo: vira "Reenviar código" com a
-  contagem regressiva ("Reenviar em 0:59"). Erro de código na API devolve à
-  etapa dele, no campo, preservando a senha digitada.
+- **Etapa 4 — "Agora você está mais protegido"**. Erro de código na API devolve à
+  etapa 2, no campo, preservando a senha digitada; falha de envio/conexão/limite
+  aparece na faixa do modal e a etapa é mantida. O modal não fecha durante envio.
 
 O e-mail vem da conta autenticada, sem campo para selecionar outro destinatário.
 Reenvio mantém o cooldown existente de 30/60 segundos. O código também vai junto
 do e-mail da conta ao salvar a senha.
 
 - **Primeira senha de conta Google:** mantém sessão/vínculo e atualiza o perfil
-  para remover a pendência de senha; o cartão volta ao repouso com o banner de
-  sucesso.
+  para remover a pendência de senha; ao concluir, o cartão volta ao repouso com o
+  banner de sucesso.
 - **Redefinição de senha existente:** backend revoga sessões anteriores e o
   frontend encerra a sessão local, voltando ao login. A tela avisa isso antes,
   na etapa da senha.

@@ -46,6 +46,11 @@ níveis de reforço, janela de recuperação, variáveis, auditoria) e
 [docs/auth/TWO_FACTOR.md](docs/auth/TWO_FACTOR.md) (frontend). Rode `npm run test:twofactor` no
 CRM e na API.
 
+## Modal de segurança (2FA, chave de acesso, senha)
+
+O Perfil → Segurança usa um único modal (`SecurityModal`). Antes de alterar, leia
+[docs/security-modal.md](docs/security-modal.md). Rode `npm run test:security-modal`.
+
 ## Documentacao obrigatoria e sincronizada
 
 Toda criacao, alteracao, atualizacao ou remocao de codigo, configuracao, modelo de dados, rota, contrato de API, fluxo, regra de negocio, interface, integracao ou teste deve incluir, na mesma entrega, a revisao e a atualizacao da documentacao relacionada.

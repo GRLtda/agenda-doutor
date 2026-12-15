@@ -35,3 +35,27 @@ it('mantém a alternativa de confirmar com chave de acesso', async () => {
   expect(mocks.passkey).toHaveBeenCalled()
   expect(panel.emitted('confirmed')).toHaveLength(1)
 })
+
+it('modelo inline: cabeçalho, código e alternativas lado a lado; embutido não repete o cabeçalho', async () => {
+  const props = { level: 'strong', hasTwoFactor: true, hasPasskeys: true, actionLabel: 'desativar a verificação em duas etapas' }
+  const inline = mount(StepUpPanel, { props })
+  expect(inline.find('.su-title').text()).toBe('Confirme que é você')
+  expect(inline.find('.su-text').text()).toContain('desativar a verificação em duas etapas')
+  expect(inline.findAll('.step-up-actions .app-button')).toHaveLength(2)
+  expect(inline.findAll('.su-alt button').map(b => b.text())).toEqual(['Código de recuperação', 'Chave de acesso'])
+  const embedded = mount(StepUpPanel, { props: { ...props, embedded: true } })
+  expect(embedded.find('.su-head').exists()).toBe(false)
+  expect(embedded.find('.step-up-actions').exists()).toBe(false)
+})
+
+it('falha geral no formulário inline é repassada em "failed" sem exceção solta', async () => {
+  const { parseTwoFactorApiError } = await import('@/composables/useTwoFactor')
+  parseTwoFactorApiError.mockReturnValue({ code: 'network', message: 'Sem conexão.', fields: {} })
+  mocks.totp.mockResolvedValue({ ok: false, error: { code: 'network', message: 'Sem conexão.' } })
+  const panel = mount(StepUpPanel, { props: { level: 'strong', hasTwoFactor: true, actionLabel: 'x' } })
+  await panel.get('input[autocomplete="one-time-code"]').setValue('123456')
+  await panel.get('form').trigger('submit')
+  await flushPromises()
+  expect(panel.emitted('failed')).toHaveLength(1)
+  expect(panel.emitted('cancelled')).toHaveLength(1)
+})

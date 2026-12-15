@@ -16,8 +16,6 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import {
-  CheckCircle2,
-  AlertCircle,
   AlertTriangle,
   Fingerprint,
   Plus,
@@ -25,7 +23,8 @@ import {
   ShieldCheck,
   Trash2,
   Cloud,
-  HardDrive,
+  Laptop,
+  Check,
 } from 'lucide-vue-next'
 import { useAuthStore } from '@/stores/auth'
 import { removeWebAuthnCredential, renameWebAuthnCredential } from '@/api/webauthn'
@@ -35,6 +34,12 @@ import AppButton from '@/components/global/AppButton.vue'
 import FormInput from '@/components/global/FormInput.vue'
 import AppEmptyState from '@/components/global/AppEmptyState.vue'
 import StepUpPanel from '@/components/profile/StepUpPanel.vue'
+import SecurityModal from '@/components/global/SecurityModal.vue'
+import SecurityCard from '@/components/profile/SecurityCard.vue'
+import SecurityRow from '@/components/profile/SecurityRow.vue'
+import StatusPill from '@/components/global/StatusPill.vue'
+import FormAlert from '@/components/global/FormAlert.vue'
+import AppSkeleton from '@/components/global/AppSkeleton.vue'
 
 const PENDING_KEY = 'passkey_pending_action'
 const RESULT_KEY = 'oauth_result' // mesma chave escrita pelo retorno do provedor (/auth/callback)
@@ -101,7 +106,13 @@ const actionLabel = computed(() => {
 })
 
 function startAction(type, credential = null) {
-  openPending(type === 'register' ? { type: 'register' } : { type: 'remove', credentialId: credential.id, name: credential.name })
+  if (type === 'register') {
+    clearFeedback()
+    renamingId.value = null
+    openModal()
+    return
+  }
+  openPending({ type: 'remove', credentialId: credential.id, name: credential.name })
 }
 
 function cancelPending() {
@@ -115,12 +126,14 @@ const reauthLevel = computed(() => (authStore.twoFactor?.enabled ? 'strong' : 'b
 /** Sem senha: confirma passando de novo pelo provedor conectado e retoma ao voltar. */
 async function confirmWithProvider() {
   const existing = identities.value[0]
-  if (!existing || !pending.value) {
+  // Criar chave acontece no modal (sem `pending`); remover usa o painel em linha.
+  const action = pending.value || (modalOpen.value ? { type: 'register' } : null)
+  if (!existing || !action) {
     setFeedback('error', '', 'Por segurança, defina uma senha antes de continuar.')
     return
   }
   try {
-    sessionStorage.setItem(PENDING_KEY, JSON.stringify(pending.value))
+    sessionStorage.setItem(PENDING_KEY, JSON.stringify(action))
   } catch {
     // sem sessionStorage: o usuário repete a ação ao voltar
   }
@@ -138,21 +151,114 @@ async function confirmWithProvider() {
 // ---------------------------------------------------------------- ações confirmadas
 async function proceed(action) {
   if (!action) return
-  if (action.type === 'register') await runRegister()
+  if (action.type === 'register') await resumeRegister()
   else await runRemove(action)
 }
 
+// ---------------------------------------------------------------- modal de criação
+// Identidade → nome e criação (biometria no dispositivo) → pronto. Docs: docs/security-modal.md
+const modalOpen = ref(false)
+const modalStep = ref(0)
+const modalError = ref('')
+const modalErrorTone = ref('error')
+const keyName = ref('')
+const nameError = ref('')
+const createdName = ref('')
+const stepUpRef = ref(null)
+
+const MODAL_COPY = [
+  ['Confirme sua identidade', 'Primeiro, uma checagem rápida de segurança.'],
+  ['Nova chave de acesso', 'Entre com biometria ou PIN, sem senha.'],
+  ['Agora você está mais protegido', 'Sua chave de acesso está pronta para o próximo login.'],
+]
+const MODAL_NEXT = ['Confirmar', 'Criar chave de acesso', 'Concluir']
+const modalCopy = computed(() => MODAL_COPY[modalStep.value])
+const modalDone = computed(() => modalStep.value === 2)
+const modalBusy = computed(() => busy.value || Boolean(stepUpRef.value?.busy))
+
+function openModal(step = 0) {
+  modalError.value = ''
+  nameError.value = ''
+  keyName.value = ''
+  createdName.value = ''
+  modalStep.value = step
+  modalOpen.value = true
+}
+
+function closeModal() {
+  const created = modalDone.value
+  modalOpen.value = false
+  modalStep.value = 0
+  if (created) setFeedback('success', 'Chave de acesso adicionada.', 'Agora você pode entrar com a biometria, o rosto ou o PIN deste dispositivo.')
+}
+
+function onModalClose() {
+  if (modalBusy.value) return
+  closeModal()
+}
+
+function onModalBack() {
+  closeModal()
+}
+
+function onModalNext() {
+  modalError.value = ''
+  if (modalStep.value === 0) stepUpRef.value?.submit()
+  else if (modalStep.value === 1) runRegister()
+  else closeModal()
+}
+
+function onStepUpFailed(parsed) {
+  modalError.value = parsed.message
+  modalErrorTone.value = parsed.code === 'rate_limited' ? 'warning' : 'error'
+}
+
+function onModalIdentityConfirmed() {
+  modalError.value = ''
+  modalStep.value = 1
+}
+
+/** Voltou do provedor (Google): a identidade já foi confirmada, segue direto para a criação. */
+async function resumeRegister() {
+  openModal(1)
+  await runRegister()
+}
+
 async function runRegister() {
+  nameError.value = ''
+  const name = keyName.value.trim()
+  if (name && (name.length < 2 || name.length > 60)) {
+    nameError.value = 'Informe de 2 a 60 caracteres.'
+    return
+  }
+  modalError.value = ''
   busy.value = true
   try {
     const result = await passkeyRegister()
     if (!result.ok) {
-      if (result.error.code === 'reauth_required') openPending({ type: 'register' })
-      else setError(result.error)
+      if (result.error.code === 'reauth_required') {
+        modalStep.value = 0
+        modalError.value = result.error.message
+      } else {
+        modalError.value = result.error.message
+        // Cancelar no dispositivo não é falha do sistema: aviso discreto.
+        modalErrorTone.value = result.error.code === 'user_cancelled' ? 'warning' : 'error'
+      }
       return
     }
-    await authStore.fetchUser()
-    setFeedback('success', 'Chave de acesso adicionada.', 'Agora você pode entrar com a biometria, o rosto ou o PIN deste dispositivo.')
+    createdName.value = result.credential?.name || ''
+    // Nome escolhido pelo usuário: a chave já existe, então um erro aqui não desfaz a criação.
+    if (name && result.credential?.id && name !== result.credential.name) {
+      try {
+        await renameWebAuthnCredential(result.credential.id, name)
+        createdName.value = name
+      } catch {
+        createdName.value = result.credential.name || ''
+        setFeedback('error', '', 'A chave foi criada, mas não conseguimos salvar o nome escolhido. Use “Renomear” na lista para trocar.')
+      }
+    }
+    try { await authStore.fetchUser() } catch { /* a lista atualiza ao fechar */ }
+    modalStep.value = 2
   } finally {
     busy.value = false
   }
@@ -245,113 +351,98 @@ onMounted(async () => {
 </script>
 
 <template>
-  <section v-if="showCard" class="content-card simple-section sec-card pk-card" aria-labelledby="sec-passkeys-title">
-    <header class="pk-head">
-      <span class="pk-tile" aria-hidden="true"><Fingerprint :size="20" /></span>
-      <div class="pk-head-text">
-        <h2 id="sec-passkeys-title">Chaves de acesso</h2>
-        <p>Entre com biometria, reconhecimento facial ou PIN do dispositivo, sem digitar senha.</p>
-      </div>
+  <SecurityCard
+    v-if="showCard"
+    :icon="Fingerprint"
+    title="Chaves de acesso"
+    title-id="sec-passkeys-title"
+    description="Entre com biometria, reconhecimento facial ou PIN do dispositivo, sem digitar senha. É o jeito mais seguro de acessar."
+    :active="passkeys.length > 0"
+  >
+    <template #badge>
+      <StatusPill v-if="passkeys.length" tone="success">{{ passkeys.length === 1 ? '1 chave' : `${passkeys.length} chaves` }}</StatusPill>
+      <StatusPill v-else-if="!isLoading" tone="warning">Recomendado</StatusPill>
+    </template>
+    <template v-if="deviceSupportsPasskeys()" #actions>
       <AppButton
-        v-if="deviceSupportsPasskeys()"
         variant="primary"
-        size="sm"
         :loading="busy"
         :disabled="Boolean(pending) || Boolean(renamingId) || isRemoving"
         @click="startAction('register')"
       >
-        <Plus :size="15" aria-hidden="true" /> Adicionar
+        <Plus :size="16" aria-hidden="true" /> Adicionar chave
       </AppButton>
-    </header>
+    </template>
 
-    <div class="pk-body">
-      <p v-if="feedback" class="pk-banner" :class="`is-${feedback.type}`" :role="feedback.type === 'success' ? 'status' : 'alert'">
-        <CheckCircle2 v-if="feedback.type === 'success'" :size="18" aria-hidden="true" />
-        <AlertCircle v-else :size="18" aria-hidden="true" />
-        <span><strong v-if="feedback.title">{{ feedback.title }}</strong> {{ feedback.text }}</span>
-      </p>
+    <FormAlert v-if="feedback" borderless :variant="feedback.type === 'success' ? 'success' : 'error'" :title="feedback.title">{{ feedback.text }}</FormAlert>
 
-      <div v-if="!deviceSupportsPasskeys()" class="pk-banner is-info" role="status">
-        <AlertTriangle :size="18" aria-hidden="true" />
-        <span>Este navegador ainda não suporta chaves de acesso. Use uma versão atualizada ou entre com e-mail e senha.</span>
-      </div>
+    <FormAlert v-if="!deviceSupportsPasskeys()" borderless variant="info" :icon="AlertTriangle">
+      Este navegador ainda não suporta chaves de acesso. Use uma versão atualizada ou entre com e-mail e senha.
+    </FormAlert>
 
-      <!-- Carregando: skeleton no formato das linhas -->
-      <div v-if="isLoading" class="pk-list" role="status" aria-busy="true">
-        <span class="pk-sr-only">Carregando suas chaves de acesso...</span>
-        <div v-for="n in 2" :key="n" class="pk-row" aria-hidden="true">
-          <Fingerprint :size="18" class="pk-row-icon" />
-          <div class="pk-row-info">
-            <span class="pk-skeleton-line"></span>
-            <span class="pk-skeleton-line is-short"></span>
-          </div>
-        </div>
-      </div>
+    <!-- Carregando: skeleton no formato das linhas -->
+    <div v-if="isLoading" class="pk-loading" role="status" aria-busy="true">
+      <span class="pk-sr-only">Carregando suas chaves de acesso...</span>
+      <AppSkeleton v-for="n in 2" :key="n" height="64px" border-radius="12px" aria-hidden="true" />
+    </div>
 
-      <AppEmptyState
-        v-else-if="!passkeys.length"
-        class="pk-empty"
-        :icon="Fingerprint"
-        title="Nenhuma chave de acesso"
-        text="Adicione uma para entrar com biometria, rosto ou PIN, sem digitar senha."
-      />
+    <AppEmptyState
+      v-else-if="!passkeys.length"
+      :icon="Fingerprint"
+      title="Nenhuma chave de acesso"
+      text="Adicione uma para entrar com biometria, rosto ou PIN, sem digitar senha."
+    />
 
-      <ul v-else class="pk-list">
-        <li v-for="credential in passkeys" :key="credential.id" class="pk-row">
-          <Fingerprint :size="18" class="pk-row-icon" aria-hidden="true" />
-          <div class="pk-row-info">
-            <div v-if="renamingId === credential.id" class="pk-rename">
-              <FormInput
-                v-model="renameValue"
-                label="Nome da chave"
-                :error="renameError"
-                :disabled="isRenaming"
-                @input="renameError = ''"
-              />
-              <div class="pk-rename-actions">
-                <AppButton variant="primary" size="sm" :loading="isRenaming" @click="saveRename(credential)">Salvar</AppButton>
-                <AppButton variant="ghost" size="sm" :disabled="isRenaming" @click="cancelRename">Cancelar</AppButton>
-              </div>
+    <template v-else>
+      <SecurityRow
+        v-for="credential in passkeys"
+        :key="credential.id"
+        :icon="credential.backedUp ? Cloud : Laptop"
+        :title="credential.name"
+        :meta="`Desde ${formatDate(credential.createdAt)}${credential.lastUsedAt ? ` · último uso em ${formatDate(credential.lastUsedAt)}` : ''}`"
+      >
+        <template v-if="renamingId === credential.id" #default>
+          <div class="pk-rename">
+            <FormInput
+              v-model="renameValue"
+              label="Nome da chave"
+              :error="renameError"
+              :disabled="isRenaming"
+              @input="renameError = ''"
+            />
+            <div class="pk-rename-actions">
+              <AppButton variant="primary" size="sm" :loading="isRenaming" @click="saveRename(credential)">Salvar</AppButton>
+              <AppButton variant="ghost" size="sm" :disabled="isRenaming" @click="cancelRename">Cancelar</AppButton>
             </div>
-            <template v-else>
-              <div class="pk-row-title">
-                <strong>{{ credential.name }}</strong>
-                <span class="pk-badge" :class="{ 'is-synced': credential.backedUp }">
-                  <Cloud v-if="credential.backedUp" :size="11" aria-hidden="true" />
-                  <HardDrive v-else :size="11" aria-hidden="true" />
-                  {{ credential.backedUp ? 'Sincronizada' : 'Neste dispositivo' }}
-                </span>
-              </div>
-              <p class="pk-row-meta">
-                Desde {{ formatDate(credential.createdAt) }}
-                <template v-if="credential.lastUsedAt"> · último uso em {{ formatDate(credential.lastUsedAt) }}</template>
-              </p>
-            </template>
           </div>
-          <div v-if="renamingId !== credential.id" class="pk-row-actions">
-            <AppButton
-              variant="ghost"
-              size="sm"
-              :disabled="Boolean(pending) || busy || isRemoving"
-              aria-label="Renomear chave"
-              @click="startRename(credential)"
-            >
-              <Pencil :size="14" aria-hidden="true" /><span class="pk-action-label">Renomear</span>
-            </AppButton>
-            <AppButton
-              variant="ghost"
-              size="sm"
-              :disabled="Boolean(pending) || busy || isRemoving"
-              aria-label="Remover chave"
-              @click="startAction('remove', credential)"
-            >
-              <Trash2 :size="14" aria-hidden="true" /><span class="pk-action-label">Remover</span>
-            </AppButton>
-          </div>
-        </li>
-      </ul>
+        </template>
+        <template v-if="renamingId !== credential.id" #badge>
+          <StatusPill :tone="credential.backedUp ? 'success' : 'neutral'">{{ credential.backedUp ? 'Sincronizada' : 'Neste dispositivo' }}</StatusPill>
+        </template>
+        <template v-if="renamingId !== credential.id" #actions>
+          <AppButton
+            variant="ghost"
+            size="sm"
+            :disabled="Boolean(pending) || busy || isRemoving"
+            aria-label="Renomear chave"
+            @click="startRename(credential)"
+          >
+            <Pencil :size="16" aria-hidden="true" /><span class="pk-action-label">Renomear</span>
+          </AppButton>
+          <AppButton
+            variant="ghost"
+            size="sm"
+            :disabled="Boolean(pending) || busy || isRemoving"
+            aria-label="Remover chave"
+            @click="startAction('remove', credential)"
+          >
+            <Trash2 :size="16" aria-hidden="true" /><span class="pk-action-label">Remover</span>
+          </AppButton>
+        </template>
+      </SecurityRow>
+    </template>
 
-      <!-- Confirmação de identidade (reforço): senha, biometria, TOTP ou Google — painel compartilhado -->
+      <!-- Remoção: confirmação de identidade (reforço) em linha — painel compartilhado -->
       <StepUpPanel
         v-if="pending"
         :level="reauthLevel"
@@ -367,165 +458,73 @@ onMounted(async () => {
         @confirm-provider="confirmWithProvider"
       />
 
+      <SecurityModal
+        :open="modalOpen"
+        flow="passkey"
+        :title="modalCopy[0]"
+        :subtitle="modalCopy[1]"
+        :steps="3"
+        :step="modalStep"
+        :done="modalDone"
+        :busy="modalBusy"
+        :error="modalError"
+        :error-tone="modalErrorTone"
+        :back-label="'Cancelar'"
+        :next-label="MODAL_NEXT[modalStep]"
+        :hide-back="modalDone"
+        @close="onModalClose"
+        @back="onModalBack"
+        @next="onModalNext"
+      >
+        <template v-if="modalStep === 0">
+          <p class="pkm-lead"><ShieldCheck :size="16" aria-hidden="true" /> Por segurança, confirme sua identidade para adicionar uma chave de acesso.</p>
+          <StepUpPanel
+            ref="stepUpRef"
+            embedded
+            :level="reauthLevel"
+            :has-password="hasPassword"
+            :has-passkeys="passkeys.length > 0"
+            :has-two-factor="authStore.twoFactor?.enabled === true"
+            :provider-id="(identities[0]?.provider || '')"
+            provider-name="Google"
+            action-label="adicionar uma chave de acesso"
+            :return-to="route.fullPath || '/perfil'"
+            @confirmed="onModalIdentityConfirmed"
+            @failed="onStepUpFailed"
+            @confirm-provider="confirmWithProvider"
+          />
+        </template>
+        <template v-else-if="modalStep === 1">
+          <p class="pkm-text">Dê um nome para reconhecer esta chave depois (opcional). Em seguida, o dispositivo pede sua biometria ou PIN.</p>
+          <FormInput v-model="keyName" label="Nome da chave" placeholder="Ex.: Notebook do consultório" data-sm-autofocus :error="nameError" :disabled="busy" @input="nameError = ''" />
+          <div class="pkm-bio" :class="{ 'is-waiting': busy }" role="status">
+            <span class="pkm-pulse"><Fingerprint :size="26" aria-hidden="true" /></span>
+            <strong>{{ busy ? 'Confirme no seu dispositivo' : 'Pronto para criar' }}</strong>
+            <span>{{ busy ? 'Use a biometria ou o PIN quando o sistema pedir.' : 'Toque em “Criar chave de acesso” e confirme no seu dispositivo.' }}</span>
+          </div>
+        </template>
+        <template v-else>
+          <ul class="pkm-done">
+            <li><Check :size="18" aria-hidden="true" /><span>Chave <strong>{{ createdName || 'de acesso' }}</strong> criada neste dispositivo</span></li>
+            <li><Check :size="18" aria-hidden="true" /><span>Próximo login: biometria ou PIN, sem digitar senha</span></li>
+            <li><Check :size="18" aria-hidden="true" /><span>Renomeie ou remova a chave quando quiser, na lista abaixo</span></li>
+          </ul>
+        </template>
+      </SecurityModal>
+
       <p class="pk-footnote">
         <ShieldCheck :size="14" aria-hidden="true" />
         <span>
           A chave privada nunca sai do seu dispositivo. Avisamos por e-mail sempre que uma chave é adicionada ou removida.
         </span>
       </p>
-    </div>
-  </section>
+  </SecurityCard>
 </template>
 
 <style scoped>
-/* Cabeçalho no padrão dos cartões da aba Segurança (ícone em tile, título, subtítulo). */
-.pk-head {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.9rem;
-  padding: 1.35rem 1.5rem;
-  border-bottom: 1px solid var(--ds-border-subtle);
-  flex-wrap: wrap;
-}
-.pk-tile {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  background: var(--ds-indigo-50);
-  color: var(--azul-principal);
-}
-.pk-head-text {
-  flex: 1;
-  min-width: 180px;
-}
-.pk-head-text h2 {
-  margin: 0;
-  font-size: 1.05rem;
-  font-weight: 600;
-  color: var(--ds-text);
-}
-.pk-head-text p {
-  margin: 0.2rem 0 0;
-  font-size: 0.875rem;
-  line-height: 1.5;
-  color: var(--ds-text-muted);
-}
-
-/* Corpo */
-.pk-body {
-  display: flex;
-  flex-direction: column;
-  gap: 1.1rem;
-  padding: 1.35rem 1.5rem 1.5rem;
-}
-
-/* Avisos do cartão: informação, erro e sucesso (sempre com ícone e texto) */
-.pk-banner {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.6rem;
-  margin: 0;
-  padding: 0.75rem 0.9rem;
-  border: 1px solid;
-  border-radius: 10px;
-  font-size: 0.875rem;
-  line-height: 1.45;
-}
-.pk-banner svg {
-  flex: none;
-  margin-top: 1px;
-}
-.pk-banner.is-info {
-  background: var(--ds-brand-75);
-  border-color: var(--ds-brand-100);
-  color: var(--ds-brand-700);
-}
-.pk-banner.is-success {
-  background: var(--ds-success-bg);
-  border-color: var(--ds-success-border);
-  color: var(--ds-success-text);
-}
-.pk-banner.is-error {
-  background: var(--ds-danger-bg);
-  border-color: var(--ds-danger-border);
-  color: var(--ds-danger-text);
-}
-
-/* Lista de chaves */
-.pk-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ds-space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.pk-row {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--ds-space-3);
-  padding: var(--ds-space-3);
-  border: 1px solid var(--ds-border-subtle);
-  border-radius: var(--ds-radius-md);
-  background: var(--ds-surface-subtle);
-}
-.pk-row-icon {
-  flex: none;
-  margin-top: 2px;
-  color: var(--azul-principal);
-}
-.pk-row-info {
-  flex: 1;
-  min-width: 0;
-}
-.pk-row-title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--ds-space-2);
-}
-.pk-row-title strong {
-  color: var(--ds-text);
-  font-size: var(--ds-font-md);
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-.pk-row-meta {
-  margin: 2px 0 0;
-  color: var(--ds-text-muted);
-  font-size: var(--ds-font-sm);
-  line-height: 1.4;
-}
-.pk-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 8px;
-  border-radius: var(--ds-radius-full);
-  background: var(--ds-surface-muted);
-  color: var(--ds-text-muted);
-  font-size: var(--ds-font-xs);
-  font-weight: 600;
-  line-height: 1.4;
-}
-.pk-badge.is-synced {
-  background: var(--ds-success-bg);
-  color: var(--ds-success-text);
-  box-shadow: inset 0 0 0 1px var(--ds-success-border);
-}
-.pk-row-actions {
-  display: flex;
-  flex: none;
-  gap: var(--ds-space-1);
-}
 .pk-action-label {
   display: none;
 }
-
 /* Renomeação inline */
 .pk-rename {
   display: flex;
@@ -536,51 +535,13 @@ onMounted(async () => {
   display: flex;
   gap: var(--ds-space-2);
 }
-
-/* Confirmação de identidade */
-.pk-confirm {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--ds-space-3);
-  padding: var(--ds-space-4);
-  border: 1px solid var(--ds-border);
-  border-radius: var(--ds-radius-md);
-  background: var(--ds-surface-subtle);
-}
-.pk-confirm-title {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--ds-space-2);
-  margin: 0;
-  color: var(--ds-text-secondary);
-  font-size: var(--ds-font-base);
-  line-height: 1.45;
-}
-.pk-confirm-title svg {
-  flex: none;
-  margin-top: 2px;
-  color: var(--ds-border-focus);
-}
-.pk-confirm-password {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ds-space-2);
-  width: 100%;
-}
-.pk-confirm-actions {
-  display: flex;
-  gap: var(--ds-space-2);
-}
-
 /* Rodapé */
 .pk-footnote {
   display: flex;
   align-items: flex-start;
   gap: var(--ds-space-2);
   margin: 0;
-  padding-top: var(--ds-space-3);
-  border-top: 1px solid var(--ds-border-subtle);
+  padding-top: var(--ds-space-2);
   color: var(--ds-text-muted);
   font-size: var(--ds-font-sm);
   line-height: 1.45;
@@ -588,11 +549,6 @@ onMounted(async () => {
 .pk-footnote svg {
   flex: none;
   margin-top: 2px;
-}
-
-/* Vazio e carregando */
-.pk-empty {
-  padding: var(--ds-space-5) 0;
 }
 .pk-sr-only {
   position: absolute;
@@ -605,50 +561,25 @@ onMounted(async () => {
   white-space: nowrap;
   border: 0;
 }
-.pk-skeleton-line {
-  display: block;
-  height: 14px;
-  width: 45%;
-  border-radius: 6px;
-  background: var(--ds-surface-muted);
-}
-.pk-skeleton-line.is-short {
-  width: 70%;
-  height: 12px;
-  margin-top: 8px;
-}
-
-/* Celular: alvos de toque de 44px+, ações com rótulo em linha própria. */
 @media (max-width: 600px) {
-  .pk-row {
-    flex-wrap: wrap;
-  }
-  .pk-row-info {
-    flex-basis: calc(100% - 18px - var(--ds-space-3));
-  }
-  .pk-row-actions {
-    width: 100%;
-  }
-  .pk-row-actions :deep(.app-button) {
-    flex: 1;
-    min-height: 44px;
-  }
   .pk-action-label {
     display: inline;
   }
-  .pk-confirm-actions :deep(.app-button) {
-    flex: 1;
-    min-height: 44px;
-  }
-  .pk-confirm :deep(.app-button) {
-    width: 100%;
-    min-height: 44px;
-  }
 }
-@media (prefers-reduced-motion: reduce) {
-  .pk-banner,
-  .pk-confirm {
-    transition: none;
-  }
+/* ---- conteúdo do SecurityModal ---- */
+.pkm-lead { display: flex; align-items: flex-start; gap: var(--ds-space-2); margin: 0; color: var(--ds-text-secondary); font-size: var(--ds-font-base); font-weight: 500; line-height: 1.45; }
+.pkm-lead svg { flex: none; margin-top: 2px; color: var(--azul-principal); }
+.pkm-text { margin: 0; color: var(--ds-text-muted); font-size: var(--ds-font-base); line-height: 1.5; }
+.pkm-bio { display: flex; flex-direction: column; align-items: center; gap: var(--ds-space-2); padding: var(--ds-space-4); border: 1px dashed var(--ds-border); border-radius: var(--ds-radius-md); background: var(--ds-surface-subtle); color: var(--ds-text-secondary); font-size: var(--ds-font-base); line-height: 1.5; text-align: center; }
+.pkm-bio strong { color: var(--ds-text); }
+.pkm-pulse { display: grid; place-content: center; width: 52px; height: 52px; border-radius: var(--ds-radius-full); background: var(--ds-surface-brand); color: var(--azul-principal); }
+.pkm-bio.is-waiting .pkm-pulse { animation: pkm-breathe 1.6s ease-in-out infinite; }
+.pkm-done { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.pkm-done li { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border: 1px solid var(--ds-border); border-radius: var(--ds-radius-md); color: var(--ds-text-secondary); font-size: var(--ds-font-base); }
+.pkm-done li svg { flex: none; color: var(--azul-principal); }
+.pkm-done li strong { color: var(--ds-text); }
+@keyframes pkm-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+@media (prefers-reduced-motion: reduce) { .pkm-bio.is-waiting .pkm-pulse { animation: none; }
 }
+.pk-loading { display: flex; flex-direction: column; gap: var(--ds-space-2); }
 </style>
