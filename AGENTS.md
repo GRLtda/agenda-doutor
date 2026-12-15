@@ -298,3 +298,7 @@ Consulte [Landing page /evento](../landing-page/docs/evento.md),
 [Painel de campanhas no admin](../crm-clinica-admin/docs/CAMPANHAS.md),
 [Testes do fluxo de cadastro e checkout](../api-clinic/docs/TESTES_FLUXO_CADASTRO_CHECKOUT.md)
 e [Filtros do admin](../crm-clinica-admin/docs/LISTAS_ADMINISTRATIVAS.md#origem-do-cadastro-campanha-da-feira).
+
+## WhatsApp das clínicas no admin
+
+Consulte [API e regras](../api-clinic/docs/ADMIN_WHATSAPP_CLINICAS.md) e [Interface](../crm-clinica-admin/docs/WHATSAPP_CLINICAS.md) para status de conexão, última queda, erros e dados de depuração por clínica. Rode `npm run test:whatsapp-admin` na API e `npm run test:whatsapp` no admin.
