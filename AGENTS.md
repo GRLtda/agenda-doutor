@@ -9,6 +9,29 @@ iframe ou assinatura de chave arbitrária. Para envio em lote e infraestrutura,
 leia [API — tutoriais](../api-agendadoutor/docs/TUTORIALS.md).
 Atualize a documentação e rode `npm run test:tutorials` e `npm run build`.
 
+## Migração V1 → V2 (multiagente)
+
+O frontend migra junto de cada módulo da API: ao trocar um client para `/v2`,
+atualize stores/componentes consumidores na mesma entrega e rode os testes da
+área. A coordenação multiagente, o isolamento de arquivos e os arquivos
+reservados ao coordenador estão em
+[../api-agendadoutor/docs/migracao/MIGRATION_PARALLEL_PLAN.md](../api-agendadoutor/docs/migracao/MIGRATION_PARALLEL_PLAN.md)
+e nas seções de migração dos módulos já migrados (pacientes, prontuário).
+
+- **Nunca edite** sem verificar `git status` antes: há trabalho concorrente
+  (WebAuthn/perfil/email). Não sobrescreva nem reverta alterações alheias.
+- **Arquivos do coordenador** (não edite como executor): `src/router/index.js`,
+  `src/api/index.js` (interceptor Axios que prefixa `/v1`), `package.json`,
+  lockfiles e os documentos centrais em `api-agendadoutor/docs/migracao/`.
+  Reporte as mudanças necessárias.
+- **Contrato na fronteira**: a V2 devolve envelope canônico; normalize em
+  `src/api/<modulo>.js` (desembrulhar `data`, converter erro para o formato
+  cru que stores/telas já consomem) — padrão de `patients.js`/`records.js`.
+  Exceções com contrato próprio (ex.: atendimento `{code, message, action}`)
+  são preservadas integralmente.
+- **Preserve o visual** (Design System abaixo): migração não é redesign.
+  Erros de formulário vão no campo; tela nunca mostra termo técnico.
+
 ## E-mail e recuperação de senha
 
 Consulte [Recuperação por e-mail](docs/recuperacao-senha.md),
@@ -302,3 +325,7 @@ e [Filtros do admin](../crm-clinica-admin/docs/LISTAS_ADMINISTRATIVAS.md#origem-
 ## WhatsApp das clínicas no admin
 
 Consulte [API e regras](../api-clinic/docs/ADMIN_WHATSAPP_CLINICAS.md) e [Interface](../crm-clinica-admin/docs/WHATSAPP_CLINICAS.md) para status de conexão, última queda, erros e dados de depuração por clínica. Rode `npm run test:whatsapp-admin` na API e `npm run test:whatsapp` no admin.
+
+## Deploy na VPS
+
+Consulte [docs/deploy-vps.md](docs/deploy-vps.md) antes de alterar o `Dockerfile`, o `nginx.conf` ou as variáveis `VITE_*` do build.
