@@ -218,9 +218,12 @@ atendimento. Os cartões de modelo e de forma de assinatura continuam sendo opç
   primeiro sugerido vem marcado. “Pré-visualizar” busca o texto já preenchido com os
   dados da paciente só quando é aberto. Sem modelos, aparece o estado vazio com
   “Criar modelo”.
-- Como a paciente vai assinar: **Neste aparelho**, **WhatsApp** (desligado, com o
-  motivo e “Conectar WhatsApp”, quando a clínica não está conectada ou a paciente não
-  tem telefone) e **Só o link**. A validade é fixa em 30 dias; não há escolha.
+- Como a paciente vai assinar, nesta ordem: **WhatsApp** (desligado, com o motivo e
+  “Conectar WhatsApp”, quando a clínica não está conectada ou a paciente não tem
+  telefone), **Neste aparelho** e **Só o link**. **WhatsApp é o padrão** e vem marcado
+  quando está disponível; sem WhatsApp, vem “Neste aparelho”. Se a pessoa escolher outro
+  canal, a escolha é respeitada e não é trocada sozinha (só cai para “Neste aparelho”
+  se o WhatsApp ficar indisponível). A validade é fixa em 30 dias; não há escolha.
 - Depois de aplicar: a **mesma celebração da anamnese anexada** (cabeçalho com degradê
   animado pelo `StepDrawer success`, check Lottie e “Tudo pronto” do `StepSuccess`; ver
   [Celebração de conclusão](sidebar-etapas.md#celebração-de-conclusão)), o link no
