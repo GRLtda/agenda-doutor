@@ -13,10 +13,15 @@ beforeEach(() => {
     isLoading: false,
     isLoadingQrImage: false,
     connectionError: null,
+    pairingCode: null,
+    pairingExpiresAt: null,
     getInitialStatus: vi.fn().mockResolvedValue(),
     stopPolling: vi.fn(),
     initiateOrResetConnection: vi.fn(),
     logoutConnection: vi.fn(),
+    requestPairingCode: vi.fn().mockResolvedValue('ABCD1234'),
+    formatPairingCode: () => 'ABCD-1234',
+    clearPairing: vi.fn(),
   })
 })
 afterEach(() => wrapper?.unmount())
@@ -36,6 +41,77 @@ it('oferece pareamento sem logs, horários e dados de conta simulados', async ()
     .find((button) => button.text().includes('Gerar QR Code'))
     .trigger('click')
   expect(mocks.store.initiateOrResetConnection).toHaveBeenCalledOnce()
+})
+it('pareamento por telefone valida o número, gera o código e permite voltar ao QR', async () => {
+  wrapper = mount(Connection)
+  await flushPromises()
+
+  await wrapper
+    .findAll('button')
+    .find((button) => button.text().includes('Conectar com o número do telefone'))
+    .trigger('click')
+  expect(wrapper.find('.phone-pairing-form').exists()).toBe(true)
+
+  // Mesmo padrão do cadastro de pacientes: DDI no seletor (+55 padrão) e
+  // número formatado, sem digitar o código do país no campo.
+  const phoneInput = wrapper.find('.phone-pairing-form .phone-input')
+  await phoneInput.setValue('1199999')
+  await wrapper
+    .findAll('button')
+    .find((button) => button.text().includes('Gerar código de pareamento'))
+    .trigger('click')
+  expect(mocks.store.requestPairingCode).not.toHaveBeenCalled()
+  expect(wrapper.find('.error-text').text()).toContain('código do país')
+
+  await wrapper.find('.phone-pairing-form .phone-input').setValue('11999991234')
+  expect(wrapper.find('.error-text').exists()).toBe(false)
+  await wrapper
+    .findAll('button')
+    .find((button) => button.text().includes('Gerar código de pareamento'))
+    .trigger('click')
+  expect(mocks.store.requestPairingCode).toHaveBeenCalledWith('5511999991234')
+
+  // Código gerado (o spec simula o retorno do store).
+  mocks.store.pairingCode = 'ABCD1234'
+  mocks.store.pairingExpiresAt = Date.now() + 90_000
+  mocks.store.status = 'qrcode_pending'
+  await flushPromises()
+  expect(wrapper.find('.pairing-code').text()).toBe('ABCD-1234')
+  expect(wrapper.text()).toContain('Vincular com o número de telefone')
+
+  await wrapper
+    .findAll('button')
+    .find((button) => button.text().includes('Usar QR Code'))
+    .trigger('click')
+  expect(mocks.store.clearPairing).toHaveBeenCalled()
+})
+it('valida números internacionais no formulário aberto pelo QR', async () => {
+  mocks.store.status = 'qrcode_pending'
+  mocks.store.qrCode = 'data:image/png;base64,example'
+  wrapper = mount(Connection)
+  await flushPromises()
+
+  expect(wrapper.text()).not.toContain('Vincular com o número de telefone')
+  await wrapper
+    .findAll('button')
+    .find((button) => button.text().includes('Conectar sem câmera'))
+    .trigger('click')
+  await flushPromises()
+  expect(wrapper.findAll('.steps li h3').map((step) => step.text())).toContain(
+    'Toque em “Vincular com o número de telefone”',
+  )
+
+  const form = wrapper.get('.phone-pairing-form')
+  await form.get('.ddi-input').setValue('+1')
+  await form.get('.phone-input').setValue('55501999')
+  await form.get('.phone-input').trigger('keyup.enter')
+  expect(mocks.store.requestPairingCode).not.toHaveBeenCalled()
+  expect(form.get('.error-text').text()).toContain('código do país')
+
+  await form.get('.phone-input').setValue('2025550142')
+  expect(form.find('.error-text').exists()).toBe(false)
+  await form.get('.phone-input').trigger('keyup.enter')
+  expect(mocks.store.requestPairingCode).toHaveBeenCalledExactlyOnceWith('12025550142')
 })
 it('usa skeleton até terminar a verificação inicial', async () => {
   let finish

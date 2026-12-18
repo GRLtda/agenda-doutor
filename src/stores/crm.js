@@ -5,6 +5,7 @@ import {
   checkWhatsAppStatus,
   getWhatsAppQrCode,
   logoutWhatsAppConnection,
+  requestWhatsAppPairingCode,
   sendMessage,
   sendTestMessage,
 } from '@/api/crm'
@@ -492,6 +493,45 @@ export const useCrmStore = defineStore('crm', () => {
     }
   }
 
+  // --- Etapa 4: código de pareamento (conectar sem segundo dispositivo) ---
+  const pairingCode = ref(null)
+  const pairingExpiresAt = ref(null)
+
+  function clearPairing() {
+    pairingCode.value = null
+    pairingExpiresAt.value = null
+  }
+
+  async function requestPairingCode(phoneNumber) {
+    if (isLoading.value) return null
+
+    isLoading.value = true
+    connectionError.value = null
+
+    try {
+      const response = await requestWhatsAppPairingCode(phoneNumber)
+      const data = response.data?.data || {}
+      pairingCode.value = data.pairingCode || null
+      pairingExpiresAt.value = data.expiresAtMs ? Date.now() + data.expiresAtMs : null
+      // O pareamento aguarda a confirmação do WhatsApp — o polling de status
+      // já existente detecta a conexão e chama applyConnectedState.
+      status.value = 'qrcode_pending'
+      startPolling(2000)
+      return pairingCode.value
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, 'Não foi possível gerar o código de pareamento. Tente novamente ou use o QR Code.'))
+      return null
+    } finally {
+      isLoading.value = false
+    }
+  }
+
+  function formatPairingCode() {
+    const raw = String(pairingCode.value || '').replace(/[^a-zA-Z0-9]/g, '').toUpperCase()
+    if (!raw) return null
+    return raw.length <= 4 ? raw : `${raw.slice(0, 4)}-${raw.slice(4, 8)}`
+  }
+
   return {
     status,
     qrCode,
@@ -507,5 +547,10 @@ export const useCrmStore = defineStore('crm', () => {
     stopPolling,
     sendWhatsappMessage,
     sendWhatsappTestMessage,
+    pairingCode,
+    pairingExpiresAt,
+    requestPairingCode,
+    formatPairingCode,
+    clearPairing,
   }
 })

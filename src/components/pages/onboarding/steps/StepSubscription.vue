@@ -255,6 +255,7 @@ const buttonLabel = (plan) =>
             v-if="isUserMenuOpen"
             direction="down"
             variant="onboarding"
+            align="left"
             @click="isUserMenuOpen = false"
           />
         </div>
@@ -379,11 +380,29 @@ const buttonLabel = (plan) =>
         Ao continuar, você concorda com as diretrizes de compra e cobrança mensal.
       </p>
     </section>
+
+    <!-- Celular: rodapé fixo com o valor a pagar e o botão para seguir ao checkout. -->
+    <footer class="mobile-footer" aria-label="Resumo e continuação">
+      <div class="mobile-footer-info">
+        <span>{{ campaignOffer ? 'Total hoje' : `Total hoje · ${selectedPlanData.title}` }}</span>
+        <strong :class="{ 'success-text': campaignOffer }">{{ formatCurrency(totalToday) }}</strong>
+        <small v-if="campaignOffer">{{ formatCurrency(firstChargeAmount) }} em {{ firstChargeDate }}</small>
+        <small v-else>{{ selectedPlanData.displayPrice }}/mês{{ shouldChargeInstallation ? ' + instalação' : '' }}</small>
+      </div>
+      <span class="cta-ring">
+        <button class="cta-button" type="button" :disabled="Boolean(loadingPlan)" @click="handleSubscribe(selectedPlan)">
+          <Loader2 v-if="loadingPlan === selectedPlan" :size="17" class="ob-spin" aria-hidden="true" />
+          <span>{{ loadingPlan === selectedPlan ? 'Abrindo...' : campaignOffer ? 'Começar teste' : 'Continuar' }}</span>
+          <ArrowRight v-if="loadingPlan !== selectedPlan" :size="17" aria-hidden="true" />
+        </button>
+      </span>
+    </footer>
   </main>
 </template>
 
 <style scoped>
 .pricing-page { color: var(--preto); height: 100vh; height: 100dvh; overflow-y: auto; padding: 1.25rem clamp(1rem, 3vw, 3rem) 2.5rem; }
+.mobile-footer { display: none; }
 .pricing-topbar { align-items: center; display: flex; gap: 12px; justify-content: space-between; margin: 0 auto; max-width: 1120px; position: relative; z-index: 30; }
 .brand { align-items: center; display: flex; flex: none; }
 .topbar-actions { align-items: center; display: flex; gap: 10px; min-width: 0; }
@@ -396,7 +415,7 @@ const buttonLabel = (plan) =>
 .back-button:focus-visible, .avatar-button:focus-visible { outline: 3px solid rgba(59, 130, 246, 0.4); outline-offset: 2px; }
 
 .clinic-chip {
-  align-items: center; background: var(--branco); border: 1px solid var(--ds-border); border-radius: 18px; box-shadow: 0 1px 3px rgba(16, 24, 40, 0.06);
+  align-items: center; background: var(--branco); border: 1px solid var(--ds-border); border-radius: 16px; box-shadow: 0 1px 3px rgba(16, 24, 40, 0.06);
   display: flex; gap: 12px; min-height: 54px; min-width: 0; padding: 6px 16px 6px 7px;
 }
 .clinic-photo { background: var(--ds-indigo-50); border-radius: 50%; color: var(--azul-principal); display: flex; align-items: center; justify-content: center; flex: none; height: 40px; position: relative; width: 40px; }
@@ -409,16 +428,16 @@ const buttonLabel = (plan) =>
 
 .user-menu { position: relative; }
 .avatar-button {
-  align-items: center; background: var(--branco); border: 1px solid var(--ds-slate-200); border-radius: 999px; color: var(--ds-slate-500); cursor: pointer; display: flex; gap: 8px;
-  min-height: 44px; padding: 4px 10px 4px 5px; transition: border-color 0.2s;
+  align-items: center; background: var(--branco); border: 1px solid var(--ds-border); border-radius: 16px; box-shadow: 0 1px 3px rgba(16, 24, 40, 0.06); color: var(--ds-slate-500); cursor: pointer; display: flex; gap: 8px;
+  min-height: 54px; padding: 6px 12px 6px 7px; transition: border-color 0.2s;
 }
 .avatar-button:hover, .avatar-button.is-open { border-color: var(--azul-principal); }
 .avatar-button > svg { transition: transform 0.25s; }
 .avatar-button.is-open > svg { transform: rotate(180deg); }
-.avatar-button img, .avatar-fallback { border-radius: 50%; height: 34px; width: 34px; }
+.avatar-button img, .avatar-fallback { border-radius: 50%; flex: none; height: 40px; width: 40px; }
 .avatar-button img { object-fit: cover; }
 .avatar-fallback { align-items: center; background: var(--ds-indigo-50); color: var(--azul-principal); display: flex; font-size: 0.85rem; font-weight: 800; justify-content: center; }
-.user-text { display: flex; flex-direction: column; line-height: 1.2; text-align: left; }
+.user-text { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; text-align: left; }
 .user-text strong { color: var(--ds-slate-900); font-size: 13px; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .user-text small { color: var(--ds-slate-500); font-size: 11px; }
 
@@ -479,11 +498,51 @@ const buttonLabel = (plan) =>
 
 @media (max-width: 960px) { .plans-grid { grid-template-columns: 1fr; } .plan-card { padding: 18px; } }
 @media (max-width: 760px) {
-  .pricing-topbar { flex-wrap: wrap; }
-  .topbar-actions { flex-wrap: wrap; width: 100%; }
-  .clinic-chip { flex: 1 1 100%; order: 3; }
-  .user-text { display: none; }
+  .pricing-page { padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
+  /* Linha 1: logo e voltar. Linha 2: botão do usuário e card da clínica lado a lado. */
+  .pricing-topbar { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .topbar-actions { display: contents; }
+  .back-button { grid-column: 2; grid-row: 1; justify-self: end; padding: 0 12px; }
   .back-button span { display: none; }
-  .back-button { padding: 0 12px; }
+  .user-menu { grid-column: 1; grid-row: 2; min-width: 0; }
+  .avatar-button { width: 100%; }
+  .avatar-button > svg { flex: none; margin-left: auto; }
+  .user-text strong { max-width: 100%; }
+  .clinic-chip { grid-column: 2; grid-row: 2; padding-right: 10px; }
+  .clinic-info strong { max-width: 100%; }
+  .clinic-info span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .checkout-summary { display: none; }
+
+  .mobile-footer {
+    align-items: center; background: rgba(255, 255, 255, 0.96); border-top: 1px solid var(--ds-border); bottom: 0; box-shadow: 0 -8px 24px rgba(15, 23, 42, 0.08);
+    display: flex; gap: 12px; justify-content: space-between; left: 0; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); position: fixed; right: 0; z-index: 40;
+    -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  }
+  .mobile-footer-info { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
+  .mobile-footer-info span { color: var(--ds-slate-500); font-size: 12px; }
+  .mobile-footer-info strong { font-size: 20px; letter-spacing: -0.01em; }
+  .mobile-footer-info small { color: var(--ds-slate-500); font-size: 11px; }
+  .cta-button {
+    align-items: center; background: var(--azul-principal); border: 0; border-radius: 999px; color: var(--branco); cursor: pointer; display: inline-flex; font: inherit;
+    font-size: 15px; font-weight: 650; gap: 8px; height: 48px; padding: 0 22px; white-space: nowrap;
+  }
+  .cta-button:disabled { cursor: not-allowed; opacity: 0.7; }
+  .cta-button:focus-visible { outline: 3px solid rgba(59, 130, 246, 0.5); outline-offset: 2px; }
 }
+
+/* Anel girando do botão, mesma técnica do "Ver agora" da retrospectiva
+   (features/retrospective/designs/2026-v1/Banner.vue), em azul sobre fundo claro. */
+@property --ob-cta-angle { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+.cta-ring { position: relative; display: inline-flex; flex: none; padding: 5px; border-radius: 999px; isolation: isolate; }
+.cta-ring::before {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 2px; pointer-events: none;
+  background: conic-gradient(from var(--ob-cta-angle), rgba(0, 87, 255, 0.2) 0deg, rgba(0, 87, 255, 0.2) 230deg, #7FA8FF 290deg, #0057FF 330deg, rgba(0, 87, 255, 0.2) 360deg);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: ob-cta-spin 2.6s linear infinite;
+}
+@keyframes ob-cta-spin { to { --ob-cta-angle: 360deg; } }
+@media (prefers-reduced-motion: reduce) { .cta-ring::before { animation: none; } }
+@supports not ((mask-composite: exclude) or (-webkit-mask-composite: xor)) { .cta-ring::before { display: none; } }
 </style>

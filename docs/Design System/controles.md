@@ -59,7 +59,15 @@ Pacientes, Workflows, Financeiro e Galeria divergiram).
 | Seleção simples / com busca / múltipla (prefixo no filtro: veja abaixo) | [StyledSelect](../../src/components/global/StyledSelect.vue), [SearchableSelect](../../src/components/global/SearchableSelect.vue), [StyledMultiSelect](../../src/components/global/StyledMultiSelect.vue) |
 | Período de datas | [AppDateRangePicker](../../src/components/global/AppDateRangePicker.vue) |
 | **Busca** | [AppSearchInput](../../src/components/global/AppSearchInput.vue) |
+| **Código de verificação (6 caixas)** | [VerificationCodeInput](../../src/components/global/VerificationCodeInput.vue) |
 | Botão | [AppButton](../../src/components/global/AppButton.vue) (mesmo raio e alturas) |
+
+### Seletor sobre vídeo
+
+O `StyledSelect` aceita `overlay` para um acionador compacto e transparente sobre
+controles de vídeo escuros. A lista continua clara e usa o menu padrão. Informe
+`aria-label` quando não houver rótulo visível. Campos de formulário e filtros
+continuam usando a apresentação padrão.
 
 ### Prefixo nos seletores de filtro
 
@@ -101,6 +109,16 @@ Não escreva `<input type="search">` com ícone e botão de limpar à mão.
 
 O componente ocupa 100% da largura do contêiner; defina a largura com `class`
 na tela (`width: 300px`, `flex: 1`).
+
+### Código de verificação: `VerificationCodeInput`
+
+Campo de código em **seis caixas** (códigos por e-mail, assinatura de termos). Cada dígito é um
+`FormInput` — a aparência vem de `.ds-control` (borda, fundo, raio, foco com halo, erro e
+desabilitado), e o CSS do componente cuida só do **layout do dígito**: caixa quadrada
+(`aspect-ratio`), número grande e centralizado em `tabular-nums`. Não sobrescreva borda, raio,
+altura ou fundo dele em telas: a guarda do Design System
+(`npm run test:design-system`) falha. Colagem, autofill (`one-time-code`) e navegação por teclado
+são do próprio componente.
 
 ## Botões na mesma linha de campos
 

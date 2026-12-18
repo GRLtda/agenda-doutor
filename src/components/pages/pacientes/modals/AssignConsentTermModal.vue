@@ -72,6 +72,7 @@ async function loadOptions() {
     templates.value = data.templates || []
     patient.value = data.patient || { name: '', phone: null }
     procedureNames.value = data.procedureNames || []
+    applyDefaultChannel()
     if (!templates.value.some((t) => t._id === selectedId.value)) {
       const initial = templates.value.find((t) => t._id === props.initialTemplateId)
       selectedId.value = (initial || templates.value.find((t) => t.suggested) || null)?._id || null
@@ -118,7 +119,10 @@ watch(selectedId, () => {
 })
 
 // ─── Canal ───────────────────────────────────────────────────────────────────
-const channel = ref('device')
+// WhatsApp é o padrão: vem marcado sempre que a clínica está conectada e a paciente tem
+// celular. Se não der, cai em "Neste aparelho". Se a pessoa escolher um canal, não mexemos mais.
+const channel = ref('whatsapp')
+const channelTouched = ref(false)
 const channelError = ref('')
 const whatsappConnected = computed(() => crmStore.status === 'connected')
 const whatsappBlockReason = computed(() => {
@@ -127,7 +131,6 @@ const whatsappBlockReason = computed(() => {
   return ''
 })
 const channels = computed(() => [
-  { id: 'device', label: 'Neste aparelho', hint: 'Assina agora, na sua frente', icon: Tablet, disabled: false },
   {
     id: 'whatsapp',
     label: 'WhatsApp',
@@ -135,11 +138,19 @@ const channels = computed(() => [
     icon: MessageCircle,
     disabled: !!whatsappBlockReason.value,
   },
+  { id: 'device', label: 'Neste aparelho', hint: 'Assina agora, na sua frente', icon: Tablet, disabled: false },
   { id: 'link', label: 'Só o link', hint: 'Copie e envie por onde quiser', icon: Link2, disabled: false },
 ])
-watch(whatsappBlockReason, (reason) => { if (reason && channel.value === 'whatsapp') channel.value = 'device' })
+function applyDefaultChannel() {
+  if (channelTouched.value) {
+    if (whatsappBlockReason.value && channel.value === 'whatsapp') channel.value = 'device'
+    return
+  }
+  channel.value = whatsappBlockReason.value ? 'device' : 'whatsapp'
+}
+watch(whatsappBlockReason, applyDefaultChannel)
 watch(channel, () => { channelError.value = '' })
-function pickChannel(c) { if (!c.disabled) channel.value = c.id }
+function pickChannel(c) { if (!c.disabled) { channel.value = c.id; channelTouched.value = true } }
 
 function goToConsentTermSettings() {
   emit('close')
@@ -392,7 +403,7 @@ onBeforeUnmount(() => {
           <section class="at-section">
             <div>
               <h3>Como a paciente vai assinar</h3>
-              <p class="at-muted">Durante a consulta, o mais rápido é assinar neste aparelho.</p>
+              <p class="at-muted">O mais prático é enviar pelo WhatsApp. Se ela estiver aí com você, pode assinar neste aparelho.</p>
             </div>
             <div role="radiogroup" aria-label="Forma de assinatura" class="at-channels">
               <button

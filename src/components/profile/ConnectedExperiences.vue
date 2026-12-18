@@ -13,10 +13,11 @@ import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { CheckCircle2, AlertTriangle, AlertCircle, Info, KeyRound, ShieldCheck, Link2, Link2Off } from 'lucide-vue-next'
 import { useAuthStore } from '@/stores/auth'
-import { reauthWithPassword, unlinkOAuthProvider } from '@/api/oauth'
+import { unlinkOAuthProvider } from '@/api/oauth'
 import { beginOAuthLink, parseOAuthApiError, useOAuthProviders } from '@/composables/useOAuth'
 import { getProviderConfig } from '@/components/auth/providers.config'
 import SocialLoginButton from '@/components/auth/SocialLoginButton.vue'
+import StepUpPanel from '@/components/profile/StepUpPanel.vue'
 import AppButton from '@/components/global/AppButton.vue'
 import FormInput from '@/components/global/FormInput.vue'
 import AppSkeleton from '@/components/global/AppSkeleton.vue'
@@ -35,12 +36,12 @@ const isLoading = ref(true)
 const busyProvider = ref(null)
 const message = ref(null) // { type: 'success' | 'error', text }
 const pending = ref(null) // { type: 'link' | 'unlink', provider }
-const password = ref('')
-const passwordError = ref('')
-const isConfirming = ref(false)
+const twoFactorEnabled = computed(() => authStore.twoFactor?.enabled === true)
 
 const hasPassword = computed(() => authStore.hasPassword)
 const identities = computed(() => authStore.connectedIdentities)
+// Chaves de acesso contam como método de acesso e servem de confirmação de identidade.
+const passkeys = computed(() => authStore.passkeys)
 
 // Provedores configurados + conectados que não estão mais configurados (para poder desconectar).
 const items = computed(() => {
@@ -56,8 +57,8 @@ const items = computed(() => {
       description: config.description,
       identity,
       connected: Boolean(identity),
-      // Última forma de entrar: sem senha e só esta identidade.
-      isLastMethod: Boolean(identity) && !hasPassword.value && identities.value.length === 1,
+      // Última forma de entrar: sem senha, sem chave de acesso e só esta identidade.
+      isLastMethod: Boolean(identity) && !hasPassword.value && identities.value.length === 1 && passkeys.value.length === 0,
     }
   })
 })
@@ -79,22 +80,21 @@ function setError(error) {
 }
 
 // ---------------------------------------------------------------- ações
+const reauthLevel = computed(() => (authStore.twoFactor?.enabled ? 'strong' : 'base'))
+
 function startAction(type, providerId) {
   message.value = null
-  password.value = ''
-  passwordError.value = ''
   pending.value = { type, provider: providerId }
 
-  if (!hasPassword.value) {
-    // Sem senha: confirma pelo provedor já conectado e retoma a ação ao voltar.
+  // Sem senha e sem chave de acesso: confirma pelo provedor já conectado e retoma a ação ao voltar.
+  // Com chave de acesso (ou 2FA ativa), o painel de confirmação abre com as opções.
+  if (!hasPassword.value && passkeys.value.length === 0 && !twoFactorEnabled.value) {
     confirmWithProvider()
   }
 }
 
 function cancelPending() {
   pending.value = null
-  password.value = ''
-  passwordError.value = ''
 }
 
 async function confirmWithProvider() {
@@ -118,32 +118,7 @@ async function confirmWithProvider() {
   }
 }
 
-async function confirmWithPassword() {
-  passwordError.value = ''
-  if (!password.value) {
-    passwordError.value = 'Informe sua senha.'
-    return
-  }
-  isConfirming.value = true
-  try {
-    await reauthWithPassword(password.value)
-    const action = pending.value
-    password.value = ''
-    await proceed(action)
-  } catch (error) {
-    const parsed = parseOAuthApiError(error)
-    if (parsed.code === 'reauth_invalid_password') passwordError.value = parsed.fields.password || parsed.message
-    else {
-      cancelPending()
-      setError(parsed)
-    }
-  } finally {
-    isConfirming.value = false
-  }
-}
-
-async function proceed(action) {
-  if (!action) return
+async function proceed(action) {  if (!action) return
   busyProvider.value = action.provider
   if (action.type === 'link') {
     const result = await beginOAuthLink(action.provider, { intent: 'link', returnTo: currentPath() })
@@ -289,33 +264,22 @@ onMounted(async () => {
           <span>Esta é sua única forma de entrar. Defina uma senha antes de desconectar, para não perder o acesso.</span>
         </p>
 
-        <!-- Confirmação de identidade (usuário com senha) -->
-        <form
-          v-if="pending && pending.provider === item.id && hasPassword"
-          class="ce-confirm"
-          novalidate
-          @submit.prevent="confirmWithPassword"
-        >
-          <p class="ce-confirm-title">
-            <ShieldCheck :size="16" aria-hidden="true" />
-            <span>
-              Por segurança, confirme sua senha para
-              {{ pending.type === 'link' ? 'conectar' : 'desconectar' }} o {{ item.name }}.
-            </span>
-          </p>
-          <FormInput
-            v-model="password"
-            type="password"
-            label="Senha atual"
-            autocomplete="current-password"
-            :error="passwordError"
-            @input="passwordError = ''"
-          />
-          <div class="ce-confirm-actions">
-            <AppButton type="submit" variant="primary" size="sm" :loading="isConfirming">Confirmar</AppButton>
-            <AppButton type="button" variant="ghost" size="sm" :disabled="isConfirming" @click="cancelPending">Cancelar</AppButton>
-          </div>
-        </form>
+        <!-- Confirmação de identidade (reforço): painel compartilhado — senha, biometria,
+             TOTP (com 2FA ativa) ou o provedor conectado -->
+        <StepUpPanel
+          v-if="pending && pending.provider === item.id"
+          :level="reauthLevel"
+          :has-password="hasPassword"
+          :has-passkeys="passkeys.length > 0"
+          :has-two-factor="twoFactorEnabled"
+          :provider-id="(identities[0]?.provider || '')"
+          provider-name="Google"
+          :action-label="`${pending.type === 'link' ? 'conectar' : 'desconectar'} o ${item.name}`"
+          :return-to="currentPath()"
+          @confirmed="proceed(pending)"
+          @cancelled="cancelPending"
+          @confirm-provider="confirmWithProvider"
+        />
       </li>
     </ul>
 
@@ -467,6 +431,16 @@ onMounted(async () => {
   border: 1px solid var(--ds-border);
   border-radius: var(--ds-radius-md);
   background: var(--ds-surface-subtle);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--ds-space-3);
+}
+.ce-confirm-password {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-2);
+  width: 100%;
 }
 .ce-confirm-title {
   display: flex;

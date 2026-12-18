@@ -6,17 +6,19 @@
   <script type="module">
     import { createApp, ref, h } from 'vue'
     import VerificationCodeInput from '/src/components/global/VerificationCodeInput.vue'
+    import FormInput from '/src/components/global/FormInput.vue'
     import PasswordInput from '/src/components/global/PasswordInput.vue'
     import AppButton from '/src/components/global/AppButton.vue'
-    import '/src/assets/css/tokens.css'
+    import '/src/assets/css/global.css'
     const app = createApp({
       setup() {
-        const code = ref(''), password = ref(''), error = ref('')
+        const code = ref(''), password = ref(''), error = ref(''), trust = ref(false)
         return () => h('main', { class: 'panel' }, [
           h('h1', 'Redefinir senha'),
           h('p', { class: 'intro' }, 'Digite o código recebido por e-mail e sua nova senha. O código vale por 15 minutos.'),
           h('form', { onSubmit: event => { event.preventDefault(); error.value = code.value.length === 6 ? '' : 'Informe os seis dígitos recebidos por e-mail.' } }, [
             h(VerificationCodeInput, { modelValue: code.value, 'onUpdate:modelValue': value => code.value = value, name: 'token', label: 'Código de verificação', required: true, error: error.value, onInput: () => error.value = '' }),
+            h(FormInput, { modelValue: trust.value, 'onUpdate:modelValue': value => trust.value = value, type: 'checkbox', name: 'trust-device-preview', label: 'Confiar neste dispositivo por 30 dias' }),
             h(PasswordInput, { modelValue: password.value, 'onUpdate:modelValue': value => password.value = value, label: 'Nova senha' }),
             h(AppButton, { type: 'submit', variant: 'primary', size: 'lg' }, () => 'Salvar nova senha'),
           ]),

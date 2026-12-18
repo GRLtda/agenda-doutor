@@ -22,6 +22,8 @@ import {
   AlertCircle,
   MessageCircle,
   Circle,
+  Mail,
+  Fingerprint,
 } from 'lucide-vue-next'
 import FormInput from '@/components/global/FormInput.vue'
 import VerificationCodeInput from '@/components/global/VerificationCodeInput.vue'
@@ -32,7 +34,18 @@ import ActiveSessionsView from './profile/ActiveSessionsView.vue'
 import SubscriptionView from './assinatura/SubscriptionView.vue'
 import StorageUsage from '@/components/global/StorageUsage.vue'
 import ConnectedExperiences from '@/components/profile/ConnectedExperiences.vue'
+import EmailPreferences from '@/components/profile/EmailPreferences.vue'
+import PasskeysManager from '@/components/profile/PasskeysManager.vue'
+import StepUpPanel from '@/components/profile/StepUpPanel.vue'
+import TwoFactorManager from '@/components/profile/TwoFactorManager.vue'
+import SecurityModal from '@/components/global/SecurityModal.vue'
 import SecurityAlertDot from '@/components/auth/SecurityAlertDot.vue'
+import SecurityCard from '@/components/profile/SecurityCard.vue'
+import SecurityOverview from '@/components/profile/SecurityOverview.vue'
+import StatusPill from '@/components/global/StatusPill.vue'
+import FormAlert from '@/components/global/FormAlert.vue'
+import AppButton from '@/components/global/AppButton.vue'
+import { usePasskeyStatus } from '@/composables/usePasskeys'
 import { useToast } from 'vue-toastification'
 
 const props = defineProps({
@@ -53,18 +66,19 @@ const toast = useToast()
 const isLoading = ref(false)
 const isSaving = ref(false)
 const isEditing = ref(false)
+const showEmailStepUp = ref(false)
 
 // Photo upload state
 const photoInput = ref(null)
 const isUploadingPhoto = ref(false)
 
-// Tab state: 'personal' | 'security' | 'devices' | 'subscription'
+// O modal controla a aba por prop quando as abas internas estão ocultas.
 const activeTab = ref(props.activeTab || 'personal')
 
 watch(
   () => props.activeTab,
   (value) => {
-    if (['personal', 'security', 'connected', 'devices', 'subscription', 'storage'].includes(value)) {
+    if (['personal', 'security', 'connected', 'devices', 'subscription', 'storage', 'email'].includes(value)) {
       activeTab.value = value
     }
   }
@@ -86,6 +100,7 @@ const profileTabItems = computed(() => {
     { value: 'connected', label: 'Experiências Conectadas', icon: Link2 },
     { value: 'devices', label: 'Dispositivos Conectados', icon: Monitor },
     { value: 'storage', label: 'Armazenamento', icon: HardDrive },
+    { value: 'email', label: 'E-mails', icon: Mail },
   ]
 
   if (isOwner.value) {
@@ -160,6 +175,12 @@ const saveProfile = async () => {
     return
   }
 
+  // Trocar o e-mail é sensível: a API pede reforço de identidade quando falta.
+  if (formData.email !== (user.value?.email || '') && emailChangeNeedsReauth) {
+    showEmailStepUp.value = true
+    return
+  }
+
   isSaving.value = true
   const result = await authStore.updateProfile({
     name: formData.name,
@@ -170,15 +191,41 @@ const saveProfile = async () => {
   if (result.success) {
     toast.success('Perfil atualizado com sucesso!')
     isEditing.value = false
+    showEmailStepUp.value = false
+  } else if (result.code === 'reauth_required') {
+    showEmailStepUp.value = true
   } else {
     toast.error(result.error)
   }
 }
 
+const emailChangeNeedsReauth = computed(() => formData.email !== (user.value?.email || ''))
+
 // ---------------------------------------------------------------- Segurança: definir / redefinir senha
 const MIN_PASSWORD_LENGTH = 6 // mesma regra da API
 const RESEND_SECONDS = 60
 
+// Fluxo progressivo (padrão do cartão de chaves): uma coisa por vez.
+// idle → email (destino) → code → password → done. Tudo no SecurityModal (docs/security-modal.md).
+const pwStep = ref('idle')
+
+// Resumo da aba Segurança: conta quantas proteções estão ativas e sugere a próxima.
+const { status: passkeyStatus } = usePasskeyStatus()
+const protections = computed(() => {
+  const list = [{ id: 'sec-password-title', on: authStore.hasPassword, label: 'Definir senha', icon: KeyRound }]
+  list.push({ id: 'sec-2fa-title', on: authStore.twoFactor?.enabled === true, label: 'Ativar duas etapas', icon: Shield })
+  if (passkeyStatus.value?.enabled) {
+    list.push({ id: 'sec-passkeys-title', on: (authStore.passkeys || []).length > 0, label: 'Adicionar chave de acesso', icon: Fingerprint })
+  }
+  return list
+})
+const protectionsTotal = computed(() => protections.value.length)
+const protectionsActive = computed(() => protections.value.filter((item) => item.on).length)
+const nextProtection = computed(() => protections.value.find((item) => !item.on) || null)
+const goToProtection = (id) => {
+  const el = document.getElementById(id)
+  el?.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
+}
 const codeSent = ref(false)
 const cooldown = ref(0)
 const codeError = ref('')
@@ -245,23 +292,97 @@ const sendResetCode = async () => {
   if (result.success) {
     codeSent.value = true
     startCooldown()
-  } else {
-    feedback.value = generalFailure(result, { sending: true })
+    return true
   }
+  feedback.value = generalFailure(result, { sending: true })
+  return false
+}
+
+const setMode = computed(() => !authStore.hasPassword)
+const pwWasSetMode = ref(false)
+const modalOpen = computed(() => pwStep.value !== 'idle')
+const modalDone = computed(() => pwStep.value === 'done')
+const PW_STEPS = ['email', 'code', 'password', 'done']
+const modalStepIndex = computed(() => Math.max(0, PW_STEPS.indexOf(pwStep.value)))
+const modalCopy = computed(() => {
+  const set = setMode.value
+  const map = {
+    email: [set ? 'Definir senha' : 'Redefinir senha', 'Enviaremos um código para o seu e-mail.'],
+    code: ['Digite o código', 'Confirme que o e-mail é seu.'],
+    password: [set ? 'Crie a sua senha' : 'Crie a nova senha', 'Quase lá.'],
+    done: ['Agora você está mais protegido', pwWasSetMode.value ? 'Sua conta agora também entra com e-mail e senha.' : 'Sua senha foi trocada e as sessões antigas foram encerradas.'],
+  }
+  return map[pwStep.value] || ['', '']
+})
+const modalNextLabel = computed(() => {
+  if (pwStep.value === 'email') return cooldown.value > 0 ? `Aguarde ${cooldownLabel.value}` : 'Enviar código'
+  if (pwStep.value === 'code') return 'Continuar'
+  if (pwStep.value === 'password') return setMode.value ? 'Definir senha' : 'Salvar nova senha'
+  return pwWasSetMode.value ? 'Concluir' : 'Entrar'
+})
+// Falha geral do fluxo vai na faixa do modal (sucesso aparece no cartão ao fechar).
+const modalFeedback = computed(() => (feedback.value && feedback.value.type !== 'success' ? feedback.value : null))
+
+/** Abre o modal no destino do código. O e-mail só é enviado quando a pessoa confirma. */
+const startPasswordFlow = () => {
+  if (pwStep.value !== 'idle') return
+  codeError.value = ''
+  passwordError.value = ''
+  feedback.value = null
+  pwStep.value = 'email'
+}
+
+/** Envia o código e avança para a etapa dele. */
+const sendCodeAndContinue = async () => {
+  if (isSendingResetCode.value || cooldown.value > 0) return
+  const sent = await sendResetCode()
+  if (sent) pwStep.value = 'code'
+}
+
+/** Reenvia o código mantendo a etapa atual (cooldown continua valendo). */
+const resendCode = async () => {
+  if (pwStep.value !== 'code') return
+  const sent = await sendResetCode()
+  if (sent) resetPasswordData.token = ''
+}
+
+/** Etapa do código → só avança com o código completo; a senha aparece em seguida. */
+const continueToPassword = () => {
+  codeError.value = ''
+  const token = resetPasswordData.token.trim()
+  if (!/^\d{6}$/.test(token)) {
+    codeError.value = 'Informe o código de 6 dígitos recebido por e-mail.'
+    return
+  }
+  feedback.value = null
+  pwStep.value = 'password'
+}
+
+const backToCode = () => {
+  passwordError.value = ''
+  feedback.value = null
+  pwStep.value = 'code'
+}
+
+const cancelPasswordFlow = () => {
+  pwStep.value = 'idle'
+  codeError.value = ''
+  passwordError.value = ''
+  feedback.value = null
+  resetPasswordData.token = ''
+  resetPasswordData.newPassword = ''
 }
 
 const resetPassword = async () => {
   if (isResettingPassword.value) return
-  codeError.value = ''
   passwordError.value = ''
   feedback.value = null
 
   const token = resetPasswordData.token.trim()
-  if (!/^\d{6}$/.test(token)) codeError.value = 'Informe o código de 6 dígitos recebido por e-mail.'
   if (!resetPasswordData.newPassword) passwordError.value = 'Informe a nova senha.'
   else if (resetPasswordData.newPassword.length < MIN_PASSWORD_LENGTH) passwordError.value = `A senha precisa ter pelo menos ${MIN_PASSWORD_LENGTH} caracteres.`
   else if (resetPasswordData.newPassword.length > 128) passwordError.value = 'A senha deve ter no máximo 128 caracteres.'
-  if (codeError.value || passwordError.value) return
+  if (passwordError.value) return
 
   const wasSettingPassword = !authStore.hasPassword
   isResettingPassword.value = true
@@ -269,27 +390,54 @@ const resetPassword = async () => {
   isResettingPassword.value = false
 
   if (result.success) {
-    resetPasswordData.token = ''
-    resetPasswordData.newPassword = ''
     codeSent.value = false
     cooldown.value = 0
     clearInterval(cooldownTimer)
-    feedback.value = wasSettingPassword
-      ? { type: 'success', title: 'Senha definida.', text: 'Agora você pode entrar com e-mail e senha ou com o Google.' }
-      : { type: 'success', title: 'Senha redefinida.', text: 'Use a nova senha no próximo acesso com e-mail e senha.' }
-    // Atualiza o perfil: some a pendência (bolinha amarela) e o card volta ao modo "Redefinir senha".
-    if (wasSettingPassword) await authStore.fetchUser()
-    else await authStore.logout()
+    resetPasswordData.token = ''
+    resetPasswordData.newPassword = ''
+    pwWasSetMode.value = wasSettingPassword
+    // Quem acabou de definir a primeira senha continua logado: atualiza o perfil agora.
+    // Quem redefiniu sai ao fechar o modal (as sessões antigas já foram encerradas).
+    if (wasSettingPassword) {
+      try { await authStore.fetchUser() } catch { /* o perfil atualiza ao fechar */ }
+    }
+    pwStep.value = 'done'
     return
   }
 
-  // Erro de campo fica no campo; só falha geral vira aviso do cartão.
+  // Erro no código devolve à etapa dele, com a mensagem no campo (a senha digitada é preservada).
   if (result.status && result.status < 500 && result.status !== 429) {
     if (/senha/i.test(result.error || '') && !/c[óo]digo/i.test(result.error || '')) passwordError.value = result.error
-    else codeError.value = 'O código está incorreto ou expirou. Confira o e-mail ou peça um novo código.'
+    else {
+      pwStep.value = 'code'
+      codeError.value = 'O código está incorreto ou expirou. Confira o e-mail ou peça um novo código.'
+    }
     return
   }
   feedback.value = generalFailure(result, { sending: false })
+}
+
+const onModalClose = () => {
+  if (isSendingResetCode.value || isResettingPassword.value) return
+  if (pwStep.value === 'done') {
+    const wasSet = pwWasSetMode.value
+    cancelPasswordFlow()
+    if (wasSet) feedback.value = { type: 'success', title: 'Senha definida.', text: 'Agora você pode entrar com e-mail e senha ou com o Google.' }
+    else authStore.logout()
+    return
+  }
+  cancelPasswordFlow()
+}
+const onModalBack = () => {
+  if (pwStep.value === 'password') backToCode()
+  else if (pwStep.value === 'code') { feedback.value = null; codeError.value = ''; pwStep.value = 'email' }
+  else cancelPasswordFlow()
+}
+const onModalNext = () => {
+  if (pwStep.value === 'email') sendCodeAndContinue()
+  else if (pwStep.value === 'code') continueToPassword()
+  else if (pwStep.value === 'password') resetPassword()
+  else onModalClose()
 }
 
 const refreshUserData = async () => {
@@ -469,6 +617,20 @@ const updateFinancialAlerts = async (enabled) => {
                 </div>
               </div>
 
+              <StepUpPanel
+                v-if="showEmailStepUp"
+                :level="(authStore.twoFactor?.enabled ? 'strong' : 'base')"
+                :has-password="authStore.hasPassword"
+                :has-passkeys="(authStore.passkeys || []).length > 0"
+                :has-two-factor="authStore.twoFactor?.enabled === true"
+                :provider-id="(authStore.connectedIdentities?.[0]?.provider || '')"
+                provider-name="Google"
+                action-label="alterar o e-mail da conta"
+                return-to="/perfil"
+                @confirmed="saveProfile"
+                @cancelled="showEmailStepUp = false"
+              />
+
               <div class="simple-info-grid">
                 <div class="simple-info-item">
                   <span class="simple-label">Nome completo</span>
@@ -528,109 +690,112 @@ const updateFinancialAlerts = async (enabled) => {
           </div>
 
           <div v-else-if="activeTab === 'security'" class="security-layout">
-            <!-- Autenticação em duas etapas (em desenvolvimento) -->
-            <section class="content-card simple-section sec-card" aria-labelledby="sec-2fa-title">
-              <div class="sec-card-head">
-                <span class="sec-tile is-neutral" aria-hidden="true"><Shield :size="20" /></span>
-                <div class="sec-head-text">
-                  <h2 id="sec-2fa-title">Autenticação em duas etapas</h2>
-                  <p>Adicione uma camada extra de proteção para sua conta.</p>
-                </div>
-                <span class="sec-pill"><Clock :size="13" aria-hidden="true" />Em breve</span>
-              </div>
+            <!-- Resumo: quantas proteções estão ativas (senha, 2FA, chave de acesso) -->
+            <SecurityOverview :active="protectionsActive" :total="protectionsTotal">
+              <template v-if="nextProtection" #action>
+                <AppButton variant="primary" @click="goToProtection(nextProtection.id)">
+                  <component :is="nextProtection.icon" :size="16" aria-hidden="true" /> {{ nextProtection.label }}
+                </AppButton>
+              </template>
+            </SecurityOverview>
 
-              <div class="sec-card-body">
-                <div class="sec-option">
-                  <Smartphone :size="20" aria-hidden="true" class="sec-option-icon" />
-                  <div class="sec-option-text">
-                    <strong>Aplicativo autenticador</strong>
-                    <span>Gere um código de acesso no celular a cada entrada.</span>
-                  </div>
-                  <Switch :model-value="false" :disabled="true" aria-label="Autenticação em duas etapas (indisponível)" />
-                </div>
-                <div class="sec-banner is-info" role="status">
-                  <Info :size="18" aria-hidden="true" />
-                  <p>O 2FA ainda não está disponível nesta versão. Em breve você poderá ativar por aplicativo autenticador.</p>
-                </div>
-              </div>
-            </section>
+            <!-- Verificação em duas etapas (TOTP) + dispositivos confiáveis -->
+            <TwoFactorManager />
+
+            <!-- Chaves de acesso (Passkey / WebAuthn): criar, renomear e remover. Ver docs/auth/PASSKEYS.md -->
+            <PasskeysManager />
 
             <!-- Definir senha (conta criada pelo Google) / Redefinir senha -->
-            <section class="content-card simple-section sec-card password-card" :data-mode="authStore.hasPassword ? 'reset' : 'set'" aria-labelledby="sec-password-title">
-              <div class="sec-card-head">
-                <span class="sec-tile" aria-hidden="true"><KeyRound :size="20" /></span>
-                <div class="sec-head-text">
-                  <h2 id="sec-password-title" class="password-title">
-                    {{ authStore.hasPassword ? 'Redefinir senha' : 'Definir senha' }}
-                    <SecurityAlertDot :alerts="authStore.securityAlerts" size="sm" />
-                  </h2>
-                  <p v-if="authStore.hasPassword">Receba um código por e-mail e cadastre uma nova senha. Depois, entre novamente nos seus dispositivos.</p>
-                  <p v-else class="password-set-note">
-                    Defina uma senha para também poder entrar com e-mail e senha. Enviaremos um código de confirmação para o e-mail da sua conta.
+            <SecurityCard
+              class="password-card"
+              :data-mode="authStore.hasPassword ? 'reset' : 'set'"
+              :icon="KeyRound"
+              :title="authStore.hasPassword ? 'Redefinir senha' : 'Definir senha'"
+              title-id="sec-password-title"
+              :description="authStore.hasPassword
+                ? 'Receba um código por e-mail e cadastre uma nova senha. Depois, entre novamente nos seus dispositivos.'
+                : 'Defina uma senha para também poder entrar com e-mail e senha. Enviaremos um código de confirmação para o e-mail da sua conta.'"
+            >
+              <template #badge>
+                <StatusPill v-if="authStore.hasPassword" tone="success">Senha definida</StatusPill>
+                <StatusPill v-else tone="warning">Sem senha</StatusPill>
+                <SecurityAlertDot :alerts="authStore.securityAlerts" size="sm" />
+              </template>
+              <template #actions>
+                <AppButton class="sec-send-btn" :variant="authStore.hasPassword ? 'default' : 'primary'" :disabled="pwStep !== 'idle'" @click="startPasswordFlow">
+                  <KeyRound :size="16" aria-hidden="true" /> {{ authStore.hasPassword ? 'Redefinir senha' : 'Definir senha' }}
+                </AppButton>
+              </template>
+
+              <FormAlert v-if="!authStore.hasPassword" borderless variant="info" title="Sua conta foi criada com o Google.">
+                Ela ainda não tem senha. Seu acesso com o Google continua funcionando depois que você definir uma.
+              </FormAlert>
+
+              <!-- Avisos do cartão (sem toast: o usuário vê o aviso junto ao que está fazendo) -->
+              <FormAlert v-if="feedback" borderless :variant="feedback.type === 'success' ? 'success' : feedback.type === 'warning' ? 'warning' : 'error'" :title="feedback.title">{{ feedback.text }}</FormAlert>
+
+              <!-- Repouso: só o destino do código — nenhum campo exposto sem função imediata -->
+              <p class="sec-idle-note">
+                O código de confirmação vai para o e-mail da conta: <strong>{{ user?.email }}</strong>.
+              </p>
+
+              <SecurityModal
+                :open="modalOpen"
+                flow="password"
+                :title="modalCopy[0]"
+                :subtitle="modalCopy[1]"
+                :steps="4"
+                :step="modalStepIndex"
+                :done="modalDone"
+                :busy="isSendingResetCode || isResettingPassword"
+                :error="modalFeedback?.text || ''"
+                :error-title="modalFeedback?.title || ''"
+                :error-tone="modalFeedback?.type === 'warning' ? 'warning' : 'error'"
+                :back-label="pwStep === 'code' || pwStep === 'password' ? 'Voltar' : 'Cancelar'"
+                :next-label="modalNextLabel"
+                :next-disabled="pwStep === 'email' && cooldown > 0"
+                :hide-back="modalDone"
+                @close="onModalClose"
+                @back="onModalBack"
+                @next="onModalNext"
+              >
+                <template v-if="pwStep === 'email'">
+                  <p class="pwm-text">Enviaremos um código de 6 dígitos para o e-mail da sua conta. Ele vale por 15 minutos.</p>
+                  <div class="pwm-email">
+                    <Mail :size="17" aria-hidden="true" />
+                    <span>{{ user?.email }}</span>
+                  </div>
+                  <p v-if="cooldown > 0" class="pwm-hint" role="status">Já enviamos um código. Você pode pedir outro em {{ cooldownLabel }}.</p>
+                </template>
+                <template v-else-if="pwStep === 'code'">
+                  <p class="pwm-text">Digite o código de 6 dígitos que enviamos para <strong>{{ user?.email }}</strong>. Confira também a caixa de spam.</p>
+                  <VerificationCodeInput
+                    v-model="resetPasswordData.token"
+                    label="Código de verificação"
+                    data-sm-autofocus
+                    :disabled="isResettingPassword"
+                    :error="codeError"
+                  />
+                  <p class="pwm-text pwm-resend">
+                    Não recebeu?
+                    <button type="button" class="pwm-link" :disabled="isSendingResetCode || cooldown > 0" @click="resendCode">
+                      {{ cooldown > 0 ? `Reenviar em ${cooldownLabel}` : 'Reenviar código' }}
+                    </button>
                   </p>
-                </div>
-                <button
-                  type="button"
-                  class="action-btn sec-send-btn"
-                  :disabled="isSendingResetCode || cooldown > 0"
-                  :aria-busy="isSendingResetCode ? 'true' : 'false'"
-                  @click="sendResetCode"
-                >
-                  <Loader2 v-if="isSendingResetCode" :size="15" class="sec-spin" aria-hidden="true" />
-                  <Clock v-else-if="cooldown > 0" :size="15" aria-hidden="true" />
-                  <KeyRound v-else :size="15" aria-hidden="true" />
-                  <span v-if="isSendingResetCode">Enviando código...</span>
-                  <span v-else-if="cooldown > 0">Reenviar em {{ cooldownLabel }}</span>
-                  <span v-else>{{ codeSent ? 'Reenviar código' : 'Enviar código' }}</span>
-                </button>
-              </div>
-
-              <div class="sec-card-body">
-                <div v-if="!authStore.hasPassword" class="sec-google-note">
-                  <svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true" focusable="false">
-                    <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
-                    <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
-                    <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
-                    <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
-                  </svg>
-                  <p>
-                    <strong>Sua conta foi criada com o Google.</strong>
-                    Ela ainda não tem senha. Seu acesso com o Google continua funcionando depois que você definir uma.
-                  </p>
-                </div>
-
-                <!-- Avisos do cartão (sem toast: o usuário vê o aviso junto ao que está fazendo) -->
-                <Transition name="sec-collapse">
-                  <div v-if="feedback" :key="feedback.title" class="sec-banner" :class="`is-${feedback.type}`" :role="feedback.type === 'success' ? 'status' : 'alert'">
-                    <CheckCircle2 v-if="feedback.type === 'success'" :size="18" aria-hidden="true" />
-                    <AlertCircle v-else :size="18" aria-hidden="true" />
-                    <p><strong>{{ feedback.title }}</strong> {{ feedback.text }}</p>
-                  </div>
-                </Transition>
-                <Transition name="sec-collapse">
-                  <div v-if="codeSent && !feedback" class="sec-banner is-info" role="status">
-                    <MessageCircle :size="18" aria-hidden="true" />
-                    <p><strong>Confira seu e-mail.</strong> Se houver uma conta ativa com esse e-mail, você receberá um código válido por 15 minutos. Confira também o spam.</p>
-                  </div>
-                </Transition>
-
-                <div class="security-form-grid">
-                  <div class="simple-info-item">
-                    <VerificationCodeInput
-                      v-model="resetPasswordData.token"
-                      label="Código de verificação"
-                      :disabled="isResettingPassword"
-                      :error="codeError"
-                    />
-                  </div>
-
+                </template>
+                <template v-else-if="pwStep === 'password'">
+                  <FormAlert v-if="authStore.hasPassword" variant="warning" title="Atenção:">
+                    Ao salvar, todas as sessões ativas são encerradas e você entrará novamente com a nova senha.
+                  </FormAlert>
                   <div class="simple-info-item">
                     <span class="simple-label">Nova senha</span>
                     <PasswordInput
                       v-model="resetPasswordData.newPassword"
+                      data-sm-autofocus
                       :show-validation="false"
                       :error="passwordError"
                       autocomplete="new-password"
+                      :disabled="isResettingPassword"
                     />
                     <ul class="sec-rules" aria-label="Requisitos da senha">
                       <li v-for="rule in passwordRules" :key="rule.id" :class="{ 'is-met': rule.met, 'is-bad': rule.bad }">
@@ -641,16 +806,16 @@ const updateFinancialAlerts = async (enabled) => {
                       </li>
                     </ul>
                   </div>
-                </div>
-
-                <div class="security-actions">
-                  <button type="button" class="action-btn save-btn" :disabled="isResettingPassword" :aria-busy="isResettingPassword ? 'true' : 'false'" @click="resetPassword">
-                    <Loader2 v-if="isResettingPassword" :size="15" class="sec-spin" aria-hidden="true" />
-                    <span>{{ isResettingPassword ? (authStore.hasPassword ? 'Redefinindo...' : 'Definindo...') : (authStore.hasPassword ? 'Redefinir senha' : 'Definir senha') }}</span>
-                  </button>
-                </div>
-              </div>
-            </section>
+                </template>
+                <template v-else>
+                  <ul class="pwm-done">
+                    <li><Check :size="18" aria-hidden="true" /><span>Senha <strong>{{ pwWasSetMode ? 'definida' : 'atualizada' }}</strong></span></li>
+                    <li v-if="!pwWasSetMode"><Check :size="18" aria-hidden="true" /><span>Sessões antigas encerradas</span></li>
+                    <li><Check :size="18" aria-hidden="true" /><span>{{ pwWasSetMode ? 'Entre com e-mail e senha ou com o Google' : 'Entre agora com a nova senha' }}</span></li>
+                  </ul>
+                </template>
+              </SecurityModal>
+            </SecurityCard>
           </div>
 
           <div v-else-if="activeTab === 'connected'" class="connected-tab-wrapper">
@@ -665,6 +830,10 @@ const updateFinancialAlerts = async (enabled) => {
             <StorageUsage detailed />
           </div>
 
+          <div v-else-if="activeTab === 'email'" class="email-prefs-tab-wrapper">
+            <EmailPreferences />
+          </div>
+
           <div v-else-if="activeTab === 'subscription' && isOwner" class="subscription-tab-wrapper">
             <SubscriptionView />
           </div>
@@ -676,6 +845,20 @@ const updateFinancialAlerts = async (enabled) => {
 </template>
 
 <style scoped>
+/* ---- conteúdo do SecurityModal (redefinição de senha) ---- */
+.pwm-text { margin: 0; color: var(--ds-text-muted); font-size: var(--ds-font-base); line-height: 1.5; }
+.pwm-text strong { color: var(--ds-text); }
+.pwm-hint { margin: 0; color: var(--ds-text-muted); font-size: var(--ds-font-sm); }
+.pwm-email { display: flex; align-items: center; gap: var(--ds-space-2); min-height: var(--ds-control-height); padding: 0 var(--ds-control-padding-x); border: 1px solid var(--ds-border-control); border-radius: var(--ds-radius-control); background: var(--ds-surface-subtle); color: var(--ds-text); font-size: var(--ds-font-md); overflow-wrap: anywhere; }
+.pwm-email svg { flex: none; color: var(--ds-text-subtle); }
+.pwm-resend { font-size: var(--ds-font-sm); }
+.pwm-link { border: 0; background: none; padding: 0; color: var(--azul-principal); font: inherit; font-weight: 600; cursor: pointer; }
+.pwm-link:hover:not(:disabled) { text-decoration: underline; }
+.pwm-link:disabled { color: var(--ds-text-muted); cursor: not-allowed; }
+.pwm-done { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.pwm-done li { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border: 1px solid var(--ds-border); border-radius: var(--ds-radius-md); color: var(--ds-text-secondary); font-size: var(--ds-font-base); }
+.pwm-done li svg { flex: none; color: var(--azul-principal); }
+.pwm-done li strong { color: var(--ds-text); }
 
 .content-wrapper {
   width: 100%;
@@ -944,7 +1127,7 @@ const updateFinancialAlerts = async (enabled) => {
 .security-layout {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 1.25rem;
 }
 
 .status-pill {
@@ -976,17 +1159,6 @@ const updateFinancialAlerts = async (enabled) => {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1.1rem 1.25rem;
-}
-
-/* Card de senha: marca amarela discreta ao lado do título (modo Definir senha). */
-.password-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-.password-card[data-mode="set"] .password-set-note {
-  max-width: 60ch;
-  line-height: 1.5;
 }
 
 .security-actions {
@@ -1196,10 +1368,7 @@ const updateFinancialAlerts = async (enabled) => {
 @keyframes slideIn {
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: translateY(0); }
-}
-
-/* Responsive */
-@media (max-width: 640px) {
+}@media (max-width: 640px) {
 
   .header-content {
     align-items: flex-start;
@@ -1254,57 +1423,6 @@ const updateFinancialAlerts = async (enabled) => {
     text-align: center;
   }
 }
-
-/* ---- Aba Segurança (2FA + definir/redefinir senha) ---- */
-.sec-card {
-  padding: 0;
-  overflow: hidden;
-  transition: box-shadow var(--ds-duration-base) var(--ds-ease);
-}
-.sec-card-head {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.9rem;
-  padding: 1.35rem 1.5rem;
-  border-bottom: 1px solid var(--ds-border-subtle);
-}
-.sec-card-body {
-  display: flex;
-  flex-direction: column;
-  gap: 1.1rem;
-  padding: 1.35rem 1.5rem 1.5rem;
-}
-.sec-tile {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  background: var(--ds-indigo-50);
-  color: var(--azul-principal);
-}
-.sec-tile.is-neutral {
-  background: var(--ds-slate-100);
-  color: var(--ds-slate-600);
-}
-.sec-head-text {
-  flex: 1;
-  min-width: 0;
-}
-.sec-head-text h2 {
-  margin: 0;
-  font-size: 1.05rem;
-  font-weight: 600;
-  color: var(--ds-slate-900);
-}
-.sec-head-text p {
-  margin: 0.2rem 0 0;
-  font-size: 0.875rem;
-  line-height: 1.5;
-  color: var(--ds-slate-500);
-}
 .sec-pill {
   display: inline-flex;
   align-items: center;
@@ -1346,53 +1464,17 @@ const updateFinancialAlerts = async (enabled) => {
   color: var(--ds-slate-500);
   font-size: 0.8125rem;
 }
-
-/* Avisos do cartão: informação, atenção, erro e sucesso (sempre com ícone e texto) */
-.sec-banner {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.6rem;
-  padding: 0.75rem 0.9rem;
-  border: 1px solid;
-  border-radius: 10px;
-  font-size: 0.875rem;
-  line-height: 1.45;
-  overflow: hidden;
-}
-.sec-banner p {
+/* Repouso do cartão de senha: só o destino do código, sem campos expostos. */
+.sec-idle-note {
   margin: 0;
-}
-.sec-banner svg {
-  flex: none;
-  margin-top: 1px;
-}
-.sec-banner.is-info { background: var(--ds-brand-75); border-color: var(--ds-brand-100); color: var(--ds-brand-700); }
-.sec-banner.is-success { background: var(--ds-emerald-50); border-color: var(--ds-emerald-200); color: var(--ds-emerald-700); }
-.sec-banner.is-warning { background: var(--ds-amber-50); border-color: var(--ds-amber-200); color: var(--ds-amber-800); }
-.sec-banner.is-error { background: var(--ds-red-50); border-color: var(--ds-red-200); color: var(--ds-red-700); }
-
-.sec-google-note {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.75rem;
-  padding: 0.85rem 1rem;
-  border: 1px solid var(--ds-slate-100);
-  border-radius: 12px;
-  background: var(--ds-slate-50);
-}
-.sec-google-note svg {
-  flex: none;
-  margin-top: 1px;
-}
-.sec-google-note p {
-  margin: 0;
-  color: var(--ds-slate-700);
+  color: var(--ds-slate-500);
   font-size: 0.875rem;
   line-height: 1.5;
 }
-.sec-google-note strong {
-  color: var(--ds-slate-900);
+.sec-idle-note strong {
+  color: var(--ds-slate-700);
   font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 /* Requisitos da senha */
@@ -1422,106 +1504,21 @@ const updateFinancialAlerts = async (enabled) => {
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
-
-/* Botões: transições suaves e spinner */
-.sec-card .action-btn {
-  min-height: 40px;
-  transition:
-    background-color var(--ds-duration-base) var(--ds-ease),
-    border-color var(--ds-duration-base) var(--ds-ease),
-    box-shadow var(--ds-duration-base) var(--ds-ease),
-    transform var(--ds-duration-fast) var(--ds-ease),
-    opacity var(--ds-duration-base) var(--ds-ease);
-}
-.sec-card .action-btn:active:not(:disabled) {
-  transform: scale(0.98);
-}
-.sec-card .action-btn:focus-visible {
-  outline: 2px solid var(--ds-border-focus, var(--azul-principal));
-  outline-offset: 2px;
-}
-.sec-card .action-btn:disabled {
-  cursor: not-allowed;
-  opacity: 0.65;
-}
-.sec-card .action-btn[aria-busy='true'] {
-  cursor: progress;
-}
-.sec-card .save-btn {
-  background: var(--azul-principal);
-  border-color: var(--azul-principal);
-  color: var(--branco);
-}
-.sec-card .save-btn:hover:not(:disabled) {
-  background: var(--azul-escuro);
-  border-color: var(--azul-escuro);
-}
-.sec-spin {
-  animation: sec-spin 0.9s linear infinite;
-}
 @keyframes sec-spin {
   to { transform: rotate(360deg); }
-}
-
-/* Entrada e saída dos avisos (altura + opacidade) */
-.sec-collapse-enter-active,
-.sec-collapse-leave-active {
-  transition:
-    max-height var(--ds-duration-slow) var(--ds-ease-out),
-    opacity var(--ds-duration-base) var(--ds-ease),
-    transform var(--ds-duration-base) var(--ds-ease),
-    padding var(--ds-duration-slow) var(--ds-ease-out),
-    margin var(--ds-duration-slow) var(--ds-ease-out);
-}
-.sec-collapse-enter-from,
-.sec-collapse-leave-to {
-  max-height: 0;
-  margin-block: -0.55rem;
-  padding-block: 0;
-  opacity: 0;
-  transform: translateY(-6px);
-}
-.sec-collapse-enter-to,
-.sec-collapse-leave-from {
-  max-height: 160px;
-}
-
-@media (max-width: 767px) {
-  .sec-card-head {
-    flex-wrap: wrap;
-    padding: 1.1rem;
-  }
-  .sec-card-body {
-    padding: 1.1rem;
-  }
-  .sec-head-text {
-    flex-basis: calc(100% - 40px - 0.9rem);
-  }
-  .sec-card .action-btn {
-    width: 100%;
-    min-height: 48px;
-    justify-content: center;
-  }
+}@media (max-width: 767px) {
   .sec-send-btn {
     flex-basis: 100%;
   }
   .sec-pill {
     margin-left: 52px;
   }
-}
-@media (prefers-reduced-motion: reduce) {
-  .sec-spin {
-    animation: none;
-  }
+}@media (prefers-reduced-motion: reduce) {
   .sec-collapse-enter-active,
   .sec-collapse-leave-active,
   .sec-card .action-btn,
   .sec-rules li {
     transition: none;
-  }
-  .sec-collapse-enter-from,
-  .sec-collapse-leave-to {
-    transform: none;
   }
 }
 </style>

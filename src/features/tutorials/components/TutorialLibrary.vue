@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, useId, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   Compass,
@@ -11,7 +11,6 @@ import {
   Package,
   Settings2,
   Sparkles,
-  Search,
   ArrowLeft,
   ArrowRight,
   Play,
@@ -21,12 +20,10 @@ import {
   Info,
 } from 'lucide-vue-next'
 import AppButton from '@/components/global/AppButton.vue'
-import FormInput from '@/components/global/FormInput.vue'
+import AppSearchInput from '@/components/global/AppSearchInput.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
-import AppEmptyState from '@/components/global/AppEmptyState.vue'
 import AppSkeleton from '@/components/global/AppSkeleton.vue'
 import { getTutorialCatalog } from '@/api/tutorials'
-import emptyIllustration from '@/assets/illustrations/tutorials-empty.svg?raw'
 import TutorialModuleCard from './TutorialModuleCard.vue'
 import TutorialVideoPlayer from './TutorialVideoPlayer.vue'
 import { TUTORIAL_MODULES, TUTORIAL_LESSONS, normalizeSearch, searchTutorials } from '../catalog'
@@ -51,6 +48,10 @@ const icons = {
   Sparkles,
 }
 const query = ref('')
+const searchOpen = ref(false)
+const searchRoot = ref(null)
+const activeResult = ref(-1)
+const searchListId = useId()
 const remoteVideos = ref({}),
   catalogLoading = ref(false),
   catalogError = ref(''),
@@ -79,9 +80,8 @@ watch(
   },
   { immediate: true },
 )
-const { watched, lastLesson, sessionOnly, remember, toggleWatched, markWatched, unmarkWatched } = useTutorialProgress(
-  () => props.userId,
-)
+const { watched, lastLesson, sessionOnly, remember, toggleWatched, markWatched, unmarkWatched } =
+  useTutorialProgress(() => props.userId)
 const selectedLesson = computed(
   () => TUTORIAL_LESSONS.find((lesson) => lesson.id === route.query.aula) || null,
 )
@@ -95,6 +95,45 @@ const previous = computed(() => TUTORIAL_LESSONS[selectedIndex.value - 1])
 const next = computed(() => TUTORIAL_LESSONS[selectedIndex.value + 1])
 const searching = computed(() => !!normalizeSearch(query.value))
 const results = computed(() => searchTutorials(query.value))
+const showSearchResults = computed(() => searchOpen.value && searching.value)
+watch(query, () => {
+  activeResult.value = -1
+  searchOpen.value = true
+})
+function closeSearchOnBlur(event) {
+  if (!searchRoot.value?.contains(event.relatedTarget)) {
+    searchOpen.value = false
+    activeResult.value = -1
+  }
+}
+async function onSearchKeydown(event) {
+  if (event.key === 'Escape' && showSearchResults.value) {
+    event.preventDefault()
+    searchOpen.value = false
+    activeResult.value = -1
+    return
+  }
+  if (event.target.tagName !== 'INPUT' || !searching.value) return
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    event.preventDefault()
+    searchOpen.value = true
+    if (!results.value.length) return
+    const step = event.key === 'ArrowDown' ? 1 : -1
+    activeResult.value =
+      activeResult.value < 0
+        ? step === 1
+          ? 0
+          : results.value.length - 1
+        : (activeResult.value + step + results.value.length) % results.value.length
+    await nextTick()
+    document
+      .getElementById(`${searchListId}-option-${activeResult.value}`)
+      ?.scrollIntoView?.({ block: 'nearest' })
+  } else if (event.key === 'Enter' && showSearchResults.value && activeResult.value >= 0) {
+    event.preventDefault()
+    select(results.value[activeResult.value])
+  }
+}
 const available = computed(
   () =>
     TUTORIAL_LESSONS.filter((lesson) => lessonVideoSource(lesson.id, videoSources.value)).length,
@@ -103,7 +142,7 @@ const canWatch = computed(() => !!lessonVideoSource(selectedLesson.value?.id, vi
 const resume = computed(() => TUTORIAL_LESSONS.find((lesson) => lesson.id === lastLesson.value))
 const moduleOptions = TUTORIAL_MODULES.map((module) => ({
   value: module.id,
-  label: `${String(module.number).padStart(2, '0')} · ${module.title}`,
+  label: module.title,
 }))
 watch(
   selectedLesson,
@@ -114,6 +153,7 @@ watch(
 )
 function select(lesson) {
   query.value = ''
+  searchOpen.value = false
   router.push({ name: 'ajuda', query: { ...route.query, aba: undefined, aula: lesson.id } })
 }
 function back() {
@@ -146,7 +186,9 @@ const moduleDone = computed(
   () => selectedModule.value?.lessons.filter((l) => watched.value.includes(l.id)).length || 0,
 )
 const modulePct = computed(() =>
-  selectedModule.value ? Math.round((moduleDone.value / selectedModule.value.lessons.length) * 100) : 0,
+  selectedModule.value
+    ? Math.round((moduleDone.value / selectedModule.value.lessons.length) * 100)
+    : 0,
 )
 function mark() {
   if (canWatch.value) toggleWatched(selectedLesson.value.id)
@@ -158,35 +200,86 @@ function publishedCount(module) {
 
 <template>
   <section class="tutorial-library" aria-label="Biblioteca de tutoriais">
-    <div class="library-toolbar">
-      <div>
-        <p class="library-label">
-          {{
-            searching
-              ? 'Busca no catálogo'
-              : selectedLesson
-                ? 'Seu próximo passo'
-                : 'Um passo de cada vez'
-          }}
-        </p>
-        <h2>
-          {{
-            searching
-              ? 'Encontre sua aula'
-              : selectedLesson
-                ? 'Vamos aprender?'
-                : 'O que você quer aprender hoje?'
-          }}
-        </h2>
+    <div class="library-toolbar" :class="{ 'lesson-toolbar': selectedLesson }">
+      <div v-if="!selectedLesson">
+        <p class="library-label">Um passo de cada vez</p>
+        <h2>O que você quer aprender hoje?</h2>
       </div>
-      <div class="tutorial-search">
-        <FormInput
-          v-model="query"
-          name="tutorial-search"
-          placeholder="Buscar por assunto..."
-          :icon="Search"
-          :input-attrs="{ 'aria-label': 'Buscar tutoriais', type: 'search', maxlength: 200 }"
-        />
+      <AppButton v-if="selectedLesson && !catalogLoading" variant="ghost" size="lg" @click="back">
+        <ArrowLeft :size="16" aria-hidden="true" /> Todos os módulos
+      </AppButton>
+      <div class="toolbar-controls">
+        <div v-if="selectedLesson && !catalogLoading" class="module-select">
+          <StyledSelect
+            :model-value="selectedModule.id"
+            :options="moduleOptions"
+            aria-label="Escolher módulo"
+            @update:model-value="selectModule"
+          />
+        </div>
+        <div
+          ref="searchRoot"
+          class="tutorial-search"
+          @focusin="searchOpen = true"
+          @focusout="closeSearchOnBlur"
+          @keydown="onSearchKeydown"
+        >
+          <AppSearchInput
+            v-model="query"
+            name="tutorial-search"
+            placeholder="Buscar por assunto..."
+            aria-label="Buscar tutoriais"
+            :input-attrs="{
+              maxlength: 200,
+              role: 'combobox',
+              'aria-autocomplete': 'list',
+              'aria-expanded': showSearchResults,
+              'aria-controls': showSearchResults ? searchListId : undefined,
+              'aria-activedescendant':
+                showSearchResults && activeResult >= 0
+                  ? `${searchListId}-option-${activeResult}`
+                  : undefined,
+            }"
+          />
+          <div v-if="showSearchResults" class="search-popover">
+            <p class="results-count" role="status">
+              {{ results.length }}
+              {{ results.length === 1 ? 'aula encontrada' : 'aulas encontradas' }}
+            </p>
+            <div v-if="!results.length" class="search-empty">
+              Não encontramos essa aula. Tente outro assunto.
+            </div>
+            <div
+              :id="searchListId"
+              class="search-results ds-scroll"
+              role="listbox"
+              aria-label="Resultados da busca"
+            >
+              <button
+                v-for="(lesson, index) in results"
+                :id="`${searchListId}-option-${index}`"
+                :key="lesson.id"
+                type="button"
+                role="option"
+                :aria-selected="index === activeResult"
+                class="search-result"
+                :class="{ active: index === activeResult }"
+                @mousedown.prevent
+                @click="select(lesson)"
+              >
+                <span class="lesson-index">{{ lesson.id }}</span>
+                <span class="result-text"
+                  ><strong>{{ lesson.title }}</strong
+                  ><small>{{ lesson.moduleTitle }}</small></span
+                >
+                <span v-if="!lessonVideoSource(lesson.id, videoSources)" class="soon"
+                  >Em breve</span
+                >
+                <ArrowRight :size="16" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -197,51 +290,7 @@ function publishedCount(module) {
     <div v-if="catalogLoading" role="status" aria-label="Carregando aulas">
       <AppSkeleton height="280px" width="100%" />
     </div>
-    <div v-else-if="searching" class="search-results">
-      <p class="results-count" role="status">
-        {{ results.length }} {{ results.length === 1 ? 'aula encontrada' : 'aulas encontradas' }}
-      </p>
-      <AppEmptyState
-        v-if="!results.length"
-        title="Não encontramos essa aula"
-        text="Tente outro assunto, como agenda, pacientes ou financeiro."
-        ><template #illustration
-          ><div
-            class="empty-illustration"
-            aria-hidden="true"
-            v-html="emptyIllustration" /></template
-      ></AppEmptyState>
-      <AppButton v-if="!results.length" variant="ghost" @click="query = ''">Limpar busca</AppButton>
-      <button
-        v-for="lesson in results"
-        :key="lesson.id"
-        type="button"
-        class="search-result"
-        @click="select(lesson)"
-      >
-        <span class="lesson-index">{{ lesson.id }}</span
-        ><span class="result-text"
-          ><strong>{{ lesson.title }}</strong
-          ><small>{{ lesson.moduleTitle }}</small></span
-        ><span v-if="!lessonVideoSource(lesson.id, videoSources)" class="soon">Em breve</span
-        ><ArrowRight :size="16" aria-hidden="true" />
-      </button>
-    </div>
-
     <template v-else-if="selectedLesson">
-      <div class="lesson-navigation">
-        <AppButton variant="ghost" size="sm" @click="back"
-          ><ArrowLeft :size="16" aria-hidden="true" /> Todos os módulos</AppButton
-        >
-        <div class="module-select">
-          <StyledSelect
-            :model-value="selectedModule.id"
-            :options="moduleOptions"
-            aria-label="Escolher módulo"
-            @update:model-value="selectModule"
-          />
-        </div>
-      </div>
       <div class="lesson-workspace">
         <article class="lesson-panel">
           <TutorialVideoPlayer
@@ -251,15 +300,17 @@ function publishedCount(module) {
             @ended="onEnded"
           />
           <div class="lesson-information">
-            <p class="lesson-kicker">
-              Módulo {{ selectedModule.number }} <span aria-hidden="true">/</span>
-              {{ selectedModule.title }}
-            </p>
-            <h3>{{ selectedLesson.title }}</h3>
-            <p class="lesson-summary">{{ selectedModule.description }}</p>
+            <div class="lesson-copy">
+              <p class="lesson-kicker">
+                Módulo {{ selectedModule.number }} <span aria-hidden="true">/</span>
+                {{ selectedModule.title }} <span aria-hidden="true">/</span> Aula
+                {{ selectedLesson.id }}
+              </p>
+              <h3>{{ selectedLesson.title }}</h3>
+              <p class="lesson-summary">{{ selectedModule.description }}</p>
+            </div>
             <div class="lesson-actions">
-              <span class="lesson-number">Aula {{ selectedLesson.id }}</span
-              ><AppButton
+              <AppButton
                 class="mark-button"
                 :class="{ done: watched.includes(selectedLesson.id) }"
                 :variant="watched.includes(selectedLesson.id) ? 'outline' : 'primary'"
@@ -272,11 +323,11 @@ function publishedCount(module) {
                 }}</AppButton
               >
             </div>
-            <p v-if="autoMarked === selectedLesson.id" class="auto-notice" role="status">
-              Aula marcada como assistida.
-              <button type="button" @click="undoAuto">Desfazer</button>
-            </p>
           </div>
+          <p v-if="autoMarked === selectedLesson.id" class="auto-notice" role="status">
+            Aula marcada como assistida.
+            <button type="button" @click="undoAuto">Desfazer</button>
+          </p>
           <div class="adjacent-lessons">
             <AppButton
               variant="ghost"
@@ -306,9 +357,26 @@ function publishedCount(module) {
           <p class="playlist-count">
             {{ moduleDone }} de {{ selectedModule.lessons.length }} aulas assistidas
           </p>
-          <div class="module-bar" aria-hidden="true"><span :style="{ width: modulePct + '%' }" /></div>
+          <div class="module-progress">
+            <div
+              class="module-bar"
+              role="progressbar"
+              :aria-valuenow="modulePct"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-label="Progresso do módulo"
+            >
+              <span :style="{ width: modulePct + '%' }" />
+            </div>
+            <span>{{ modulePct }}%</span>
+          </div>
           <ol>
-            <li v-for="lesson in selectedModule.lessons" :key="lesson.id" class="playlist-item">
+            <li
+              v-for="lesson in selectedModule.lessons"
+              :key="lesson.id"
+              class="playlist-item"
+              :class="{ selected: lesson.id === selectedLesson.id }"
+            >
               <button
                 type="button"
                 class="playlist-check"
@@ -318,12 +386,11 @@ function publishedCount(module) {
                 :aria-label="`${watched.includes(lesson.id) ? 'Desmarcar' : 'Marcar como assistida'}: ${lesson.title}`"
                 @click="toggleWatched(lesson.id)"
               >
-                <Check v-if="watched.includes(lesson.id)" :size="14" :stroke-width="3" />
+                <Check v-if="watched.includes(lesson.id)" :size="12" :stroke-width="3" />
               </button>
               <button
                 type="button"
                 class="playlist-lesson"
-                :class="{ selected: lesson.id === selectedLesson.id }"
                 :aria-current="lesson.id === selectedLesson.id ? 'step' : undefined"
                 @click="select(lesson)"
               >
@@ -332,9 +399,14 @@ function publishedCount(module) {
                     v-else
                     >{{ lesson.id }}</span
                   ></span
-                ><span
-                  >{{ lesson.title
-                  }}<small v-if="!lessonVideoSource(lesson.id, videoSources)">Em breve</small></span
+                ><span class="playlist-title">
+                  <strong>{{ lesson.title }}</strong>
+                  <small>{{
+                    lessonVideoSource(lesson.id, videoSources) ? `Aula ${lesson.id}` : 'Em breve'
+                  }}</small>
+                </span>
+                <span v-if="lesson.id === selectedLesson.id" class="playlist-current"
+                  >Aula atual</span
                 >
               </button>
             </li>
@@ -343,9 +415,6 @@ function publishedCount(module) {
       </div>
       <p v-if="sessionOnly" class="local-note" role="status">
         Seu progresso ficará disponível apenas nesta sessão.
-      </p>
-      <p v-else class="local-note">
-        As aulas marcadas como assistidas ficam salvas neste navegador.
       </p>
     </template>
 
@@ -364,13 +433,18 @@ function publishedCount(module) {
       <div class="overall-progress" role="status">
         <div
           class="ring"
-          :style="{ background: `conic-gradient(var(--azul-principal) ${progressPct * 3.6}deg, var(--ds-border) 0)` }"
+          :style="{
+            background: `conic-gradient(var(--azul-principal) ${progressPct * 3.6}deg, var(--ds-border) 0)`,
+          }"
         >
           <span>{{ progressPct }}%</span>
         </div>
         <div>
           <strong>{{ doneCount }} de {{ TUTORIAL_LESSONS.length }} aulas assistidas</strong>
-          <small>{{ available }} {{ available === 1 ? 'aula disponível' : 'aulas disponíveis' }} em vídeo.</small>
+          <small
+            >{{ available }} {{ available === 1 ? 'aula disponível' : 'aulas disponíveis' }} em
+            vídeo.</small
+          >
         </div>
       </div>
       <div v-if="resume" class="resume-strip">
@@ -415,6 +489,20 @@ function publishedCount(module) {
   gap: 20px;
   margin: 28px 0 24px;
 }
+.lesson-toolbar {
+  gap: 12px;
+  margin: 20px 0;
+}
+.toolbar-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.toolbar-controls .tutorial-search,
+.toolbar-controls .module-select {
+  width: 280px;
+}
 .library-label {
   color: var(--ds-text-muted);
   font-size: 0.75rem;
@@ -428,7 +516,9 @@ h2 {
   color: var(--ds-text);
 }
 .tutorial-search {
+  position: relative;
   width: min(100%, 320px);
+  min-width: 0;
 }
 .tutorial-search :deep(.form-group) {
   margin-bottom: 0;
@@ -473,7 +563,7 @@ h2 {
 }
 .module-grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
   gap: 16px;
 }
 .resume-strip {
@@ -482,23 +572,20 @@ h2 {
   justify-content: space-between;
   gap: 16px;
   border: 0;
-  background: linear-gradient(135deg, #0046cc 0%, #0057ff 55%, #5b8bf7 100%);
-  box-shadow: 0 12px 16px -4px rgb(0 87 255 / 0.25);
-  color: #fff;
+  background: var(--ds-surface-brand);
+  box-shadow: var(--ds-shadow-xs);
+  color: var(--ds-text);
   border-radius: var(--ds-radius-xl, 18px);
   padding: 22px 24px;
   margin-bottom: 24px;
 }
 .resume-strip span {
-  color: rgb(255 255 255 / 0.85) !important;
+  color: var(--ds-text-muted);
 }
 .resume-strip strong {
   font-size: 1.125rem !important;
 }
 .resume-strip :deep(.resume-button) {
-  background: #fff;
-  color: #0046cc;
-  border-color: #fff;
   min-height: 44px;
   font-weight: 700;
 }
@@ -548,7 +635,7 @@ h2 {
   border-color: var(--ds-success-border);
 }
 .auto-notice {
-  margin: 16px 0 0;
+  margin: 0 20px 16px;
   padding: 10px 14px;
   border-radius: var(--ds-radius-md);
   background: var(--ds-success-bg);
@@ -566,9 +653,18 @@ h2 {
   cursor: pointer;
   margin-left: 8px;
 }
+.module-progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 20px 20px;
+  color: var(--ds-text-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
 .module-bar {
+  flex: 1;
   height: 6px;
-  margin: -8px 20px 16px;
   border-radius: 99px;
   background: var(--ds-border);
   overflow: hidden;
@@ -577,12 +673,18 @@ h2 {
   display: block;
   height: 100%;
   border-radius: 99px;
-  background: linear-gradient(90deg, #5b8bf7, var(--azul-principal));
+  background: var(--azul-principal);
 }
 .playlist-item {
   display: flex;
   align-items: center;
   gap: 4px;
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-md);
+}
+.playlist-item.selected {
+  background: var(--ds-surface-brand);
+  border-color: var(--ds-border-focus);
 }
 .playlist-item .playlist-lesson {
   flex: 1;
@@ -590,21 +692,21 @@ h2 {
 }
 .playlist-check {
   flex-shrink: 0;
-  width: 28px;
-  height: 28px;
-  margin-left: 8px;
+  width: 20px;
+  height: 20px;
+  margin-left: 12px;
   border-radius: 50%;
   border: 2px solid var(--ds-text-subtle);
   background: transparent;
-  color: #fff;
+  color: var(--ds-surface);
   display: grid;
   place-items: center;
   cursor: pointer;
   padding: 0;
 }
 .playlist-check.on {
-  background: #10b981;
-  border-color: #10b981;
+  background: var(--azul-principal);
+  border-color: var(--azul-principal);
 }
 .playlist-check:disabled {
   border-style: dashed;
@@ -624,17 +726,6 @@ h2 {
   font-size: 0.9375rem;
   font-weight: 500;
 }
-.lesson-navigation {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-bottom: 20px;
-}
-.module-select {
-  width: min(100%, 320px);
-}
 .lesson-workspace {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -649,8 +740,20 @@ h2 {
   border: 1px solid var(--ds-border);
   border-radius: var(--ds-radius-xl, 18px);
 }
+.lesson-panel > :deep(.tutorial-video) {
+  margin: 20px 20px 0;
+}
 .lesson-information {
-  padding: 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 20px;
+}
+.lesson-copy {
+  min-width: 0;
+  flex: 1 1 260px;
 }
 .lesson-kicker {
   display: flex;
@@ -669,7 +772,7 @@ h2 {
   color: var(--ds-text);
 }
 .lesson-summary {
-  margin: 0 0 24px;
+  margin: 0;
   font-size: 0.875rem;
   line-height: 1.65;
   color: var(--ds-text-muted);
@@ -728,7 +831,9 @@ h2 {
 }
 ol {
   list-style: none;
-  padding: 8px;
+  display: grid;
+  gap: 8px;
+  padding: 16px 20px 20px;
   margin: 0;
   border-top: 1px solid var(--ds-border-subtle);
 }
@@ -736,8 +841,8 @@ ol {
   width: 100%;
   display: flex;
   gap: 12px;
-  align-items: flex-start;
-  padding: 14px 12px;
+  align-items: center;
+  padding: 12px;
   border-radius: var(--ds-radius-sm);
   border: 0;
   background: transparent;
@@ -751,21 +856,37 @@ ol {
 .playlist-lesson:hover {
   background: var(--ds-surface-subtle);
 }
-.playlist-lesson.selected {
-  background: var(--ds-surface-brand);
+.playlist-item.selected .playlist-lesson {
   color: var(--azul-principal);
-  font-weight: 500;
+}
+.playlist-title {
+  flex: 1;
+  min-width: 0;
+}
+.playlist-title strong {
+  display: block;
+  color: var(--ds-text);
+  font-weight: 600;
+}
+.playlist-current {
+  color: var(--azul-principal);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  white-space: nowrap;
 }
 .playlist-state {
   flex-shrink: 0;
-  width: 24px;
+  width: 34px;
+  height: 34px;
   display: flex;
+  align-items: center;
   justify-content: center;
-  padding-top: 1px;
-  color: var(--ds-text-muted);
+  border-radius: var(--ds-radius-sm);
+  background: var(--ds-surface-brand);
+  color: var(--azul-principal);
   font-size: 0.75rem;
 }
-.selected .playlist-state {
+.playlist-item.selected .playlist-state {
   color: inherit;
 }
 .playlist-lesson small {
@@ -781,24 +902,50 @@ ol {
   color: var(--ds-text-muted);
   line-height: 1.6;
 }
+.search-popover {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 8px);
+  right: 0;
+  width: min(420px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+  overflow: hidden;
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-md);
+  box-shadow: var(--ds-shadow-md);
+}
+.search-popover .results-count {
+  margin: 0;
+  padding: 12px 16px 8px;
+}
 .search-results {
-  padding: 8px 0;
+  max-height: min(320px, 45vh);
+  overflow-y: auto;
+  padding: 0 6px 6px;
+}
+.search-empty {
+  padding: 8px 16px 16px;
+  color: var(--ds-text-muted);
+  font-size: 0.875rem;
+  line-height: 1.5;
 }
 .search-result {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 12px;
   width: 100%;
-  padding: 20px 16px;
+  padding: 10px;
   border: 0;
-  border-bottom: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-sm);
   background: transparent;
   text-align: left;
   color: var(--ds-text-secondary);
   cursor: pointer;
 }
-.search-result:hover {
-  background: var(--ds-surface-subtle);
+.search-result:hover,
+.search-result.active {
+  background: var(--ds-surface-brand);
 }
 .lesson-index {
   font-size: 0.8125rem;
@@ -806,14 +953,14 @@ ol {
 }
 .result-text {
   display: grid;
-  gap: 6px;
+  gap: 2px;
   flex: 1;
   min-width: 0;
 }
 .result-text strong {
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
   font-weight: 500;
-  line-height: 1.5;
+  line-height: 1.4;
 }
 .result-text small {
   color: var(--ds-text-muted);
@@ -824,49 +971,23 @@ ol {
   color: var(--ds-text-muted);
   white-space: nowrap;
 }
-.empty-illustration {
-  width: 200px;
-  max-width: 100%;
-  margin: auto;
-}
-.empty-illustration :deep(svg) {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-.search-results :deep(.empty-state-title) {
-  color: var(--ds-text);
-}
-.search-results :deep(.state-cell) {
-  padding: 32px 16px;
-}
-.search-results :deep(.empty-state-text) {
-  color: var(--ds-text-muted);
-}
-.search-results > :deep(.btn) {
-  margin: auto;
-}
 button:focus-visible,
 a:focus-visible {
   outline: 2px solid var(--ds-border-focus);
   outline-offset: 3px;
 }
-@media (min-width: 768px) {
-  .module-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
 @media (min-width: 1025px) {
-  .module-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
   .lesson-workspace {
     grid-template-columns: minmax(0, 2fr) minmax(270px, 1fr);
   }
 }
 @media (max-width: 520px) {
-  .tutorial-search,
-  .module-select {
+  .toolbar-controls {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+  .toolbar-controls .tutorial-search,
+  .toolbar-controls .module-select {
     width: 100%;
   }
   .library-toolbar {
@@ -878,8 +999,14 @@ a:focus-visible {
   .resume-strip :deep(button) {
     flex-shrink: 0;
   }
+  .lesson-panel > :deep(.tutorial-video) {
+    margin: 16px 16px 0;
+  }
   .lesson-information {
-    padding: 20px 16px;
+    padding: 16px;
+  }
+  .playlist-current {
+    display: none;
   }
   .soon {
     display: none;

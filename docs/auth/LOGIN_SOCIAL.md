@@ -45,13 +45,14 @@ Lista os provedores configurados (+ qualquer já conectado). Por cartão:
 - **Conectado:** badge, "Conectado como x@gmail.com · desde dd/mm/aaaa", botão **Desconectar**.
 - **Não conectado:** descrição e botão **Conectar** (`SocialLoginButton mode="link"`).
 - Cartão: logo, nome, badge **Conectado** (verde) / **Não conectado** (neutro), skeleton ao carregar, `AppEmptyState` sem provedores, aviso de instabilidade com ícone.
-- **Último método de acesso** (sem senha e só este provedor): botão primário **Definir senha** (emite `go-security`) e explicação em tom de atenção (não de erro).
-- **Confirmação de identidade:** usuário com senha → formulário inline pedindo a senha (erro no campo); sem senha → passa de novo pelo provedor já conectado e retoma a ação ao voltar (`sessionStorage`: `oauth_pending_action`, `oauth_result`).
+- **Último método de acesso** (sem senha, sem chave de acesso e só este provedor): botão primário **Definir senha** (emite `go-security`) e explicação em tom de atenção (não de erro).
+- **Confirmação de identidade:** usuário com senha → formulário inline pedindo a senha (erro no campo); sem senha → usa a chave de acesso (biometria inline, ver [PASSKEYS.md](PASSKEYS.md)) quando tiver uma, ou passa de novo pelo provedor já conectado e retoma a ação ao voltar (`sessionStorage`: `oauth_pending_action`, `oauth_result`).
 - Mensagem de resultado inline (sucesso/erro). Avisos de conexão/desconexão são enviados por notificação interna/push e e-mail; ver [Recuperação por e-mail](../recuperacao-senha.md).
 Evento: `go-security`.
 
 ### `OAuthCallbackView`
 Estados: `loading` → `error` | `complete` | redireciona.
+- Se o login com Google exigir 2FA, a etapa apresenta o código em seis casas centralizadas e o checkbox compartilhado de confiança do dispositivo; a escolha é enviada na confirmação. O fluxo completo está em [TWO_FACTOR.md](TWO_FACTOR.md).
 - **Vínculo/confirmação (`?oauth=link|reauth`):** chama `POST /oauth/link/exchange` (usuário logado + binding), guarda o resultado em `sessionStorage.oauth_result` e volta ao `return`. A troca pública não conclui esses fluxos.
 - **Carregando:** spinner + "Estamos concluindo seu acesso".
 - **Erro:** ícone + mensagem amigável + saídas conforme `action`, com hierarquia: "Tentar novamente" é o botão primário; "Entrar com e-mail e senha" só é primário quando é a única saída (`use_password`); "Falar com o suporte" e "Voltar ao perfil" são secundários.
@@ -68,7 +69,7 @@ Estados: `loading` → `error` | `complete` | redireciona.
 Dois cartões, com animações suaves (avisos entram/saem com altura + opacidade, botões e requisitos com transição, `prefers-reduced-motion` respeitado):
 
 - **Autenticação em duas etapas:** em desenvolvimento. Pílula "Em breve", linha "Aplicativo autenticador" com `Switch` desabilitado e aviso informativo.
-- **Definir senha / Redefinir senha** (`.password-card[data-mode=set|reset]`; escolhido por `authStore.hasPassword`): botão "Enviar código" no cabeçalho (estados: enviando, contagem "Reenviar em 0:59", reenviar), campos "Código de verificação" e "Nova senha" (`PasswordInput`) e botão de confirmação. No modo **Definir senha** há a bolinha amarela no título e o aviso "Sua conta foi criada com o Google".
+- **Definir senha / Redefinir senha** (`.password-card[data-mode=set|reset]`; escolhido por `authStore.hasPassword`): fluxo **progressivo** no padrão dos cartões de segurança — repouso (só o botão do cabeçalho + o e-mail de destino), etapa do código (banner "Confira seu e-mail" + `VerificationCodeInput` + "Continuar"/"Cancelar") e etapa da nova senha (`PasswordInput` + requisitos + aviso de encerramento de sessões + "Salvar"/"Voltar"). O cabeçalho vira "Reenviar código" com contagem durante o fluxo. No modo **Definir senha** há a bolinha amarela no título e o aviso "Sua conta foi criada com o Google".
 
 Tratamento de erros (nunca toast; textos sem termos técnicos):
 
@@ -108,4 +109,4 @@ Nenhum componente muda: eles leem `GET /oauth/providers` e `providers.config.js`
 
 ## Armazenamento do navegador
 
-`sessionStorage`: `oauth_binding` (prova de origem do fluxo, apagado ao concluir), `oauth_pending_action` e `oauth_result` (retomada do vínculo), `signupCampaignCode` (campanha, já existente). Nenhum token do provedor é guardado.
+`sessionStorage`: `oauth_binding` (prova de origem do fluxo, apagado ao concluir), `oauth_pending_action` e `oauth_result` (retomada do vínculo; o `oauth_result` também é consumido pelo cartão "Chaves de acesso" quando ele iniciou a confirmação — ver [PASSKEYS.md](PASSKEYS.md)), `signupCampaignCode` (campanha, já existente). Nenhum token do provedor é guardado.

@@ -33,6 +33,7 @@ Todas as decisões abaixo foram tomadas em 10/11/2026.
 | Botões, campos e tabela | Mantidos como os componentes documentados; botões e campos agora compartilham raio, altura e borda (linha abaixo). |
 | Cores em telas | Sem hex em `<style>`: paleta primitiva em `palette.css` (4.516 usos trocados em 181 arquivos). Em seguida os neutros foram unificados em uma só família (slate) e os azuis soltos passaram para o azul da marca (`--azul-principal` e `--ds-brand-*`); `--azul-principal-leve` passou a ser definida. Os últimos 537 hex de `<style>` e os valores de reserva `var(--x, #hex)` foram migrados: hoje o teste falha com qualquer hex (só as 3 cores da marca em global.css são literais). Trava em `tests/design-system-colors.test.js` (05/12/2026). |
 | Controles lado a lado | Um só raio (10px, `--ds-radius-control`), alturas 32/40/44, borda `#E2E8F0` com hover `#CBD5E1`, foco com `--ds-ring`; visual em `.ds-control` e busca em `AppSearchInput`. Pedido do produto (05/12/2026): botões e campos vizinhos divergiam em raio, borda e fundo. |
+| Player de vídeo | Acionador de velocidade transparente sobre a barra, lista clara compartilhada e saída da barra deslizando para baixo; respeita movimento reduzido. |
 | Campos de formulário | Sempre componentes existentes; nunca input nativo. Textarea cresce sozinha, sem redimensionamento manual. |
 | Mudanças no Design System | Quando o produto pedir uma mudança ou disser que não gosta de algo coberto, o agente atualiza o Design System sozinho na mesma entrega. |
 | Mensagens de erro | Sempre tratadas, amigáveis, com o motivo e o próximo passo; sem termos técnicos nem textos genéricos. |
@@ -46,7 +47,8 @@ Todas as decisões abaixo foram tomadas em 10/11/2026.
 | Fundo do conteúdo | Fundo e raio no `.main-content`, não no contêiner atrás dele. |
 | Seleção em tabelas | `AppTableList` mostra a barra de seleção com menu "Ações" a partir dos slots `#selection-actions`/`#selection-buttons`; a posição é uma prop. |
 | Etapas e avisos em formulário de página | `StepBars` (barras de 4px, verde/azul/cinza) e `FormAlert` (erro, info, sucesso) seguem a linguagem do `StepDrawer`; ver [Componentes compartilhados](../componentes-compartilhados.md). Tokens novos `--ds-blue-50` e `--ds-blue-100` na paleta. |
+| Cartões da aba Segurança | Iguais ao `content-card` das outras abas do perfil: borda 1px `--ds-border`, raio `--ds-radius-md`, fundo `--ds-surface`, sem sombra (mudar de aba não pode alterar o contorno). Selo de status é `StatusPill`; aviso é `FormAlert` (variante `warning` e prop `borderless`). Modal de segurança usa `--ds-radius-xl`. Ver [Modal de segurança](../security-modal.md). |
 | Nome | Documentação única "Design System", sem numeração de versão. |
-| Código de verificação | `VerificationCodeInput` compartilhado: seis casas compostas por FormInput, raio 12px, gap 8px, números de 22px, colagem/autofill e navegação por teclado. Login e perfil usam o mesmo componente. |
+| Código de verificação | `VerificationCodeInput` compartilhado: seis casas centralizadas no espaço disponível, compostas por FormInput; a aparência vem de `.ds-control` (raio 10px e foco/erro idênticos aos demais controles), com dígitos centralizados, colagem/autofill e navegação por teclado. Login, perfil e confirmação de identidade usam o mesmo componente. Pedido do produto em 12/12/2026. |
 
 Registre novas decisões nesta tabela sempre que o Design System mudar.

@@ -8,7 +8,7 @@ As fundações de bordas, cores, fontes e skeleton ficam no
 ## Contratos de reutilização
 
 - A [Central de Ajuda e tutoriais](tutoriais.md) compõe `TutorialLibrary`,
-  `TutorialModuleCard`, `TutorialVideoPlayer` e `HelpFaq` em `features/tutorials`.
+  `TutorialModuleCard` e `TutorialVideoPlayer` em `features/tutorials`.
   O player recebe `video` (descritor nativo `{ provider: 'native', lessonId }`
   ou ID/link YouTube opcional) e `title`; resolve acesso temporário pela API e
   só carrega mídia após clique, com skeleton e retry. Reutilizar essa camada
@@ -28,7 +28,11 @@ As fundações de bordas, cores, fontes e skeleton ficam no
 - `StepBars` mostra as etapas de um formulário em página em barras de 4px (props `steps`
   `[{ label, description, icon }]`, `current`, `disabled`; evento `select` só nas etapas
   concluídas). `FormAlert` é o aviso dentro de formulário (props `variant`
-  `error|info|success`, `title`, `icon`; slots padrão e `action`). Sidebar com etapas
+  `error|info|success|warning`, `title`, `icon`, `borderless` (sem contorno, usado na aba Segurança); slots padrão e `action`).
+  `StatusPill` é o selo de status em pílula (`tone` `success|warning|danger|neutral`, `icon` opcional;
+  ponto colorido por padrão). A aba Segurança do perfil usa `SecurityOverview` (resumo com escudo e
+  medidor de proteções), `SecurityCard` (cartão: ícone, título + selo, descrição, ações e corpo) e
+  `SecurityRow` (linha de chave/dispositivo), `SecurityActionBlock` (ação sensível com lista de riscos) e `StepUpPanel` (pedido de código/senha/chave, modelos inline e `embedded`) em `src/components/profile/`; ver [Aba Segurança](security-modal.md#aba-segurança-do-perfil). Sidebar com etapas
   continua sendo `StepDrawer`.
 
 - `FinanceSummaryCard` é reutilizado pelo [Resumo do estoque](estoque.md)
@@ -320,3 +324,6 @@ WorkflowLoading usa AppSkeleton e estado acessível para o carregamento do canva
 Usado pelo `StepDrawer` (props `secondary-open`/`secondary-label`, slot `secondary`). Props secondaryOpen/secondaryLabel, slot secondary e evento close-secondary compõem dois painéis contíguos em um overlay. bodyClass permite aplicar o fundo de uma tela ao corpo sem alterar outros consumidores. ResizeObserver reposiciona o X externo; o fechamento pelo overlay anima o grupo inteiro. Contrato, responsividade e foco: [Execuções](execucoes-workflows.md).
 
 WorkflowActionDialog reutiliza BottomSheet para confirmar ações de workflow, escolher o modo de inativação e aguardar três segundos antes de cancelamentos. Contrato: [Execuções](execucoes-workflows.md).
+
+
+- `StyledSelect` oferece `overlay` para o acionador transparente sobre vídeo, mantendo a lista clara padrão; aceita `aria-label` para nomear o controle sem rótulo visível e emite `update:open` ao abrir ou fechar e posiciona a lista dentro do elemento em tela cheia quando usado nele, mantendo as opções acessíveis no player.

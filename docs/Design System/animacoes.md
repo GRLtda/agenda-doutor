@@ -15,6 +15,9 @@ Classes em [motion.css](../../src/assets/css/motion.css) e tokens em
 O onboarding (criação da clínica e planos) tem estilos próprios com prefixo `ob-`,
 regras de desempenho e `prefers-reduced-motion` em [Onboarding: visual](../onboarding-visual.md#animações-e-desempenho).
 
+A barra do player de vídeo desliza para baixo e desaparece ao ficar inativa;
+movimento reduzido desativa a transição. Pausa e interação mantêm os controles acessíveis.
+
 ## Ritmo
 
 | Token | Valor | Uso |

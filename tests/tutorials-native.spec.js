@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
+import { SliderRoot } from 'reka-ui'
+import StyledSelect from '@/components/global/StyledSelect.vue'
 import Player from '@/features/tutorials/components/TutorialVideoPlayer.vue'
 import Library from '@/features/tutorials/components/TutorialLibrary.vue'
 import { catalogVideos, lessonVideoSource, safePlaybackUrl } from '@/features/tutorials/videos'
@@ -9,6 +11,7 @@ vi.mock('@/api/tutorials', () => ({ getTutorialCatalog: vi.fn(), getTutorialPlay
 const native = { provider: 'native', lessonId: '01' }
 const wrappers = []
 beforeEach(() => {
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
   vi.resetAllMocks()
   getTutorialCatalog.mockResolvedValue({ lessons: [] })
 })
@@ -16,6 +19,7 @@ afterEach(() => {
   wrappers.splice(0).forEach((w) => w.unmount())
   localStorage.clear()
   vi.useRealTimers()
+  vi.unstubAllGlobals()
 })
 function player() {
   const w = mount(Player, { props: { video: native, title: 'Primeiros passos' } })
@@ -55,7 +59,7 @@ it('only maps known lesson IDs, rejects injected storage references and unsafe p
     expect(safePlaybackUrl(url)).toBeNull()
   expect(safePlaybackUrl('https://cdn.example/01.mp4?Signature=fake')).toContain('Signature=fake')
 })
-it('requests a fresh authorized URL only on click, renders native controls inline, and clears loading', async () => {
+it('requests a fresh authorized URL only on click, renders custom controls inline, and clears loading', async () => {
   getTutorialPlayback.mockResolvedValue({ url: 'https://cdn.example/01.mp4?Signature=fake' })
   const w = player()
   expect(w.find('video').exists()).toBe(false)
@@ -64,12 +68,65 @@ it('requests a fresh authorized URL only on click, renders native controls inlin
   await flushPromises()
   expect(getTutorialPlayback).toHaveBeenCalledWith('01', expect.any(AbortSignal))
   const video = w.find('video')
-  expect(video.attributes()).toMatchObject({ controls: '', playsinline: '', preload: 'none' })
+  expect(video.attributes()).toMatchObject({ playsinline: '', preload: 'none' })
+  expect(video.attributes('controls')).toBeUndefined()
+  expect(w.find('[aria-label="Reproduzir"]').exists()).toBe(true)
+  expect(w.find('[aria-label="Velocidade de reprodução"]').exists()).toBe(true)
   expect(w.find('iframe').exists()).toBe(false)
   expect(w.find('[aria-label="Carregando vídeo"]').exists()).toBe(true)
   await video.trigger('loadedmetadata')
   expect(w.find('[aria-label="Carregando vídeo"]').exists()).toBe(false)
   expect(w.text()).not.toContain('YouTube')
+})
+it('controls playback, seeking, volume and speed on the native video', async () => {
+  getTutorialPlayback.mockResolvedValue({ url: 'https://cdn.example/01.mp4' })
+  const w = player()
+  await w.find('button').trigger('click')
+  await flushPromises()
+  const video = w.find('video').element
+  const play = vi.spyOn(video, 'play').mockResolvedValue()
+  Object.defineProperty(video, 'duration', { configurable: true, value: 120 })
+  await w.find('video').trigger('loadedmetadata')
+  await w.find('[aria-label="Reproduzir"]').trigger('click')
+  expect(play).toHaveBeenCalled()
+  const sliders = w.findAllComponents(SliderRoot)
+  sliders[0].vm.$emit('update:modelValue', [42])
+  sliders[1].vm.$emit('update:modelValue', [0.5])
+  expect(video.currentTime).toBe(42)
+  expect(video.volume).toBe(0.5)
+  const speed = w.find('[role="combobox"][aria-label="Velocidade de reprodução"]')
+  expect(speed.element.closest('.is-overlay')).not.toBeNull()
+  await speed.trigger('click')
+  await flushPromises()
+  const menu = document.querySelector('[role="listbox"][aria-label="Velocidade de reprodução"]')
+  expect(menu.classList.contains('is-dark')).toBe(false)
+  const option = [...menu.querySelectorAll('[role="option"]')].find(el => el.textContent.trim() === '1.5x')
+  option.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+  expect(video.playbackRate).toBe(1.5)
+  await w.find('[aria-label="Silenciar"]').trigger('click')
+  expect(video.muted).toBe(true)
+})
+it('hides controls during playback and restores them for interaction and pause', async () => {
+  getTutorialPlayback.mockResolvedValue({ url: 'https://cdn.example/01.mp4' })
+  const w = player()
+  await w.find('button').trigger('click')
+  await flushPromises()
+  const video = w.find('video')
+  Object.defineProperty(video.element, 'paused', { configurable: true, value: false })
+  vi.useFakeTimers()
+  await video.trigger('play')
+  await vi.advanceTimersByTimeAsync(1800)
+  expect(w.find('.player-controls').classes()).toContain('is-hidden')
+  await w.find('.video-stage').trigger('pointermove')
+  expect(w.find('.player-controls').classes()).not.toContain('is-hidden')
+  w.findComponent(StyledSelect).vm.$emit('update:open', true)
+  await vi.advanceTimersByTimeAsync(2000)
+  expect(w.find('.player-controls').classes()).not.toContain('is-hidden')
+  w.findComponent(StyledSelect).vm.$emit('update:open', false)
+  Object.defineProperty(video.element, 'paused', { configurable: true, value: true })
+  await video.trigger('pause')
+  await vi.advanceTimersByTimeAsync(2000)
+  expect(w.find('.player-controls').classes()).not.toContain('is-hidden')
 })
 it('shows retry for media or authorization failures, obtains a new URL, and rejects unsafe responses', async () => {
   getTutorialPlayback

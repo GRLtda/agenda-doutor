@@ -31,10 +31,12 @@ Atualize a documentação e rode `npm run test:tutorials` e `npm run build`.
 
 ## E-mail e recuperação de senha
 
-Consulte [Recuperação por e-mail](docs/recuperacao-senha.md) e
-[serviço Resend da API](../api-agendadoutor/docs/EMAIL.md). Login e Perfil →
-Segurança enviam e-mail + código na redefinição. Nunca exponha a chave do Resend
-em variáveis VITE nem volte a buscar códigos globalmente sem identificar a conta.
+Consulte [Recuperação por e-mail](docs/recuperacao-senha.md),
+[serviço Resend da API](../api-agendadoutor/docs/EMAIL.md) e
+[Preferências de e-mail](docs/preferencias-email.md) (aba E-mails do perfil).
+Login e Perfil → Segurança enviam e-mail + código na redefinição. Nunca exponha
+a chave do Resend em variáveis VITE nem volte a buscar códigos globalmente sem
+identificar a conta.
 
 ## Unidades de atendimento
 
@@ -46,6 +48,28 @@ Consulte as instrucoes gerais de auditoria em [api-clinic/docs/AUDITORIA.md](../
 ## Login com provedores externos (Google e futuros)
 
 Antes de alterar login social, vinculo de contas, senha de contas criadas por provedor ou a bolinha de seguranca do perfil, leia [api-clinic/docs/auth/OAUTH_PROVEDORES.md](../api-clinic/docs/auth/OAUTH_PROVEDORES.md) (backend, seguranca, erros, auditoria, variaveis dev/prod) e [docs/auth/LOGIN_SOCIAL.md](docs/auth/LOGIN_SOCIAL.md) (componentes e contratos do frontend). Rode `npm run test:oauth` no CRM e na API.
+
+## Chaves de acesso (Passkey / WebAuthn)
+
+Antes de alterar login por chave de acesso, criacao/renomeacao/remocao de chaves, confirmacao de
+identidade por biometria (reauth) ou o cartao "Chaves de acesso" do perfil, leia
+[WEBAUTHN_PASSKEYS.md](../api-agendadoutor/docs/auth/WEBAUTHN_PASSKEYS.md) (backend, seguranca,
+variaveis, erros, auditoria) e [docs/auth/PASSKEYS.md](docs/auth/PASSKEYS.md) (frontend). Rode
+`npm run test:webauthn` no CRM e na API.
+
+## Verificação em duas etapas (2FA / TOTP)
+
+Antes de alterar o 2FA por aplicativo autenticador, dispositivos confiáveis, recuperação de conta
+ou o painel de reforço de identidade (StepUpPanel), leia
+[TWO_FACTOR.md](../api-agendadoutor/docs/auth/TWO_FACTOR.md) (backend: política adaptativa,
+níveis de reforço, janela de recuperação, variáveis, auditoria) e
+[docs/auth/TWO_FACTOR.md](docs/auth/TWO_FACTOR.md) (frontend). Rode `npm run test:twofactor` no
+CRM e na API.
+
+## Modal de segurança (2FA, chave de acesso, senha)
+
+O Perfil → Segurança usa um único modal (`SecurityModal`). Antes de alterar, leia
+[docs/security-modal.md](docs/security-modal.md). Rode `npm run test:security-modal`.
 
 ## Documentacao obrigatoria e sincronizada
 
@@ -266,6 +290,13 @@ A sidebar do `crm-clinica-admin` usa grupos expansíveis e só cria categoria no
 
 Toda página do `crm-clinica-admin` usa `AppPageHeader` (ícone, título e subtítulo, como a Auditoria do sistema). Consulte [Cabeçalho padrão](../crm-clinica-admin/docs/PADRAO_CABECALHO_PAGINA.md).
 
+## Disparos de WhatsApp do admin
+
+Consulte [API, sorteio da espera, worker e erros](../api-clinic/docs/ADMIN_DISPAROS.md),
+[Interface de disparos](../crm-clinica-admin/docs/DISPAROS.md) e o
+[prompt de design](../crm-clinica-admin/docs/DISPAROS_PROMPT_DESIGN.md). Rode
+`npm run test:admin-broadcasts` na API.
+
 ## Gestão de equipe do admin
 
 Consulte [Gestão de Equipe](../crm-clinica-admin/docs/GESTAO_EQUIPE.md) para a tela `/team`, rotas e regras de remoção.
@@ -294,3 +325,7 @@ Consulte [Landing page /evento](../landing-page/docs/evento.md),
 [Painel de campanhas no admin](../crm-clinica-admin/docs/CAMPANHAS.md),
 [Testes do fluxo de cadastro e checkout](../api-clinic/docs/TESTES_FLUXO_CADASTRO_CHECKOUT.md)
 e [Filtros do admin](../crm-clinica-admin/docs/LISTAS_ADMINISTRATIVAS.md#origem-do-cadastro-campanha-da-feira).
+
+## WhatsApp das clínicas no admin
+
+Consulte [API e regras](../api-clinic/docs/ADMIN_WHATSAPP_CLINICAS.md) e [Interface](../crm-clinica-admin/docs/WHATSAPP_CLINICAS.md) para status de conexão, última queda, erros e dados de depuração por clínica. Rode `npm run test:whatsapp-admin` na API e `npm run test:whatsapp` no admin.
