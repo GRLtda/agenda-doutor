@@ -113,7 +113,7 @@
               <button v-if="!compare" type="button" aria-label="Tela cheia" @click="fullscreen"><Maximize2 :size="16" /></button>
             </div>
 
-            <div v-if="strip.length > 1" class="mv-strip">
+            <div v-if="strip.length > 1" ref="stripEl" class="mv-strip">
               <span class="mv-strip-label">{{ choosingBefore ? 'Escolha a foto de antes' : stripLabel }}</span>
               <button
                 v-for="item in strip"
@@ -272,6 +272,7 @@ const dragging = ref(false);
 let start = { x: 0, y: 0 };
 let swipeStart = null;
 const stage = ref(null);
+const stripEl = ref(null);
 const photoStyle = computed(() => ({
   transform: `translate(${offset.value.x}px, ${offset.value.y}px) scale(${zoom.value}) rotate(${rotation.value}deg)`,
   cursor: zoom.value > 1 ? (dragging.value ? 'grabbing' : 'grab') : 'default',
@@ -585,6 +586,7 @@ watch(() => [props.show, props.file?._id], ([visible], [wasVisible] = []) => {
   moreOpen.value = false;
   setZoom(1);
   rotation.value = 0;
+  offset.value = { x: 0, y: 0 }; // foto atual sempre centralizada no palco
   if (!visible || !wasVisible) { compare.value = false; sheetOpen.value = false; }
   if (compare.value && beforeFile.value?._id === props.file?._id) compare.value = false;
   const first = props.file ? galleryImageCandidates(props.file, 'full')[0] || '' : '';
@@ -592,6 +594,20 @@ watch(() => [props.show, props.file?._id], ([visible], [wasVisible] = []) => {
   imageError.value = props.file && !first ? UNAVAILABLE : '';
   isLoading.value = Boolean(props.show && props.file && first);
   if (visible) loadDetail();
+  // A miniatura da foto atual fica centralizada na tira (ao abrir ou deslizar
+  // para a vizinha, a tira rola junto em vez de deixar a atual fora da vista;
+  // nas pontas, vale o limite da rolagem). Rolagem manual calculada sobre a
+  // própria tira — `scrollIntoView` também rola os ancestrais e nem sempre
+  // centra de fato.
+  if (visible) nextTick(() => {
+    const strip = stripEl.value;
+    const active = strip?.querySelector('.mv-thumb.is-active');
+    if (!strip || !active) return;
+    const stripRect = strip.getBoundingClientRect();
+    const activeRect = active.getBoundingClientRect();
+    const left = strip.scrollLeft + (activeRect.left - stripRect.left) - (strip.clientWidth - activeRect.width) / 2;
+    strip.scrollTo({ left: Math.max(left, 0), behavior: 'auto' });
+  });
 }, { immediate: true });
 
 function onImageLoad() { isLoading.value = false; }
@@ -754,7 +770,7 @@ function formatAppointment(appointment) {
 .mv-mini.is-primary { border: none; background: var(--azul-principal); color: var(--branco); font-weight: 600; }
 .mv-mini:disabled { opacity: 0.6; cursor: default; }
 
-.mv-strip { flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding: 12px 20px 14px; border-top: 1px solid var(--ds-border-subtle); background: var(--branco); overflow-x: auto; }
+.mv-strip { flex-shrink: 0; display: flex; align-items: center; justify-content: safe center; gap: 8px; padding: 12px 20px 14px; border-top: 1px solid var(--ds-border-subtle); background: var(--branco); overflow-x: auto; }
 .mv-strip-label { font-size: 12px; font-weight: 600; color: var(--ds-slate-500); margin-right: 4px; white-space: nowrap; }
 .mv-thumb { position: relative; width: 56px; height: 56px; flex-shrink: 0; padding: 0; border-radius: 10px; overflow: hidden; cursor: pointer; background: var(--ds-slate-100); border: 2px solid transparent; opacity: 0.85; transition: border-color 150ms ease, opacity 150ms ease; }
 .mv-thumb:hover { border-color: var(--ds-brand-200); opacity: 1; }
@@ -831,10 +847,14 @@ function formatAppointment(appointment) {
   .mv-compare .mv-spacer, .mv-slide-head .mv-spacer { display: block; }
   .mv-stage { padding: 16px 16px 28px; }
   .mv-photo { border-radius: 12px; }
-  .mv-arrow, .mv-strip, .mv-tools { display: none; }
-  .mv-dots { display: flex; justify-content: center; gap: 5px; padding: 0 0 12px; }
-  .mv-dots span { width: 6px; height: 6px; border-radius: 6px; background: var(--ds-slate-300); transition: width 150ms ease; }
-  .mv-dots span.is-on { width: 16px; background: var(--azul-principal); }
+  .mv-arrow, .mv-tools { display: none; }
+  /* Tira de miniaturas também no celular (como nas referências de galeria):
+     deslizar/tocar muda a foto e as vizinhas ficam visíveis embaixo,
+     substituindo as bolinhas de posição. */
+  .mv-strip { padding: 10px 12px; }
+  .mv-strip-label { display: none; }
+  .mv-thumb { width: 48px; height: 48px; }
+  .mv-dots { display: none; }
   .mv-compare { padding: 12px; }
   .mv-slide-head { gap: 6px; }
   .mv-slide-head strong { font-size: 13px; }
