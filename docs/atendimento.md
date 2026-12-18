@@ -381,7 +381,8 @@ Somente imagens são aceitas. O lote não pode exceder o limite de 40 anexos
 do atendimento: arquivos incompatíveis ou excesso de quantidade mostram erro
 no próprio container, limpo na próxima seleção/soltura. Somente leitura,
 envio em andamento e editores abertos impedem um novo upload por arraste.
-Imagens maiores que 10 MB passam pela compressão existente; se continuarem
+Fotos HEIC/HEIF de até 10 MB e 54 MP seguem o fluxo da [galeria](galeria-pacientes.md), com original preservado e visualização WebP.
+Imagens PNG, JPG e WebP maiores que 10 MB passam pela compressão existente; se continuarem
 maiores que 10 MB, o arquivo não é enviado. O backend mantém a validação final
 de formato, autorização, quantidade e armazenamento; as rotas não mudaram.
 

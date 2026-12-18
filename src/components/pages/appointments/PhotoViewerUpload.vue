@@ -1,6 +1,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
-import { IMAGE_ACCEPT, isSupportedPhoto } from '@/utils/imageUpload'
+import { IMAGE_ACCEPT, isSupportedPhoto, tooLargeHeif, HEIF_LIMIT_ERROR, isHeif, previewHeif } from '@/utils/imageUpload'
 import { ANGLE_TAGS, MOMENT_TAGS, formatBytes, normalizeCustomTag, recallUploadFolder, rememberUploadFolder, tagLabel } from '@/utils/galleryPhoto'
 import { ChevronLeft, ChevronRight, Copy, Images, Pin, Plus, Tag, Upload, X } from 'lucide-vue-next'
 import GalleryFolderPicker from '@/components/pages/patients/GalleryFolderPicker.vue'
@@ -60,7 +60,17 @@ const extraTags = computed(() => {
 
 function makePhoto(file) {
   sequence += 1
-  return { id: `foto-${sequence}`, file, preview: URL.createObjectURL(file), description: '', tags: [] }
+  const id = `foto-${sequence}`
+  if (!isHeif(file)) return { id, file, preview: URL.createObjectURL(file), description: '', tags: [] }
+  const find = () => photos.value.find(p => p.id === id)
+  previewHeif(file, () => !find()).then(blob => {
+    const photo = find()
+    if (photo && blob) photo.preview = URL.createObjectURL(blob)
+  }).catch(() => {
+    const photo = find()
+    if (photo) photo.previewError = true
+  })
+  return { id, file, preview: '', description: '', tags: [] }
 }
 function revokeAll() {
   photos.value.forEach((p) => p.preview && URL.revokeObjectURL(p.preview))
@@ -146,8 +156,12 @@ function onAddFiles(event) {
   event.target.value = ''
   validationError.value = ''
   if (!list.length) return
+  if (list.some(tooLargeHeif)) {
+    validationError.value = HEIF_LIMIT_ERROR
+    return
+  }
   if (list.some((f) => !isSupportedPhoto(f))) {
-    validationError.value = 'Use fotos PNG, JPG ou WEBP.'
+    validationError.value = 'Use fotos PNG, JPG, WebP, HEIC ou HEIF.'
     return
   }
   const slots = props.maxAttachments - props.existingCount - photos.value.length
@@ -222,6 +236,7 @@ function sendWithoutFolder() {
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown)
   revokeAll()
+  photos.value = []
 })
 </script>
 
@@ -243,7 +258,8 @@ onBeforeUnmount(() => {
           <div class="pvu-body">
             <div class="pvu-left">
               <div class="pvu-stage">
-                <img v-if="current" :key="current.id" :src="current.preview" :alt="`Foto ${index + 1}`" class="pvu-photo" />
+                <img v-if="current?.preview" :key="current.id" :src="current.preview" :alt="`Foto ${index + 1}`" class="pvu-photo" />
+                <span v-else role="status">{{ current?.previewError ? 'Prévia indisponível. A foto será validada no envio.' : 'Preparando prévia…' }}</span>
                 <template v-if="count > 1">
                   <button type="button" class="pvu-arrow is-left" aria-label="Foto anterior" @click="prev"><ChevronLeft :size="20" /></button>
                   <button type="button" class="pvu-arrow is-right" aria-label="Próxima foto" @click="next"><ChevronRight :size="20" /></button>
@@ -263,7 +279,7 @@ onBeforeUnmount(() => {
                   @dragend="dragFrom = -1"
                 >
                   <button type="button" class="pvu-thumb-open" :aria-label="`Foto ${i + 1}`" :aria-current="i === index ? 'true' : undefined" @click="select(i)">
-                    <img :src="p.preview" alt="" />
+                    <img v-if="p.preview" :src="p.preview" alt="" /><span v-else>{{ i + 1 }}</span>
                   </button>
                   <span v-if="p.tags.length || p.description.trim()" class="pvu-thumb-meta"><Tag :size="10" />{{ p.tags.length || '' }}</span>
                   <button type="button" class="pvu-thumb-remove" :aria-label="`Tirar a foto ${i + 1}`" @click="remove(i)"><X :size="12" /></button>

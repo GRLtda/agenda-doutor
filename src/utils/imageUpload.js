@@ -1,6 +1,34 @@
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024
-export const IMAGE_ACCEPT = 'image/jpeg,image/png,image/webp'
-export const isSupportedPhoto = (file) => /^image\/(png|jpe?g|webp)$/i.test(file.type)
+export const IMAGE_ACCEPT = 'image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif'
+export const isHeif = (file) => /^image\/hei[cf]$/i.test(file.type) ||
+  ((!file.type || file.type === 'application/octet-stream') && /\.hei[cf]$/i.test(file.name))
+export const isSupportedPhoto = (file) => /^image\/(png|jpe?g|webp)$/i.test(file.type) || isHeif(file)
+export const HEIF_LIMIT_ERROR = 'Escolha uma foto HEIC ou HEIF de até 10 MB para preservar o original.'
+export const tooLargeHeif = (file) => isHeif(file) && file.size > MAX_IMAGE_BYTES
+
+// Decode one local preview at a time. The original File stays untouched for upload.
+let pending = Promise.resolve()
+export function previewHeif(file, cancelled = () => false) {
+  const next = pending.then(() => {
+    if (cancelled()) return null
+    if (tooLargeHeif(file)) throw new Error(HEIF_LIMIT_ERROR)
+    return new Promise((resolve, reject) => {
+      const worker = new Worker(new URL('./heifPreview.worker.js', import.meta.url), { type: 'module' })
+      const finish = (blob) => {
+        clearTimeout(timer)
+        worker.terminate()
+        if (blob) resolve(blob)
+        else reject(new Error('Não foi possível visualizar a foto HEIC/HEIF.'))
+      }
+      const timer = setTimeout(() => finish(null), 45000)
+      worker.onmessage = ({ data }) => finish(data)
+      worker.onerror = () => finish(null)
+      worker.postMessage(file)
+    })
+  })
+  pending = next.catch(() => {})
+  return next
+}
 
 export function compressImage(file) {
   return new Promise((resolve, reject) => {

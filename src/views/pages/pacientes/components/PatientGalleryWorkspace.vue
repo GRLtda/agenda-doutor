@@ -50,7 +50,7 @@ import {
   recoverGalleryImage,
   revokeGalleryObjectUrl,
 } from '@/utils/galleryImage'
-import { compressImage, MAX_IMAGE_BYTES, IMAGE_ACCEPT, isSupportedPhoto } from '@/utils/imageUpload'
+import { compressImage, MAX_IMAGE_BYTES, IMAGE_ACCEPT, isSupportedPhoto, tooLargeHeif, HEIF_LIMIT_ERROR } from '@/utils/imageUpload'
 
 const props = defineProps({
   patientId: { type: String, required: true },
@@ -402,8 +402,12 @@ function prepare(list) {
   const images = Array.from(list || [])
   error.value = ''
   if (!images.length) return
+  if (images.some(tooLargeHeif)) {
+    error.value = HEIF_LIMIT_ERROR
+    return
+  }
   if (images.length > 100 || images.some((file) => !isSupportedPhoto(file))) {
-    error.value = 'Selecione até 100 fotos PNG, JPG ou WEBP por envio.'
+    error.value = 'Selecione até 100 fotos PNG, JPG, WebP, HEIC ou HEIF por envio.'
     return
   }
   uploadFolder.value = currentFolder.value?._id || ''
@@ -429,7 +433,8 @@ async function upload(photos, destination = uploadFolder.value) {
   try {
     for (const [index, photo] of photos.entries()) {
       try {
-        if (!isSupportedPhoto(photo.file)) throw new Error('Use fotos PNG, JPG ou WEBP.')
+        if (!isSupportedPhoto(photo.file)) throw new Error('Use fotos PNG, JPG, WebP, HEIC ou HEIF.')
+        if (tooLargeHeif(photo.file)) throw new Error(HEIF_LIMIT_ERROR)
         let file = photo.file
         notification.update({
           fileName: file.name,
@@ -543,7 +548,7 @@ async function renewThumbnail(file) {
   >
     <div v-if="dragDepth > 0 && !picker" class="drop-zone">
       <UploadCloud :size="36" /><strong>Solte as fotos para adicionar</strong
-      ><span>PNG, JPG ou WEBP</span>
+      ><span>PNG, JPG, WebP, HEIC ou HEIF</span>
     </div>
     <PatientTabHeader
       v-if="!picker"
