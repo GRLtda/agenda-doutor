@@ -10,11 +10,18 @@ import PaymentSuccess from '@/components/pages/onboarding/PaymentSuccess.vue'
 import { AlertCircle, Building, Clock, CheckCircle } from 'lucide-vue-next'
 import { useAuthStore } from '@/stores/auth'
 import { resumeStep } from '@/utils/onboardingResume'
+import SubscriptionOwnerOnly from '@/components/pages/onboarding/SubscriptionOwnerOnly.vue'
+import { usePermissionsStore } from '@/stores/permissions'
 import { openSupportChat } from '@/utils/onboardingErrors'
 
 const router = useRouter()
 const route = useRoute()
 const authStore = useAuthStore()
+const permissionsStore = usePermissionsStore()
+// Só o owner gerencia a assinatura: membro de clínica sem assinatura ativa vê o aviso, não o checkout.
+const needsOwnerForSubscription = computed(() => (
+  permissionsStore.isReady && !!authStore.user?.clinic && !permissionsStore.can('assinatura.manage') && !hasActiveSubscription.value
+))
 const currentStep = ref(1)
 const subscriptionStatus = ref(null)
 const isCheckingPayment = ref(false)
@@ -182,8 +189,10 @@ const secondImageUrl = new URL('@/assets/clinic1.webp', import.meta.url).href
 </script>
 
 <template>
+  <SubscriptionOwnerOnly v-if="needsOwnerForSubscription" />
+
   <StepSubscription
-    v-if="currentStep === 4 && !isCheckingPayment && !loadFailed"
+    v-else-if="currentStep === 4 && !isCheckingPayment && !loadFailed"
     :installation-fee-charged="installationFeeCharged"
     :return-state="returnState"
     @back="previousStep"

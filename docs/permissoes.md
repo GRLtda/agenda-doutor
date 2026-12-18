@@ -128,3 +128,7 @@ A execução desse roteiro fica registrada em [Verificação manual](#registro-d
 ### Registro da verificação manual
 
 Ainda não executada nesta entrega: exige a API e o CRM no ar com contas de cada cargo. Os mesmos cenários estão cobertos por `test:permissions` da API (matriz HTTP cargo × endpoint) e do CRM (guard, menu e telas).
+
+## Assinatura vencida e membro sem `assinatura.manage`
+
+Só o owner gerencia a assinatura. Se a clínica não tem assinatura ativa e o membro não tem `assinatura.manage`, o `ClinicWizardView` mostra `SubscriptionOwnerOnly` ("peça ao proprietário") no lugar do checkout, com "Conferir de novo" e "Sair".
