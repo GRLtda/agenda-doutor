@@ -863,8 +863,12 @@ function formatAppointment(appointment) {
   .mv-slide-range { height: 28px; }
   .mv-cmp-note { min-height: 0; padding-right: 0; justify-content: center; }
   .mv-panel {
-    position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; width: auto; max-height: 78%; border-left: none;
-    border-radius: 20px 20px 0 0; padding: 8px 16px calc(20px + env(safe-area-inset-bottom)); gap: 16px;
+    /* Acima da barra inferior (54px do botão + 12px de padding + borda, com
+       safe-area): com bottom:0 a folha ficava atrás da barra e a última
+       seção (Arquivo) era cortada. */
+    position: fixed; left: 0; right: 0; bottom: calc(67px + env(safe-area-inset-bottom)); z-index: 10; width: auto; border-left: none;
+    max-height: min(78%, calc(100% - 56px - 67px - env(safe-area-inset-bottom)));
+    border-radius: 20px 20px 0 0; padding: 8px 16px 20px; gap: 16px;
     box-shadow: 0 -10px 30px rgba(15, 23, 42, 0.18); transform: translateY(105%); transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1); visibility: hidden;
   }
   .mv-panel.is-sheet-open { transform: none; visibility: visible; }
