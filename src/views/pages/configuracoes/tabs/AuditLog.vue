@@ -2,7 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useAuditStore } from '@/stores/audit'
 import { useEmployeesStore } from '@/stores/employees'
-import { format, formatDistanceToNowStrict, isToday, isYesterday } from 'date-fns'
+import { format, isToday, isYesterday } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
 import {
   Activity,
@@ -74,17 +74,6 @@ watch(selectedEntity, applyFilters)
 function formatDateTime(dateString) {
   if (!dateString) return ''
   return format(new Date(dateString), "dd/MM/yyyy 'às' HH:mm", { locale: ptBR })
-}
-
-function formatRelativeTime(dateString) {
-  if (!dateString) return ''
-  const date = new Date(dateString)
-  const distance = formatDistanceToNowStrict(date, { locale: ptBR, addSuffix: true })
-
-  if (new Date().getTime() - date.getTime() > 7 * 24 * 60 * 60 * 1000) {
-    return format(date, 'dd/MM/yyyy', { locale: ptBR })
-  }
-  return distance
 }
 
 /** Hora curta à direita da linha: HH:mm no dia corrente, data fora dele. */
@@ -223,7 +212,6 @@ function toggleExpand(log) {
                   <p class="log-user">
                     <span class="log-user-initial" aria-hidden="true">{{ log.user?.name?.charAt(0) || '?' }}</span>
                     {{ log.user?.name || 'Usuário' }}
-                    <span class="log-time-mobile">· {{ formatRelativeTime(log.createdAt) }}</span>
                   </p>
                 </div>
 
@@ -278,7 +266,11 @@ function toggleExpand(log) {
 
 <style scoped>
 .audit-scroll {
-  height: calc(100vh - 300px);
+  /* Preenche o corpo do modal/da tela: a lista rola por dentro e a paginação fica presa embaixo */
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
 }
 
 .filter-group {
@@ -561,30 +553,39 @@ function toggleExpand(log) {
 }
 
 @media (max-width: 768px) {
+  /* Mesmo modelo do desktop, só mais compacto */
   .filter-group {
-    flex-direction: column;
-    flex-grow: 1;
-    width: 100%;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .filter-group :deep(.form-group) {
+    flex: 1;
+    min-width: 0;
+    margin-bottom: 0;
   }
   .filter-group :deep(.select-button) {
-    min-width: 100%;
-    white-space: nowrap;
+    min-width: 0;
     width: 100%;
   }
-  .log-meta {
-    display: none;
+  .retention-info {
+    margin: 0;
+    width: fit-content;
   }
-  .log-time-mobile {
-    color: var(--ds-text-muted);
+  .audit-scroll :deep(.app-table-list-container) {
+    border: 1px solid var(--ds-border-subtle);
+    border-radius: var(--ds-radius-lg);
+    background: var(--ds-surface);
+    overflow: hidden;
   }
   .audit-item {
-    padding: 0.9rem 0.85rem;
+    padding: 0.85rem 0.85rem;
+    gap: 0.65rem;
   }
   .changes {
-    padding: 0.25rem 0.85rem 1rem calc(0.85rem + 34px + 0.75rem);
+    padding: 0.25rem 0.85rem 1rem calc(0.85rem + 34px + 0.65rem);
   }
   .retention-info {
-    margin-left: 0;
     width: fit-content;
   }
 }
