@@ -3,6 +3,7 @@
 // em telas desktop. Dados vêm de GET /appointments/:id/attendance (campo summary).
 // Documentação: docs/atendimento.md#visão-geral
 import { computed } from 'vue'
+import { usePermissions } from '@/composables/usePermissions'
 import { Calendar, Check, ExternalLink, Plus, Send } from 'lucide-vue-next'
 import PatientPhoneDisplay from '@/components/global/PatientPhoneDisplay.vue'
 import AppButton from '@/components/global/AppButton.vue'
@@ -20,6 +21,17 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['navigate', 'open-profile', 'apply-anamnesis', 'open-anamnesis', 'open-notes'])
+
+// Cada bloco só existe no DOM com a permissão correspondente (docs/permissoes.md).
+const { can } = usePermissions()
+const showNotes = computed(() => can('pacientes.view'))
+const showLast = computed(() => can('prontuarios.view'))
+const showLastPhotos = computed(() => can('prontuarios.anexos'))
+const showAnamneses = computed(() => can('anamneses.view'))
+const showLeftColumn = computed(() => Boolean(props.appointment.notes) || showNotes.value)
+const showRightColumn = computed(() => true)
+// Quantas colunas existem de fato; o grid se ajusta para não deixar buraco.
+const columnCount = computed(() => [showLeftColumn.value, showLast.value, showRightColumn.value].filter(Boolean).length)
 
 const DAY = 24 * 60 * 60 * 1000
 const dateFmt = (value) => (value ? new Date(value).toLocaleDateString('pt-BR') : '')
@@ -79,9 +91,10 @@ const hasRecordText = computed(() => plainText(String(props.record?.content || '
 const procedureCount = computed(() => props.record?.procedures?.length || 0)
 const photoCount = computed(() => props.record?.attachments?.length || 0)
 
-const steps = computed(() => [
+const allSteps = computed(() => [
   {
     id: 'record',
+    permission: 'prontuarios.view',
     label: 'Prontuário',
     done: hasRecordText.value,
     detail: hasRecordText.value ? 'Anotações registradas' : 'Ainda sem anotações nesta consulta',
@@ -89,6 +102,7 @@ const steps = computed(() => [
   },
   {
     id: 'procedures',
+    permission: 'atendimentos.finalizar',
     label: 'Procedimentos',
     done: procedureCount.value > 0,
     detail: procedureCount.value ? `${procedureCount.value} registrado${procedureCount.value > 1 ? 's' : ''}` : 'Nenhum procedimento registrado',
@@ -96,6 +110,7 @@ const steps = computed(() => [
   },
   {
     id: 'images',
+    permission: 'prontuarios.anexos',
     label: 'Fotos',
     done: photoCount.value > 0,
     detail: photoCount.value ? `${photoCount.value} nesta consulta` : 'Nenhuma foto nesta consulta',
@@ -103,14 +118,16 @@ const steps = computed(() => [
   },
   {
     id: 'anamnesis',
+    permission: 'anamneses.view',
     label: 'Anamneses',
     done: props.pendingAnamneses.length === 0,
     detail: props.pendingAnamneses.length
       ? `${props.pendingAnamneses.length} aguardando resposta`
       : props.answeredAnamneses.length ? 'Nenhuma pendente' : 'Nenhuma aplicada',
-    action: props.pendingAnamneses.length && !props.disabled ? 'Responder' : null,
+    action: props.pendingAnamneses.length && !props.disabled && can('anamneses.edit') ? 'Responder' : null,
   },
 ])
+const steps = computed(() => allSteps.value.filter((step) => can(step.permission)))
 const doneCount = computed(() => steps.value.filter((step) => step.done).length)
 
 const anamneses = computed(() => [
@@ -163,32 +180,32 @@ function runStep(step) {
         <div><dt>Consultas</dt><dd class="tabular">{{ stats.completedCount }} realizada{{ stats.completedCount === 1 ? '' : 's' }}</dd></div>
         <div><dt>Faltas</dt><dd class="tabular" :class="{ 'is-warn': stats.noShowCount > 0 }">{{ stats.noShowCount }}</dd></div>
       </dl>
-      <AppButton variant="outline" size="sm" class="ov-profile-btn" @click="emit('open-profile')">Ver perfil<ExternalLink :size="14" aria-hidden="true" /></AppButton>
+      <AppButton v-if="can('pacientes.view')" variant="outline" size="sm" class="ov-profile-btn" @click="emit('open-profile')">Ver perfil<ExternalLink :size="14" aria-hidden="true" /></AppButton>
     </section>
 
-    <div class="ov-grid">
-      <div class="ov-column">
+    <div class="ov-grid" :class="{ 'ov-grid--two': columnCount === 2 }">
+      <div v-if="showLeftColumn" class="ov-column">
         <section v-if="appointment.notes" class="ov-card observation">
           <h2><Calendar :size="16" aria-hidden="true" />Observação do atendimento</h2>
           <p>{{ appointment.notes }}</p>
           <span v-if="appointment.createdAt">Registrada no agendamento em {{ dateFmt(appointment.createdAt) }}</span>
         </section>
 
-        <section class="ov-card ov-fill">
+        <section v-if="showNotes" class="ov-card ov-fill">
           <header class="ov-card-header">
             <h2>Notas do paciente<span v-if="notes.length" class="count-pill">{{ summary?.hasMoreNotes ? `${notes.length}+` : notes.length }}</span></h2>
-            <AppButton variant="outline" size="sm" @click="emit('open-notes')">
+            <AppButton v-if="notes.length || can('pacientes.edit')" variant="outline" size="sm" @click="emit('open-notes')">
               <Plus v-if="!notes.length" :size="14" aria-hidden="true" />{{ notes.length ? 'Ver todas' : 'Adicionar nota' }}
             </AppButton>
           </header>
           <div class="ov-scroll notes-list">
             <PatientNoteCard v-for="note in notes" :key="note._id" :note="note" readonly :max-lines="4" />
-            <p v-if="!notes.length" class="ov-empty">Nenhuma nota sobre este paciente. Use as notas para lembretes que valem para todas as consultas.</p>
+            <p v-if="!notes.length" class="ov-empty">{{ can('pacientes.edit') ? 'Nenhuma nota sobre este paciente. Use as notas para lembretes que valem para todas as consultas.' : 'Nenhuma nota sobre este paciente.' }}</p>
           </div>
         </section>
       </div>
 
-      <section class="ov-card ov-fill">
+      <section v-if="showLast" class="ov-card ov-fill">
         <header class="ov-card-header">
           <h2>Última consulta</h2>
           <AppButton v-if="last" variant="ghost" size="sm" @click="emit('open-profile')">Ver histórico completo</AppButton>
@@ -215,7 +232,7 @@ function runStep(step) {
             <p v-if="last.recordExcerpt" class="excerpt">{{ last.recordExcerpt }}</p>
             <p v-else class="ov-empty">Nenhuma anotação foi escrita nesta consulta.</p>
           </div>
-          <div v-if="lastPhotos.length" class="last-block">
+          <div v-if="showLastPhotos && lastPhotos.length" class="last-block">
             <div class="block-head">
               <span class="block-label">Fotos da última consulta · {{ last.photoCount }}</span>
               <AppButton variant="ghost" size="sm" @click="emit('navigate', 'images')">Fotos de hoje</AppButton>
@@ -244,10 +261,10 @@ function runStep(step) {
           </ul>
         </section>
 
-        <section class="ov-card ov-fill">
+        <section v-if="showAnamneses" class="ov-card ov-fill">
           <header class="ov-card-header">
             <h2>Anamneses</h2>
-            <AppButton v-if="!disabled" variant="outline" size="sm" @click="emit('apply-anamnesis')"><Send :size="14" aria-hidden="true" />Aplicar</AppButton>
+            <AppButton v-if="!disabled && can('anamneses.edit')" variant="outline" size="sm" @click="emit('apply-anamnesis')"><Send :size="14" aria-hidden="true" />Aplicar</AppButton>
           </header>
           <ul class="ov-scroll anamnesis-list">
             <li v-for="entry in anamneses" :key="entry.item._id">
@@ -255,7 +272,7 @@ function runStep(step) {
                 <strong>{{ anamnesisName(entry.item) }}</strong>
                 <span>{{ entry.pending ? 'Enviada' : 'Respondida' }} em {{ dateFmt(entry.date) }}</span>
               </div>
-              <AppButton v-if="entry.pending && !disabled" variant="warning" size="sm" @click="emit('open-anamnesis', entry.item, true)">Responder</AppButton>
+              <AppButton v-if="entry.pending && !disabled && can('anamneses.edit')" variant="warning" size="sm" @click="emit('open-anamnesis', entry.item, true)">Responder</AppButton>
               <span v-else-if="entry.pending" class="status-pill">Pendente</span>
               <AppButton v-else variant="ghost" size="sm" @click="emit('open-anamnesis', entry.item, false)">Ver respostas</AppButton>
             </li>
@@ -336,6 +353,9 @@ dd.is-warn { color: var(--ds-amber-700); }
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1fr);
   gap: 16px;
+}
+@media (min-width: 1280px) {
+  .ov-grid--two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 }
 .ov-column { display: flex; flex-direction: column; gap: 16px; min-height: 0; }
 

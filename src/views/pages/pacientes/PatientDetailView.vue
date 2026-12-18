@@ -1,5 +1,6 @@
 <script setup>
 import { usePermissions } from '@/composables/usePermissions'
+import { useMoneyMask } from '@/composables/useMoneyMask'
 import { ref, onMounted, computed, watch } from 'vue'
 import { useRoute, useRouter, onBeforeRouteUpdate } from 'vue-router'
 import { usePatientsStore } from '@/stores/patients'
@@ -68,6 +69,7 @@ import PatientMediaGallery from '@/views/pages/pacientes/components/PatientMedia
 
 // Ações aparecem só com a permissão do cargo (docs/permissoes.md).
 const { can } = usePermissions()
+const { maskMoney, canSeeValues } = useMoneyMask()
 
 const route = useRoute()
 const router = useRouter()
@@ -232,7 +234,7 @@ async function reloadAnamneses() {
 // HOOK: Chama a função de carregamento quando o componente é montado
 onMounted(() => {
     loadPatientData(route.params.id)
-    if (route.query.edit === 'true') {
+    if (route.query.edit === 'true' && can('pacientes.edit')) {
         isEditing.value = true
     }
 })
@@ -438,6 +440,9 @@ const formatCurrency = (value) => {
     currency: 'BRL',
   }).format(value)
 }
+// Sem financeiro.valores a API remove os campos: mostra "*" (nunca "R$ 0,00"/"R$ NaN").
+const money = (value) => maskMoney(value, (v) => (v == null || Number.isNaN(Number(v)) ? '—' : formatCurrency(Number(v))))
+const historyTotal = (item) => (item.procedures || []).reduce((sum, p) => sum + (Number(p.finalValue) || 0), 0)
 
 async function handleAddProcedure(payload) {
   if (!currentPatientId.value || currentPatientId.value === 'undefined') {
@@ -681,7 +686,7 @@ async function deleteAppointment(appointment) {
             <div v-if="activeTab === 'media' && can('galeria.view')">
                 <PatientMediaGallery :patient-id="patient._id" />
             </div>
-            <div v-if="activeTab === 'details'">
+            <div v-if="activeTab === 'details' && can('pacientes.view')">
               <div class="tab-header-block">
                 <PatientTabHeader
                   :icon="ClipboardList"
@@ -972,13 +977,12 @@ async function deleteAppointment(appointment) {
                           <span>{{ formatSimpleDate(item.startTime) }}</span>
                         </div>
                         <div class="card-header-stats">
-                          <span :class="['card-revenue-inline', { 'zero': !item.procedures || item.procedures.length === 0 || item.procedures.reduce((sum, p) => sum + (p.finalValue || 0), 0) === 0 }]">
-                            {{ item.procedures && item.procedures.length > 0
-                              ? formatCurrency(item.procedures.reduce((sum, p) => sum + (p.finalValue || 0), 0))
-                              : 'R$ 0,00'
-                            }}
-                          </span>
-                          <span class="card-divider">•</span>
+                          <template v-if="canSeeValues()">
+                            <span :class="['card-revenue-inline', { 'zero': historyTotal(item) === 0 }]">
+                              {{ item.procedures && item.procedures.length > 0 ? formatCurrency(historyTotal(item)) : 'R$ 0,00' }}
+                            </span>
+                            <span class="card-divider">•</span>
+                          </template>
                           <span class="card-procedures-inline">
                             <Syringe :size="12" />
                             {{ item.procedures?.length || 0 }} proc.
@@ -1061,10 +1065,9 @@ async function deleteAppointment(appointment) {
                   </div>
                   <h4 class="empty-state-title">Nenhum histórico encontrado</h4>
                   <p class="empty-state-text">
-                    Este paciente ainda não possui atendimentos registrados. Que tal agendar o
-                    primeiro?
+                    Este paciente ainda não possui atendimentos registrados.{{ can('atendimentos.create') ? ' Que tal agendar o primeiro?' : '' }}
                   </p>
-                  <AppButton @click="isCreateAppointmentModalOpen = true" variant="secondary">
+                  <AppButton v-if="can('atendimentos.create')" @click="isCreateAppointmentModalOpen = true" variant="secondary">
                     <CalendarPlus :size="16" />
                     Agendar Atendimento
                   </AppButton>
@@ -1072,15 +1075,15 @@ async function deleteAppointment(appointment) {
               </div>
             </div>
 
-            <div v-if="activeTab === 'procedures'" class="card-section">
+            <div v-if="activeTab === 'procedures' && can('pacientes.view')" class="card-section">
               <div class="procedures-section">
                 <PatientTabHeader
                   :icon="Stethoscope"
                   title="Procedimentos Realizados"
-                  subtitle="Procedimentos registrados para o paciente e seus valores."
+                  subtitle="Procedimentos registrados para o paciente."
                 >
                   <template #actions>
-                    <AppButton variant="primary" @click="isAddProcedureModalOpen = true">
+                    <AppButton v-if="can('prontuarios.edit')" variant="primary" @click="isAddProcedureModalOpen = true">
                       <ClipboardPlus :size="16" />
                       Adicionar Procedimento
                     </AppButton>
@@ -1096,14 +1099,14 @@ async function deleteAppointment(appointment) {
                       <span class="proc-date">{{ formatSimpleDate(proc.assignedAt) }}</span>
                     </div>
                     <div class="procedure-values">
-                      <div v-if="proc.discountPercentage > 0" class="discount-tag">
+                      <div v-if="canSeeValues() && proc.discountPercentage > 0" class="discount-tag">
                         -{{ proc.discountPercentage }}%
                       </div>
                       <div class="price-wrapper">
-                        <span v-if="proc.discountPercentage > 0" class="original-price">
-                          {{ formatCurrency(proc.originalValue) }}
+                        <span v-if="canSeeValues() && proc.discountPercentage > 0" class="original-price">
+                          {{ money(proc.originalValue) }}
                         </span>
-                        <span class="final-price">{{ formatCurrency(proc.finalValue) }}</span>
+                        <span class="final-price">{{ money(proc.finalValue) }}</span>
                       </div>
 
                     </div>
@@ -1116,12 +1119,12 @@ async function deleteAppointment(appointment) {
                   </div>
                   <h4 class="empty-state-title">Nenhum procedimento registrado</h4>
                   <p class="empty-state-text">
-                    Adicione procedimentos ao paciente para manter o histórico financeiro e clínico.
+                    {{ can('prontuarios.edit') ? 'Adicione procedimentos ao paciente para manter o histórico clínico.' : 'Os procedimentos registrados aparecerão aqui.' }}
                   </p>
                 </div>
               </div>
             </div>
-            <div v-if="activeTab === 'notes'" class="card-section">
+            <div v-if="activeTab === 'notes' && can('pacientes.view')" class="card-section">
               <PatientNotesTab :patient-id="patient._id" />
             </div>
             <div v-if="activeTab === 'budgets' && can('orcamentos.view')" class="card-section">

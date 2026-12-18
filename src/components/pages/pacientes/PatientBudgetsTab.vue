@@ -4,6 +4,8 @@ import { computed, ref, onMounted, watch } from 'vue'
 import { Receipt, Plus, Eye, Send, Trash2, FileDown, Package } from 'lucide-vue-next'
 import AppButton from '@/components/global/AppButton.vue'
 import PatientTabHeader from '@/components/pages/pacientes/PatientTabHeader.vue'
+import { usePermissions } from '@/composables/usePermissions'
+import { useMoneyMask } from '@/composables/useMoneyMask'
 import { useBudgetsStore } from '@/stores/budgets'
 import { useCrmStore } from '@/stores/crm'
 import { useToast } from 'vue-toastification'
@@ -16,6 +18,8 @@ const props = defineProps({
   },
 })
 
+const { can } = usePermissions()
+const { maskMoney, canSeeValues } = useMoneyMask()
 const budgetsStore = useBudgetsStore()
 const crmStore = useCrmStore()
 const toast = useToast()
@@ -48,11 +52,12 @@ const statusLabels = {
   IMPORTED: { text: 'Importado', class: 'status-imported' },
 }
 
+// Sem financeiro.valores: "*" no lugar do valor.
 function formatCurrency(value) {
-  return new Intl.NumberFormat('pt-BR', {
+  return maskMoney(value, (v) => new Intl.NumberFormat('pt-BR', {
     style: 'currency',
     currency: 'BRL',
-  }).format(value)
+  }).format(Number(v) || 0))
 }
 
 function formatDate(dateString) {
@@ -134,7 +139,7 @@ async function handleDownloadPdf(budget) {
       subtitle="Propostas de valores para o paciente e o andamento de cada uma."
     >
       <template #actions>
-        <AppButton @click="handleCreateBudget" variant="primary" size="sm">
+        <AppButton v-if="can('orcamentos.edit')" @click="handleCreateBudget" variant="primary" size="sm">
           <Plus :size="16" />
           Criar Orçamento
         </AppButton>
@@ -167,7 +172,7 @@ async function handleDownloadPdf(budget) {
           </div>
 
           <div class="budget-values">
-            <div v-if="budget.totalDiscount > 0" class="discount-info">
+            <div v-if="canSeeValues() && budget.totalDiscount > 0" class="discount-info">
               <span class="original-value">{{ formatCurrency(budget.totalOriginal) }}</span>
               <span class="discount-badge">-{{ formatCurrency(budget.totalDiscount) }}</span>
             </div>
@@ -178,6 +183,7 @@ async function handleDownloadPdf(budget) {
         <!-- Desktop Actions -->
         <div class="budget-actions desktop-only">
           <button
+            v-if="can('orcamentos.edit')"
             @click="handleEditBudget(budget)"
             class="action-btn"
             title="Visualizar/Editar"
@@ -192,7 +198,7 @@ async function handleDownloadPdf(budget) {
           >
             <FileDown :size="16" />
           </button>
-          <span class="send-action-tooltip" :class="{ 'is-disabled': !canSendWhatsapp }">
+          <span v-if="can('orcamentos.edit')" class="send-action-tooltip" :class="{ 'is-disabled': !canSendWhatsapp }">
             <button
               @click="handleSendWhatsApp(budget)"
               class="action-btn send-btn"
@@ -206,6 +212,7 @@ async function handleDownloadPdf(budget) {
             </span>
           </span>
           <button
+            v-if="can('orcamentos.delete')"
             @click="handleDeleteBudget(budget)"
             class="action-btn delete-btn"
             title="Excluir"
@@ -219,6 +226,7 @@ async function handleDownloadPdf(budget) {
         <div class="mobile-only"><AppDropdownActions menu-width="200px">
           <template #default="{ close }">
             <button
+              v-if="can('orcamentos.edit')"
               @click="close(), handleEditBudget(budget)"
               class="dropdown-item"
               :disabled="budget.status === 'IMPORTED'"
@@ -233,7 +241,7 @@ async function handleDownloadPdf(budget) {
               <FileDown :size="16" />
               <span>Baixar PDF</span>
             </button>
-            <span class="dropdown-tooltip-wrapper" :class="{ 'is-disabled': !canSendWhatsapp }">
+            <span v-if="can('orcamentos.edit')" class="dropdown-tooltip-wrapper" :class="{ 'is-disabled': !canSendWhatsapp }">
               <button
                 @click="close(), handleSendWhatsApp(budget)"
                 class="dropdown-item"
@@ -247,6 +255,7 @@ async function handleDownloadPdf(budget) {
               </span>
             </span>
             <button
+              v-if="can('orcamentos.delete')"
               @click="close(), handleDeleteBudget(budget)"
               class="dropdown-item delete-item"
               :disabled="budget.status === 'IMPORTED'"
@@ -265,9 +274,9 @@ async function handleDownloadPdf(budget) {
       </div>
       <h4 class="empty-state-title">Nenhum orçamento cadastrado</h4>
       <p class="empty-state-text">
-        Crie orçamentos para o paciente e envie diretamente via WhatsApp.
+        {{ can('orcamentos.edit') ? 'Crie orçamentos para o paciente e envie diretamente via WhatsApp.' : 'Os orçamentos do paciente aparecerão aqui.' }}
       </p>
-      <AppButton @click="handleCreateBudget" variant="primary" size="sm">
+      <AppButton v-if="can('orcamentos.edit')" @click="handleCreateBudget" variant="primary" size="sm">
         <Plus :size="16" />
         Criar Orçamento
       </AppButton>

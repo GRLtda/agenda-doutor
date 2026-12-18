@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
+import { usePermissions } from '@/composables/usePermissions'
 import { useConsentTermsStore } from '@/stores/consent-terms'
 import { useToast } from 'vue-toastification'
 import { FileSignature, Plus, Copy, Eye, Clock, CheckCircle2, RefreshCw } from 'lucide-vue-next'
@@ -14,6 +15,7 @@ const props = defineProps({
   patientId: { type: String, required: true },
 })
 
+const { can } = usePermissions()
 const consentTermsStore = useConsentTermsStore()
 const toast = useToast()
 
@@ -133,7 +135,7 @@ function formatDate(date) {
         >
           <RefreshCw :size="16" :class="{ spinning: isReloading }" />
         </AppButton>
-        <AppButton @click="openAssignModal" variant="primary" size="sm">
+        <AppButton v-if="can('termos.edit')" @click="openAssignModal" variant="primary" size="sm">
           <Plus :size="16" />
           Enviar Termo
         </AppButton>
@@ -148,7 +150,7 @@ function formatDate(date) {
       :columns="columns"
       caption="Termos de consentimento do paciente"
       empty-title="Nenhum termo enviado"
-      empty-text="Envie um termo de consentimento para o paciente assinar pelo celular."
+      :empty-text="can('termos.edit') ? 'Envie um termo de consentimento para o paciente assinar pelo celular.' : 'Os termos enviados ao paciente aparecerão aqui.'"
       :empty-icon="FileSignature"
       :row-clickable="() => true"
       @row-click="(term) => openViewModal(term._id)"
@@ -168,7 +170,7 @@ function formatDate(date) {
           <Eye :size="14" />Ver termo
         </button>
         <button
-          v-if="item.status === 'Pendente' && item.patientAccessToken"
+          v-if="can('termos.edit') && item.status === 'Pendente' && item.patientAccessToken"
           type="button"
           class="dropdown-item"
           @click="close(); copyLink(item.patientAccessToken)"
@@ -176,7 +178,7 @@ function formatDate(date) {
           <Copy :size="14" />Copiar link
         </button>
       </template>
-      <template #empty-action>
+      <template v-if="can('termos.edit')" #empty-action>
         <AppButton variant="primary" @click="openAssignModal">
           <Plus :size="16" />
           Enviar Termo

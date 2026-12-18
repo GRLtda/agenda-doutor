@@ -107,6 +107,8 @@ let isUnmounted = false
 
 // Ações aparecem só com a permissão do cargo (docs/permissoes.md).
 const { can } = usePermissions()
+// Sem prontuarios.edit o prontuário abre só para leitura (sem editor, modelos, IA nem autosave).
+const canEditRecord = computed(() => can('prontuarios.edit'))
 
 const isMobile = ref(false)
 const isKeyboardOpen = ref(false)
@@ -373,7 +375,7 @@ function scheduleRetry() {
 }
 
 async function autoSave(contentOverride) {
-  if (isViewMode.value || loadError.value || isLoadingData.value) return
+  if (isViewMode.value || !canEditRecord.value || loadError.value || isLoadingData.value) return
   if (savingPromise) {
     saveAgain = true
     return savingPromise
@@ -450,7 +452,7 @@ const refineLoading = ref(false)
 const refineAccepting = ref(false)
 const refinement = ref(null)
 const editorHasText = computed(() => (editor.value?.getText().trim().length || 0) >= 15)
-const canRefine = computed(() => Boolean(editor.value) && !isViewMode.value && !isLoadingData.value && !loadError.value && editorHasText.value && !refinement.value)
+const canRefine = computed(() => Boolean(editor.value) && !isViewMode.value && canEditRecord.value && !isLoadingData.value && !loadError.value && editorHasText.value && !refinement.value)
 
 async function refineWithLia() {
   if (!canRefine.value || refineLoading.value) return
@@ -476,7 +478,7 @@ async function refineWithLia() {
     }
   } finally {
     refineLoading.value = false
-    if (!isViewMode.value && !isUnmounted) editor.value?.setEditable(true)
+    if (!isViewMode.value && canEditRecord.value && !isUnmounted) editor.value?.setEditable(true)
   }
 }
 
@@ -515,7 +517,7 @@ const editor = useEditor({
   extensions: [StarterKit, Underline, BubbleMenuExtension],
   editorProps: { attributes: { class: 'prose focus:outline-none max-w-none' } },
   onUpdate({ editor: instance }) {
-    if (isViewMode.value || isLoadingData.value || loadError.value) return
+    if (isViewMode.value || !canEditRecord.value || isLoadingData.value || loadError.value) return
     if (saveStatus.value !== 'offline') saveStatus.value = 'saving'
     clearTimeout(draftTimeout)
     draftTimeout = setTimeout(() => writeDraft(instance.getHTML()), 300)
@@ -568,7 +570,7 @@ async function loadAttendance() {
       appointmentsStore.updateLocalStatus(appointmentId, 'Iniciado')
     }
 
-    editor.value.setEditable(!isViewMode.value)
+    editor.value.setEditable(!isViewMode.value && canEditRecord.value)
     const serverContent = currentRecord.value?.content || ''
     editor.value.commands.setContent(serverContent, false)
     if (currentRecord.value) {
@@ -846,18 +848,20 @@ function openPatientProfile() {
           </div>
         </template>
         <template v-else-if="patient">
-          <button
-            type="button"
+          <component
+            :is="can('pacientes.view') ? 'button' : 'div'"
+            :type="can('pacientes.view') ? 'button' : undefined"
             class="att-pc-row att-pc-patient"
-            :title="isCollapsed ? `${patient.name} · abrir perfil` : 'Abrir perfil em nova aba'"
-            @click="openPatientProfile"
+            :class="{ 'is-static': !can('pacientes.view') }"
+            :title="can('pacientes.view') ? (isCollapsed ? `${patient.name} · abrir perfil` : 'Abrir perfil em nova aba') : patient.name"
+            @click="can('pacientes.view') && openPatientProfile()"
           >
             <span class="att-pc-avatar" aria-hidden="true">{{ patient.name?.charAt(0) }}</span>
             <span v-if="!isCollapsed" class="att-pc-names">
               <strong>{{ patient.name }}</strong>
               <span>{{ patientLine }}</span>
             </span>
-          </button>
+          </component>
           <template v-if="!isCollapsed && appointment">
             <div class="att-pc-divider" aria-hidden="true"></div>
             <dl class="att-pc-appt">
@@ -995,7 +999,7 @@ function openPatientProfile() {
                   <button type="button" class="att-sheet-btn is-primary" @click="minimizeAttendance">
                     <Minimize2 :size="16" aria-hidden="true" />Minimizar atendimento
                   </button>
-                  <button type="button" class="att-sheet-btn" @click="closeSessionSheet(); openPatientProfile()">
+                  <button v-if="can('pacientes.view')" type="button" class="att-sheet-btn" @click="closeSessionSheet(); openPatientProfile()">
                     <ExternalLink :size="16" aria-hidden="true" />Ver perfil
                   </button>
                 </div>
@@ -1014,12 +1018,12 @@ function openPatientProfile() {
               <button v-else-if="saveStatus === 'error'" type="button" class="att-save-retry" @click="retrySaveNow">
                 <RotateCcw :size="14" /><span class="att-hide-sm">Não salvo · tentar de novo</span>
               </button>
-              <AppButton variant="secondary" :loading="isFinishing" :disabled="isFinishing" @click="saveAndFinish">
+              <AppButton v-if="can('atendimentos.finalizar')" variant="secondary" :loading="isFinishing" :disabled="isFinishing" @click="saveAndFinish">
                 <span>Finalizar</span>
                 <ChevronRight :size="16" />
               </AppButton>
             </template>
-            <AppButton v-else variant="default" size="sm" @click="reopenAppointment">
+            <AppButton v-else-if="can('atendimentos.edit')" variant="default" size="sm" @click="reopenAppointment">
               <RotateCcw :size="16" />
               <span>Reabrir</span>
             </AppButton>
@@ -1089,22 +1093,22 @@ function openPatientProfile() {
 
         <div v-if="can('prontuarios.view')" v-show="activeTab === 'record' && !isLoadingData && !loadError" class="tab-content">
           <div class="editor-wrapper">
-            <div v-if="editor && !isViewMode" class="editor-top-bar">
+            <div v-if="editor && !isViewMode && canEditRecord" class="editor-top-bar">
               <div class="modelos-dropdown">
                 <StyledSelect :options="recordModels" v-model="selectedModel" @update:modelValue="loadModel" placeholder="Usar modelo" />
               </div>
             </div>
-            <EditorToolbar v-if="!isViewMode" :editor="editor">
+            <EditorToolbar v-if="!isViewMode && canEditRecord" :editor="editor">
               <template v-if="liaStore.isAvailable && can('prontuarios.refinar_ia')" #actions>
                 <RecordRefineButton :loading="refineLoading" :disabled="!canRefine" @click="refineWithLia" />
               </template>
             </EditorToolbar>
-            <div v-if="isViewMode" class="view-mode-header">
+            <div v-if="isViewMode || !canEditRecord" class="view-mode-header">
               <FileText :size="22" stroke-width="2.5" />
               <h3>Anotações do Atendimento</h3>
             </div>
             <EditorContent v-if="editor" :editor="editor" class="editor-content" @click="focusEditor" />
-            <div v-if="editor && isMobile" class="mobile-editor-toolbar" :style="mobileToolbarStyle">
+            <div v-if="editor && isMobile && !isViewMode && canEditRecord" class="mobile-editor-toolbar" :style="mobileToolbarStyle">
               <EditorToolbar :editor="editor" />
             </div>
           </div>
@@ -1144,7 +1148,7 @@ function openPatientProfile() {
     />
 
     <StepDrawer
-      v-if="showNotesDrawer"
+      v-if="showNotesDrawer && can('pacientes.view')"
       size="md"
       title="Notas do paciente"
       subtitle="Lembretes que valem para todas as consultas. Fixe as importantes para aparecerem em destaque na visão geral."
@@ -1194,6 +1198,7 @@ function openPatientProfile() {
   border-radius: 10px;
 }
 .att-pc-patient:hover .att-pc-names strong { color: var(--azul-principal); }
+.att-pc-patient.is-static { cursor: default; }
 .att-pc-patient:focus-visible { outline: 2px solid var(--azul-principal); outline-offset: 3px; }
 .att-pc-avatar {
   width: 40px; height: 40px; border-radius: 999px; background: var(--ds-indigo-100); color: var(--ds-brand-700); font-weight: 700; font-size: 16px;

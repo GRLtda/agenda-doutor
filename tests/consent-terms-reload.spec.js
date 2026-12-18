@@ -5,6 +5,7 @@ import PatientConsentTermsTab from '@/components/pages/pacientes/PatientConsentT
 import ViewConsentTermModal from '@/components/pages/pacientes/modals/ViewConsentTermModal.vue'
 
 const mocks = vi.hoisted(() => ({ store: null }))
+vi.mock('@/stores/permissions', async () => (await import('./helpers/permissions-mock.js')).default)
 vi.mock('@/stores/consent-terms', () => ({ useConsentTermsStore: () => mocks.store }))
 vi.mock('vue-toastification', () => ({ useToast: () => ({ info: vi.fn(), error: vi.fn() }) }))
 

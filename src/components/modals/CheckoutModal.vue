@@ -15,6 +15,7 @@ import {
 } from 'lucide-vue-next'
 import VueDatePicker from '@vuepic/vue-datepicker'
 import '@vuepic/vue-datepicker/dist/main.css'
+import { useMoneyMask } from '@/composables/useMoneyMask'
 import CurrencyInput from '@/components/global/CurrencyInput.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
 import StepDrawer from '@/components/global/StepDrawer.vue'
@@ -331,11 +332,13 @@ function handleSubmit() {
   })
 }
 
+// Sem financeiro.valores: todo valor vira "*"; custo e lucro nem existem no DOM.
+const { maskMoney, canSeeValues } = useMoneyMask()
 function formatCurrency(value) {
-  return new Intl.NumberFormat('pt-BR', {
+  return maskMoney(value, (v) => new Intl.NumberFormat('pt-BR', {
     style: 'currency',
     currency: 'BRL',
-  }).format(value || 0)
+  }).format(Number(v) || 0))
 }
 
 function formatValueForDisplay(value) {
@@ -480,11 +483,11 @@ watch(
 
         <div class="co-metrics">
           <div><span>Desconto</span><strong :class="{ 'text-red': totalDiscount > 0 }">{{ totalDiscount > 0 ? `-${formatCurrency(totalDiscount)}` : formatCurrency(0) }}</strong></div>
-          <div><span>Custo estimado</span><strong>{{ formatCurrency(totalCost) }}</strong></div>
-          <div><span>Lucro estimado</span><strong :class="grossProfit < 0 ? 'text-red' : 'text-green'">{{ formatCurrency(grossProfit) }}</strong></div>
+          <div v-if="canSeeValues()"><span>Custo estimado</span><strong>{{ formatCurrency(totalCost) }}</strong></div>
+          <div v-if="canSeeValues()"><span>Lucro estimado</span><strong :class="grossProfit < 0 ? 'text-red' : 'text-green'">{{ formatCurrency(grossProfit) }}</strong></div>
         </div>
 
-        <details v-if="proceduresWithCosts.length" class="co-card co-details">
+        <details v-if="canSeeValues() && proceduresWithCosts.length" class="co-card co-details">
           <summary>
             <span class="co-summary-label"><ChevronRight :size="16" class="co-summary-chevron" aria-hidden="true" />Ajustar custos deste atendimento</span>
             <span class="co-summary-value">{{ formatCurrency(totalCost) }}</span>

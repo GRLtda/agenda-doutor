@@ -1,4 +1,5 @@
 <script setup>
+import { useMoneyMask } from '@/composables/useMoneyMask'
 import { ref, computed, onMounted } from 'vue'
 import { Download, Package, Receipt, Check } from 'lucide-vue-next'
 import StepDrawer from '@/components/global/StepDrawer.vue'
@@ -58,11 +59,12 @@ const statusLabels = {
   REJECTED: { text: 'Rejeitado', class: 'status-rejected' },
 }
 
+const { maskMoney } = useMoneyMask()
 function formatCurrency(value) {
-  return new Intl.NumberFormat('pt-BR', {
+  return maskMoney(value, (v) => new Intl.NumberFormat('pt-BR', {
     style: 'currency',
     currency: 'BRL',
-  }).format(value)
+  }).format(Number(v) || 0))
 }
 
 function formatDate(dateString) {

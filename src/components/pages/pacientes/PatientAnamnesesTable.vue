@@ -55,7 +55,7 @@ function dateText(row) {
 }
 
 // Expiradas não têm ação: não mostram o menu de três pontos.
-const hasActions = (row) => row.kind !== 'expired'
+const hasActions = (row) => row.kind === 'answered' || (row.kind === 'pending' && can('anamneses.edit'))
 const isViewable = (row) => row.kind === 'answered'
 </script>
 
@@ -67,7 +67,7 @@ const isViewable = (row) => row.kind === 'answered'
     :columns="columns"
     caption="Anamneses do paciente"
     empty-title="Nenhuma anamnese aplicada"
-    empty-text="Aplique um modelo de anamnese para gerar um link de resposta para o paciente."
+    :empty-text="can('anamneses.edit') ? 'Aplique um modelo de anamnese para gerar um link de resposta para o paciente.' : 'As anamneses do paciente aparecerão aqui.'"
     :empty-icon="ClipboardPlus"
     :row-has-actions="hasActions"
     :row-clickable="isViewable"
@@ -98,7 +98,7 @@ const isViewable = (row) => row.kind === 'answered'
         </button>
       </template>
       <button
-        v-else-if="item.kind === 'pending'"
+        v-else-if="item.kind === 'pending' && can('anamneses.edit')"
         type="button"
         class="dropdown-item"
         @click="close(); emit('copy-link', item.item.patientAccessToken)"
@@ -107,8 +107,8 @@ const isViewable = (row) => row.kind === 'answered'
       </button>
     </template>
 
-    <template #empty-action>
-      <AppButton v-if="can('anamneses.edit')" variant="primary" @click="emit('assign')">
+    <template v-if="can('anamneses.edit')" #empty-action>
+      <AppButton variant="primary" @click="emit('assign')">
         <Clipboard :size="16" />
         Aplicar Anamnese
       </AppButton>

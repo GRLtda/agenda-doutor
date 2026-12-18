@@ -19,9 +19,11 @@ import AppButton from '@/components/global/AppButton.vue'
 import PatientPhoneDisplay from '@/components/global/PatientPhoneDisplay.vue'
 import CopyContact from '@/components/global/CopyContact.vue'
 import { Checkbox } from '@/components/ui/checkbox'
+import { usePermissions } from '@/composables/usePermissions'
 import patientsEmpty from '@/assets/illustrations/patients-empty.svg?raw'
 
 const patientsStore = usePatientsStore()
+const { can } = usePermissions()
 const router = useRouter()
 const toast = useToast()
 const patients = computed(() => patientsStore.allPatients)
@@ -126,7 +128,7 @@ function photoFailed(url) { failedPhotos.value = new Set([...failedPhotos.value,
     <header class="page-header">
       <div><h1 class="title">Pacientes</h1><p class="subtitle">Gerencie todos os pacientes da sua clínica.</p></div>
       <div class="header-actions">
-        <AppButton variant="primary" to="/pacientes/novo" class="add-patient-btn" aria-label="Adicionar paciente" title="Adicionar paciente"><UserPlus :size="18" /><span>Adicionar paciente</span></AppButton>
+        <AppButton v-if="can('pacientes.create')" variant="primary" to="/pacientes/novo" class="add-patient-btn" aria-label="Adicionar paciente" title="Adicionar paciente"><UserPlus :size="18" /><span>Adicionar paciente</span></AppButton>
       </div>
     </header>
     <AppTableList v-model:selected-keys="selectedKeys" :items="patients" selectable :pagination="pagination" @page-change="handlePageChange">

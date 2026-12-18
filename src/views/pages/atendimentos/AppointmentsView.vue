@@ -22,6 +22,14 @@ import PatientPhoneDisplay from '@/components/global/PatientPhoneDisplay.vue'
 
 // Ações aparecem só com a permissão do cargo (docs/permissoes.md).
 const { can } = usePermissions()
+// Rodapé do card só existe se sobrar alguma ação permitida (sem faixa vazia no card).
+function hasCardActions(appt) {
+  if (appt.status === 'Cancelado') return false
+  if (appt.status === 'Agendado') return can('atendimentos.edit') || can('atendimentos.cancelar')
+  if (appt.status === 'Confirmado' || appt.status === 'Iniciado') return can('atendimentos.iniciar')
+  if (appt.status === 'Não Compareceu') return can('atendimentos.create')
+  return true
+}
 
 const appointmentsStore = useAppointmentsStore()
 const authStore = useAuthStore()
@@ -392,8 +400,11 @@ function handleEditAction(eventData) {
   isModalOpen.value = true
 }
 
+// Arrastar muda o status: exige editar ou cancelar; o destino é conferido ao soltar.
+const canDragCards = computed(() => can('atendimentos.edit') || can('atendimentos.cancelar'))
+
 function isFinePointerDragEnabled(event) {
-  return canUseKanbanDrag.value && event.pointerType !== 'touch' && event.button === 0
+  return canUseKanbanDrag.value && canDragCards.value && event.pointerType !== 'touch' && event.button === 0
 }
 
 function getDropStatusFromPoint(x, y) {
@@ -466,6 +477,7 @@ function finishCardDrag(event) {
   }, 80)
 
   if (!shouldDrop) return
+  if (!can(targetStatus === 'Cancelado' ? 'atendimentos.cancelar' : 'atendimentos.edit')) return
 
   if (targetStatus === 'Cancelado') {
     initiateCancel(appointment)
@@ -715,7 +727,7 @@ onUnmounted(() => {
                     :class="{
                       'is-drag-source': isDraggingCard && draggedAppointment?._id === appt._id,
                       'is-status-pending': isStatusPending(appt._id),
-                      'is-draggable': canUseKanbanDrag
+                      'is-draggable': canUseKanbanDrag && canDragCards
                     }"
                     @pointerdown="startCardDrag(appt, $event)"
                     @click="handleCardClick(appt)"
@@ -763,7 +775,7 @@ onUnmounted(() => {
                       </div>
                     </div>
 
-                    <div class="card-footer" v-if="appt.status !== 'Cancelado'">
+                    <div class="card-footer" v-if="hasCardActions(appt)">
                       <template v-if="appt.status === 'Agendado'">
                         <AppButton
                           v-if="can('atendimentos.edit')"

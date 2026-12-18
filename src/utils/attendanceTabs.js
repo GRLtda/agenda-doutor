@@ -2,6 +2,9 @@
 // testadas em tests/attendance-tabs.spec.js). Documentação: docs/atendimento.md#aba-procedimentos
 
 export const brl = (value) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(value) || 0)
+// Sem `financeiro.valores` (docs/permissoes.md) a API remove os valores: a tela mostra "*".
+export const MASK = '*'
+const moneyFn = (showValues) => (showValues ? brl : () => MASK)
 const time = (date) => (date ? new Date(date).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '')
 const dayMonth = (date) => (date ? new Date(date).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : '')
 const fullDate = (date) => (date ? new Date(date).toLocaleDateString('pt-BR') : '')
@@ -11,7 +14,8 @@ const UNIT_LABEL = { UNIT: 'U', ML: 'mL' }
 const STOCK_UNIT = { UNIDADE: 'un', ML: 'mL', SERINGA: 'ser.' }
 
 /** Linha da tabela de procedimentos, a partir do item do prontuário e dos detalhes da API. */
-export function buildProcedureRow(entry, detail = null) {
+export function buildProcedureRow(entry, detail = null, { showValues = true } = {}) {
+  const brl = moneyFn(showValues)
   const quantity = Number(entry.quantity) || 1
   const unit = UNIT_LABEL[entry.unitType] || null
   const original = Number(entry.originalValue ?? entry.finalValue) || 0
@@ -35,8 +39,8 @@ export function buildProcedureRow(entry, detail = null) {
     name: entry.name || 'Procedimento',
     meta: [category, addedAt ? `adicionado às ${addedAt}` : null].filter(Boolean).join(' · '),
     qty: unit ? `${num(quantity)} ${unit}` : `${num(quantity)}×`,
-    unitPrice: unit ? `${brl(original / quantity)}/${unit}` : brl(original / quantity),
-    hasDiscount: discount > 0,
+    unitPrice: !showValues ? MASK : unit ? `${brl(original / quantity)}/${unit}` : brl(original / quantity),
+    hasDiscount: showValues && discount > 0,
     discount: discount > 0 ? `−${brl(discount)}` : '',
     original: brl(original),
     final: brl(final),
@@ -48,8 +52,8 @@ export function buildProcedureRow(entry, detail = null) {
     stockShort: lotCount ? `${lotCount} ${lotCount === 1 ? 'item baixado' : 'itens baixados'}` : 'Sem baixa de estoque',
     hasStock: lotCount > 0,
     lots,
-    cost: costCents ? brl(costCents / 100) : 'Sem custo cadastrado',
-    profit: costCents ? `${brl(profitCents / 100)} · ${margin}%` : brl(final),
+    cost: !showValues ? MASK : costCents ? brl(costCents / 100) : 'Sem custo cadastrado',
+    profit: !showValues ? MASK : costCents ? `${brl(profitCents / 100)} · ${margin}%` : brl(final),
     addedBy: [detail?.addedBy, addedAt].filter(Boolean).join(' · ') || '—',
     removeText: lots.length
       ? `Os itens baixados (${lots.map((l) => `${l.qty} de ${l.product}`).join(', ')}) voltam para o estoque.`
@@ -60,7 +64,8 @@ export function buildProcedureRow(entry, detail = null) {
 }
 
 /** Os 4 resumos do topo da aba. */
-export function buildProcedureSummary(rows) {
+export function buildProcedureSummary(rows, { showValues = true } = {}) {
+  const brl = moneyFn(showValues)
   const total = rows.reduce((s, r) => s + r.finalValue, 0)
   const full = rows.reduce((s, r) => s + r.originalValue, 0)
   const discount = rows.reduce((s, r) => s + r.discountValue, 0)
@@ -76,14 +81,15 @@ export function buildProcedureSummary(rows) {
 }
 
 /** Orçamento aprovado e ainda não importado, mostrado com a aba vazia. */
-export function pickApprovedBudget(budgets = []) {
+export function pickApprovedBudget(budgets = [], { showValues = true } = {}) {
+  const brl = moneyFn(showValues)
   const budget = budgets.find((b) => b.status === 'APPROVED')
   if (!budget) return null
   const count = budget.procedures?.length || 0
   return {
     id: budget._id,
     title: `Orçamento aprovado em ${dayMonth(budget.updatedAt || budget.createdAt)}`,
-    text: `com ${count} procedimento${count === 1 ? '' : 's'} (${brl(budget.totalFinal)}). Importe para não digitar de novo.`,
+    text: `com ${count} procedimento${count === 1 ? '' : 's'}${showValues ? ` (${brl(budget.totalFinal)})` : ''}. Importe para não digitar de novo.`,
   }
 }
 

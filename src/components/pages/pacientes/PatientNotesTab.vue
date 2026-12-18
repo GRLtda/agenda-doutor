@@ -1,6 +1,7 @@
 ﻿<script setup>
 import { ref, onMounted, computed, watch } from 'vue'
 import { usePatientNotesStore } from '@/stores/patientNotes'
+import { usePermissions } from '@/composables/usePermissions'
 import { useAuthStore } from '@/stores/auth'
 import { useToast } from 'vue-toastification'
 import { useEditor, EditorContent } from '@tiptap/vue-3'
@@ -31,6 +32,9 @@ const props = defineProps({
   }
 })
 
+// Criar, fixar e excluir anotações exige pacientes.edit; sem isso a lista é só leitura.
+const { can } = usePermissions()
+const canEditNotes = computed(() => can('pacientes.edit'))
 const notesStore = usePatientNotesStore()
 const authStore = useAuthStore()
 const toast = useToast()
@@ -138,7 +142,7 @@ async function handleTogglePin(note) {
     />
 
     <!-- Main Content Grid -->
-    <div class="notes-grid">
+    <div class="notes-grid" :class="{ 'notes-grid--read-only': !canEditNotes }">
 
       <!-- LEFT COLUMN: EXISTING NOTES FEED -->
       <section class="notes-column list-column" :class="{ 'hidden-mobile': showEditorMobile }">
@@ -148,7 +152,7 @@ async function handleTogglePin(note) {
 
 
           <!-- Mobile Only Add Button -->
-          <button @click="showEditorMobile = true" class="mobile-add-btn ml-auto" :class="{ 'md:hidden': !compactMode }">
+          <button v-if="canEditNotes" @click="showEditorMobile = true" class="mobile-add-btn ml-auto" :class="{ 'md:hidden': !compactMode }">
             <Plus :size="20" />
           </button>
         </div>
@@ -168,6 +172,7 @@ async function handleTogglePin(note) {
             v-for="note in sortedNotes"
             :key="note._id"
             :note="note"
+            :readonly="!canEditNotes"
             @toggle-pin="handleTogglePin"
             @delete="handleDeleteNote"
           />
@@ -194,7 +199,7 @@ async function handleTogglePin(note) {
       </section>
 
       <!-- RIGHT COLUMN: EDITOR -->
-      <section class="notes-column editor-column" :class="{ 'hidden-mobile': !showEditorMobile }">
+      <section v-if="canEditNotes" class="notes-column editor-column" :class="{ 'hidden-mobile': !showEditorMobile }">
         <div class="column-header">
           <!-- Mobile Only Back Button -->
           <button @click="showEditorMobile = false" class="mobile-back-btn mr-2" :class="{ 'md:hidden': !compactMode }">
@@ -267,6 +272,7 @@ async function handleTogglePin(note) {
 }
 
 @media (min-width: 1024px) {
+  .patient-notes-redesign:not(.is-compact) .notes-grid--read-only { grid-template-columns: minmax(0, 1fr); }
   /* Apply desktop grid layout ONLY if NOT in compact mode */
   .patient-notes-redesign:not(.is-compact) .notes-grid {
     display: grid;

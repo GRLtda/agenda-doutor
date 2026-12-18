@@ -8,6 +8,7 @@ import {
   FileText,
   Calendar,
 } from 'lucide-vue-next'
+import { useMoneyMask } from '@/composables/useMoneyMask'
 import AppButton from '@/components/global/AppButton.vue'
 import StepDrawer from '@/components/global/StepDrawer.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
@@ -152,11 +153,13 @@ const totalDiscount = computed(() => {
 })
 
 // Helpers
+// Sem financeiro.valores: valores viram "*" e os campos de desconto não existem.
+const { maskMoney, canSeeValues } = useMoneyMask()
 function formatCurrency(value) {
-  return new Intl.NumberFormat('pt-BR', {
+  return maskMoney(value, (v) => new Intl.NumberFormat('pt-BR', {
     style: 'currency',
     currency: 'BRL',
-  }).format(value)
+  }).format(Number(v) || 0))
 }
 
 // Add procedure to list
@@ -386,7 +389,7 @@ watch(globalDiscountPercentage, (val) => {
             </div>
 
             <div class="form-row" v-if="newProcedureId">
-              <div class="form-group">
+              <div v-if="canSeeValues()" class="form-group">
                 <div class="label-row">
                   <label class="form-label">Desconto</label>
                   <button
@@ -420,7 +423,7 @@ watch(globalDiscountPercentage, (val) => {
                 </div>
               </div>
 
-              <div class="form-group values-preview">
+              <div v-if="canSeeValues()" class="form-group values-preview">
                 <div class="preview-row">
                   <span>Original:</span>
                   <strong>{{ formatCurrency(newProcedureOriginalValue) }}</strong>
@@ -458,13 +461,13 @@ watch(globalDiscountPercentage, (val) => {
                 <span class="proc-name">{{ proc.name }}</span>
                 <span class="proc-details">
                   {{ proc.quantity > 1 ? `${proc.quantity}x` : '' }}
-                  <span v-if="proc.discountPercentage > 0" class="discount-badge">
+                  <span v-if="canSeeValues() && proc.discountPercentage > 0" class="discount-badge">
                     -{{ proc.discountPercentage }}%
                   </span>
                 </span>
               </div>
               <div class="proc-values">
-                <span v-if="proc.originalValue > proc.finalValue" class="original-price">
+                <span v-if="canSeeValues() && proc.originalValue > proc.finalValue" class="original-price">
                   {{ formatCurrency(proc.originalValue) }}
                 </span>
                 <span class="final-price">{{ formatCurrency(proc.finalValue) }}</span>
@@ -486,7 +489,7 @@ watch(globalDiscountPercentage, (val) => {
             <span>Subtotal:</span>
             <span>{{ formatCurrency(totalOriginal) }}</span>
           </div>
-          <div v-if="totalDiscount > 0" class="total-row discount">
+          <div v-if="canSeeValues() && totalDiscount > 0" class="total-row discount">
             <span>Desconto:</span>
             <span>-{{ formatCurrency(totalDiscount) }}</span>
           </div>
@@ -499,7 +502,7 @@ watch(globalDiscountPercentage, (val) => {
 
       <!-- Step 3: Pagamento -->
       <div v-show="currentStep === 3" class="step-content">
-        <div class="form-section global-discount-section">
+        <div v-if="canSeeValues()" class="form-section global-discount-section">
           <div class="section-header">
             <h3 class="section-title">Desconto no total</h3>
             <button

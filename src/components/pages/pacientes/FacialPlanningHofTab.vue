@@ -23,6 +23,7 @@ import {
 import AppButton from '@/components/global/AppButton.vue'
 import ImportFacialPlanningDrawer from '@/components/pages/appointments/ImportFacialPlanningDrawer.vue'
 import FacialPlanningNameDrawer from '@/components/pages/pacientes/FacialPlanningNameDrawer.vue'
+import { usePermissions } from '@/composables/usePermissions'
 import { useFacialPlanningsStore } from '@/stores/facialPlannings'
 import { useClinicStore } from '@/stores/clinic'
 import faceFemaleImage from '../../../../assets/imgs/facial-planning/face-female.png'
@@ -132,11 +133,14 @@ const isFinalized = computed(() => draft.value.status === 'FINALIZED')
 const isAppointmentPlanning = computed(() => Boolean(props.appointmentId))
 const activePlanningAppointmentId = computed(() => planningAppointmentId(draft.value))
 const isPlanningLinkedToAppointment = computed(() => Boolean(activePlanningAppointmentId.value))
-const canEdit = computed(() => !props.disabled && !isFinalized.value)
+// Criar, editar, finalizar, reabrir e importar exigem planejamento_facial.edit (docs/permissoes.md).
+const { can } = usePermissions()
+const canEditPlanning = computed(() => can('planejamento_facial.edit'))
+const canEdit = computed(() => canEditPlanning.value && !props.disabled && !isFinalized.value)
 const canFinalizeManually = computed(
   () => canEdit.value && (!isPlanningLinkedToAppointment.value || isAppointmentPlanning.value),
 )
-const canImportPlanning = computed(() => isAppointmentPlanning.value && !props.disabled)
+const canImportPlanning = computed(() => canEditPlanning.value && isAppointmentPlanning.value && !props.disabled)
 const faceImageSrc = computed(() => {
   if (faceImageLoadFailed.value) return null
   return draft.value.faceVariant === 'MALE' ? faceMaleImage : faceFemaleImage
@@ -767,7 +771,7 @@ onBeforeUnmount(() => {
           <p>Planejamento facial</p>
           <h2>Histórico</h2>
         </div>
-        <AppButton variant="primary" size="sm" @click="requestNewPlanning">
+        <AppButton v-if="canEditPlanning" variant="primary" size="sm" @click="requestNewPlanning">
           <Plus :size="16" />
           Novo
         </AppButton>
@@ -841,7 +845,7 @@ onBeforeUnmount(() => {
           <span>Finalizar</span>
         </button>
         <button
-          v-if="isFinalized"
+          v-if="canEditPlanning && isFinalized"
           type="button"
           class="mobile-planning-action"
           :disabled="planningStore.isLoading"
@@ -902,7 +906,7 @@ onBeforeUnmount(() => {
         <div v-if="isPlanningLinkedToAppointment" class="appointment-planning-notice">
           <p>Este procedimento está vinculado a este atendimento.</p>
           <AppButton
-            v-if="!isAppointmentPlanning"
+            v-if="!isAppointmentPlanning && can('atendimentos.iniciar')"
             variant="outline"
             size="sm"
             @click="openPlanningAppointment(draft)"
@@ -1054,7 +1058,7 @@ onBeforeUnmount(() => {
                   <Trash2 :size="13" />
                 </button>
                 <button
-                  v-else
+                  v-else-if="isFinalized"
                   type="button"
                   class="locked"
                   title="Planejamento finalizado"
@@ -1149,7 +1153,7 @@ onBeforeUnmount(() => {
             <FileDown :size="15" />
             Importar planejamento
           </AppButton>
-          <AppButton v-if="isFinalized" variant="primary" size="sm" @click="requestNewPlanning">
+          <AppButton v-if="canEditPlanning && isFinalized" variant="primary" size="sm" @click="requestNewPlanning">
             <Plus :size="15" />
             Novo
           </AppButton>
@@ -1174,7 +1178,7 @@ onBeforeUnmount(() => {
             Finalizar
           </AppButton>
           <AppButton
-            v-if="isFinalized && (!isPlanningLinkedToAppointment || isAppointmentPlanning)"
+            v-if="canEditPlanning && isFinalized && (!isPlanningLinkedToAppointment || isAppointmentPlanning)"
             variant="outline"
             size="sm"
             :loading="planningStore.isLoading"
@@ -1202,7 +1206,7 @@ onBeforeUnmount(() => {
         <div class="sidebar-heading compact">
           <span>Histórico</span>
           <div class="history-actions">
-            <button type="button" class="new-link" @click="requestNewPlanning">
+            <button v-if="canEditPlanning" type="button" class="new-link" @click="requestNewPlanning">
               <Plus :size="14" />
               Novo
             </button>
