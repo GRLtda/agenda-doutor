@@ -2,6 +2,7 @@
 import { computed, ref, onMounted, watch } from 'vue';
 import { useAnamnesisStore } from '@/stores/anamnesis';
 import { useCrmStore } from '@/stores/crm';
+import { usePermissions } from '@/composables/usePermissions';
 import { useToast } from 'vue-toastification';
 import StyledSelect from '@/components/global/StyledSelect.vue';
 import FormInput from '@/components/global/FormInput.vue';
@@ -17,6 +18,7 @@ const emit = defineEmits(['close', 'saved']);
 
 const anamnesisStore = useAnamnesisStore();
 const crmStore = useCrmStore();
+const { can } = usePermissions();
 const toast = useToast();
 
 const templates = ref([]);
@@ -30,7 +32,7 @@ const submitError = ref('');
 const isLoading = ref(false);
 const sendNotification = ref(true); // <-- NOVO ESTADO
 const whatsappUnavailableMessage = 'Não está ativo o WhatsApp.';
-const canSendWhatsappNotification = computed(() => crmStore.status === 'connected');
+const canSendWhatsappNotification = computed(() => can('marketing.enviar') && crmStore.status === 'connected');
 
 watch(canSendWhatsappNotification, (canSend) => {
   if (!canSend) {
@@ -48,7 +50,7 @@ function markLinkAsCopied() {
 onMounted(async () => {
   await Promise.all([
     anamnesisStore.fetchTemplates(),
-    crmStore.getInitialStatus({ showToast: false }),
+    can('marketing.enviar') ? crmStore.getInitialStatus({ showToast: false }) : Promise.resolve(),
   ]);
   if (!canSendWhatsappNotification.value) {
     sendNotification.value = false;
@@ -138,6 +140,7 @@ function copyLink() {
           <StyledSelect v-model="selectedTemplateId" :options="templates" label="Modelo de anamnese" :error="templateError" />
 
           <FormInput
+            v-if="can('marketing.enviar')"
             type="checkbox"
             v-model="sendNotification"
             label="Enviar notificação via WhatsApp"

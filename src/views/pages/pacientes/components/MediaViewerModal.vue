@@ -158,7 +158,7 @@
               </div>
             </section>
 
-            <section v-if="patientId" class="mv-sec">
+            <section v-if="canMove" class="mv-sec">
               <span class="mv-label">Pasta</span>
               <GalleryFolderPicker ref="folderPicker" :model-value="folderId" :patient-id="patientId" :hint="moving ? 'Movendo…' : 'Toque para mover'" :label="moving ? 'Movendo…' : 'Mover para'" :disabled="moving" @update:model-value="move" />
             </section>
@@ -183,7 +183,7 @@
               <span class="mv-label">Paciente</span>
               <span class="mv-row-text"><User :size="14" />{{ file.patient.name }}</span>
             </section>
-            <section v-if="origin || detail?.linkedAppointments?.length || file.linkedAppointments?.length" class="mv-sec">
+            <section v-if="can('atendimentos.iniciar') && (origin || detail?.linkedAppointments?.length || file.linkedAppointments?.length)" class="mv-sec">
               <span class="mv-label">Atendimento</span>
               <button v-if="origin" type="button" class="mv-appt appointment-link" :disabled="!originId" @click="goToAppointment(originId)">
                 <span class="mv-appt-icon"><Stethoscope :size="16" /></span>
@@ -207,7 +207,7 @@
         <nav class="mv-nav" aria-label="Ações da foto">
           <button type="button" :class="{ 'is-on': sheetOpen }" @click="sheetOpen = !sheetOpen"><Info :size="20" /><span>Detalhes</span></button>
           <button type="button" :disabled="!canCompare" :class="{ 'is-on': compare }" @click="toggleCompare"><Columns2 :size="20" /><span>Comparar</span></button>
-          <button type="button" :disabled="!patientId || moving" @click="openMove"><Folder :size="20" /><span>Mover</span></button>
+          <button v-if="canMove" type="button" :disabled="moving" @click="openMove"><Folder :size="20" /><span>Mover</span></button>
           <button type="button" :disabled="downloading" @click="download"><Download :size="20" /><span>Baixar</span></button>
         </nav>
       </div>
@@ -219,6 +219,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { getGalleryItem, galleryError, moveGalleryFiles, updateGalleryFileDetails } from '@/api/gallery';
 import { useRouter } from 'vue-router';
+import { usePermissions } from '@/composables/usePermissions';
 import { useToast } from 'vue-toastification';
 import { visibleGalleryTags } from '@/utils/galleryTags';
 import { ANGLE_TAGS, MOMENT_TAGS, angleTagOf, compareSuggestions, daysBetween, formatBytes, normalizeCustomTag, tagLabel } from '@/utils/galleryPhoto';
@@ -342,7 +343,9 @@ function fullscreen() { stage.value?.requestFullscreen?.().catch(() => {}); }
 const detail = ref(null);
 const localMeta = ref(null);
 const localFolder = ref(undefined);
-const editable = computed(() => !!props.patientId && !props.readonly);
+const { can } = usePermissions();
+const canMove = computed(() => !!props.patientId && can('galeria.edit'));
+const editable = computed(() => !!props.patientId && !props.readonly && can('galeria.edit'));
 const meta = computed(() => localMeta.value || detail.value?.metadata || props.file?.metadata || {});
 const description = computed(() => meta.value.description || '');
 const tags = computed(() => visibleGalleryTags(meta.value.tags));
@@ -854,7 +857,7 @@ function formatAppointment(appointment) {
   .mv-desc { font-size: 15px; }
   .mv-tag { height: 30px; padding: 0 12px; }
   .mv-desc-form textarea { font-size: 16px; }
-  .mv-nav { display: grid; grid-template-columns: repeat(4, 1fr); flex-shrink: 0; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); background: var(--branco); border-top: 1px solid var(--ds-border-subtle); position: relative; z-index: 11; }
+  .mv-nav { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); flex-shrink: 0; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); background: var(--branco); border-top: 1px solid var(--ds-border-subtle); position: relative; z-index: 11; }
   .mv-nav button { height: 54px; border: none; border-radius: 12px; background: none; color: var(--ds-slate-700); font-size: 12px; font-weight: 500; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer; }
   .mv-nav button.is-on { background: var(--ds-indigo-50); color: var(--ds-brand-700); font-weight: 600; }
   .mv-nav button:disabled { opacity: 0.4; cursor: default; }

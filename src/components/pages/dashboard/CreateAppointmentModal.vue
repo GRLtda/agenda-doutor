@@ -767,7 +767,7 @@ async function handleSubmit() {
               placeholder="Digite para buscar um paciente"
               :disabled="isEditMode"
             >
-            <template v-if="!isEditMode" #footer>
+            <template v-if="!isEditMode && permissionsStore.can('pacientes.create')" #footer>
               <button
               type="button"
               class="create-patient-action"

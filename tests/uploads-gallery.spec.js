@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+vi.mock('@/stores/permissions', async () => (await import('./helpers/permissions-mock.js')).default)
 import { flushPromises, mount } from '@vue/test-utils'
 import PatientGalleryWorkspace from '@/views/pages/pacientes/components/PatientGalleryWorkspace.vue'
 

@@ -78,7 +78,7 @@ const executionsHeading = ref(null)
 watch(selectedExecution, () => nextTick(() => executionsHeading.value?.querySelector('button')?.focus()))
 const executionsRevision = ref(0)
 const { data: executionSummary, refresh: refreshExecutions } = useWorkflowPolling(() => appointment.value._id, async () => {
-  if (!appointment.value._id || props.loading || props.error) return null
+  if (!can('workflows.view') || !appointment.value._id || props.loading || props.error) return null
   return (await workflowsApi.getRuns({ appointmentId: appointment.value._id, limit: 1 })).data.data
 })
 watch(() => appointment.value._id, () => { executionsOpen.value = false; selectedExecution.value = null })
@@ -86,7 +86,7 @@ function closeExecutions() {
   if (selectedExecution.value) selectedExecution.value = null
   else executionsOpen.value = false
 }
-const hasExecutions = computed(() => (executionSummary.value?.pagination?.total || 0) > 0)
+const hasExecutions = computed(() => can('workflows.view') && (executionSummary.value?.pagination?.total || 0) > 0)
 function executionChanged() { executionsRevision.value++; refreshExecutions() }
 function toggleExecutions() { executionsOpen.value = !executionsOpen.value }
 const location = ref(null)
@@ -275,6 +275,7 @@ function formatTimelineDate(dateString) {
 }
 
 function goToPatient() {
+  if (!can('pacientes.view')) return
   if (patient.value && patient.value._id) {
     emit('close')
     router.push(`/pacientes/${patient.value._id}`)
@@ -510,7 +511,7 @@ function handleApprove() {
             <span v-else>{{ patient.name.charAt(0) }}</span>
           </div>
           <div class="patient-info">
-            <h4 @click="goToPatient" class="patient-name">{{ patient.name }}</h4>
+            <h4 :class="['patient-name', { 'patient-name-static': !can('pacientes.view') }]" @click="goToPatient">{{ patient.name }}</h4>
             <div class="contact-row">
                <div class="contact-item">
                   <Phone :size="14" />
@@ -522,7 +523,7 @@ function handleApprove() {
                </div>
             </div>
           </div>
-          <div class="patient-actions">
+          <div v-if="can('pacientes.view')" class="patient-actions">
              <button @click="goToPatient" class="action-btn profile" title="Ver Perfil">
                 <ExternalLink :size="18" />
              </button>
@@ -549,7 +550,7 @@ function handleApprove() {
             <div class="reason-header">
               <h4 class="reason-title">Motivo / Queixa</h4>
               <button
-                v-if="!isEditingReason"
+                v-if="!isEditingReason && can('atendimentos.edit')"
                 type="button"
                 class="reason-edit-btn"
                 title="Editar motivo/queixa"
@@ -681,8 +682,8 @@ function handleApprove() {
       </section>
 
       <!-- Ações Rápidas -->
-      <section class="section">
-         <div class="actions-grid">
+      <section v-if="can('atendimentos.create') || can('atendimentos.remarcar')" class="section">
+         <div class="actions-grid" :class="{ 'actions-grid-single': !(can('atendimentos.create') && can('atendimentos.remarcar')) }">
             <button v-if="can('atendimentos.create')" @click="$emit('return')" class="action-card-btn">
                <div class="icon-box">
                   <RotateCw :size="20" />
@@ -846,6 +847,11 @@ function handleApprove() {
 }
 .patient-name:hover {
   color: var(--ds-indigo-600);
+}
+.patient-name-static,
+.patient-name-static:hover {
+  cursor: default;
+  color: var(--ds-slate-900);
 }
 
 .contact-row {
@@ -1443,6 +1449,10 @@ function handleApprove() {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 1rem;
+}
+
+.actions-grid-single {
+  grid-template-columns: 1fr;
 }
 
 .action-card-btn {

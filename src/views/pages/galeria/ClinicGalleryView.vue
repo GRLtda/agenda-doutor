@@ -131,9 +131,10 @@
             <div class="patient-row">
               <div class="avatar">{{ file.patient?.name?.charAt(0)?.toUpperCase() || 'P' }}</div>
               <div class="patient-details">
-                <button type="button" class="patient-name" :title="file.patient?.name || 'Paciente'" @click.stop="goToPatient(file.patient?._id)">
+                <button v-if="can('pacientes.view')" type="button" class="patient-name" :title="file.patient?.name || 'Paciente'" @click.stop="goToPatient(file.patient?._id)">
                   {{ file.patient?.name || 'Paciente' }}
                 </button>
+                <span v-else class="patient-name patient-name-static">{{ file.patient?.name || 'Paciente' }}</span>
                 <span class="appointment-date">
                   {{ formatAppointment(file.appointment) }}
                 </span>
@@ -183,12 +184,14 @@ import { useRouter } from 'vue-router'
 import { useDebounceFn } from '@vueuse/core'
 import { Calendar, ChevronDown, FileImage, FileText, Filter, FolderOpen, ImageOff, Images, LoaderCircle, Maximize2 } from 'lucide-vue-next'
 import { useGalleryStore } from '@/stores/gallery'
+import { usePermissions } from '@/composables/usePermissions'
 import StyledSelect from '@/components/global/StyledSelect.vue'
 import MediaViewerModal from '@/views/pages/pacientes/components/MediaViewerModal.vue'
 import { isAutomaticGalleryTag, visibleGalleryTags } from '@/utils/galleryTags'
 import { applyGalleryDelivery, galleryImageCandidates, recoverGalleryImage, revokeGalleryObjectUrl } from '@/utils/galleryImage'
 
 const router = useRouter()
+const { can } = usePermissions()
 const store = useGalleryStore()
 
 const searchFilter = ref('')
@@ -887,4 +890,6 @@ async function onThumbError(file, event) {
     grid-template-columns: 1fr;
   }
 }
+.patient-name-static { cursor: default; }
+.patient-name-static:hover { text-decoration: none; color: inherit; }
 </style>

@@ -2,11 +2,15 @@
 import { computed, watch } from 'vue'
 import { HardDrive, RefreshCw, CircleAlert } from 'lucide-vue-next'
 import { useClinicStore } from '@/stores/clinic'
+import { usePermissions } from '@/composables/usePermissions'
 import AppSkeleton from './AppSkeleton.vue'
 
 const props = defineProps({ detailed: { type: Boolean, default: false } })
 const emit = defineEmits(['details'])
 const clinicStore = useClinicStore()
+const { can } = usePermissions()
+// /storage/details exige configuracoes.armazenamento; o resumo aceita também galeria.edit e prontuarios.anexos.
+const wantsDetails = computed(() => props.detailed && can('configuracoes.armazenamento'))
 const summary = computed(() => clinicStore.storageSummary)
 const details = computed(() => clinicStore.storageDetails || [])
 const loading = computed(() => clinicStore.storageSummaryLoading || (props.detailed && clinicStore.storageDetailsLoading))
@@ -63,10 +67,10 @@ function formatBytes(bytes) {
 }
 
 function refresh() {
-  return clinicStore.refreshStorage(props.detailed)
+  return clinicStore.refreshStorage(wantsDetails.value)
 }
 
-watch(() => [clinicStore.currentClinic?._id || clinicStore.currentClinic?.id || clinicStore.currentClinic, props.detailed], refresh, { immediate: true })
+watch(() => [clinicStore.currentClinic?._id || clinicStore.currentClinic?.id || clinicStore.currentClinic, wantsDetails.value], refresh, { immediate: true })
 </script>
 
 <template>
