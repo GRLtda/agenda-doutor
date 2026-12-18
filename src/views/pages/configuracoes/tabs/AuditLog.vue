@@ -206,7 +206,9 @@ function toggleExpand(log) {
                   <div class="log-title-row">
                     <span class="log-title">{{ log.title }}</span>
                     <span class="action-chip" :class="`is-${getActionType(log)}`">{{ getActionChipLabel(log) }}</span>
-                    <span v-if="log.displayEntity" class="log-entity">{{ log.displayEntity }}</span>
+                    <!-- Sem rótulo de entidade depois do chip: ele já está no
+                         ícone, no título ("Agendamento atualizado") e na
+                         descrição ("atualizou um agendamento"). Repetir só polui. -->
                   </div>
                   <p class="log-description">{{ log.description }}</p>
                   <p class="log-user">
@@ -386,10 +388,6 @@ function toggleExpand(log) {
 .action-chip.is-deleted {
   background: var(--ds-danger-bg);
   color: var(--ds-danger-text);
-}
-.log-entity {
-  color: var(--ds-text-muted);
-  font-size: var(--ds-font-xs);
 }
 .log-description {
   color: var(--ds-text-secondary);
@@ -572,9 +570,11 @@ function toggleExpand(log) {
     flex: 1;
     min-width: 0;
   }
+  /* Informação continua na DIREITA como no desktop (nunca centralizada):
+     quando quebra para a linha de baixo, encosta na margem direita. */
   .audit-scroll :deep(.header-info) {
     width: 100%;
-    justify-content: center;
+    justify-content: flex-end;
   }
   .filter-group {
     flex-wrap: nowrap;

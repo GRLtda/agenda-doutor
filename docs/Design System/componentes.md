@@ -144,6 +144,44 @@ O texto sempre nomeia o status; a cor só reforça.
 | Drawer | Raio `--ds-radius-xl` no desktop, `--ds-shadow-lg`. Sempre o `StepDrawer`, com uma ou mais etapas (veja abaixo). |
 | Modal | Raio `--ds-radius-xl`, `--ds-shadow-xl`, sem borda, sobre `--ds-overlay`; rodapé em `--ds-surface-subtle` com as ações à direita. |
 
+### Notificações (sino da TopBar)
+
+Caixa de entrada em `NotificationsDropdown.vue` (contrato completo em
+[Notificações](../notificacoes.md)). Painel flutuante `--ds-surface`, borda
+`--ds-border`, raio `--ds-radius-md`, `--ds-shadow-md`, entrada `ds-pop`,
+380px (largura da tela menos 24px no celular, onde vira painel fixo sob a
+TopBar). Cabeçalho com título `--ds-font-lg` 600, subtítulo com as não lidas
+e “Marcar todas como lidas” em `AppButton ghost sm`; falha nessa ação é faixa
+inline `--ds-danger-*` com ícone, nunca toast nem `alert()`.
+
+Cada aviso: bloco de ícone 36px `--ds-radius-sm` com fundo claro do tipo
+(`--ds-success-*`, `--ds-warning-*`, `--ds-danger-*`; azul da marca para
+`info`) e **ícone Lucide por ocasião** — `MessageCircle` para WhatsApp,
+`CheckCircle2`/`AlertTriangle`/`AlertCircle`/`Info` pelo tipo; sem `<img>` de
+logo. Título `--ds-font-base`, mensagem `--ds-font-sm` em até 2 linhas,
+horário `--ds-font-xs` tabular à direita (“Hoje às 12:28”…). Não lida:
+fundo `--ds-surface-brand`, ponto azul de 7px e texto “Não lida” para leitor
+de tela — a cor nunca é o único sinal, e não há barra lateral colorida.
+Repetições iguais são agrupadas com selo `×N` e hora do primeiro aviso.
+
+### Paginação
+
+`AppPagination` é o **único** padrão, igual em todos os tamanhos de tela:
+resumo à esquerda (“Mostrando 1 - 20 de 63 resultados”), navegação no centro
+(primeira/anterior, **números sempre visíveis**, próxima/última) e salto
+“Página [valor] de N” à direita. Botões com altura do controle `sm` (32px),
+raio `--ds-radius-sm`, borda `--ds-border`; página atual em azul da marca
+com texto branco e `aria-current="page"`. Setas desabilitadas mantêm o
+quadro, com texto `--ds-text-subtle` sobre `--ds-surface-subtle`.
+
+No celular só muda o arranjo: resumo centrado na primeira linha e a
+navegação completa centrada na segunda. **Não** esconder os números nem
+trocar o salto por um “1 / 4” em tela pequena (era assim e destoava do
+desktop); o salto “Página x de y” é o único item ocultado ≤768px, por falta
+de espaço. Telas com rolagem própria (Pacientes, Workflows, Estoque) podem
+manter as molduras compactas já documentadas nas suas listagens, mas o
+miolo (resumo, números, setas, salto) é sempre este componente.
+
 ## Sidebar com etapas (`StepDrawer`)
 
 Modelo interativo, web e celular: [modelo-sidebar-etapas.html](modelo-sidebar-etapas.html).

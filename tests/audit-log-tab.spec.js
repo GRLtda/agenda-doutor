@@ -84,6 +84,9 @@ describe('agrupamento por dia', () => {
     expect(groups[0].text()).toContain('Agendamento atualizado')
     expect(groups[0].find('.action-chip.is-updated').exists()).toBe(true)
     expect(groups[0].text()).toContain('Ana Souza atualizou um agendamento')
+    // Sem rótulo de entidade depois do chip: título e descrição já nomeiam
+    // o que foi alterado ("Agendamento atualizado" / "um agendamento").
+    expect(groups[0].find('.log-entity').exists()).toBe(false)
   })
 
   it('marca criado/excluído pelo action do registro', async () => {

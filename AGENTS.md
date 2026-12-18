@@ -241,6 +241,10 @@ Consulte [docs/equipe.md](docs/equipe.md) para a tabela da equipe ativa, convite
 
 Consulte [docs/avisos-funcionalidades.md](docs/avisos-funcionalidades.md) para campanhas, expiração e dispensa dos balões da clínica.
 
+## Notificações (caixa de entrada do sino)
+
+Consulte [docs/notificacoes.md](docs/notificacoes.md) (dropdown da TopBar, agrupamento de repetições, marcar como lida, permissão de push) e o contrato da API em [api-agendadoutor/docs/NOTIFICATIONS.md](../api-agendadoutor/docs/NOTIFICATIONS.md) (coalescência de 24h, `POST /read` por ids). Rode `npm run test:notifications` no CRM e na API.
+
 ## Monitoramento de workflows
 
 Consulte [Execuções v2](../api-clinic/docs/WORKFLOW_RUNS.md) e [Interface de execuções](docs/execucoes-workflows.md).
