@@ -553,7 +553,30 @@ function toggleExpand(log) {
 }
 
 @media (max-width: 768px) {
-  /* Mesmo modelo do desktop, só mais compacto */
+  /* Mesmo modelo do desktop: neutraliza o achatar mobile do AppTableList */
+  .audit-scroll :deep(.app-table-list-container) {
+    border: 1px solid var(--ds-border-subtle);
+    border-radius: var(--ds-radius-lg);
+    background: var(--ds-surface);
+    overflow: hidden;
+  }
+  .audit-scroll :deep(.filters-header) {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    padding: 0.75rem 1.25rem;
+    gap: 0.75rem;
+  }
+  .audit-scroll :deep(.filters-content) {
+    flex-direction: row;
+    width: auto;
+    flex: 1;
+    min-width: 0;
+  }
+  .audit-scroll :deep(.header-info) {
+    width: auto;
+    justify-content: flex-end;
+  }
   .filter-group {
     flex-wrap: nowrap;
     align-items: center;
@@ -569,14 +592,8 @@ function toggleExpand(log) {
     width: 100%;
   }
   .retention-info {
-    margin: 0;
+    margin-left: auto;
     width: fit-content;
-  }
-  .audit-scroll :deep(.app-table-list-container) {
-    border: 1px solid var(--ds-border-subtle);
-    border-radius: var(--ds-radius-lg);
-    background: var(--ds-surface);
-    overflow: hidden;
   }
   .audit-item {
     padding: 0.85rem 0.85rem;
@@ -584,9 +601,6 @@ function toggleExpand(log) {
   }
   .changes {
     padding: 0.25rem 0.85rem 1rem calc(0.85rem + 34px + 0.65rem);
-  }
-  .retention-info {
-    width: fit-content;
   }
 }
 
