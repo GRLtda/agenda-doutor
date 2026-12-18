@@ -103,7 +103,7 @@ async function handleLogout() {
         </button>
       </li>
 
-      <li v-if="!isOnboarding" class="storage-section">
+      <li v-if="!isOnboarding && permissionsStore.can('configuracoes.armazenamento')" class="storage-section">
         <StorageUsage @details="openStorageTab" />
       </li>
 

@@ -147,7 +147,7 @@ function irParaPagina(p) {
       </AppButton>
     </header>
 
-    <StockTableList :loading="store.loadingProdutos" :error="listError" :empty="store.produtos.length === 0" empty-title="Nenhum produto encontrado" :empty-text="temFiltrosAtivos ? 'Tente ajustar os filtros.' : 'Comece cadastrando o primeiro insumo.'" :columns="6" :page="page" :meta="store.produtosMeta" :limit="20" @retry="carregar" @page-change="irParaPagina">
+    <StockTableList :loading="store.loadingProdutos" :error="listError" :empty="store.produtos.length === 0" empty-title="Nenhum produto encontrado" :empty-text="temFiltrosAtivos ? 'Tente ajustar os filtros.' : (can('estoque.edit') ? 'Comece cadastrando o primeiro insumo.' : 'Nenhum insumo cadastrado ainda.')" :columns="6" :page="page" :meta="store.produtosMeta" :limit="20" @retry="carregar" @page-change="irParaPagina">
       <template #filters>
     <div class="filtros-bar ds-toolbar">
       <AppSearchInput
@@ -236,6 +236,7 @@ function irParaPagina(p) {
                         Ver detalhes
                       </button>
                       <button
+                        v-if="can('estoque.edit')"
                         class="dropdown-item"
                         @click.stop="close(), abrirEditar(p)"
                       >
@@ -243,6 +244,7 @@ function irParaPagina(p) {
                         Editar
                       </button>
                       <button
+                        v-if="can('estoque.edit')"
                         class="dropdown-item delete"
                         @click.stop="close(), excluir(p._id)"
                       >
@@ -282,6 +284,7 @@ function irParaPagina(p) {
                       Ver detalhes
                     </button>
                     <button
+                      v-if="can('estoque.edit')"
                       class="dropdown-item"
                       @click.stop="close(), abrirEditar(p)"
                     >
@@ -289,6 +292,7 @@ function irParaPagina(p) {
                       Editar
                     </button>
                     <button
+                      v-if="can('estoque.edit')"
                       class="dropdown-item delete"
                       @click.stop="close(), excluir(p._id)"
                     >

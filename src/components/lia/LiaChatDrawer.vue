@@ -68,11 +68,11 @@ const greeting = computed(() => {
 const permissionsStore = usePermissionsStore()
 const financialAccess = computed(() => permissionsStore.canAll(['lia.relatorios', 'financeiro.view']))
 const suggestions = computed(() => [
-  { title: 'Agenda do dia', description: 'Atendimentos e horários de hoje', prompt: 'Como está minha agenda hoje?', icon: CalendarDays },
-  { title: 'Acompanhar pacientes', description: 'Consulte o histórico de procedimentos', prompt: 'Quero um relatório de pacientes pelo último procedimento realizado. Me ajude a definir o procedimento e o período.', icon: Users },
-  { title: financialAccess.value ? 'Resultados da clínica' : 'Movimento da clínica', description: financialAccess.value ? 'Recebimentos e valores a receber' : 'Atendimentos realizados no mês', prompt: financialAccess.value ? 'Faça um resumo dos recebimentos e do saldo a receber da clínica neste mês, explicando a diferença entre os valores.' : 'Quantos atendimentos foram realizados neste mês na clínica?', icon: financialAccess.value ? Wallet : CalendarDays },
-  { title: 'Horários disponíveis', description: 'Encontre espaço na agenda', prompt: 'Quero encontrar um horário disponível para uma consulta. Quais informações você precisa?', icon: Clock3 },
-])
+  { perm: 'atendimentos.view', title: 'Agenda do dia', description: 'Atendimentos e horários de hoje', prompt: 'Como está minha agenda hoje?', icon: CalendarDays },
+  { perm: 'pacientes.view', title: 'Acompanhar pacientes', description: 'Consulte o histórico de procedimentos', prompt: 'Quero um relatório de pacientes pelo último procedimento realizado. Me ajude a definir o procedimento e o período.', icon: Users },
+  { perm: financialAccess.value ? null : 'atendimentos.view', title: financialAccess.value ? 'Resultados da clínica' : 'Movimento da clínica', description: financialAccess.value ? 'Recebimentos e valores a receber' : 'Atendimentos realizados no mês', prompt: financialAccess.value ? 'Faça um resumo dos recebimentos e do saldo a receber da clínica neste mês, explicando a diferença entre os valores.' : 'Quantos atendimentos foram realizados neste mês na clínica?', icon: financialAccess.value ? Wallet : CalendarDays },
+  { perm: 'atendimentos.view', title: 'Horários disponíveis', description: 'Encontre espaço na agenda', prompt: 'Quero encontrar um horário disponível para uma consulta. Quais informações você precisa?', icon: Clock3 },
+].filter(item => !item.perm || permissionsStore.can(item.perm)))
 const patientOptions = message => (message.metadata?.patientOptions || []).map(patient => ({ value: patient.id, label: `${patient.name}${patient.phone ? ` · ${patient.phone}` : ''}` }))
 const messageConfirmations = message => message.metadata?.confirmations?.length ? message.metadata.confirmations : message.metadata?.confirmation ? [message.metadata.confirmation] : []
 watch(() => liaStore.isSending, (sending, wasSending) => {

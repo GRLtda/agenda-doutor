@@ -44,18 +44,22 @@ const profileTabs = computed(() => {
       icon: Monitor,
     },
     {
-      value: 'storage',
-      label: 'Armazenamento',
-      description: 'Uso da capacidade compartilhada da clínica.',
-      icon: HardDrive,
-    },
-    {
       value: 'email',
       label: 'E-mails',
       description: 'Escolha os tipos de e-mail que você recebe da plataforma.',
       icon: Mail,
     },
   ]
+
+  // Armazenamento é dado da clínica: exige configuracoes.armazenamento (a conta própria fica aberta a todo membro).
+  if (permissionsStore.can('configuracoes.armazenamento')) {
+    tabs.splice(4, 0, {
+      value: 'storage',
+      label: 'Armazenamento',
+      description: 'Uso da capacidade compartilhada da clínica.',
+      icon: HardDrive,
+    })
+  }
 
   if (permissionsStore.can('assinatura.manage')) {
     tabs.push({

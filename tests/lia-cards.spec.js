@@ -1,7 +1,11 @@
-import { expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
+import { permissionsMock } from './helpers/permissions-mock.js'
 import { mount } from '@vue/test-utils'
 import LiaAnalyticsCard from '@/components/lia/LiaAnalyticsCard.vue'
 import LiaActionConfirmationCard from '@/components/lia/LiaActionConfirmationCard.vue'
+// Tela fora do escopo do RBAC: permissões liberadas, negadas via permissionsMock (docs/permissoes.md).
+vi.mock('@/stores/permissions', async () => (await import('./helpers/permissions-mock.js')).default)
+afterEach(() => permissionsMock.reset())
 
 it('ranking monetário converte centavos e mostra total do período separadamente', () => {
   const wrapper = mount(LiaAnalyticsCard, { props: { card: { type: 'ranking', title: 'Recebido', unit: 'BRL_CENTS', period: { label: 'all_time' }, total: 250000, items: [{ id: 'one', name: 'Paciente fictício', value: 123456 }] } } })
@@ -59,4 +63,14 @@ it('cancelamento de atendimento continua exigindo confirmação explícita e usa
   expect(button.classes()).toContain('danger')
   await button.trigger('click'); expect(wrapper.emitted('confirm')).toHaveLength(1)
   wrapper.unmount()
+})
+it('sem financeiro.valores o card monetário mostra * e não desenha barras nem totais', () => {
+  permissionsMock.deny(['financeiro.valores'])
+  const wrapper = mount(LiaAnalyticsCard, { props: { card: { type: 'ranking', title: 'Recebido', unit: 'BRL_CENTS', total: 250000, items: [{ id: 'one', name: 'Paciente fictício', value: 123456 }] } } })
+  expect(wrapper.text()).not.toContain('1.234,56'); expect(wrapper.text()).not.toContain('2.500,00'); expect(wrapper.text()).toContain('*')
+  expect(wrapper.find('.rank-track').exists()).toBe(false)
+})
+it('campo monetário ausente aparece como * e nunca R$ 0,00', () => {
+  const wrapper = mount(LiaAnalyticsCard, { props: { card: { type: 'metric', title: 'Receita', unit: 'BRL_CENTS' } } })
+  expect(wrapper.text()).toContain('*'); expect(wrapper.text()).not.toContain('R$')
 })

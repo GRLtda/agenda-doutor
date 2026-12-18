@@ -1,6 +1,8 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import LiaPatientReport from '@/components/lia/LiaPatientReport.vue'
+// Tela fora do escopo do RBAC: permissões liberadas, negadas via permissionsMock (docs/permissoes.md).
+vi.mock('@/stores/permissions', async () => (await import('./helpers/permissions-mock.js')).default)
 const id = index => String(index).padStart(24, '0')
 const card = (page = 1) => ({ type: 'patient_list', title: 'Último procedimento', items: Array.from({ length: page === 3 ? 3 : 10 }, (_, index) => ({ id: id((page - 1) * 10 + index + 1), name: `Paciente ${(page - 1) * 10 + index + 1}`, lastProcedureAt: '2025-01-01T12:00:00Z' })), report: { id: id(100), page, pageSize: 10, total: 23, columns: [{ key: 'name', label: 'Paciente', type: 'patient' }, { key: 'lastProcedureAt', label: 'Realizado em', type: 'date' }] } })
 const wrappers = []

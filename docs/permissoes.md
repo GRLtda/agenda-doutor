@@ -69,7 +69,8 @@ Toda rota autenticada em `src/router/dashboard.js` declara `meta.permission`, `m
 - **Paciente:** abas, Editar (`pacientes.edit`), Aplicar anamnese (`anamneses.edit`), Continuar/Ver relatório (`atendimentos.iniciar`), Reabrir (`atendimentos.edit`), Excluir atendimento (`atendimentos.delete`).
 - **Resumo:** cards de anamneses, atendimentos, pacientes e aniversariantes por permissão; retrospectiva por `retrospectiva.view`.
 - **Busca da barra superior:** atalhos e pacientes recentes por permissão; a Lia só aparece com `lia.use` (`/lia/access`). Sugestões financeiras da Lia exigem `lia.relatorios` e `financeiro.view`.
-- **Assinatura:** menu do usuário, aba do perfil, aviso de pagamento e consulta de status por `assinatura.manage`.
+- **Assinatura:** menu do usuário, aba do perfil, alerta financeiro por WhatsApp do perfil, aviso de pagamento, consulta de status e o aviso "Período de Avaliação" do menu lateral por `assinatura.manage`.
+- **Conta própria (qualquer membro logado, sem permissão de módulo):** Perfil (informações pessoais, Segurança com 2FA, passkeys e redefinição de senha, Experiências Conectadas, Dispositivos Conectados e E-mails/preferências de e-mail) e Ajuda. Só a aba **Armazenamento** do perfil e o medidor de uso do menu do usuário exigem `configuracoes.armazenamento` (`/storage/summary` também aceita `galeria.edit` e `prontuarios.anexos`, mas o detalhe só `configuracoes.armazenamento`).
 - **Módulos:** botões de criar em procedimentos, financeiro, estoque, marketing e workflows.
 
 Se uma tela inteira fica sem nada, ela mostra um estado vazio explicando o motivo (ex.: Configurações sem abas).

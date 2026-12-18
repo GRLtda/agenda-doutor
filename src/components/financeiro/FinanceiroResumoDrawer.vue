@@ -23,6 +23,7 @@ import AppButton from '@/components/global/AppButton.vue'
 import AppSkeleton from '@/components/global/AppSkeleton.vue'
 import FinanceiroStatusBadge from '@/components/financeiro/FinanceiroStatusBadge.vue'
 import { useFinanceiroStore } from '@/stores/financeiro'
+import { usePermissions } from '@/composables/usePermissions'
 import { formatFinancialDate as formatFinancialDateDisplay, localDateForApi } from '@/utils/financialDate'
 
 const props = defineProps({
@@ -40,6 +41,7 @@ const emit = defineEmits(['close', 'baixa'])
 
 const toast = useToast()
 const financeiroStore = useFinanceiroStore()
+const { can } = usePermissions()
 
 const loadingEstornoId = ref(null)
 
@@ -183,7 +185,7 @@ onMounted(() => {
     title="Resumo da conta"
     :subtitle="isReceivable ? 'Detalhes do recebimento e histórico de baixas.' : 'Detalhes do pagamento e histórico de baixas.'"
     cancel-label="Fechar"
-    :hide-finish="!canRegisterBaixa"
+    :hide-finish="!canRegisterBaixa || !can('financeiro.baixar')"
     :finish-label="registerVerb"
     :finish-icon="ArrowDownCircle"
     @finish="$emit('baixa', contaWithEffectiveBalance)"
@@ -325,7 +327,7 @@ onMounted(() => {
                 </div>
                 <p v-if="baixa.notes" class="timeline-notes">{{ baixa.notes }}</p>
                 <button
-                  v-if="baixa.type !== 'REVERSAL'"
+                  v-if="baixa.type !== 'REVERSAL' && can('financeiro.estornar')"
                   type="button"
                   class="timeline-action"
                   :disabled="loadingEstornoId === baixa._id"

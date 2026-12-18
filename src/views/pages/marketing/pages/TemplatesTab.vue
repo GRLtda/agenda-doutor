@@ -170,9 +170,9 @@ async function handleDelete(templateId) {
         v-for="template in templateCards"
         :key="template._id"
         class="template-card"
-        tabindex="0"
-        @click="openEditEditor(template._id)"
-        @keydown.enter="openEditEditor(template._id)"
+        :tabindex="can('marketing.edit') ? 0 : undefined"
+        @click="can('marketing.edit') && openEditEditor(template._id)"
+        @keydown.enter="can('marketing.edit') && openEditEditor(template._id)"
       >
         <div class="card-header">
           <div class="card-heading">
@@ -183,6 +183,7 @@ async function handleDelete(templateId) {
           </div>
 
           <div
+            v-if="can('marketing.edit')"
             v-click-outside="() => (templateIdToDelete = null)"
             class="template-actions"
             @click.stop
@@ -279,7 +280,7 @@ async function handleDelete(templateId) {
     <div v-else class="empty-state">
       <div class="empty-icon"><MessageSquareText :size="24" /></div>
       <h2>Nenhum modelo de mensagem</h2>
-      <p>Crie seu primeiro modelo para agilizar a comunicação com seus pacientes.</p>
+      <p>{{ can('marketing.edit') ? 'Crie seu primeiro modelo para agilizar a comunicação com seus pacientes.' : 'Ainda não há modelos de mensagem cadastrados.' }}</p>
       <AppButton v-if="can('marketing.edit')" variant="primary" @click="openCreateEditor">
         <FilePlus2 :size="16" />
         Criar Modelo

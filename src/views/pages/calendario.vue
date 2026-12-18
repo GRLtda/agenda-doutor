@@ -135,7 +135,7 @@ function selectDoctor(doc) {
 
 
 const weekAppointments = computed(() => appointmentsStore.appointments)
-const weekBlocks = computed(() => scheduleBlocksStore.blocks)
+const weekBlocks = computed(() => (can('agenda.bloqueios_view') ? scheduleBlocksStore.blocks : []))
 
 const activeDoctorIds = computed(() => {
   const staff = clinicStore.currentClinic?.staff || []
@@ -411,7 +411,7 @@ async function fetchDataForView() {
   try {
     await Promise.allSettled([
       appointmentsStore.fetchAppointmentsByDate(startDate, endDate),
-      scheduleBlocksStore.fetchBlocksByDate(startDate, endDate),
+      can('agenda.bloqueios_view') ? scheduleBlocksStore.fetchBlocksByDate(startDate, endDate) : Promise.resolve(),
     ])
   } finally {
     isCalendarLoading.value = false
@@ -843,6 +843,7 @@ function handleEventClick(event, e) {
   if (e && e.stopPropagation) e.stopPropagation()
 
   if (event?.isScheduleBlock) {
+    if (!can('agenda.bloqueios_manage')) return
     initialBlockData.value = event.originalEvent
     isBlockModalOpen.value = true
     return

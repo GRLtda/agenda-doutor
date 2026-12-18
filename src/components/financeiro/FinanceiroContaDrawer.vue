@@ -19,6 +19,7 @@ import StepDrawer from '@/components/global/StepDrawer.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
 import SearchableSelect from '@/components/global/SearchableSelect.vue'
 import { useFinanceiroStore } from '@/stores/financeiro'
+import { usePermissions } from '@/composables/usePermissions'
 import { usePatientsStore } from '@/stores/patients'
 import { localDateForApi } from '@/utils/financialDate'
 
@@ -44,6 +45,7 @@ const props = defineProps({
 
 const emit = defineEmits(['close', 'save'])
 const financeiroStore = useFinanceiroStore()
+const { can } = usePermissions()
 const patientsStore = usePatientsStore()
 
 const form = reactive({
@@ -454,7 +456,7 @@ onMounted(() => {
                 :options="categoryOptions"
                 placeholder="Sem categoria"
               >
-                <template #footer>
+                <template v-if="can('financeiro.create')" #footer>
                   <div class="category-select-footer">
                     <button
                       v-if="!showCategoryForm"
@@ -493,7 +495,7 @@ onMounted(() => {
                 </template>
                 <template #option-action="{ option }">
                   <button
-                    v-if="option.canDelete"
+                    v-if="option.canDelete && can('financeiro.delete')"
                     type="button"
                     class="category-option-delete"
                     title="Excluir categoria"

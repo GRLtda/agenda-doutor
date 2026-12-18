@@ -4,6 +4,7 @@ import StockTableList from '@/components/estoque/StockTableList.vue'
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useEstoqueStore } from '@/stores/estoque'
+import { usePermissions } from '@/composables/usePermissions'
 import { useToast } from 'vue-toastification'
 import { Trash2, Eye, CircleCheck, Calendar } from 'lucide-vue-next'
 import AppButton from '@/components/global/AppButton.vue'
@@ -11,6 +12,7 @@ import StyledSelect from '@/components/global/StyledSelect.vue'
 import EstoqueBadgeStatus from '@/components/estoque/EstoqueBadgeStatus.vue'
 
 const store = useEstoqueStore()
+const { can } = usePermissions()
 const router = useRouter()
 const toast = useToast()
 
@@ -157,7 +159,7 @@ function irParaPagina(p) { page.value = p; carregar() }
                     <button class="btn-icon" @click="verProduto(lote.produto?._id || lote.produtoId)" title="Ver produto">
                       <Eye :size="15" />
                     </button>
-                    <button v-if="lote.status === 'ATIVO'" class="btn-icon btn-icon--red" @click="descartar(lote._id)" title="Descartar">
+                    <button v-if="lote.status === 'ATIVO' && can('estoque.edit')" class="btn-icon btn-icon--red" @click="descartar(lote._id)" title="Descartar">
                       <Trash2 :size="15" />
                     </button>
                   </div>
@@ -181,7 +183,7 @@ function irParaPagina(p) { page.value = p; carregar() }
               </div>
               <span class="saldo-cel">Saldo: {{ lote.saldoAtual }}</span>
             </div>
-            <button v-if="lote.status === 'ATIVO'" class="btn-icon btn-icon--red" @click="descartar(lote._id)">
+            <button v-if="lote.status === 'ATIVO' && can('estoque.edit')" class="btn-icon btn-icon--red" @click="descartar(lote._id)">
               <Trash2 :size="16" />
             </button>
           </div>

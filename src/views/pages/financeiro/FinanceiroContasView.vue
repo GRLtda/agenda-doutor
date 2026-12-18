@@ -25,6 +25,13 @@ import { formatFinancialDate, localDateForApi } from '@/utils/financialDate'
 // Ações aparecem só com a permissão do cargo (docs/permissoes.md).
 const { can } = usePermissions()
 
+function canBaixarConta(conta) {
+  return can('financeiro.baixar') && conta.remainingAmountCents > 0 && conta.status !== 'CANCELED'
+}
+function hasRowActions(conta) {
+  return canBaixarConta(conta) || can('financeiro.edit') || can('financeiro.delete')
+}
+
 const props = defineProps({
   tipo: {
     type: String,
@@ -775,19 +782,20 @@ watch(() => route.query, () => {
                   </span>
                 </td>
                 <td class="actions-cell" @click.stop>
-                  <AppDropdownActions>
+                  <AppDropdownActions v-if="hasRowActions(conta)">
                     <template #default="{ close }">
                       <button
-                        v-if="conta.remainingAmountCents > 0 && conta.status !== 'CANCELED'"
+                        v-if="canBaixarConta(conta)"
                         @click.stop="openBaixa(conta); close()"
                         class="dropdown-item"
                       >
                         <ArrowDownCircle :size="14" /> Baixar
                       </button>
-                      <button @click.stop="openEdit(conta); close()" class="dropdown-item">
+                      <button v-if="can('financeiro.edit')" @click.stop="openEdit(conta); close()" class="dropdown-item">
                         <Pencil :size="14" /> Editar
                       </button>
                       <button
+                        v-if="can('financeiro.delete')"
                         :disabled="financeiroStore.loadingAcao"
                         title="Excluir conta e estornar automaticamente as baixas vinculadas"
                         @click.stop="removeConta(conta); close()"
@@ -823,15 +831,16 @@ watch(() => route.query, () => {
                   <component :is="statusConfig(conta.status).icon" :size="13" />
                   {{ statusConfig(conta.status).label }}
                 </span>
-                <AppDropdownActions>
+                <AppDropdownActions v-if="hasRowActions(conta)">
                   <template #default="{ close }">
-                    <button v-if="conta.remainingAmountCents > 0 && conta.status !== 'CANCELED'" @click.stop="openBaixa(conta); close()" class="dropdown-item">
+                    <button v-if="canBaixarConta(conta)" @click.stop="openBaixa(conta); close()" class="dropdown-item">
                       <ArrowDownCircle :size="14" /> Baixar
                     </button>
-                    <button @click.stop="openEdit(conta); close()" class="dropdown-item">
+                    <button v-if="can('financeiro.edit')" @click.stop="openEdit(conta); close()" class="dropdown-item">
                       <Pencil :size="14" /> Editar
                     </button>
                     <button
+                      v-if="can('financeiro.delete')"
                       :disabled="financeiroStore.loadingAcao"
                       title="Excluir conta e estornar automaticamente as baixas vinculadas"
                       @click.stop="removeConta(conta); close()"

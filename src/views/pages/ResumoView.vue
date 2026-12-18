@@ -27,6 +27,7 @@ import {
 
 // Ações aparecem só com a permissão do cargo (docs/permissoes.md).
 const { can } = usePermissions()
+const showKpis = computed(() => can('anamneses.view') || can('atendimentos.view') || can('pacientes.view'))
 
 const dashboardStore = useDashboardStore()
 const authStore = useAuthStore()
@@ -159,7 +160,7 @@ function handleRefresh() {
     <RetrospectiveBanner />
 
     <!-- Stats Row (Top Grid) -->
-    <div class="top-grid">
+    <div v-if="showKpis" class="top-grid">
       <!-- Anamneses -->
       <div v-if="can('anamneses.view')" class="kpi-card" @click="$router.push({ name: 'anamneses-list', query: { status: 'Pendente' } })" style="cursor: pointer">
         <div class="kpi-header">
@@ -414,14 +415,15 @@ function handleRefresh() {
 /* Grid Layouts */
 .top-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr); /* 4 equal columns */
+  /* Cards ausentes (sem permissão) não deixam buracos: as colunas se redistribuem. */
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: 1.5rem;
   margin-bottom: 2rem;
 }
 
 @media (max-width: 1024px) {
   .top-grid {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
   }
 }
 
@@ -707,7 +709,7 @@ function handleRefresh() {
 /* Responsive */
 @media (max-width: 1024px) {
   .top-grid {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
   }
   
   .lists-grid {
@@ -782,7 +784,7 @@ function handleRefresh() {
   }
   
   .top-grid {
-      grid-template-columns: repeat(2, 1fr); /* 2 columns for better density */
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); /* densidade sem buracos */
       gap: 0.75rem;
   }
   

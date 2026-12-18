@@ -1,6 +1,7 @@
 <script setup>
 import { ref, onMounted, computed, watch } from 'vue'
 import { useCrmSettingsStore } from '@/stores/crmSettings'
+import { usePermissions } from '@/composables/usePermissions'
 import { 
   Bell, 
   Calendar, 
@@ -17,6 +18,7 @@ import MessageTemplateSelect from '@/components/global/MessageTemplateSelect.vue
 import Switch from '@/components/global/Switch.vue'
 
 const settingsStore = useCrmSettingsStore()
+const { can } = usePermissions()
 
 // Mapeamento de ícones por tipo
 const triggerIcons = {
@@ -176,7 +178,7 @@ function getDescription(type) {
               {{ uiSettings[trigger.type]?.isActive && uiSettings[trigger.type]?.templateId ? 'Ativo' : 'Inativo' }}
             </div>
             <Switch
-              v-if="uiSettings[trigger.type]"
+              v-if="uiSettings[trigger.type] && can('marketing.edit')"
               v-model="uiSettings[trigger.type].isActive"
               :disabled="!uiSettings[trigger.type]?.templateId"
             />
@@ -193,18 +195,21 @@ function getDescription(type) {
         <div class="card-footer">
           <label class="select-label">Modelo de mensagem</label>
           <MessageTemplateSelect
-            v-if="uiSettings[trigger.type]"
+            v-if="uiSettings[trigger.type] && can('marketing.edit')"
             v-model="uiSettings[trigger.type].templateId"
             :options="getTemplateOptions(trigger.type)"
             class="template-select"
           />
+          <p v-else-if="uiSettings[trigger.type]" class="trigger-description">
+            {{ getTemplateOptions(trigger.type).find(o => o.value === uiSettings[trigger.type].templateId)?.label || 'Nenhum modelo selecionado' }}
+          </p>
         </div>
       </div>
     </div>
 
     <!-- Floating Save Button -->
     <Transition name="slide-up">
-      <div v-if="hasChanges" class="save-bar">
+      <div v-if="hasChanges && can('marketing.edit')" class="save-bar">
         <div class="save-bar-content">
           <span class="unsaved-text">Você tem alterações não salvas</span>
           <button 

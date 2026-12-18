@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { reactive } from 'vue'
+vi.mock('@/stores/permissions', async () => (await import('./helpers/permissions-mock.js')).default)
+import { permissionsMock } from './helpers/permissions-mock.js'
 import Connection from '@/views/pages/marketing/pages/ConnectionTab.vue'
 const mocks = vi.hoisted(() => ({ store: null }))
 vi.mock('@/stores/crm', () => ({ useCrmStore: () => mocks.store }))
@@ -24,7 +26,15 @@ beforeEach(() => {
     clearPairing: vi.fn(),
   })
 })
-afterEach(() => wrapper?.unmount())
+afterEach(() => { wrapper?.unmount(); permissionsMock.reset() })
+it('sem marketing.conexao nada da conexão existe no DOM nem consulta a API', async () => {
+  permissionsMock.deny(['marketing.conexao'])
+  wrapper = mount(Connection)
+  await flushPromises()
+  expect(wrapper.find('.whatsapp-connection').exists()).toBe(false)
+  expect(wrapper.text()).not.toContain('Desconectar')
+  expect(mocks.store.getInitialStatus).not.toHaveBeenCalled()
+})
 it('oferece pareamento sem logs, horários e dados de conta simulados', async () => {
   wrapper = mount(Connection)
   await flushPromises()

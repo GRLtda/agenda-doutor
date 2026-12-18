@@ -1,15 +1,17 @@
 <script setup>
 import { computed } from 'vue'
 import { useLiaStore } from '@/stores/lia'
+import { usePermissions } from '@/composables/usePermissions'
 import LiaAvatar from './LiaAvatar.vue'
 const store = useLiaStore()
+const { can } = usePermissions()
 const state = computed(() => store.isSending
   ? store.streamText ? 'responding' : 'thinking'
   : store.backgroundNotice === 'error' ? 'error' : store.backgroundNotice === 'answer' ? 'success' : 'attentive')
 const label = computed(() => store.isSending ? store.streamText ? 'Lia está respondendo' : 'Lia está pensando' : store.backgroundNotice === 'answer' ? 'Resposta pronta' : store.backgroundNotice === 'error' ? 'Confira sua conversa' : 'Fale com a Lia')
 </script>
 <template>
-  <div v-if="store.isAvailable" class="lia-launcher-area">
+  <div v-if="store.isAvailable && can('lia.use')" class="lia-launcher-area">
     <button v-if="!store.isOpen" type="button" class="lia-launcher" :class="{ 'has-notice': !!store.backgroundNotice, working: store.isSending }" :aria-label="`${label}. Abrir conversa com a Lia`" @click="store.isOpen = true">
       <span class="launcher-art"><LiaAvatar class="launcher-character" :state="state" /><span v-if="store.backgroundNotice" class="notice-dot" aria-hidden="true"></span></span>
       <span>{{ label }}</span>

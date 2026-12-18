@@ -93,15 +93,19 @@ const user = computed(() => authStore.user)
 const clinic = computed(() => authStore.user?.clinic)
 const permissionsStore = usePermissionsStore()
 const isOwner = computed(() => permissionsStore.can('assinatura.manage'))
+const canSeeStorage = computed(() => permissionsStore.can('configuracoes.armazenamento'))
 const profileTabItems = computed(() => {
   const items = [
     { value: 'personal', label: 'Informações Pessoais', icon: User },
     { value: 'security', label: 'Segurança', icon: Shield },
     { value: 'connected', label: 'Experiências Conectadas', icon: Link2 },
     { value: 'devices', label: 'Dispositivos Conectados', icon: Monitor },
-    { value: 'storage', label: 'Armazenamento', icon: HardDrive },
     { value: 'email', label: 'E-mails', icon: Mail },
   ]
+
+  if (canSeeStorage.value) {
+    items.splice(4, 0, { value: 'storage', label: 'Armazenamento', icon: HardDrive })
+  }
 
   if (isOwner.value) {
     items.push({ value: 'subscription', label: 'Assinatura', icon: CreditCard })
@@ -665,7 +669,7 @@ const updateFinancialAlerts = async (enabled) => {
               </div>
             </section>
 
-            <section v-if="permissionsStore.isOwner" class="content-card simple-section">
+            <section v-if="isOwner" class="content-card simple-section">
               <div class="card-header simple-header">
                 <div class="header-text">
                   <h2>Alertas financeiros por WhatsApp</h2>
@@ -826,7 +830,7 @@ const updateFinancialAlerts = async (enabled) => {
             <ActiveSessionsView />
           </div>
 
-          <div v-else-if="activeTab === 'storage'" class="storage-tab-wrapper">
+          <div v-else-if="activeTab === 'storage' && canSeeStorage" class="storage-tab-wrapper">
             <StorageUsage detailed />
           </div>
 

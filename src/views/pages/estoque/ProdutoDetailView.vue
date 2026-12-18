@@ -3,6 +3,7 @@
 import { ref, onMounted, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useEstoqueStore } from '@/stores/estoque'
+import { usePermissions } from '@/composables/usePermissions'
 import { useToast } from 'vue-toastification'
 import {
   ChevronLeft, Plus, Package, Layers, AlertTriangle,
@@ -20,6 +21,7 @@ import StockTableList from '@/components/estoque/StockTableList.vue'
 const route = useRoute()
 const router = useRouter()
 const store = useEstoqueStore()
+const { can } = usePermissions()
 const toast = useToast()
 
 const produtoId = route.params.id
@@ -188,9 +190,9 @@ function formatarData(iso) {
             </div>
           </div>
         </div>
-        <div class="produto-header-actions">
-          <button class="btn-secondary" @click="abrirEditar"><Package :size="15" /> Editar</button>
-          <AppButton variant="primary" @click="abrirNovoLote"><Plus :size="15" /> Nova Entrada</AppButton>
+        <div v-if="can('estoque.edit')" class="produto-header-actions">
+          <button v-if="can('estoque.edit')" class="btn-secondary" @click="abrirEditar"><Package :size="15" /> Editar</button>
+          <AppButton v-if="can('estoque.edit')" variant="primary" @click="abrirNovoLote"><Plus :size="15" /> Nova Entrada</AppButton>
         </div>
       </div>
 
@@ -227,9 +229,9 @@ function formatarData(iso) {
       <div class="section">
         <div class="section-header">
           <h2 class="section-title"><Layers :size="18" /> Lotes</h2>
-          <div class="section-actions">
-            <button class="btn-outline-sm" @click="abrirBaixaAdm">Baixa Administrativa</button>
-            <button class="btn-primary-sm" @click="abrirNovoLote"><Plus :size="14" /> Nova Entrada</button>
+          <div v-if="can('estoque.baixa') || can('estoque.edit')" class="section-actions">
+            <button v-if="can('estoque.baixa')" class="btn-outline-sm" @click="abrirBaixaAdm">Baixa Administrativa</button>
+            <button v-if="can('estoque.edit')" class="btn-primary-sm" @click="abrirNovoLote"><Plus :size="14" /> Nova Entrada</button>
           </div>
         </div>
 
@@ -237,7 +239,7 @@ function formatarData(iso) {
           :loading="store.loadingLotes"
           :empty="store.lotes.length === 0"
           empty-title="Nenhum lote registrado"
-          empty-text="Use Nova Entrada para registrar o primeiro lote deste produto."
+          :empty-text="can('estoque.edit') ? 'Use Nova Entrada para registrar o primeiro lote deste produto.' : 'Ainda não há lotes para este produto.'"
           :columns="6"
         >
           <div class="table-container">
@@ -261,7 +263,7 @@ function formatarData(iso) {
                   <td><EstoqueBadgeStatus :status="lote.status" /></td>
                   <td class="actions-cel">
                     <button
-                      v-if="lote.status === 'ATIVO'"
+                      v-if="lote.status === 'ATIVO' && can('estoque.edit')"
                       class="btn-discard"
                       title="Descartar lote"
                       @click="descartar(lote._id)"

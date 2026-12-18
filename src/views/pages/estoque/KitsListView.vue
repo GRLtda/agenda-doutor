@@ -194,7 +194,7 @@ function irParaPagina(p) { page.value = p; carregar() }
     <!-- Lista de kits -->
     <StockTableList
       v-model:selected-keys="selectedKeys"
-      selectable
+      :selectable="can('estoque.edit')"
       :items="store.kits"
       selection-item-singular="kit"
       selection-item-plural="kits"
@@ -202,8 +202,8 @@ function irParaPagina(p) { page.value = p; carregar() }
       :error="listError"
       :empty="store.kits.length === 0"
       empty-title="Nenhum kit cadastrado"
-      empty-text="Crie kits para automatizar o consumo de estoque nos atendimentos."
-      :columns="5"
+      :empty-text="can('estoque.edit') ? 'Crie kits para automatizar o consumo de estoque nos atendimentos.' : 'Nenhum kit foi cadastrado ainda.'"
+      :columns="can('estoque.edit') ? 5 : 3"
       :page="page"
       :meta="store.kitsMeta"
       :limit="20"
@@ -222,7 +222,7 @@ function irParaPagina(p) { page.value = p; carregar() }
           <caption class="sr-only">Kits de procedimento</caption>
           <thead>
             <tr>
-              <th scope="col" class="selection-cell">
+              <th v-if="can('estoque.edit')" scope="col" class="selection-cell">
                 <Checkbox
                   :model-value="someSelected ? 'indeterminate' : allSelected"
                   aria-label="Selecionar todos os kits"
@@ -232,7 +232,7 @@ function irParaPagina(p) { page.value = p; carregar() }
               <th scope="col">Kit</th>
               <th scope="col">Itens</th>
               <th scope="col">Status</th>
-              <th scope="col" class="actions-header">Ações</th>
+              <th v-if="can('estoque.edit')" scope="col" class="actions-header">Ações</th>
             </tr>
           </thead>
           <tbody>
@@ -246,7 +246,7 @@ function irParaPagina(p) { page.value = p; carregar() }
                 @keydown.enter.self="toggleExpandir(kit._id)"
                 @keydown.space.self.prevent="toggleExpandir(kit._id)"
               >
-                <td class="selection-cell" @click.stop>
+                <td v-if="can('estoque.edit')" class="selection-cell" @click.stop>
                   <Checkbox :model-value="isSelected(kit)" :aria-label="`Selecionar ${kit.nome}`" @update:model-value="selectRow(kit, $event === true)" />
                 </td>
                 <td>
@@ -268,7 +268,7 @@ function irParaPagina(p) { page.value = p; carregar() }
                 <td>
                   <span class="badge" :class="kit.ativo ? 'badge--ativo' : 'badge--inativo'">{{ kit.ativo ? 'Ativo' : 'Inativo' }}</span>
                 </td>
-                <td class="actions-cell" @click.stop>
+                <td v-if="can('estoque.edit')" class="actions-cell" @click.stop>
                   <AppDropdownActions menu-width="180px">
                     <template #default="{ close }">
                       <button v-if="can('estoque.edit')" type="button" class="dropdown-item" @click.stop="close(); abrirEditar(kit)"><Pencil :size="14" />Editar</button>

@@ -40,6 +40,7 @@ const showTrialAlert = computed(() => {
   const trial = planStatus.value?.trial
   const subscriptionStatus = authStore.user?.clinic?.subscriptionStatus
   return Boolean(
+    permissionsStore.can('assinatura.manage') &&
     trial?.isActive &&
     Number(trial.daysRemaining || 0) > 0 &&
     !['active', 'lifetime'].includes(subscriptionStatus)

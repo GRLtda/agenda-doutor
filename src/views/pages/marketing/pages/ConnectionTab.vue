@@ -21,8 +21,11 @@ import AppEmptyState from '@/components/global/AppEmptyState.vue'
 import PhoneInputWithDDI from '@/components/global/PhoneInputWithDDI.vue'
 import connectionIllustration from '@/assets/illustrations/whatsapp-connect-empty.svg?raw'
 import { useCrmStore } from '@/stores/crm'
+import { usePermissions } from '@/composables/usePermissions'
 
 const crm = useCrmStore()
+// Status, QR Code, código de pareamento e desconexão exigem marketing.conexao (a API barra tudo).
+const { can } = usePermissions()
 const checking = ref(true)
 const busy = computed(() => checking.value || crm.isLoading)
 const connected = computed(() => crm.status === 'connected')
@@ -144,6 +147,10 @@ const stateLabel = computed(() => {
   return 'Não conectado'
 })
 async function refresh() {
+  if (!can('marketing.conexao')) {
+    checking.value = false
+    return
+  }
   checking.value = true
   try {
     await crm.getInitialStatus({ showToast: false })
@@ -156,7 +163,7 @@ onUnmounted(() => crm.stopPolling())
 </script>
 
 <template>
-  <div class="whatsapp-connection">
+  <div v-if="can('marketing.conexao')" class="whatsapp-connection">
     <header class="page-header">
       <div>
         <h1>Conexão WhatsApp</h1>

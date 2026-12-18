@@ -200,7 +200,7 @@ watch(
     <SubscriptionModal />
     <SettingsView v-if="isSettingsModalOpen" @close="closeSettingsModal" />
     <ProfileModal v-if="isProfileModalOpen" @close="closeProfileModal" />
-    <LiaChatDrawer v-if="liaStore.isAvailable" :open="liaStore.isOpen" @close="liaStore.isOpen = false" />
+    <LiaChatDrawer v-if="liaStore.isAvailable && permissionsStore.can('lia.use')" :open="liaStore.isOpen" @close="liaStore.isOpen = false" />
     <LiaLauncher />
     <RetrospectiveOverlay :open="retrospective.isOpen.value" @close="retrospective.close" />
     <AttendanceHost />

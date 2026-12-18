@@ -3,6 +3,7 @@ import { computed, ref, useId } from 'vue'
 import { BarChart3, CalendarDays, ChevronDown, TrendingDown, TrendingUp, Users } from 'lucide-vue-next'
 import { buildLiaChart } from './liaChart'
 import LiaPatientReport from './LiaPatientReport.vue'
+import { useMoneyMask } from '@/composables/useMoneyMask'
 const props = defineProps({ card: { type: Object, required: true }, conversationId: String, loadPage: Function })
 const emit = defineEmits(['navigate', 'navigate-appointment'])
 const patientPath = id => /^[a-f0-9]{24}$/i.test(String(id)) ? `/pacientes/${id}` : null
@@ -12,7 +13,15 @@ function openPatient(event, id) {
 }
 const gradientId = `lia-chart-${useId().replace(/[^a-zA-Z0-9-]/g, '')}`
 const selected = ref(null)
-const formatValue = value => props.card.unit === 'BRL_CENTS' ? new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format((value || 0) / 100) : new Intl.NumberFormat('pt-BR').format(value || 0)
+const { canSeeValues, MASKED_VALUE } = useMoneyMask()
+const isMoney = computed(() => props.card.unit === 'BRL_CENTS')
+// Valores em reais só com `financeiro.valores`; sem ela (ou sem o campo) aparece "*", nunca "R$ 0,00".
+const hideMoney = computed(() => isMoney.value && !canSeeValues())
+const formatValue = value => {
+  if (!isMoney.value) return new Intl.NumberFormat('pt-BR').format(value || 0)
+  if (hideMoney.value || value === undefined || value === null || Number.isNaN(Number(value))) return MASKED_VALUE
+  return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value / 100)
+}
 const formatDate = value => {
   const date = new Date(value)
   return value && !Number.isNaN(date.getTime()) ? new Intl.DateTimeFormat('pt-BR', { timeZone: props.card.timezone || 'America/Sao_Paulo' }).format(date) : ''
@@ -30,8 +39,8 @@ const comparisonMaximum = computed(() => Math.max(1, Math.abs(props.card.compari
   <section v-else class="analytics-card" :class="card.type" :aria-label="card.title">
     <header><span class="card-icon"><Users v-if="card.type === 'patient_list'" :size="15" /><BarChart3 v-else :size="15" /></span><strong>{{ card.title }}</strong><span v-if="card.period" class="period"><CalendarDays :size="11" />{{ periodLabel(card.period) }}</span></header>
     <template v-if="card.type === 'ranking'">
-      <div v-if="card.total !== undefined" class="total"><small>Total do período</small><strong>{{ formatValue(card.total) }}</strong></div>
-      <template v-if="chart.temporal">
+      <div v-if="card.total !== undefined || hideMoney" class="total"><small>Total do período</small><strong>{{ formatValue(card.total) }}</strong></div>
+      <template v-if="chart.temporal && !hideMoney">
         <div class="chart-highlight"><span>{{ highlighted?.name }}</span><strong>{{ formatValue(highlighted?.value) }}</strong></div>
         <svg class="area-chart" viewBox="0 0 480 148" role="group" aria-label="Distribuição por data. Use Tab para explorar os valores.">
           <defs><linearGradient :id="gradientId" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="currentColor" stop-opacity=".23" /><stop offset="100%" stop-color="currentColor" stop-opacity="0" /></linearGradient></defs>
@@ -44,16 +53,16 @@ const comparisonMaximum = computed(() => Math.max(1, Math.abs(props.card.compari
         <p class="chart-note">Datas retornadas pela consulta, em ordem cronológica.</p>
         <details class="chart-details"><summary>Ver valores <ChevronDown :size="12" /></summary><ul><li v-for="item in chart.points" :key="item.name"><span>{{ item.name }}</span><b>{{ formatValue(item.value) }}</b></li></ul></details>
       </template>
-      <ol v-else-if="card.items?.length" class="ranking-list"><li v-for="(item, index) in card.items" :key="item.id || item.name"><span class="rank-position">{{ String(index + 1).padStart(2, '0') }}</span><div class="rank-item"><div><span>{{ item.name }}</span><b>{{ formatValue(item.value) }}</b></div><div class="rank-track" aria-hidden="true"><i :class="{ negative: item.value < 0 }" :style="{ width: `${chart.points[index]?.width || 0}%` }"></i></div></div></li></ol>
+      <ol v-else-if="card.items?.length" class="ranking-list"><li v-for="(item, index) in card.items" :key="item.id || item.name"><span class="rank-position">{{ String(index + 1).padStart(2, '0') }}</span><div class="rank-item"><div><span>{{ item.name }}</span><b>{{ formatValue(item.value) }}</b></div><div v-if="!hideMoney" class="rank-track" aria-hidden="true"><i :class="{ negative: item.value < 0 }" :style="{ width: `${chart.points[index]?.width || 0}%` }"></i></div></div></li></ol>
       <div v-else class="empty-result"><BarChart3 :size="22" /><span>Sem dados no período selecionado.</span></div>
     </template>
     <template v-else-if="card.type === 'patient_list'"><strong class="metric-value">{{ card.value }} <span>pacientes</span></strong><ul class="patient-list"><li v-for="(item, index) in card.items" :key="item.id || `${item.name}-${item.birthday}`"><span class="patient-initial">{{ item.name?.charAt(0) || index + 1 }}</span><a v-if="patientPath(item.id)" :href="patientPath(item.id)" @click="openPatient($event, item.id)">{{ item.name }}</a><strong v-else>{{ item.name }}</strong><span>{{ item.lastProcedureAt ? formatDate(item.lastProcedureAt) : item.birthday }}</span></li></ul><p v-if="card.hasMore" class="more-note">Mostrando {{ card.items?.length }} de {{ card.value }}. Gere novamente este relatório para navegar por páginas.</p></template>
     <template v-else>
       <strong class="metric-value">{{ formatValue(card.comparison ? card.comparison.current : card.value) }}</strong>
       <template v-if="card.comparison">
-        <p class="change" :class="card.comparison.absoluteChange >= 0 ? 'positive' : 'negative'"><TrendingUp v-if="card.comparison.absoluteChange >= 0" :size="14" /><TrendingDown v-else :size="14" /><b>{{ formatValue(Math.abs(card.comparison.absoluteChange)) }} {{ card.comparison.absoluteChange >= 0 ? 'a mais' : 'a menos' }}</b><span>· {{ percent(card.comparison.percentChange) }}</span></p>
-        <div class="comparison-plot"><div><span>Período anterior</span><b>{{ formatValue(card.comparison.previous) }}</b><i :style="{ width: `${Math.abs(card.comparison.previous) / comparisonMaximum * 100}%` }"></i></div><div><span>Período consultado</span><b>{{ formatValue(card.comparison.current) }}</b><i :style="{ width: `${Math.abs(card.comparison.current) / comparisonMaximum * 100}%` }"></i></div></div>
-        <p class="chart-note">Período anterior: {{ periodLabel(card.comparison.period) }}</p>
+        <p v-if="!hideMoney" class="change" :class="card.comparison.absoluteChange >= 0 ? 'positive' : 'negative'"><TrendingUp v-if="card.comparison.absoluteChange >= 0" :size="14" /><TrendingDown v-else :size="14" /><b>{{ formatValue(Math.abs(card.comparison.absoluteChange)) }} {{ card.comparison.absoluteChange >= 0 ? 'a mais' : 'a menos' }}</b><span>· {{ percent(card.comparison.percentChange) }}</span></p>
+        <div v-if="!hideMoney" class="comparison-plot"><div><span>Período anterior</span><b>{{ formatValue(card.comparison.previous) }}</b><i :style="{ width: `${Math.abs(card.comparison.previous) / comparisonMaximum * 100}%` }"></i></div><div><span>Período consultado</span><b>{{ formatValue(card.comparison.current) }}</b><i :style="{ width: `${Math.abs(card.comparison.current) / comparisonMaximum * 100}%` }"></i></div></div>
+        <p v-if="!hideMoney" class="chart-note">Período anterior: {{ periodLabel(card.comparison.period) }}</p>
       </template>
     </template>
     <details v-if="card.definition || card.source" class="data-details"><summary>Sobre estes dados <ChevronDown :size="12" /></summary><p v-if="card.definition">{{ card.definition }}</p><p v-if="card.source">{{ card.source }}</p></details>
