@@ -561,11 +561,10 @@ function toggleExpand(log) {
     overflow: hidden;
   }
   .audit-scroll :deep(.filters-header) {
-    flex-direction: row;
-    align-items: center;
-    flex-wrap: wrap;
-    padding: 0.75rem 1.25rem;
-    gap: 0.75rem;
+    flex-direction: column;
+    align-items: stretch;
+    padding: 0.75rem 0.85rem;
+    gap: 0.6rem;
   }
   .audit-scroll :deep(.filters-content) {
     flex-direction: row;
@@ -574,8 +573,8 @@ function toggleExpand(log) {
     min-width: 0;
   }
   .audit-scroll :deep(.header-info) {
-    width: auto;
-    justify-content: flex-end;
+    width: 100%;
+    justify-content: center;
   }
   .filter-group {
     flex-wrap: nowrap;
@@ -592,8 +591,13 @@ function toggleExpand(log) {
     width: 100%;
   }
   .retention-info {
-    margin-left: auto;
+    margin-left: 0;
     width: fit-content;
+  }
+  /* Paginação discreta, mesma cor do card (sem faixa destoante) */
+  .audit-scroll :deep(.pagination-container) {
+    background: var(--ds-surface);
+    border-top: 1px solid var(--ds-border-subtle);
   }
   .audit-item {
     padding: 0.85rem 0.85rem;
