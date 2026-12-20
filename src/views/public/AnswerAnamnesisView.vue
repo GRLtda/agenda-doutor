@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAnamnesisStore } from '@/stores/anamnesis'
 import { useToast } from 'vue-toastification'
@@ -7,12 +7,13 @@ import confetti from 'canvas-confetti'
 import Cookies from 'js-cookie'
 import {
   CheckCircle2,
-  AlertTriangle,
+  Clock,
   Building,
   CornerDownRight,
 } from 'lucide-vue-next'
 import AnamnesisQuestionsRenderer from '../public/AnamnesisQuestionsRenderer.vue'
-import AppButton from '@/components/global/AppButton.vue'
+import AnamnesisLinkStatus from './AnamnesisLinkStatus.vue'
+import FormAlert from '@/components/global/FormAlert.vue'
 
 const route = useRoute()
 const anamnesisStore = useAnamnesisStore()
@@ -25,20 +26,13 @@ const validationErrors = ref({})
 // Links antigos enviados em negrito no WhatsApp podem terminar em * ou **.
 // Preserve todos os caracteres válidos do nanoid, inclusive _ e -.
 const token = route.params.token.replace(/^([A-Za-z0-9_-]{12})\*{1,2}$/, '$1')
-const problem = ref(null)
-function showProblem(status) {
-  const messages = {
-    404: ['Link não encontrado', 'Confira se copiou o endereço completo ou peça à clínica que reenvie o link.'],
-    409: ['Formulário já respondido', 'As respostas já foram registradas. Você pode fechar esta página.'],
-    410: ['Este link expirou', 'O prazo de preenchimento terminou. Peça um novo link à clínica.'],
-    missing: ['Formulário indisponível', 'As perguntas não estão disponíveis. Peça à clínica que confira o modelo enviado.'],
-    429: ['Muitas tentativas', 'Aguarde alguns instantes antes de tentar novamente.'],
-  }
-  const [title, message] = messages[status] || [
-    'Não foi possível abrir o formulário',
-    'Confira sua conexão e tente novamente. Se o problema continuar, avise a clínica.',
-  ]
-  problem.value = { title, message, retry: !messages[status] || status === 429, answered: status === 409 }
+const errorReason = ref('expired')
+const errorDetails = ref({})
+// Traduz o status da API no motivo mostrado por AnamnesisLinkStatus.
+// 409 já respondido, 410 expirado, 404 link incompleto, 'missing' sem perguntas; o resto é conexão (com nova tentativa).
+function showProblem(status, details = {}) {
+  errorReason.value = status === 409 ? 'answered' : status === 410 ? 'expired' : status === 404 ? 'notFound' : status === 'missing' ? 'unavailable' : 'connection'
+  errorDetails.value = details || {}
   submissionStatus.value = 'error'
 }
 const storageKey = `anamnesis-answers-${token}`
@@ -93,11 +87,20 @@ function normalizeAnswerValue(value) {
 }
 
 onMounted(loadForm)
+// Aviso de validade exibido acima do formulário.
+const expiresAtLabel = computed(() => {
+  const raw = responseData.value?.patientAccessTokenExpires
+  if (!raw) return ''
+  const d = new Date(raw)
+  if (Number.isNaN(d.getTime())) return ''
+  return d.toLocaleDateString('pt-BR') + ' às ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+})
+
 async function loadForm() {
   submissionStatus.value = 'pending'
-  const { success, data, status } = await anamnesisStore.fetchPublicAnamnesis(token)
+  const { success, data, status, details } = await anamnesisStore.fetchPublicAnamnesis(token)
 
-  if (!success) return showProblem(status)
+  if (!success) return showProblem(status, details)
   if (!data || typeof data !== 'object') return showProblem()
   const questions = data.template?.questions
   if (!Array.isArray(questions) || !questions.length) return showProblem('missing')
@@ -290,32 +293,12 @@ async function handleSubmit() {
       </div>
     </div>
 
-    <!-- ✨ TELA DE ERRO REFINADA -->
-    <div v-else-if="submissionStatus === 'error'" class="status-wrapper" role="status">
-      <div class="status-card error-card">
-        <!-- Elementos decorativos -->
-        <div class="decorative-circles error-circles">
-          <div class="circle circle-1"></div>
-          <div class="circle circle-2"></div>
-          <div class="circle circle-3"></div>
-        </div>
-
-        <!-- Ícone com background animado -->
-        <div class="icon-wrapper" :class="problem.answered ? 'success-icon-bg' : 'error-icon-bg'">
-          <div class="icon-glow error-glow"></div>
-          <CheckCircle2 v-if="problem.answered" class="status-icon success-icon" :size="48" />
-          <AlertTriangle v-else class="status-icon error-icon" :size="48" />
-        </div>
-
-        <!-- Conteúdo principal -->
-        <div class="status-content">
-          <h2 class="status-title" :class="problem.answered ? 'success-title' : 'error-title'">{{ problem.title }}</h2>
-          <p class="status-subtitle">{{ problem.message }}</p>
-        </div>
-
-        <AppButton v-if="problem.retry" variant="primary" size="lg" @click="loadForm">Tentar novamente</AppButton>
-      </div>
-    </div>
+    <AnamnesisLinkStatus
+      v-else-if="submissionStatus === 'error'"
+      :reason="errorReason"
+      :details="errorDetails"
+      @retry="loadForm"
+    />
 
     <template v-else-if="responseData && answers">
       <header class="page-header">
@@ -361,6 +344,10 @@ async function handleSubmit() {
               confidenciais e importantes para o seu atendimento.
             </p>
           </header>
+
+          <FormAlert v-if="expiresAtLabel" class="expiry-notice" variant="warning" :icon="Clock" title="Este link tem prazo">
+            Válido até {{ expiresAtLabel }}. Preencha antes disso; depois, será preciso pedir um novo link à clínica.
+          </FormAlert>
 
           <form @submit.prevent="handleSubmit">
             <AnamnesisQuestionsRenderer
@@ -669,17 +656,8 @@ p {
   animation: float 5s ease-in-out infinite;
 }
 
-.error-circles .circle-1 {
-  background: linear-gradient(135deg, rgba(245, 158, 11, 0.15) 0%, rgba(245, 158, 11, 0) 70%);
-}
 
-.error-circles .circle-2 {
-  background: linear-gradient(135deg, rgba(239, 68, 68, 0.1) 0%, rgba(239, 68, 68, 0) 70%);
-}
 
-.error-circles .circle-3 {
-  background: linear-gradient(135deg, rgba(245, 158, 11, 0.1) 0%, rgba(245, 158, 11, 0) 70%);
-}
 
 /* Wrapper do ícone */
 .icon-wrapper {
@@ -698,9 +676,6 @@ p {
   background: linear-gradient(135deg, var(--ds-emerald-50) 0%, var(--ds-emerald-100) 100%);
 }
 
-.error-icon-bg {
-  background: linear-gradient(135deg, var(--ds-amber-50) 0%, var(--ds-amber-100) 100%);
-}
 
 .icon-glow {
   position: absolute;
@@ -711,9 +686,6 @@ p {
   animation: pulse-glow 2s ease-in-out infinite;
 }
 
-.error-glow {
-  background: rgba(245, 158, 11, 0.2);
-}
 
 .status-icon {
   position: relative;
@@ -724,9 +696,6 @@ p {
   color: var(--ds-emerald-500);
 }
 
-.error-icon {
-  color: var(--ds-amber-500);
-}
 
 /* Conteúdo */
 .status-content {
@@ -748,9 +717,6 @@ p {
   color: var(--ds-emerald-800);
 }
 
-.error-title {
-  color: var(--ds-amber-800);
-}
 
 .status-subtitle {
   font-size: 1rem;
@@ -1001,5 +967,9 @@ p {
   .decorative-circles {
     display: none;
   }
+}
+
+.expiry-notice {
+  margin: 0 0 var(--ds-space-4);
 }
 </style>

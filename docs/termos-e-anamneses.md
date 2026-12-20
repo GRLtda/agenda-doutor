@@ -111,14 +111,23 @@ Para verificar, abra ambas as rotas em largura ampla e estreita, compare o alinh
 - **Falha ao enviar respostas:** mensagem amigável que informa que as respostas
   continuam preenchidas; sem texto técnico.
 - **Termo já usado ou inválido** (`/termo/:token`) exibe "Link Inválido ou Expirado".
-- **Anamnese pública** (`/anamnese/:token`) distingue link não encontrado (404),
-  já respondido (409), vencido (410) e ausência de perguntas. Falhas de rede,
-  limite de tentativas ou indisponibilidade na abertura oferecem nova tentativa.
-  O envio mantém os campos preenchidos em falhas temporárias. Links antigos
-  enviados em negrito podem trazer um ou dois asteriscos depois do código de
-  12 caracteres. A abertura e o envio usam o mesmo código sem esses asteriscos.
-  O prazo e o uso único continuam sob controle da API.
-  Teste com `npm run test:consent` e dados fictícios.
+- **Anamnese pública** (`/anamnese/:token`): `AnamnesisLinkStatus.vue` mostra uma tela por
+  motivo, a partir do status de `GET /anamnesis/public/:token`: 410 "Este link expirou" (com
+  linha do tempo enviado/venceu/hoje), 409 "Você já respondeu este formulário" (com data e hora
+  da resposta), 404 "Não encontramos este formulário", modelo sem perguntas "Formulário indisponível" e, para falha de
+  rede, limite de tentativas ou indisponibilidade, "Não foi possível abrir agora" com **Tentar
+  novamente** (recarrega o formulário). Cada tela tem ícone solto, "Por que isso aconteceu" e "O que
+  fazer agora" num card centralizado; até 480px o card ocupa a largura toda. A API manda `code` e,
+  nos erros 409/410, `details` ({ `clinicName`, `sentAt`, `expiresAt`, `answeredAt` }); sem
+  `details`, a tela omite a linha do tempo e assume 7 dias. O envio mantém os campos preenchidos
+  em falhas temporárias. Links antigos enviados em negrito podem trazer um ou dois asteriscos
+  depois do código de 12 caracteres; a abertura e o envio usam o mesmo código sem eles. O prazo e o
+  uso único continuam sob controle da API. Teste com `npm run test:consent` e dados fictícios.
+- **Aviso de validade (paciente):** com o formulário aberto, um aviso amarelo (`FormAlert`)
+  informa "Válido até dd/mm/aaaa às hh:mm" (de `patientAccessTokenExpires`).
+- **Aviso de validade (clínica):** ao aplicar uma anamnese (`AssignAnamnesisModal`), o aviso "O link
+  vale por 7 dias" aparece antes de gerar e, depois, com a data exata de expiração. A validade
+  padrão do link de anamnese é de 7 dias (`LINK_VALIDITY_DAYS` no modal); a do termo é de 30.
 
 O teste `tests/consent-anamnesis-renderer.spec.js` (roda em `npm run test:consent`) garante que a sub-pergunta condicional aparece com resposta "Sim"/`true` e some com "Não"/`false`.
 

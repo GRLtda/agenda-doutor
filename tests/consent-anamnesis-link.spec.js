@@ -35,7 +35,7 @@ it.each(['', '*', '**'])('preserva o código ao abrir e enviar com sufixo "%s"',
   expect(mocks.put).toHaveBeenCalledWith(url, expect.anything(), { skipAuth: true })
   expect(view.text()).toContain('Este link expirou')
 })
-it.each([[404, 'Link não encontrado'], [409, 'já respondido'], [410, 'Este link expirou']])('distingue a resposta %s', async (status, text) => {
+it.each([[404, 'Não encontramos este formulário'], [409, 'já respondeu este formulário'], [410, 'Este link expirou']])('distingue a resposta %s', async (status, text) => {
   mocks.get.mockRejectedValue({ response: { status } })
   const view = await open()
   expect(view.text()).toContain(text)
