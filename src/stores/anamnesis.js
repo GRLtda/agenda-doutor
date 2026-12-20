@@ -205,11 +205,13 @@ export const useAnamnesisStore = defineStore('anamnesis', () => {
       const status = error.response?.status
       if ([404, 409, 410].includes(status)) return { success: false, status }
       // A API devolve o motivo em português; sem ele, não exibimos texto técnico.
+      // Em erro de servidor (5xx) o texto da API pode ser técnico: usa o padrão.
+      const apiMessage = status && status < 500 ? error.response?.data?.message : null
       const errorMessage =
-        error.response?.data?.message ||
+        apiMessage ||
         'Não foi possível enviar suas respostas agora. Suas respostas continuam preenchidas; confira sua conexão e tente novamente.'
-      toast.error(errorMessage)
-      return { success: false, error }
+      // Sem toast: a tela pública mostra o motivo junto ao botão Enviar.
+      return { success: false, error, message: errorMessage }
     } finally {
       isLoading.value = false
     }

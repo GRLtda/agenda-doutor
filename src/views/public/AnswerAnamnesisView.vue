@@ -1,23 +1,16 @@
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, nextTick, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAnamnesisStore } from '@/stores/anamnesis'
-import { useToast } from 'vue-toastification'
 import confetti from 'canvas-confetti'
 import Cookies from 'js-cookie'
-import {
-  CheckCircle2,
-  Clock,
-  Building,
-  CornerDownRight,
-} from 'lucide-vue-next'
+import { CheckCircle2, Clock, Building, ArrowRight } from 'lucide-vue-next'
 import AnamnesisQuestionsRenderer from '../public/AnamnesisQuestionsRenderer.vue'
 import AnamnesisLinkStatus from './AnamnesisLinkStatus.vue'
 import FormAlert from '@/components/global/FormAlert.vue'
 
 const route = useRoute()
 const anamnesisStore = useAnamnesisStore()
-const toast = useToast()
 
 const responseData = ref(null)
 const answers = ref({})
@@ -36,9 +29,46 @@ function showProblem(status, details = {}) {
   submissionStatus.value = 'error'
 }
 const storageKey = `anamnesis-answers-${token}`
+const sendError = ref('') // falha de envio (conexão)
+const triedSubmit = ref(false)
+// Aviso acima do botão: acompanha as pendências e some quando a última é respondida.
+const submitError = computed(() => {
+  if (sendError.value) return sendError.value
+  const pending = Object.keys(validationErrors.value).length
+  if (!triedSubmit.value || !pending) return ''
+  return pending === 1
+    ? 'Falta responder 1 pergunta. Ela está destacada em vermelho no formulário.'
+    : `Faltam responder ${pending} perguntas. Elas estão destacadas em vermelho no formulário.`
+})
+
+// Rascunho no aparelho. Cookie tem teto de ~4 KB e descartava textos longos em silêncio,
+// por isso o rascunho fica no localStorage (o cookie antigo ainda é lido uma vez).
+function readDraft() {
+  try {
+    const local = window.localStorage.getItem(storageKey)
+    if (local) return local
+  } catch { /* navegação privada ou armazenamento bloqueado */ }
+  return Cookies.get(storageKey)
+}
+function saveDraft(value) {
+  try {
+    window.localStorage.setItem(storageKey, JSON.stringify(value))
+  } catch { /* sem espaço ou bloqueado: a pessoa ainda consegue enviar normalmente */ }
+}
+function clearDraft() {
+  try { window.localStorage.removeItem(storageKey) } catch { /* ignora */ }
+  Cookies.remove(storageKey, { path: '/' })
+}
 const logoError = ref(false)
 
 // --- FUNÇÕES DE LÓGICA (Sem alteração) ---
+
+// Vazia = nada marcado/digitado. Só espaços também conta como vazia; false ("Não") é resposta.
+function isEmptyAnswer(a) {
+  if (Array.isArray(a)) return a.length === 0
+  if (typeof a === 'string') return a.trim() === ''
+  return a === null || a === undefined
+}
 
 function getDefaultAnswer(questionType) {
   if (questionType === 'multiple_choice') return []
@@ -63,10 +93,6 @@ function initializeAnswers(questionsArray) {
       }
     }
   }
-}
-
-function getSubQuestionLetter(index) {
-  return String.fromCharCode(65 + index)
 }
 
 // Normaliza valores de resposta para comparação consistente
@@ -108,7 +134,7 @@ async function loadForm() {
 
   initializeAnswers(questions)
 
-  const savedAnswersRaw = Cookies.get(storageKey)
+  const savedAnswersRaw = readDraft()
 
   if (savedAnswersRaw) {
     try {
@@ -121,28 +147,44 @@ async function loadForm() {
         })
       }
     } catch {
-      Cookies.remove(storageKey, { path: '/' })
+      clearDraft()
     }
   }
 }
+
+// Progresso do cabeçalho: perguntas visíveis (principais + condicionais ativas) já respondidas.
+function isAnswered(qId) {
+  return !isEmptyAnswer(answers.value[qId]?.answer)
+}
+function countProgress(list, acc = { total: 0, done: 0 }) {
+  if (!Array.isArray(list)) return acc
+  for (const q of list) {
+    acc.total += 1
+    if (isAnswered(q.qId)) acc.done += 1
+    for (const group of q.conditionalQuestions || []) {
+      const a = answers.value[q.qId]?.answer
+      if (a === group.showWhenAnswerIs || normalizeAnswerValue(a) === normalizeAnswerValue(group.showWhenAnswerIs)) {
+        countProgress(group.questions, acc)
+      }
+    }
+  }
+  return acc
+}
+const progress = computed(() => {
+  const { total, done } = countProgress(responseData.value?.template?.questions)
+  return { total, done, percent: total ? Math.round((done / total) * 100) : 0 }
+})
 
 // --- WATCHERS (Sem alteração) ---
 watch(
   answers,
   (newAnswers) => {
     if (responseData.value && submissionStatus.value === 'pending') {
-      // ✨ ALTERADO: Salva no cookie com expiração de 7 dias
-      Cookies.set(storageKey, JSON.stringify(newAnswers), {
-        expires: 7,
-        path: '/',
-        sameSite: 'Lax',
-      })
+      saveDraft(newAnswers)
 
       Object.keys(newAnswers).forEach((qId) => {
         const answer = newAnswers[qId].answer
-        const isAnswerFilled = Array.isArray(answer)
-          ? answer.length > 0
-          : answer !== null
+        const isAnswerFilled = !isEmptyAnswer(answer)
         if (isAnswerFilled && validationErrors.value[qId]) {
           delete validationErrors.value[qId]
         }
@@ -171,9 +213,7 @@ function validateRecursive(questionsArray) {
     const answerObj = answers.value[q.qId]
     const answer = answerObj ? answerObj.answer : null
 
-    const isAnswerEmpty = Array.isArray(answer)
-      ? answer.length === 0
-      : answer === null || answer === ''
+    const isAnswerEmpty = isEmptyAnswer(answer)
 
     if (isAnswerEmpty) {
       validationErrors.value[q.qId] = true
@@ -228,26 +268,33 @@ function buildPayloadRecursive(questionsArray, payload) {
 async function handleSubmit() {
   if (anamnesisStore.isLoading) return
   if (!validateForm()) {
-    toast.error(
-      'Por favor, responda todas as perguntas obrigatórias antes de enviar.',
-    )
-    const firstErrorId = Object.keys(validationErrors.value)[0]
-    if (firstErrorId) {
-      const errorElement = document.getElementById(`q-${firstErrorId}`)
-      errorElement?.focus()
-    }
+    triedSubmit.value = true
+    sendError.value = ''
+    // Leva a pessoa à primeira pergunta pendente (na ordem da tela, não na do objeto).
+    await nextTick()
+    const firstErrorId = [...document.querySelectorAll('.question-block.has-error')][0]?.id.replace('qb-', '')
+    const block = document.getElementById(`qb-${firstErrorId}`)
+    block?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    document.getElementById(`q-${firstErrorId}`)?.focus({ preventScroll: true })
     return
   }
+  triedSubmit.value = false
+  sendError.value = ''
 
   const payloadArray = []
   buildPayloadRecursive(responseData.value.template.questions, payloadArray)
 
   const payload = { answers: payloadArray }
-  const { success, status } = await anamnesisStore.submitPublicAnamnesis(token, payload)
+  const { success, status, message } = await anamnesisStore.submitPublicAnamnesis(token, payload)
 
-  if (!success && status) return showProblem(status)
+  // Link vencido, já respondido ou inexistente troca a tela; falha de conexão/servidor mantém o formulário.
+  if (!success && [404, 409, 410].includes(status)) return showProblem(status)
+  if (!success) {
+    sendError.value = message || 'Não foi possível enviar suas respostas agora. Verifique sua conexão e toque em Enviar novamente: o que você preencheu foi mantido.'
+    return
+  }
   if (success) {
-    Cookies.remove(storageKey, { path: '/' })
+    clearDraft()
     submissionStatus.value = 'success'
   }
 }
@@ -302,61 +349,80 @@ async function handleSubmit() {
 
     <template v-else-if="responseData && answers">
       <header class="page-header">
-        <div class="clinic-branding">
-          <img
-            v-if="responseData.clinicInfo?.logoUrl && !logoError"
-            :src="responseData.clinicInfo.logoUrl"
-            alt="Logo da clínica"
-            class="clinic-logo"
-            @error="logoError = true"
-          />
-          <div v-else class="clinic-logo-placeholder">
-            <Building :size="24" />
+        <div class="header-inner">
+          <div class="header-row">
+            <div class="clinic-branding">
+              <img
+                v-if="responseData.clinicInfo?.logoUrl && !logoError"
+                :src="responseData.clinicInfo.logoUrl"
+                alt="Logo da clínica"
+                class="clinic-logo"
+                @error="logoError = true"
+              />
+              <div v-else class="clinic-logo-placeholder">
+                <Building :size="18" />
+              </div>
+              <span class="clinic-name">{{ responseData.clinicInfo?.name }}</span>
+            </div>
+            <span class="progress-label">{{ progress.done }} de {{ progress.total }} respondidas</span>
           </div>
-          <span class="clinic-name">{{ responseData.clinicInfo?.name }}</span>
+          <div
+            class="progress-track"
+            role="progressbar"
+            aria-label="Progresso do formulário"
+            aria-valuemin="0"
+            :aria-valuemax="progress.total"
+            :aria-valuenow="progress.done"
+          >
+            <div class="progress-fill" :style="{ width: progress.percent + '%' }"></div>
+          </div>
         </div>
       </header>
 
       <main class="main-content">
         <div class="card">
-          <div v-if="responseData.patientInfo" class="patient-info-header">
-            <div class="patient-avatar">
-              {{ responseData.patientInfo.name.charAt(0) }}
-            </div>
-            <div class="patient-details">
-              <h2 class="patient-name">{{ responseData.patientInfo.name }}</h2>
-              <div class="patient-meta">
-                <span>{{ responseData.patientInfo.gender }}</span>
-                <span v-if="responseData.patientInfo.cpf"
-                  >CPF:
-                  {{
-                    responseData.patientInfo.cpf.substring(0, 3)
-                  }}.***.***-**</span
-                >
+          <div class="form-header">
+            <span class="eyebrow">Ficha de anamnese</span>
+            <h1>{{ responseData.template.name }}</h1>
+            <p class="intro">
+              Preencha com calma e sinceridade. Suas respostas são confidenciais:
+              apenas a equipe da clínica tem acesso.
+            </p>
+
+            <div v-if="responseData.patientInfo" class="patient-strip">
+              <span class="patient-avatar" aria-hidden="true">{{ responseData.patientInfo.name.charAt(0) }}</span>
+              <div class="patient-details">
+                <span class="patient-name">{{ responseData.patientInfo.name }}</span>
+                <span class="patient-meta">
+                  <template v-if="responseData.patientInfo.gender">{{ responseData.patientInfo.gender }}</template>
+                  <template v-if="responseData.patientInfo.cpf">
+                    <template v-if="responseData.patientInfo.gender"> · </template>CPF {{ responseData.patientInfo.cpf.substring(0, 3) }}.***.***-**
+                  </template>
+                </span>
               </div>
             </div>
+
+            <p v-if="expiresAtLabel" class="expiry-notice">
+              <Clock :size="16" aria-hidden="true" />
+              <span>Link válido até <strong>{{ expiresAtLabel }}</strong></span>
+            </p>
           </div>
 
-          <header class="form-header">
-            <h1>{{ responseData.template.name }}</h1>
-            <p>
-              Preencha o formulário abaixo com atenção. Suas respostas são
-              confidenciais e importantes para o seu atendimento.
-            </p>
-          </header>
-
-          <FormAlert v-if="expiresAtLabel" class="expiry-notice" variant="warning" :icon="Clock" title="Este link tem prazo">
-            Válido até {{ expiresAtLabel }}. Preencha antes disso; depois, será preciso pedir um novo link à clínica.
-          </FormAlert>
-
-          <form @submit.prevent="handleSubmit">
+          <form novalidate @submit.prevent="handleSubmit">
             <AnamnesisQuestionsRenderer
               :questions="responseData.template.questions"
               :answers="answers"
               :validationErrors="validationErrors"
             />
-            <button type="submit" class="submit-button" :disabled="anamnesisStore.isLoading">Enviar Respostas</button>
-            <p class="lpgd">Ao clicar em 'Enviar Respostas', declaro, sob minha responsabilidade, que todas as informações prestadas neste formulário são verdadeiras e completas, e autorizo seu uso exclusivamente para fins de atendimento clínico, conforme a Lei nº 13.709/2018 (LGPD).</p>
+
+            <div class="submit-area">
+              <FormAlert v-if="submitError" variant="error" role="alert">{{ submitError }}</FormAlert>
+              <button type="submit" class="submit-button" :disabled="anamnesisStore.isLoading">
+                {{ anamnesisStore.isLoading ? 'Enviando…' : 'Enviar respostas' }}
+                <ArrowRight v-if="!anamnesisStore.isLoading" :size="18" aria-hidden="true" />
+              </button>
+              <p class="lpgd">Ao clicar em 'Enviar Respostas', declaro, sob minha responsabilidade, que todas as informações prestadas neste formulário são verdadeiras e completas, e autorizo seu uso exclusivamente para fins de atendimento clínico, conforme a Lei nº 13.709/2018 (LGPD).</p>
+            </div>
           </form>
         </div>
       </main>
@@ -370,226 +436,92 @@ async function handleSubmit() {
 </template>
 
 <style scoped>
-/* --- ESTILOS GLOBAIS (Sem alteração) --- */
+/* Tela de resposta: cabeçalho fixo com progresso + folha única de leitura. */
 .anamnesis-page {
   display: flex;
-  justify-items: center;
   flex-direction: column;
   align-items: center;
-  background-color: var(--ds-slate-50);
+  background: var(--ds-surface-subtle);
   min-height: 100vh;
 }
 .page-header {
-  padding: 1rem 2rem;
+  position: sticky;
+  top: 0;
+  z-index: 10;
   width: 100%;
-  background-color: var(--branco);
-  border-bottom: 1px solid var(--ds-slate-200);
-  display: flex;
-  justify-content: center;
+  background: var(--ds-surface);
+  border-bottom: 1px solid var(--ds-border);
+  padding-top: env(safe-area-inset-top);
 }
-.main-content {
-  padding: 2rem;
-  width: 100%;
-}
-.page-footer {
-  text-align: center;
-  padding: 1.5rem;
-}
-.card {
-  background: var(--branco);
-  border-radius: 1rem;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.07);
-  border: 1px solid var(--ds-slate-200);
-  max-width: 800px;
-  width: 100%;
+.header-inner {
+  max-width: 720px;
   margin: 0 auto;
-  padding: 2.5rem 3rem;
-}
-.clinic-branding {
+  padding: 12px 20px;
   display: flex;
-  align-items: center;
-  gap: 1rem;
+  flex-direction: column;
+  gap: 10px;
 }
-.clinic-logo {
-  height: 40px;
-  max-height: 40px;
-  border-radius: 1vh;
-  width: auto;
-  object-fit: contain;
-}
+.header-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.clinic-branding { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.clinic-logo { height: 30px; width: auto; max-width: 120px; border-radius: 8px; object-fit: contain; }
 .clinic-logo-placeholder {
-  width: 40px;
-  height: 40px;
-  background-color: var(--ds-indigo-50);
-  color: var(--azul-principal);
-  border-radius: 0.5rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  width: 30px; height: 30px; flex: none; border-radius: 8px;
+  background: var(--ds-blue-50); color: var(--azul-principal);
+  display: flex; align-items: center; justify-content: center;
 }
 .clinic-name {
-  font-weight: 600;
-  font-size: 1.125rem;
-  color: var(--ds-slate-700);
+  font-size: 0.9375rem; font-weight: 600; color: var(--ds-text-secondary);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.patient-info-header {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  margin-bottom: 2rem;
-  padding-bottom: 1.5rem;
-  border-bottom: 1px solid var(--ds-slate-100);
+.progress-label { flex: none; font-size: 0.8125rem; color: var(--ds-text-muted); font-variant-numeric: tabular-nums; }
+.progress-track { height: 6px; border-radius: var(--ds-radius-full); background: var(--ds-border); overflow: hidden; }
+.progress-fill { height: 100%; background: var(--azul-principal); border-radius: var(--ds-radius-full); transition: width 0.3s ease; }
+
+.main-content { width: 100%; padding: 32px 16px 56px; box-sizing: border-box; }
+.card {
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-xl);
+  box-shadow: var(--ds-shadow-sm);
+  max-width: 720px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 36px 36px 40px;
+  box-sizing: border-box;
+}
+.form-header { display: flex; flex-direction: column; gap: 12px; padding-bottom: 24px; text-align: left; }
+.eyebrow { font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--azul-principal); }
+h1 { margin: 0; font-size: 1.875rem; line-height: 1.2; font-weight: 700; letter-spacing: -0.015em; color: var(--ds-text); overflow-wrap: anywhere; text-align: left; }
+p { color: var(--cinza-texto); text-align: left; }
+.intro { margin: 0; font-size: 1rem; line-height: 1.55; color: var(--ds-text-secondary); }
+.patient-strip {
+  display: flex; align-items: center; gap: 12px; margin-top: 4px;
+  padding: 12px 14px; border-radius: 12px; background: var(--ds-surface-subtle); border: 1px solid var(--ds-border);
 }
 .patient-avatar {
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  background-color: var(--ds-indigo-50);
-  color: var(--azul-principal);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 1.75rem;
-  font-weight: 600;
-  flex-shrink: 0;
+  width: 34px; height: 34px; flex: none; border-radius: 50%;
+  background: var(--ds-blue-50); color: var(--azul-principal);
+  display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.875rem;
 }
-.patient-name {
-  font-size: 1.25rem;
-  margin: 0;
-  text-align: left;
-}
-.patient-meta {
-  display: flex;
-  gap: 1rem;
-  color: var(--cinza-texto);
-  font-size: 0.875rem;
-  margin-top: 0.25rem;
-}
-.form-header {
-  text-align: center;
-  margin-bottom: 2.5rem;
-}
-h1 {
-  font-size: 1.75rem;
-}
-h2 {
-  font-size: 1.75rem;
-  text-align: center;
-}
-p {
-  color: var(--cinza-texto);
-  text-align: center;
-}
-.lpgd {
-  font-size: 0.8rem;
-  margin-top: 1rem;
-}
-.question-block {
-  margin-bottom: 2.5rem;
-}
-.question-title {
-  display: flex;
-  align-items: flex-start; /* ✨ Alinha no topo para texto longo */
-  gap: 0.5rem;
-  font-size: 1.125rem;
-  font-weight: 600;
-  margin-bottom: 1rem;
-  color: var(--ds-slate-900);
-  border-left: 3px solid var(--azul-principal);
-  padding-left: 1rem;
-  text-align: left;
-  transition: color 0.2s;
-  line-height: 1.4; /* ✨ Melhora a leitura */
-}
-.question-title span {
-  color: var(--azul-principal);
-  font-family: var(--fonte-titulo);
-  margin-top: 2px; /* ✨ Ajuste fino de alinhamento */
-}
+.patient-details { display: flex; flex-direction: column; min-width: 0; }
+.patient-name { font-size: 0.9375rem; font-weight: 600; color: var(--ds-text); overflow-wrap: anywhere; }
+.patient-meta { font-size: 0.8125rem; color: var(--ds-text-muted); }
+.expiry-notice { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 0.875rem; line-height: 1.4; color: var(--ds-text-muted); }
+.expiry-notice svg { flex: none; }
+.expiry-notice strong { font-weight: 600; color: var(--ds-text-secondary); }
 
+.submit-area { border-top: 1px solid var(--ds-border); padding-top: 28px; display: flex; flex-direction: column; gap: 16px; }
 .submit-button {
-  width: 100%;
-  padding: 1rem;
-  border: none;
-  background: var(--azul-principal);
-  color: var(--branco);
-  font-size: 1rem;
-  font-weight: 600;
-  border-radius: 0.75rem;
-  cursor: pointer;
-  margin-top: 2rem;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  width: 100%; height: 52px; border: 0; border-radius: 12px;
+  background: var(--azul-principal); color: var(--branco);
+  font: inherit; font-size: 1rem; font-weight: 600; cursor: pointer;
   transition: background-color 0.2s;
 }
-.submit-button:hover {
-  background-color: var(--azul-escuro);
-}
-
-/* --- ESTILOS DE ERRO (Sem alteração) --- */
-.error-text {
-  font-size: 0.875rem;
-  color: var(--ds-red-500);
-  margin-top: 0.5rem;
-  display: block;
-}
-.question-block.has-error .question-title {
-  color: var(--ds-red-500);
-  border-left-color: var(--ds-red-500);
-}
-.question-block.has-error .question-title span,
-.question-block.has-error .question-title .sub-q-icon,
-.question-block.has-error .question-title .sub-q-number {
-  /* ✨ Adiciona sub-q-number ao seletor de erro */
-  color: var(--ds-red-500);
-}
-
-/* --- ✨ ESTILOS CONDICIONAIS ATUALIZADOS --- */
-.conditional-group {
-  margin-top: 1.5rem;
-  padding-left: 1.5rem;
-  border-left: 3px solid var(--ds-slate-200);
-}
-.sub-question-wrapper {
-  /* ✨ Wrapper para a animação */
-  overflow: hidden;
-}
-.sub-question {
-  margin-bottom: 1.5rem;
-  border: none;
-  padding-left: 0.5rem;
-}
-.sub-question .question-title {
-  font-size: 1rem;
-  border-left: none;
-  padding-left: 0;
-  font-weight: 500;
-  color: var(--ds-slate-700);
-}
-.sub-q-icon {
-  color: var(--ds-slate-400);
-  margin-right: 0.25rem;
-  flex-shrink: 0;
-  margin-top: 4px; /* ✨ Ajusta alinhamento do ícone */
-}
-.sub-q-number {
-  /* ✨ Estilo para o número 1.A, 1.B... */
-  font-weight: 700;
-  color: var(--azul-principal-leve);
-  margin-right: 0.25rem;
-  margin-top: 2px;
-}
-
-/* --- ✨ ESTILOS DE ANIMAÇÃO --- */
-.slide-fade-enter-active {
-  transition: all 0.3s ease-out;
-}
-.slide-fade-leave-active {
-  transition: all 0.2s cubic-bezier(1, 0.5, 0.8, 1);
-}
-.slide-fade-enter-from,
-.slide-fade-leave-to {
-  transform: translateY(-10px);
-  opacity: 0;
-}
+.submit-button:hover:not(:disabled) { background: var(--azul-escuro); }
+.submit-button:disabled { opacity: 0.7; cursor: progress; }
+.submit-button:focus-visible { outline: none; box-shadow: var(--ds-ring); }
+.lpgd { margin: 0; font-size: 0.8125rem; line-height: 1.5; color: var(--ds-text-muted); text-align: center; }
 
 /* --- ✨ TELAS DE STATUS REFINADAS --- */
 .status-wrapper {
@@ -869,51 +801,15 @@ p {
 }
 
 /* --- Estilos Responsivos --- */
+@media (max-width: 560px) {
+  /* Celular: sem caixa em volta; o conteúdo usa a largura toda da tela. */
+  .anamnesis-page { background: var(--ds-surface); }
+  .header-inner { padding: 10px 16px; }
+  .main-content { padding: 20px 16px 40px; }
+  .card { padding: 0; border: 0; border-radius: 0; box-shadow: none; background: transparent; }
+  h1 { font-size: 1.5rem; }
+}
 @media (max-width: 768px) {
-  .page-header {
-    padding: 1rem;
-    justify-content: space-between;
-  }
-  .main-content {
-    padding: 1rem;
-  }
-  .page-footer {
-    padding: 1rem;
-  }
-  .card {
-    margin: 0;
-    padding: 1.5rem 1rem;
-    box-shadow: none;
-    border: none;
-    background: transparent;
-  }
-  .patient-info-header {
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-    gap: 0.75rem;
-  }
-  .patient-details {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-  }
-  .patient-meta {
-    justify-content: center;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-  }
-  .patient-name {
-    text-align: center;
-    font-size: 1.125rem;
-  }
-  .form-header {
-    margin-bottom: 2rem;
-  }
-  .form-header h1 {
-    font-size: 1.5rem;
-  }
-
   /* ✨ Estilos responsivos para as telas de status */
   .status-wrapper {
     padding: 1rem;
@@ -969,7 +865,4 @@ p {
   }
 }
 
-.expiry-notice {
-  margin: 0 0 var(--ds-space-4);
-}
 </style>
