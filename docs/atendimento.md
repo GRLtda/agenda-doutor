@@ -8,6 +8,13 @@ e [Agendamentos](../../api-agendadoutor/docs/APPOINTMENT_UPDATES.md).
 
 ## Abertura do atendimento
 
+Como o atendimento fica em uma camada fixa, a própria tela reserva os recuos
+seguros da janela, incluindo o topo acima de Finalizar, as laterais em paisagem
+e a área inferior. O menu móvel e o painel do cronômetro também respeitam os
+recuos. Verificar no Safari e no aplicativo instalado, em retrato e paisagem,
+abrindo o menu, o cronômetro e a tela de finalização sem confirmar a consulta.
+Conferir novamente após minimizar e restaurar.
+
 A tela consulta uma vez `GET /appointments/:id/attendance` e recebe agendamento,
 paciente, prontuário (ou null), anamneses ativas, catálogo de procedimentos e
 `summary` (última consulta realizada, totais de consultas e faltas, até 5 notas

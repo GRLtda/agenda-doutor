@@ -184,16 +184,10 @@ export const useAnamnesisStore = defineStore('anamnesis', () => {
     try {
       const response = await apiGetPublic(token)
       publicTemplate.value = response.data
-      return { success: true }
+      return { success: true, data: response.data }
     } catch (error) {
-      console.error('Erro ao buscar anamnese pública:', error)
-      const errorMessage =
-        error.response?.data?.message ||
-        error.message ||
-        'Token inválido ou expirado'
-      toast.error(`Erro ao carregar formulário: ${errorMessage}`)
       publicTemplate.value = null
-      return { success: false }
+      return { success: false, status: error.response?.status }
     } finally {
       isLoading.value = false
     }
@@ -208,7 +202,8 @@ export const useAnamnesisStore = defineStore('anamnesis', () => {
       toast.success(response.data.message || 'Respostas enviadas com sucesso!')
       return { success: true }
     } catch (error) {
-      console.error('Erro ao enviar respostas da anamnese:', error)
+      const status = error.response?.status
+      if ([404, 409, 410].includes(status)) return { success: false, status }
       // A API devolve o motivo em português; sem ele, não exibimos texto técnico.
       const errorMessage =
         error.response?.data?.message ||

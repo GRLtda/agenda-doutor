@@ -1073,6 +1073,13 @@ function openPatientProfile() {
    raio no container (mesma continuidade do DefaultLayout). ===== */
 .att-shell {
   --att-sidebar-w: 240px;
+  /* AttendanceHost é fixo na viewport e não herda o recuo do body. */
+  --att-safe-top: env(safe-area-inset-top, 0px);
+  --att-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --att-safe-left: env(safe-area-inset-left, 0px);
+  --att-safe-right: env(safe-area-inset-right, 0px);
+  box-sizing: border-box;
+  padding: var(--att-safe-top) var(--att-safe-right) var(--att-safe-bottom) var(--att-safe-left);
   display: flex;
   height: 100dvh;
   background: var(--branco);
@@ -1510,6 +1517,7 @@ function openPatientProfile() {
   .att-sidebar {
     position: fixed;
     inset: 0 auto 0 0;
+    padding: calc(16px + var(--att-safe-top)) 12px calc(16px + var(--att-safe-bottom)) calc(12px + var(--att-safe-left));
     z-index: 50;
     width: min(85vw, 300px);
     transform: translate3d(-104%, 0, 0);
@@ -1538,7 +1546,16 @@ function openPatientProfile() {
   .att-timer-text span { display: none; }
   .att-timer-chevron { width: 14px; height: 14px; }
   .att-timer-wrap { position: static; }
-  .att-sheet { position: fixed; top: 62px; left: 8px; right: 8px; width: auto; transform-origin: 30% 0; }
+  .att-sheet {
+    position: fixed;
+    top: calc(62px + var(--att-safe-top));
+    left: calc(8px + var(--att-safe-left));
+    right: calc(8px + var(--att-safe-right));
+    max-height: calc(100dvh - 70px - var(--att-safe-top) - var(--att-safe-bottom));
+    overflow-y: auto;
+    width: auto;
+    transform-origin: 30% 0;
+  }
   .att-sheet-clock strong { font-size: 40px; }
   .att-sheet-actions { grid-template-columns: 1fr; }
   .att-sheet-btn { height: 46px; }

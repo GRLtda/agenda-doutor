@@ -12,6 +12,7 @@ import {
   CornerDownRight,
 } from 'lucide-vue-next'
 import AnamnesisQuestionsRenderer from '../public/AnamnesisQuestionsRenderer.vue'
+import AppButton from '@/components/global/AppButton.vue'
 
 const route = useRoute()
 const anamnesisStore = useAnamnesisStore()
@@ -21,7 +22,25 @@ const responseData = ref(null)
 const answers = ref({})
 const submissionStatus = ref('pending')
 const validationErrors = ref({})
-const token = route.params.token
+// Links antigos enviados em negrito no WhatsApp podem terminar em * ou **.
+// Preserve todos os caracteres válidos do nanoid, inclusive _ e -.
+const token = route.params.token.replace(/^([A-Za-z0-9_-]{12})\*{1,2}$/, '$1')
+const problem = ref(null)
+function showProblem(status) {
+  const messages = {
+    404: ['Link não encontrado', 'Confira se copiou o endereço completo ou peça à clínica que reenvie o link.'],
+    409: ['Formulário já respondido', 'As respostas já foram registradas. Você pode fechar esta página.'],
+    410: ['Este link expirou', 'O prazo de preenchimento terminou. Peça um novo link à clínica.'],
+    missing: ['Formulário indisponível', 'As perguntas não estão disponíveis. Peça à clínica que confira o modelo enviado.'],
+    429: ['Muitas tentativas', 'Aguarde alguns instantes antes de tentar novamente.'],
+  }
+  const [title, message] = messages[status] || [
+    'Não foi possível abrir o formulário',
+    'Confira sua conexão e tente novamente. Se o problema continuar, avise a clínica.',
+  ]
+  problem.value = { title, message, retry: !messages[status] || status === 429, answered: status === 409 }
+  submissionStatus.value = 'error'
+}
 const storageKey = `anamnesis-answers-${token}`
 const logoError = ref(false)
 
@@ -73,42 +92,36 @@ function normalizeAnswerValue(value) {
   return String(value)
 }
 
-onMounted(async () => {
-  const { success } = await anamnesisStore.fetchPublicAnamnesis(token)
+onMounted(loadForm)
+async function loadForm() {
+  submissionStatus.value = 'pending'
+  const { success, data, status } = await anamnesisStore.fetchPublicAnamnesis(token)
 
-  if (success && anamnesisStore.publicTemplate) {
-    responseData.value = anamnesisStore.publicTemplate
-    const questions = responseData.value.template?.questions
+  if (!success) return showProblem(status)
+  if (!data || typeof data !== 'object') return showProblem()
+  const questions = data.template?.questions
+  if (!Array.isArray(questions) || !questions.length) return showProblem('missing')
+  responseData.value = data
 
-    if (Array.isArray(questions)) {
-      initializeAnswers(questions)
+  initializeAnswers(questions)
 
-      const savedAnswersRaw = Cookies.get(storageKey)
+  const savedAnswersRaw = Cookies.get(storageKey)
 
-      if (savedAnswersRaw) {
-        try {
-          const savedAnswers = JSON.parse(savedAnswersRaw)
-          if (savedAnswers && typeof savedAnswers === 'object') {
-            Object.keys(answers.value).forEach((qId) => {
-              if (savedAnswers[qId]) {
-                answers.value[qId] = savedAnswers[qId]
-              }
-            })
+  if (savedAnswersRaw) {
+    try {
+      const savedAnswers = JSON.parse(savedAnswersRaw)
+      if (savedAnswers && typeof savedAnswers === 'object') {
+        Object.keys(answers.value).forEach((qId) => {
+          if (savedAnswers[qId]) {
+            answers.value[qId] = savedAnswers[qId]
           }
-        } catch (e) {
-          console.error('Falha ao carregar respostas do cookie:', e)
-          // ✨ ALTERADO: Remove o cookie em caso de erro
-          Cookies.remove(storageKey, { path: '/' })
-        }
+        })
       }
-    } else {
-      console.warn('Nenhuma pergunta encontrada no template:', responseData.value)
-      submissionStatus.value = 'error'
+    } catch {
+      Cookies.remove(storageKey, { path: '/' })
     }
-  } else {
-    submissionStatus.value = 'error'
   }
-})
+}
 
 // --- WATCHERS (Sem alteração) ---
 watch(
@@ -210,6 +223,7 @@ function buildPayloadRecursive(questionsArray, payload) {
 }
 
 async function handleSubmit() {
+  if (anamnesisStore.isLoading) return
   if (!validateForm()) {
     toast.error(
       'Por favor, responda todas as perguntas obrigatórias antes de enviar.',
@@ -226,8 +240,9 @@ async function handleSubmit() {
   buildPayloadRecursive(responseData.value.template.questions, payloadArray)
 
   const payload = { answers: payloadArray }
-  const { success } = await anamnesisStore.submitPublicAnamnesis(token, payload)
+  const { success, status } = await anamnesisStore.submitPublicAnamnesis(token, payload)
 
+  if (!success && status) return showProblem(status)
   if (success) {
     Cookies.remove(storageKey, { path: '/' })
     submissionStatus.value = 'success'
@@ -276,7 +291,7 @@ async function handleSubmit() {
     </div>
 
     <!-- ✨ TELA DE ERRO REFINADA -->
-    <div v-else-if="submissionStatus === 'error'" class="status-wrapper">
+    <div v-else-if="submissionStatus === 'error'" class="status-wrapper" role="status">
       <div class="status-card error-card">
         <!-- Elementos decorativos -->
         <div class="decorative-circles error-circles">
@@ -286,46 +301,19 @@ async function handleSubmit() {
         </div>
 
         <!-- Ícone com background animado -->
-        <div class="icon-wrapper error-icon-bg">
+        <div class="icon-wrapper" :class="problem.answered ? 'success-icon-bg' : 'error-icon-bg'">
           <div class="icon-glow error-glow"></div>
-          <AlertTriangle class="status-icon error-icon" :size="48" />
+          <CheckCircle2 v-if="problem.answered" class="status-icon success-icon" :size="48" />
+          <AlertTriangle v-else class="status-icon error-icon" :size="48" />
         </div>
 
         <!-- Conteúdo principal -->
         <div class="status-content">
-          <h2 class="status-title error-title">Link Inválido ou Expirado</h2>
-          <p class="status-subtitle">Não foi possível carregar o formulário</p>
+          <h2 class="status-title" :class="problem.answered ? 'success-title' : 'error-title'">{{ problem.title }}</h2>
+          <p class="status-subtitle">{{ problem.message }}</p>
         </div>
 
-        <!-- Box de instrução -->
-        <div class="instruction-box">
-          <div class="instruction-header">
-            <span class="instruction-icon">💡</span>
-            <span class="instruction-label">O que fazer agora?</span>
-          </div>
-          <ul class="instruction-list">
-            <li>
-              <span class="list-bullet">1</span>
-              <span>Entre em contato com a clínica ou profissional de saúde</span>
-            </li>
-            <li>
-              <span class="list-bullet">2</span>
-              <span>Solicite um novo link para preencher o formulário</span>
-            </li>
-            <li>
-              <span class="list-bullet">3</span>
-              <span>Verifique se o link foi copiado corretamente</span>
-            </li>
-          </ul>
-        </div>
-
-        <!-- Rodapé -->
-        <div class="status-footer">
-          <div class="footer-divider error-divider"></div>
-          <p class="footer-text error-footer-text">
-            Links de anamnese expiram após um período para sua segurança
-          </p>
-        </div>
+        <AppButton v-if="problem.retry" variant="primary" size="lg" @click="loadForm">Tentar novamente</AppButton>
       </div>
     </div>
 
@@ -342,7 +330,7 @@ async function handleSubmit() {
           <div v-else class="clinic-logo-placeholder">
             <Building :size="24" />
           </div>
-          <span class="clinic-name">{{ responseData.clinicInfo.name }}</span>
+          <span class="clinic-name">{{ responseData.clinicInfo?.name }}</span>
         </div>
       </header>
 
@@ -380,7 +368,7 @@ async function handleSubmit() {
               :answers="answers"
               :validationErrors="validationErrors"
             />
-            <button type="submit" class="submit-button">Enviar Respostas</button>
+            <button type="submit" class="submit-button" :disabled="anamnesisStore.isLoading">Enviar Respostas</button>
             <p class="lpgd">Ao clicar em 'Enviar Respostas', declaro, sob minha responsabilidade, que todas as informações prestadas neste formulário são verdadeiras e completas, e autorizo seu uso exclusivamente para fins de atendimento clínico, conforme a Lei nº 13.709/2018 (LGPD).</p>
           </form>
         </div>
@@ -808,69 +796,6 @@ p {
   margin: 0;
 }
 
-/* Box de instruções */
-.instruction-box {
-  background: linear-gradient(135deg, var(--ds-amber-50) 0%, var(--ds-amber-100) 100%);
-  border-radius: 1rem;
-  padding: 1.25rem;
-  margin-bottom: 1.5rem;
-  border: 1px solid var(--ds-amber-200);
-  text-align: left;
-  animation: slide-up 0.6s ease-out forwards;
-  animation-delay: 0.25s;
-  opacity: 0;
-}
-
-.instruction-header {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-bottom: 1rem;
-}
-
-.instruction-icon {
-  font-size: 1.25rem;
-}
-
-.instruction-label {
-  font-weight: 600;
-  color: var(--ds-amber-800);
-  font-size: 0.9rem;
-}
-
-.instruction-list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-.instruction-list li {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.75rem;
-  font-size: 0.875rem;
-  color: var(--ds-amber-900);
-  line-height: 1.5;
-}
-
-.list-bullet {
-  flex-shrink: 0;
-  width: 22px;
-  height: 22px;
-  background: var(--ds-amber-400);
-  color: var(--ds-amber-900);
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.75rem;
-  font-weight: 700;
-}
-
-/* Rodapé */
 .status-footer {
   animation: slide-up 0.6s ease-out forwards;
   animation-delay: 0.35s;
@@ -885,9 +810,6 @@ p {
   margin: 0 auto 1rem;
 }
 
-.error-divider {
-  background: linear-gradient(90deg, var(--ds-amber-500) 0%, var(--ds-amber-400) 100%);
-}
 
 .footer-text {
   display: flex;
@@ -899,10 +821,6 @@ p {
   margin: 0;
 }
 
-.error-footer-text {
-  font-size: 0.8rem;
-  color: var(--ds-slate-500);
-}
 
 @keyframes pop-in {
   from {
@@ -1067,23 +985,12 @@ p {
     padding: 0.4rem 0.85rem;
   }
 
-  .thank-you-box,
-  .instruction-box {
+  .thank-you-box {
     padding: 1rem;
   }
 
   .thank-you-box p {
     font-size: 0.8rem;
-  }
-
-  .instruction-list li {
-    font-size: 0.8rem;
-  }
-
-  .list-bullet {
-    width: 20px;
-    height: 20px;
-    font-size: 0.7rem;
   }
 
   .footer-text {

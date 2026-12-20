@@ -110,8 +110,15 @@ Para verificar, abra ambas as rotas em largura ampla e estreita, compare o alinh
   explicação. Perguntas de texto longo crescem sozinhas com o conteúdo.
 - **Falha ao enviar respostas:** mensagem amigável que informa que as respostas
   continuam preenchidas; sem texto técnico.
-- **Link já usado ou inválido** (`/termo/:token`, `/anamnese/:token`): exibe
-  "Link Inválido ou Expirado" com os próximos passos.
+- **Termo já usado ou inválido** (`/termo/:token`) exibe "Link Inválido ou Expirado".
+- **Anamnese pública** (`/anamnese/:token`) distingue link não encontrado (404),
+  já respondido (409), vencido (410) e ausência de perguntas. Falhas de rede,
+  limite de tentativas ou indisponibilidade na abertura oferecem nova tentativa.
+  O envio mantém os campos preenchidos em falhas temporárias. Links antigos
+  enviados em negrito podem trazer um ou dois asteriscos depois do código de
+  12 caracteres. A abertura e o envio usam o mesmo código sem esses asteriscos.
+  O prazo e o uso único continuam sob controle da API.
+  Teste com `npm run test:consent` e dados fictícios.
 
 O teste `tests/consent-anamnesis-renderer.spec.js` (roda em `npm run test:consent`) garante que a sub-pergunta condicional aparece com resposta "Sim"/`true` e some com "Não"/`false`.
 
