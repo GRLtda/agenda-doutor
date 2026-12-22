@@ -59,3 +59,10 @@ dados fictícios e não confirmam consultas de produção.
 
 Modelos, envios automáticos e histórico usam `/v2/crm` (`src/api/crm.js`, que devolve os
 dados sem o envelope). Falhas mostram o motivo devolvido pela API.
+
+## Excluir um modelo em uso
+
+A API responde `409 TEMPLATE_IN_USE` dizendo quais envios automáticos e fluxos usam o
+modelo. A tela mostra o aviso no próprio balão e o botão vira "Excluir mesmo assim"
+(`?unlink=true`): os envios automáticos passam para o modelo padrão, desligados, e o
+passo de mensagem do fluxo para de sair até trocar o modelo.

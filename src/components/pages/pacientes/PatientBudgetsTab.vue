@@ -103,7 +103,10 @@ async function handleSendWhatsApp(budget) {
 }
 
 async function handleDeleteBudget(budget) {
-  if (!confirm(`Tem certeza que deseja excluir o orçamento "${budget.name}"?`)) {
+  const warning = budget.status === 'IMPORTED' || budget.importedToAppointment
+    ? ' Ele já foi importado para um atendimento: o que foi importado continua lá, mas o orçamento some.'
+    : ''
+  if (!confirm(`Tem certeza que deseja excluir o orçamento "${budget.name}"?${warning}`)) {
     return
   }
 
@@ -205,7 +208,7 @@ async function handleDownloadPdf(budget) {
           >
             <FileDown :size="16" />
           </button>
-          <span v-if="can('orcamentos.edit')" class="send-action-tooltip" :class="{ 'is-disabled': !canSendWhatsapp }">
+          <span v-if="can('orcamentos.edit') && can('marketing.enviar')" class="send-action-tooltip" :class="{ 'is-disabled': !canSendWhatsapp }">
             <button
               @click="handleSendWhatsApp(budget)"
               class="action-btn send-btn"
@@ -248,7 +251,7 @@ async function handleDownloadPdf(budget) {
               <FileDown :size="16" />
               <span>Baixar PDF</span>
             </button>
-            <span v-if="can('orcamentos.edit')" class="dropdown-tooltip-wrapper" :class="{ 'is-disabled': !canSendWhatsapp }">
+            <span v-if="can('orcamentos.edit') && can('marketing.enviar')" class="dropdown-tooltip-wrapper" :class="{ 'is-disabled': !canSendWhatsapp }">
               <button
                 @click="close(), handleSendWhatsApp(budget)"
                 class="dropdown-item"

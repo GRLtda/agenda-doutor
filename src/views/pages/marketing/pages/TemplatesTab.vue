@@ -117,12 +117,19 @@ function closeEditor() {
   templatesStore.fetchTemplates()
 }
 
+const inUseMessage = ref('')
+
 function requestDelete(templateId) {
+  inUseMessage.value = ''
   templateIdToDelete.value = templateId
 }
 
 async function handleDelete(templateId) {
-  await templatesStore.deleteTemplate(templateId)
+  const result = await templatesStore.deleteTemplate(templateId, { unlink: !!inUseMessage.value })
+  if (result?.inUse) {
+    inUseMessage.value = result.inUse
+    return
+  }
   templateIdToDelete.value = null
 }
 </script>
@@ -210,7 +217,8 @@ async function handleDelete(templateId) {
             <Transition name="popover">
               <div v-if="templateIdToDelete === template._id" class="delete-confirmation">
                 <strong>Excluir modelo?</strong>
-                <p>O modelo “{{ template.name }}” será removido permanentemente.</p>
+                <p v-if="inUseMessage" role="alert">{{ inUseMessage }}</p>
+                <p v-else>O modelo “{{ template.name }}” será removido permanentemente.</p>
                 <div class="confirmation-actions">
                   <AppButton
                     variant="outline"
@@ -225,7 +233,7 @@ async function handleDelete(templateId) {
                     :loading="isLoading"
                     @click="handleDelete(template._id)"
                   >
-                    Excluir
+                    {{ inUseMessage ? 'Excluir mesmo assim' : 'Excluir' }}
                   </AppButton>
                 </div>
               </div>

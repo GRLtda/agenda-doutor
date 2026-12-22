@@ -127,3 +127,8 @@ Excluir um atendimento leva junto o prontuário e os pagamentos, mas nada é apa
 A aba Histórico mostra "Atendimentos excluídos" para quem tem `atendimentos.delete`, com o
 botão Restaurar (`GET /v2/appointments/deleted` e `POST /v2/appointments/:id/restore`).
 O motivo de uma restauração recusada aparece no aviso.
+
+## Orçamentos
+
+Enviar por WhatsApp pede `marketing.enviar` além de `orcamentos.edit` (o botão some sem ela).
+Excluir um orçamento já importado é permitido, com aviso na confirmação.

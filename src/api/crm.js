@@ -58,7 +58,9 @@ export const listMessageTemplates = async () => {
 export const createMessageTemplate = (templateData) => template(apiClient.post(`${BASE}/templates`, templateData))
 export const getMessageTemplateById = (templateId) => template(apiClient.get(`${BASE}/templates/${templateId}`))
 export const updateMessageTemplate = (templateId, templateData) => template(apiClient.put(`${BASE}/templates/${templateId}`, templateData))
-export const deleteMessageTemplate = (templateId) => apiClient.delete(`${BASE}/templates/${templateId}`)
+/** Sem `unlink`, um modelo em uso responde 409 TEMPLATE_IN_USE dizendo onde. */
+export const deleteMessageTemplate = (templateId, { unlink } = {}) =>
+  apiClient.delete(`${BASE}/templates/${templateId}`, { params: { unlink: unlink || undefined } })
 export const getTemplateVariables = () => unwrap(apiClient.get(`${BASE}/templates/variables`))
 
 // --- Envios automáticos ---

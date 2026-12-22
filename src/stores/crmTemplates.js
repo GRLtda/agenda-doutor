@@ -10,7 +10,7 @@ import {
   getTemplateVariables
 } from '@/api/crm'
 import { useToast } from 'vue-toastification'
-import { apiMessage } from '@/utils/apiError'
+import { apiMessage, parseApiError } from '@/utils/apiError'
 
 export const useCrmTemplatesStore = defineStore('crmTemplates', () => {
   const toast = useToast()
@@ -127,15 +127,17 @@ export const useCrmTemplatesStore = defineStore('crmTemplates', () => {
     }
   }
 
-  async function deleteTemplate(id) {
+  async function deleteTemplate(id, { unlink } = {}) {
     isLoading.value = true
     error.value = null
     try {
-      await deleteMessageTemplate(id)
+      await deleteMessageTemplate(id, { unlink })
       await fetchTemplates() // Atualiza a lista
       toast.success('Modelo excluído com sucesso!')
       return { success: true }
     } catch (err) {
+      // Em uso: a tela mostra onde e pede uma segunda confirmação.
+      if (parseApiError(err).code === 'TEMPLATE_IN_USE') return { success: false, inUse: apiMessage(err) }
       error.value = apiMessage(err, 'Não foi possível excluir o modelo. Tente de novo em instantes.')
       console.error(err)
       toast.error(error.value)
