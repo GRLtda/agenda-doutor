@@ -73,6 +73,9 @@ Prontuário, Procedimentos, Planejamento facial e Termos mantêm o conteúdo de 
 só ganharam a nova casca. As abas “Exames”, “Prescrições” e “Documentos”, que nunca
 eram alcançáveis pelo menu, foram removidas.
 
+O planejamento facial usa `/v2/facial-plannings` (API: `docs/PLANEJAMENTO_FACIAL_V2.md`).
+Uma falha no salvamento automático mostra o motivo num aviso.
+
 ## Visão geral
 
 `AttendanceOverview` mostra tudo sem rolagem em telas a partir de 1280px (1440×900

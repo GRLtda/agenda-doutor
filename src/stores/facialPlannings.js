@@ -10,6 +10,19 @@ import {
   reopenFacialPlanning as apiReopen,
   updateFacialPlanning as apiUpdate,
 } from '@/api/facial-plannings'
+import { apiMessage } from '@/utils/apiError'
+
+const OFFLINE = 'Confira sua conexão e tente de novo.'
+// No download o erro também chega como arquivo.
+async function readBlobError(err) {
+  const data = err.response?.data
+  if (!(data instanceof Blob)) return err
+  try {
+    return { response: { status: err.response.status, data: JSON.parse(await data.text()) } }
+  } catch {
+    return err
+  }
+}
 
 export const useFacialPlanningsStore = defineStore('facialPlannings', () => {
   const plannings = ref([])
@@ -20,12 +33,13 @@ export const useFacialPlanningsStore = defineStore('facialPlannings', () => {
   async function fetchByPatient(patientId) {
     isLoading.value = true
     error.value = null
+    plannings.value = []
     try {
       const response = await apiListByPatient(patientId)
       plannings.value = response.data || []
       return { success: true, data: plannings.value }
     } catch (err) {
-      error.value = err.response?.data?.message || 'Erro ao carregar planejamentos faciais.'
+      error.value = apiMessage(err, `Os planejamentos faciais não foram carregados. ${OFFLINE}`)
       return { success: false, error: error.value }
     } finally {
       isLoading.value = false
@@ -35,12 +49,13 @@ export const useFacialPlanningsStore = defineStore('facialPlannings', () => {
   async function fetchByAppointment(appointmentId) {
     isLoading.value = true
     error.value = null
+    plannings.value = []
     try {
       const response = await apiListByAppointment(appointmentId)
       plannings.value = response.data || []
       return { success: true, data: plannings.value }
     } catch (err) {
-      error.value = err.response?.data?.message || 'Erro ao carregar planejamentos do atendimento.'
+      error.value = apiMessage(err, `Os planejamentos deste atendimento não foram carregados. ${OFFLINE}`)
       return { success: false, error: error.value }
     } finally {
       isLoading.value = false
@@ -55,7 +70,7 @@ export const useFacialPlanningsStore = defineStore('facialPlannings', () => {
       currentPlanning.value = response.data
       return { success: true, data: response.data }
     } catch (err) {
-      error.value = err.response?.data?.message || 'Erro ao carregar planejamento facial.'
+      error.value = apiMessage(err, `O planejamento não foi carregado. ${OFFLINE}`)
       return { success: false, error: error.value }
     } finally {
       isLoading.value = false
@@ -73,7 +88,7 @@ export const useFacialPlanningsStore = defineStore('facialPlannings', () => {
       else plannings.value.unshift(response.data)
       return { success: true, data: response.data }
     } catch (err) {
-      error.value = err.response?.data?.message || 'Erro ao salvar planejamento facial.'
+      error.value = apiMessage(err, `O planejamento não foi salvo. ${OFFLINE}`)
       return { success: false, error: error.value }
     } finally {
       isLoading.value = false
@@ -90,7 +105,7 @@ export const useFacialPlanningsStore = defineStore('facialPlannings', () => {
       if (index >= 0) plannings.value[index] = response.data
       return { success: true, data: response.data }
     } catch (err) {
-      error.value = err.response?.data?.message || 'Erro ao finalizar planejamento facial.'
+      error.value = apiMessage(err, `O planejamento não foi finalizado. ${OFFLINE}`)
       return { success: false, error: error.value }
     } finally {
       isLoading.value = false
@@ -107,7 +122,7 @@ export const useFacialPlanningsStore = defineStore('facialPlannings', () => {
       if (index >= 0) plannings.value[index] = response.data
       return { success: true, data: response.data }
     } catch (err) {
-      error.value = err.response?.data?.message || 'Erro ao reabrir planejamento facial.'
+      error.value = apiMessage(err, `O planejamento não foi reaberto. ${OFFLINE}`)
       return { success: false, error: error.value }
     } finally {
       isLoading.value = false
@@ -126,7 +141,7 @@ export const useFacialPlanningsStore = defineStore('facialPlannings', () => {
       URL.revokeObjectURL(url)
       return { success: true }
     } catch (err) {
-      error.value = err.response?.data?.message || 'Erro ao baixar PDF.'
+      error.value = apiMessage(await readBlobError(err), `O PDF não foi baixado. ${OFFLINE}`)
       return { success: false, error: error.value }
     }
   }

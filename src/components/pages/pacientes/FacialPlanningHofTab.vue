@@ -220,8 +220,10 @@ function payloadFromDraft() {
 }
 
 async function loadPlannings() {
-  if (props.appointmentId) await planningStore.fetchByAppointment(props.appointmentId)
-  else await planningStore.fetchByPatient(props.patientId)
+  const result = props.appointmentId
+    ? await planningStore.fetchByAppointment(props.appointmentId)
+    : await planningStore.fetchByPatient(props.patientId)
+  if (!result.success) toast.error(result.error)
 
   const first = historyItems.value[0]
   if (first) selectPlanning(first)
@@ -477,10 +479,11 @@ async function saveDraft(options = {}) {
       }, 2200)
     }
   } else {
-    if (!autosave) {
-      saveFeedback.value = 'idle'
-      toast.error(result.error)
-    }
+    saveFeedback.value = 'idle'
+    // O salvamento automático também avisa; o mesmo `id` evita uma pilha de avisos.
+    toast.error(autosave ? `As últimas alterações não foram salvas. ${result.error}` : result.error, {
+      id: 'facial-planning-save',
+    })
   }
 
   return result
