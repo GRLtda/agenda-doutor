@@ -67,3 +67,9 @@ Prévia isolada com dados fictícios:
 `receber`, `pagar`, `caixa`, com `&dark=1` para o tema escuro). O filtro reutiliza
 `StyledSelect`, sem modificar o componente base ou o Design System. A revisão
 visual não foi concluída; o usuário solicitou não controlar seu computador.
+
+## Indicadores de desempenho
+
+A parte "Visão de desempenho" do resumo usa `/v2/financeiro/analise` (`stores/finance.js`).
+Se não carregar, a tela mostra o motivo e **Tentar novamente**, sem manter os números do
+filtro anterior; os rankings mostram o motivo no lugar de "Nenhum paciente/procedimento".
