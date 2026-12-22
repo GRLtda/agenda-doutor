@@ -70,9 +70,9 @@ export const useEmployeesStore = defineStore('employees', () => {
 
   async function deactivateEmployee(employeeId) {
     try {
-      await apiDeactivateEmployee(employeeId)
+      const response = await apiDeactivateEmployee(employeeId)
       await refreshSilently()
-      return { success: true }
+      return { success: true, futureAppointments: response?.data?.futureAppointments || 0 }
     } catch (err) {
       return {
         success: false,

@@ -1,55 +1,33 @@
+// api/employees.js — equipe e convites na v2 (API: docs/EQUIPE_V2.md)
+// Cada função devolve { data } já sem o envelope { success, data, meta }.
+
 import apiClient from './index'
 
-/**
- * Lista todos os funcionários ativos e convites pendentes.
- * Rota: GET /api/employees
- */
-export const getEmployeesAndInvites = () => {
-  return apiClient.get('/employees')
+const BASE = '/v2/employees'
+const unwrap = (response) => ({ data: response.data.data })
+
+/** Equipe ativa (todas as páginas) e convites pendentes. */
+export const getEmployeesAndInvites = async () => {
+  const first = unwrap(await apiClient.get(BASE, { params: { page: 1 } })).data
+  const activeEmployees = [...first.activeEmployees]
+  for (let page = 2; page <= first.pagination.pages; page += 1) {
+    activeEmployees.push(...unwrap(await apiClient.get(BASE, { params: { page } })).data.activeEmployees)
+  }
+  return { data: { activeEmployees, pendingInvitations: first.pendingInvitations } }
 }
 
-/**
- * Convida um novo funcionário para a clínica.
- * Rota: POST /api/employees/invite
- * @param {object} invitationData - Dados do convite { email, role }.
- */
-export const inviteEmployee = (invitationData) => {
-  return apiClient.post('/employees/invite', invitationData)
+/** @param {object} invitationData - { email, role } ou { email, roleId }. */
+export const inviteEmployee = async (invitationData) => unwrap(await apiClient.post(`${BASE}/invitations`, invitationData))
+
+/** Remove o membro da equipe. `data.futureAppointments` diz o que ficou marcado com a pessoa. */
+export const deactivateEmployee = async (employeeId) => unwrap(await apiClient.delete(`${BASE}/${employeeId}`))
+
+export const updateEmployeeRole = async (employeeId, role) => unwrap(await apiClient.patch(`${BASE}/${employeeId}/role`, { role }))
+
+/** Rota pública: dados do convite pelo token do link. */
+export const getInvitationDetails = async (token) => {
+  const response = await apiClient.get(`${BASE}/invitations/${encodeURIComponent(token)}`)
+  return { data: response.data.data.invitation }
 }
 
-/**
- * Desativa (demite) um funcionário.
- * Rota: PUT /api/employees/:id/deactivate
- * @param {string} employeeId - O ID do funcionário.
- */
-export const deactivateEmployee = (employeeId) => {
-  return apiClient.delete(`/employees/${employeeId}/remove`)
-}
-
-/**
- * Atualiza o cargo de um funcionário.
- * Rota: PUT /api/employees/:id/role
- * @param {string} employeeId - O ID do funcionário.
- * @param {string} role - O novo cargo.
- */
-export const updateEmployeeRole = (employeeId, role) => {
-  return apiClient.put(`/employees/${employeeId}/role`, { role })
-}
-
-/**
- * Busca os detalhes de um convite a partir de um token.
- * Rota: GET /api/employees/invitation/:token
- * @param {string} token - O token de convite.
- */
-export const getInvitationDetails = (token) => {
-  return apiClient.get(`/employees/invitation/${token}`)
-}
-
-/**
- * Cancela um convite pendente.
- * Rota: DELETE /api/employees/invite/:id/cancel
- * @param {string} inviteId - O ID do convite.
- */
-export const cancelInvitation = (inviteId) => {
-  return apiClient.delete(`/employees/invite/${inviteId}/cancel`)
-}
+export const cancelInvitation = async (inviteId) => unwrap(await apiClient.delete(`${BASE}/invitations/${inviteId}`))

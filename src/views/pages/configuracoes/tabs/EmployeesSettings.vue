@@ -217,11 +217,12 @@ async function confirmRemove() {
   const employee = employeeToRemove.value
   if (!employee) return
   isConfirming.value = true
-  const { success, error } = await employeesStore.deactivateEmployee(employee._id)
+  const { success, error, futureAppointments } = await employeesStore.deactivateEmployee(employee._id)
   isConfirming.value = false
   employeeToRemove.value = null
   if (success) {
     toast.success(`${employee.name} foi removido(a) da equipe.`)
+    if (futureAppointments) toast.warning(`${plural(futureAppointments, 'atendimento futuro continua', 'atendimentos futuros continuam')} com ${employee.name}. Remarque na agenda.`)
     loadAccessData()
   } else toast.error(error)
 }
