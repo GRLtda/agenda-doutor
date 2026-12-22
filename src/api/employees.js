@@ -31,3 +31,9 @@ export const getInvitationDetails = async (token) => {
 }
 
 export const cancelInvitation = async (inviteId) => unwrap(await apiClient.delete(`${BASE}/invitations/${inviteId}`))
+
+// Convite para quem já tem conta: exige login com o e-mail convidado.
+const invitationPath = (token, action) => `${BASE}/invitations/${encodeURIComponent(token)}/${action}`
+export const previewInvitation = async (token) => unwrap(await apiClient.get(invitationPath(token, 'preview'))).data?.invitation
+export const acceptInvitation = async (token) => unwrap(await apiClient.post(invitationPath(token, 'accept')))
+export const declineInvitation = async (token) => unwrap(await apiClient.post(invitationPath(token, 'decline')))

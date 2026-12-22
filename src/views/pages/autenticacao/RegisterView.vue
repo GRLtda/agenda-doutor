@@ -173,6 +173,11 @@ onMounted(async () => {
       const response = await getInvitationDetails(staffInviteToken)
       const inviteData = response.data.data || response.data
 
+      if (inviteData?.hasAccount) {
+        router.replace({ name: 'invitation', params: { token: staffInviteToken } })
+        return
+      }
+
       if (inviteData) {
         email.value = inviteData.email
         emailIsDisabled.value = true

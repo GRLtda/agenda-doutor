@@ -9,6 +9,7 @@ import LoginView from '../views/pages/autenticacao/LoginView.vue'
 import RegisterView from '../views/pages/autenticacao/RegisterView.vue'
 import ClinicWizardView from '../views/pages/onboarding/ClinicWizardView.vue'
 import OAuthCallbackView from '../views/pages/autenticacao/OAuthCallbackView.vue'
+import InvitationView from '../views/pages/autenticacao/InvitationView.vue'
 import AnswerAnamnesisView from '../views/public/AnswerAnamnesisView.vue'
 import NotFoundView from '../views/NotFoundView.vue'
 
@@ -34,6 +35,13 @@ const routes = [
         name: 'register-admin',
         component: RegisterView,
         meta: { public: true, title: 'Cadastro' },
+      },
+      {
+        // Quem já tem conta aceita ou recusa o convite aqui (pede login na própria tela).
+        path: '/convite/:token',
+        name: 'invitation',
+        component: InvitationView,
+        meta: { public: true, title: 'Convite' },
       },
       {
         path: '/e/:token',

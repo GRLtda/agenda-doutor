@@ -92,3 +92,9 @@ mostra a visão somente leitura. Na API (`api-clinic`): `npm run test:employees`
 Conferir manualmente em desktop e celular: foto e inicial, alternar Equipe ativa e
 Convites pendentes, copiar link, cancelar convite (e reenviar para o mesmo e-mail),
 alterar cargo, demitir e a visão de um usuário sem permissão de gerenciar.
+
+## Convite para quem já tem conta
+
+O link de convite (`/e/:token`) leva quem já tem conta para `/convite/:token`. A tela pede o
+login com o e-mail convidado, mostra a clínica e o cargo e oferece "Sair da clínica atual e
+aceitar" ou "Recusar convite". Contrato em `api-agendadoutor/docs/EQUIPE_V2.md`.
