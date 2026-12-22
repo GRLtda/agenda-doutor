@@ -28,7 +28,7 @@ export const moveGalleryFiles = (patientId, uploadIds, folderId) =>
   api.patch(`${patientPath(patientId)}/files/folder`, { uploadIds, folderId: folderId || null })
 export const getGalleryItem = (uploadId) =>
   api.get(`/gallery/item/${uploadId}`).then((response) => response.data)
-export const deleteGalleryFile = (uploadId) => api.delete(`/uploads/${uploadId}`)
+export const deleteGalleryFile = (uploadId) => api.delete(`/v2/uploads/${uploadId}`)
 
 export function galleryDateRange(from, to) {
   const params = {}
@@ -49,7 +49,7 @@ export function uploadPatientPhoto(patientId, photo, folderId, onUploadProgress)
   body.append('description', photo.description || '')
   body.append('tags', JSON.stringify(photo.tags || []))
   if (folderId) body.append('galleryFolder', folderId)
-  return api.post('/uploads/image', body, {
+  return api.post('/v2/uploads', body, {
     headers: { 'Content-Type': 'multipart/form-data' },
     onUploadProgress,
   })
