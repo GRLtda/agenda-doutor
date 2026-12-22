@@ -7,6 +7,7 @@ import {
   deleteMessageSetting,
 } from '@/api/crm'
 import { useToast } from 'vue-toastification'
+import { apiMessage } from '@/utils/apiError'
 import { useCrmTemplatesStore } from './crmTemplates' // Importa a store de templates
 
 // Mapeamento para nomes amigáveis (pode ser expandido)
@@ -64,7 +65,7 @@ export const useCrmSettingsStore = defineStore('crmSettings', () => {
       currentSettings.value = response.data.settings || []
       return { success: true }
     } catch (err) {
-      error.value = 'Erro ao carregar configurações.'
+      error.value = apiMessage(err, 'Não foi possível carregar os envios automáticos agora. Tente de novo em instantes.')
       console.error(err)
       toast.error(error.value)
       availableTypes.value = []
@@ -123,7 +124,7 @@ export const useCrmSettingsStore = defineStore('crmSettings', () => {
 
       return { success: true }
     } catch (err) {
-      error.value = err.response?.data?.message || 'Erro ao salvar configuração.'
+      error.value = apiMessage(err, 'Não foi possível salvar o envio automático. Tente de novo em instantes.')
       console.error(err)
       toast.error(error.value)
       return { success: false, error: error.value }

@@ -54,3 +54,8 @@ normal do produto para avaliar isolamento de serviços.
 
 A publicação na main mantém esse piloto restrito. Os testes e a prévia usam
 dados fictícios e não confirmam consultas de produção.
+
+## API
+
+Modelos, envios automáticos e histórico usam `/v2/crm` (`src/api/crm.js`, que devolve os
+dados sem o envelope). Falhas mostram o motivo devolvido pela API.

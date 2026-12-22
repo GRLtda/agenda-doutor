@@ -10,6 +10,7 @@ import {
   getTemplateVariables
 } from '@/api/crm'
 import { useToast } from 'vue-toastification'
+import { apiMessage } from '@/utils/apiError'
 
 export const useCrmTemplatesStore = defineStore('crmTemplates', () => {
   const toast = useToast()
@@ -47,7 +48,7 @@ export const useCrmTemplatesStore = defineStore('crmTemplates', () => {
       templates.value = response.data
       return { success: true }
     } catch (err) {
-      error.value = 'Erro ao carregar modelos.'
+      error.value = apiMessage(err, 'Não foi possível carregar os modelos agora. Tente de novo em instantes.')
       console.error(err)
       toast.error(error.value)
       return { success: false, error: error.value }
@@ -82,7 +83,7 @@ export const useCrmTemplatesStore = defineStore('crmTemplates', () => {
       toast.success('Modelo criado com sucesso!')
       return { success: true }
     } catch (err) {
-      error.value = err.response?.data?.message || 'Erro ao criar modelo.'
+      error.value = apiMessage(err, 'Não foi possível criar o modelo. Tente de novo em instantes.')
       console.error(err)
       toast.error(error.value)
       return { success: false, error: error.value }
@@ -98,7 +99,7 @@ export const useCrmTemplatesStore = defineStore('crmTemplates', () => {
       const response = await getMessageTemplateById(id);
       return { success: true, data: response.data };
     } catch (err) {
-      error.value = 'Erro ao buscar modelo.';
+      error.value = apiMessage(err, 'Não foi possível abrir o modelo. Tente de novo em instantes.');
       console.error(err);
       toast.error(error.value);
       return { success: false, error: error.value };
@@ -117,7 +118,7 @@ export const useCrmTemplatesStore = defineStore('crmTemplates', () => {
       toast.success('Modelo atualizado com sucesso!')
       return { success: true }
     } catch (err) {
-      error.value = err.response?.data?.message || 'Erro ao atualizar modelo.'
+      error.value = apiMessage(err, 'Não foi possível salvar o modelo. Tente de novo em instantes.')
       console.error(err)
       toast.error(error.value)
       return { success: false, error: error.value }
@@ -135,7 +136,7 @@ export const useCrmTemplatesStore = defineStore('crmTemplates', () => {
       toast.success('Modelo excluído com sucesso!')
       return { success: true }
     } catch (err) {
-      error.value = 'Erro ao excluir modelo.'
+      error.value = apiMessage(err, 'Não foi possível excluir o modelo. Tente de novo em instantes.')
       console.error(err)
       toast.error(error.value)
       return { success: false, error: error.value }
