@@ -1,4 +1,5 @@
 <script setup>
+import { procedureLabel } from '@/utils/procedureCatalog'
 import { ref, onMounted, onUnmounted, computed, watch, markRaw, nextTick, provide, readonly } from 'vue'
 import { useRoute, useRouter, onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 import { VueFlow, useVueFlow } from '@vue-flow/core'
@@ -108,7 +109,7 @@ const procedureOptions = computed(() => {
   const procedures = Array.isArray(proceduresStore.procedures) ? proceduresStore.procedures : []
   return procedures.map(procedure => ({
     value: procedure._id,
-    label: procedure.name
+    label: procedureLabel(procedure)
   }))
 })
 
@@ -1186,7 +1187,7 @@ onUnmounted(() => { disposed = true; stopSimulation(); clearTimeout(fitTimer); c
               <StyledSelect
                 v-else-if="field.type === 'procedure-select'"
                 v-model="selectedNode.config[field.key]"
-                :options="iconOptions(proceduresStore.procedures.map((proc) => ({ value: proc._id, label: proc.name })))"
+                :options="iconOptions(proceduresStore.procedures.map((proc) => ({ value: proc._id, label: procedureLabel(proc) })))"
                 placeholder="Selecione um procedimento"
               />
 

@@ -9,6 +9,7 @@ import {
   Calendar,
 } from 'lucide-vue-next'
 import { useMoneyMask } from '@/composables/useMoneyMask'
+import { formatCatalogPrice, procedureLabel } from '@/utils/procedureCatalog'
 import AppButton from '@/components/global/AppButton.vue'
 import StepDrawer from '@/components/global/StepDrawer.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
@@ -99,7 +100,7 @@ const procedures = computed(() => proceduresStore.procedures)
 
 const procedureOptions = computed(() => {
   return procedures.value.map((proc) => ({
-    label: `${proc.name} - ${formatCurrency(proc.baseValue || proc.pricePerUnit || 0)}`,
+    label: `${procedureLabel(proc)} - ${formatCatalogPrice(proc.baseValue || proc.pricePerUnit)}`,
     value: proc._id,
   }))
 })

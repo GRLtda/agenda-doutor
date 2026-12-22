@@ -1,6 +1,7 @@
 <script setup>
 import { usePermissions } from '@/composables/usePermissions'
 import { useMoneyMask } from '@/composables/useMoneyMask'
+import { formatCatalogPrice, hasSameName, procedureLabel } from '@/utils/procedureCatalog'
 import AppDropdownActions from '@/components/global/AppDropdownActions.vue'
 import { ref, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
@@ -16,12 +17,14 @@ import CurrencyInput from '@/components/global/CurrencyInput.vue'
 
 // Ações aparecem só com a permissão do cargo (docs/permissoes.md).
 const { can } = usePermissions()
-const { canSeeValues, maskMoney } = useMoneyMask()
+const { canSeeValues } = useMoneyMask()
 const canEdit = computed(() => can('procedimentos.edit'))
 const canDelete = computed(() => can('procedimentos.delete'))
 const hasRowActions = computed(() => canEdit.value || canDelete.value)
+// Preço de venda aparece na lista para todos; custo, comissão e edição de valores não.
 const showPrice = computed(() => canSeeValues())
-const tableCols = computed(() => 3 + (showPrice.value ? 1 : 0) + (hasRowActions.value ? 1 : 0))
+const tableCols = computed(() => 4 + (hasRowActions.value ? 1 : 0))
+const listPrice = (procedure) => formatCatalogPrice(procedure.baseValue || procedure.pricePerUnit)
 
 const proceduresStore = useProceduresStore()
 const estoqueStore = useEstoqueStore()
@@ -33,6 +36,8 @@ const selectedProcedure = ref(null)
 const showFormModal = ref(false)
 const isSaving = ref(false)
 const currentStep = ref(1)
+
+const duplicatedName = computed(() => hasSameName(procedures.value, selectedProcedure.value))
 
 useCreateFromQuery(() => { if (!showFormModal.value && can('procedimentos.edit')) handleNew() })
 
@@ -204,6 +209,8 @@ async function handleSave() {
   }
 
   isSaving.value = true
+  // Antes de salvar: depois, o próprio item novo já está na lista.
+  const sameName = duplicatedName.value
 
   try {
     const procedureData = { ...selectedProcedure.value }
@@ -232,6 +239,10 @@ async function handleSave() {
       if (result.success) {
         toast.success('Procedimento criado com sucesso!')
       }
+    }
+
+    if (result.success && sameName) {
+      toast.warning('Já existe um procedimento com esse nome. Use a categoria para diferenciar.')
     }
 
     if (!result.success) {
@@ -298,7 +309,7 @@ const getPricingTypeInfo = (type) => {
                   <span>Kit de Produtos</span>
                 </div>
               </th>
-              <th v-if="showPrice">
+              <th>
                 <div class="th-content">
                   <DollarSign :size="14" />
                   <span>Valor Base</span>
@@ -323,7 +334,7 @@ const getPricingTypeInfo = (type) => {
               <tr v-for="n in 5" :key="`skel-desk-${n}`" class="skeleton-row">
                 <td><div class="skeleton skeleton-text" style="width: 60%"></div></td>
                 <td><div class="skeleton skeleton-text" style="width: 40%"></div></td>
-                <td v-if="showPrice"><div class="skeleton skeleton-text" style="width: 30%"></div></td>
+                <td><div class="skeleton skeleton-text" style="width: 30%"></div></td>
                 <td><div class="skeleton skeleton-text" style="width: 40%"></div></td>
                 <td v-if="hasRowActions" class="actions-cell"><div class="skeleton skeleton-button"></div></td>
               </tr>
@@ -353,7 +364,7 @@ const getPricingTypeInfo = (type) => {
               <tr v-for="procedure in procedures" :key="procedure._id" class="procedure-row">
                 <td class="procedure-name">
                   <div class="name-wrapper">
-                    <span class="name">{{ procedure.name }}</span>
+                    <span class="name">{{ procedure.name }}<span v-if="procedure.category" class="category-tag">{{ procedure.category }}</span></span>
                     <span v-if="procedure.description" class="description">{{ procedure.description }}</span>
                   </div>
                 </td>
@@ -367,7 +378,7 @@ const getPricingTypeInfo = (type) => {
                     <span>Vincular Kit</span>
                   </button>
                 </td>
-                <td v-if="showPrice" class="procedure-value">{{ maskMoney(procedure.baseValue, formatCurrency) }}</td>
+                <td class="procedure-value">{{ listPrice(procedure) }}</td>
                 <td class="procedure-type">
                   <span 
                     class="pricing-tag" 
@@ -425,8 +436,8 @@ const getPricingTypeInfo = (type) => {
                 <Stethoscope :size="20" />
               </div>
               <div class="procedure-details-mobile">
-                <span class="procedure-name">{{ procedure.name }}</span>
-                <span v-if="showPrice" class="procedure-value">{{ maskMoney(procedure.baseValue, formatCurrency) }}</span>
+                <span class="procedure-name">{{ procedureLabel(procedure) }}</span>
+                <span class="procedure-value">{{ listPrice(procedure) }}</span>
                 <span 
                   class="pricing-tag mobile-tag" 
                   :class="getPricingTypeInfo(procedure.pricingType).class"
@@ -521,6 +532,9 @@ const getPricingTypeInfo = (type) => {
                 required
                 autofocus
               />
+              <small v-if="duplicatedName" class="procedure-create-warning" role="status">
+                Já existe um procedimento com esse nome. Você pode salvar assim; a categoria ajuda a diferenciar.
+              </small>
             </div>
 
             <div class="procedure-create-field">
@@ -1113,6 +1127,18 @@ th.actions-header .th-content {
 
 .procedure-create-field label span {
   color: var(--ds-red-600);
+}
+
+.procedure-create-warning {
+  color: var(--ds-warning-text);
+  font-size: 0.75rem;
+}
+
+.category-tag {
+  margin-left: 0.5rem;
+  font-weight: 400;
+  font-size: 0.8125rem;
+  color: var(--cinza-texto);
 }
 
 .procedure-create-help {

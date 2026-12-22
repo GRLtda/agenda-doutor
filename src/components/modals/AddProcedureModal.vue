@@ -7,6 +7,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useMoneyMask } from '@/composables/useMoneyMask'
+import { formatCatalogPrice } from '@/utils/procedureCatalog'
 import {
   AlertCircle, AlertTriangle, ArrowLeftRight,
   ExternalLink, LoaderCircle, Minus, Package, Plus, RotateCcw, Syringe,
@@ -39,7 +40,7 @@ const clientRequestId = typeof crypto !== 'undefined' && crypto.randomUUID
   ? crypto.randomUUID()
   : `${Date.now()}-${Math.random().toString(36).slice(2)}`
 
-// Sem financeiro.valores: valores viram "*" e desconto/resumo financeiro nem existem no DOM.
+// Sem financeiro.valores: o preço de venda aparece; desconto, totais e resumo financeiro nem existem no DOM.
 const { maskMoney, canSeeValues } = useMoneyMask()
 const brl = (value) => maskMoney(value, (v) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(v) || 0))
 const num = (value) => String(Math.round(value * 100) / 100).replace('.', ',')
@@ -77,7 +78,7 @@ const decorate = (p) => {
     unit: UNIT[type],
     typeLabel: TYPE_LABEL[type],
     unitPrice: unitPriceOf(p),
-    priceLabel: !canSeeValues() ? '' : type === 'FIXED' ? brl(unitPriceOf(p)) : `${brl(unitPriceOf(p))}/${UNIT[type]}`,
+    priceLabel: type === 'FIXED' ? formatCatalogPrice(unitPriceOf(p)) : `${formatCatalogPrice(unitPriceOf(p))}/${UNIT[type]}`,
     added: props.existingProcedureIds.map(String).includes(String(p._id)),
   }
 }
@@ -544,8 +545,8 @@ function openStock() {
           </div>
           <dl class="ap-review-list">
             <div><dt>Quantidade</dt><dd>{{ num(quantity) }} {{ selected.unit }}</dd></div>
+            <div><dt>Valor unitário</dt><dd>{{ formatCatalogPrice(selected.unitPrice) }}</dd></div>
             <template v-if="canSeeValues()">
-              <div><dt>Valor unitário</dt><dd>{{ brl(selected.unitPrice) }}</dd></div>
               <div><dt>Subtotal</dt><dd>{{ brl(original) }}</dd></div>
               <div v-if="discountMoney > 0" class="is-red"><dt>Desconto</dt><dd>−{{ brl(discountMoney) }}</dd></div>
               <div class="is-total"><dt>Valor final</dt><dd>{{ brl(finalValue) }}</dd></div>

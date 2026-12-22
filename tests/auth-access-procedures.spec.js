@@ -1,5 +1,6 @@
 // Catálogo de procedimentos na v2: envelope, páginas e erro por campo.
-import { beforeEach, expect, it, vi } from 'vitest'
+import { hasSameName, procedureLabel } from '../src/utils/procedureCatalog'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { useProceduresStore } from '@/stores/procedures'
 
@@ -29,4 +30,21 @@ it('cria, edita e mostra o motivo do campo recusado', async () => {
 
   client.patch.mockRejectedValueOnce({ response: { status: 400, data: { error: { code: 'VALIDATION_ERROR', message: 'Confira os campos.', details: { fields: [{ field: 'name', message: 'Informe o nome do procedimento.' }] } } } } })
   expect(await store.updateProcedure('1', { name: '' })).toEqual({ success: false, error: 'Informe o nome do procedimento.' })
+})
+
+describe('catálogo: nome repetido e categoria', () => {
+  const list = [
+    { _id: '1', name: 'Toxina Botulínica', category: 'Toxina' },
+    { _id: '2', name: 'Peeling' },
+  ]
+
+  it('avisa nome repetido sem contar o próprio item, maiúsculas, acentos ou espaços', () => {
+    expect(hasSameName(list, { name: '  toxina   botulinica ' })).toBe(true)
+    expect(hasSameName(list, { _id: '1', name: 'Toxina Botulínica' })).toBe(false)
+    expect(hasSameName(list, { name: '' })).toBe(false)
+  })
+
+  it('mostra a categoria junto do nome', () => {
+    expect(list.map(procedureLabel)).toEqual(['Toxina Botulínica · Toxina', 'Peeling'])
+  })
 })

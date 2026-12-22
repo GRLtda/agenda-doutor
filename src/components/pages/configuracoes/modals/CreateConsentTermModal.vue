@@ -1,4 +1,5 @@
 <script setup>
+import { procedureLabel } from '@/utils/procedureCatalog'
 import { ref, onMounted, onBeforeUnmount, computed, watch } from 'vue'
 import { useConsentTermsStore } from '@/stores/consent-terms'
 import { apiMessage } from '@/utils/apiError'
@@ -80,7 +81,7 @@ const isEditMode = computed(() => !!props.templateIdToEdit)
 // Procedimentos que pedem este termo: no atendimento ele aparece como "Sugerido".
 const proceduresStore = useProceduresStore()
 const linkedProcedures = ref([])
-const procedureOptions = computed(() => proceduresStore.procedures.map((p) => ({ value: p._id, label: p.name })))
+const procedureOptions = computed(() => proceduresStore.procedures.map((p) => ({ value: p._id, label: procedureLabel(p) })))
 
 // Tags disponíveis para inserção
 const availableTags = [
