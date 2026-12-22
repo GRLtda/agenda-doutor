@@ -1,24 +1,31 @@
 // stores/budgets.js
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import api from '@/api'
+import * as budgetsApi from '@/api/budgets'
+import { apiMessage, parseApiError } from '@/utils/apiError'
+import { readBlobError } from '@/utils/blobError'
 
 export const useBudgetsStore = defineStore('budgets', () => {
     const budgets = ref([])
     const selectedBudget = ref(null)
     const isLoading = ref(false)
     const error = ref(null)
+    // Só da listagem: as outras ações avisam pelo retorno.
+    const loadError = ref('')
 
     // Fetch budgets by patient
     async function fetchBudgetsByPatient(patientId) {
         isLoading.value = true
         error.value = null
+        loadError.value = ''
+        // Não deixa os orçamentos de outro paciente na tela enquanto carrega ou se falhar.
+        budgets.value = []
         try {
-            const response = await api.get(`/budgets/patient/${patientId}`)
-            budgets.value = response.data.data || []
+            budgets.value = (await budgetsApi.listBudgetsByPatient(patientId)).data
             return { success: true, data: budgets.value }
         } catch (err) {
-            error.value = err.response?.data?.message || 'Não foi possível carregar os orçamentos agora. Tente de novo em instantes.'
+            error.value = apiMessage(err, 'Não foi possível carregar os orçamentos agora. Tente de novo em instantes.')
+            loadError.value = error.value
             console.error('[Budgets Store] fetchBudgetsByPatient error:', err)
             return { success: false, error: error.value }
         } finally {
@@ -31,11 +38,10 @@ export const useBudgetsStore = defineStore('budgets', () => {
         isLoading.value = true
         error.value = null
         try {
-            const response = await api.get(`/budgets/${id}`)
-            selectedBudget.value = response.data.data
+            selectedBudget.value = (await budgetsApi.getBudget(id)).data
             return { success: true, data: selectedBudget.value }
         } catch (err) {
-            error.value = err.response?.data?.message || 'Erro ao buscar orçamento.'
+            error.value = apiMessage(err, 'Não foi possível abrir o orçamento. Tente de novo em instantes.')
             console.error('[Budgets Store] fetchBudgetById error:', err)
             return { success: false, error: error.value }
         } finally {
@@ -48,14 +54,13 @@ export const useBudgetsStore = defineStore('budgets', () => {
         isLoading.value = true
         error.value = null
         try {
-            const response = await api.post('/budgets', budgetData)
-            const newBudget = response.data.data
+            const newBudget = (await budgetsApi.createBudget(budgetData)).data
             budgets.value.unshift(newBudget)
             return { success: true, data: newBudget }
         } catch (err) {
-            error.value = err.response?.data?.message || 'Erro ao criar orçamento.'
+            error.value = apiMessage(err, 'Não foi possível criar o orçamento. Tente de novo em instantes.')
             console.error('[Budgets Store] createBudget error:', err)
-            return { success: false, error: error.value }
+            return { success: false, error: error.value, fields: parseApiError(err).fields }
         } finally {
             isLoading.value = false
         }
@@ -66,8 +71,7 @@ export const useBudgetsStore = defineStore('budgets', () => {
         isLoading.value = true
         error.value = null
         try {
-            const response = await api.put(`/budgets/${id}`, budgetData)
-            const updatedBudget = response.data.data
+            const updatedBudget = (await budgetsApi.updateBudget(id, budgetData)).data
             const index = budgets.value.findIndex(b => b._id === id)
             if (index !== -1) {
                 budgets.value[index] = updatedBudget
@@ -77,9 +81,9 @@ export const useBudgetsStore = defineStore('budgets', () => {
             }
             return { success: true, data: updatedBudget }
         } catch (err) {
-            error.value = err.response?.data?.message || 'Erro ao atualizar orçamento.'
+            error.value = apiMessage(err, 'Não foi possível salvar o orçamento. Tente de novo em instantes.')
             console.error('[Budgets Store] updateBudget error:', err)
-            return { success: false, error: error.value }
+            return { success: false, error: error.value, fields: parseApiError(err).fields }
         } finally {
             isLoading.value = false
         }
@@ -90,14 +94,14 @@ export const useBudgetsStore = defineStore('budgets', () => {
         isLoading.value = true
         error.value = null
         try {
-            await api.delete(`/budgets/${id}`)
+            await budgetsApi.deleteBudget(id)
             budgets.value = budgets.value.filter(b => b._id !== id)
             if (selectedBudget.value?._id === id) {
                 selectedBudget.value = null
             }
             return { success: true }
         } catch (err) {
-            error.value = err.response?.data?.message || 'Erro ao excluir orçamento.'
+            error.value = apiMessage(err, 'Não foi possível excluir o orçamento. Tente de novo em instantes.')
             console.error('[Budgets Store] deleteBudget error:', err)
             return { success: false, error: error.value }
         } finally {
@@ -110,16 +114,16 @@ export const useBudgetsStore = defineStore('budgets', () => {
         isLoading.value = true
         error.value = null
         try {
-            const response = await api.post(`/budgets/${id}/send-whatsapp`)
-            // Update local budget status
-            const index = budgets.value.findIndex(b => b._id === id)
-            if (index !== -1) {
-                budgets.value[index].status = 'SENT'
-                budgets.value[index].sentAt = new Date().toISOString()
+            const { data } = await budgetsApi.sendBudgetWhatsApp(id)
+            const budget = budgets.value.find(b => b._id === id)
+            if (budget) {
+                // Aprovado continua aprovado depois de reenviar.
+                if (['DRAFT', 'REJECTED', 'SENT'].includes(budget.status)) budget.status = 'SENT'
+                budget.sentAt = new Date().toISOString()
             }
-            return { success: true, message: response.data.message }
+            return { success: true, message: data.message }
         } catch (err) {
-            error.value = err.response?.data?.message || 'Erro ao enviar orçamento via WhatsApp.'
+            error.value = apiMessage(err, 'Não foi possível enviar o orçamento. Confira a conexão do WhatsApp e tente de novo.')
             console.error('[Budgets Store] sendBudgetWhatsApp error:', err)
             return { success: false, error: error.value }
         } finally {
@@ -132,9 +136,7 @@ export const useBudgetsStore = defineStore('budgets', () => {
         isLoading.value = true
         error.value = null
         try {
-            const response = await api.get(`/budgets/${id}/pdf`, {
-                responseType: 'blob'
-            })
+            const response = await budgetsApi.downloadBudgetPdf(id)
 
             // Create blob URL and trigger download
             const blob = new Blob([response.data], { type: 'application/pdf' })
@@ -149,7 +151,7 @@ export const useBudgetsStore = defineStore('budgets', () => {
 
             return { success: true }
         } catch (err) {
-            error.value = err.response?.data?.message || 'Erro ao baixar PDF.'
+            error.value = apiMessage(await readBlobError(err), 'Não foi possível gerar o PDF agora. Tente de novo em instantes.')
             console.error('[Budgets Store] downloadPdf error:', err)
             return { success: false, error: error.value }
         } finally {
@@ -162,7 +164,7 @@ export const useBudgetsStore = defineStore('budgets', () => {
         isLoading.value = true
         error.value = null
         try {
-            const response = await api.post(`/budgets/${budgetId}/import`, { appointmentId })
+            const { data } = await budgetsApi.importBudget(budgetId, appointmentId)
             // Update local budget status
             const index = budgets.value.findIndex(b => b._id === budgetId)
             if (index !== -1) {
@@ -170,9 +172,9 @@ export const useBudgetsStore = defineStore('budgets', () => {
                 budgets.value[index].importedToAppointment = appointmentId
                 budgets.value[index].importedAt = new Date().toISOString()
             }
-            return { success: true, data: response.data.data }
+            return { success: true, data }
         } catch (err) {
-            error.value = err.response?.data?.message || 'Não foi possível importar o orçamento agora. Tente de novo em instantes.'
+            error.value = apiMessage(err, 'Não foi possível importar o orçamento agora. Tente de novo em instantes.')
             console.error('[Budgets Store] importBudgetToAppointment error:', err)
             return { success: false, error: error.value }
         } finally {
@@ -185,6 +187,7 @@ export const useBudgetsStore = defineStore('budgets', () => {
         budgets.value = []
         selectedBudget.value = null
         error.value = null
+        loadError.value = ''
     }
 
     return {
@@ -192,6 +195,7 @@ export const useBudgetsStore = defineStore('budgets', () => {
         selectedBudget,
         isLoading,
         error,
+        loadError,
         fetchBudgetsByPatient,
         fetchBudgetById,
         createBudget,

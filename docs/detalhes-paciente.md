@@ -86,6 +86,11 @@ Ao concluir a consulta, o conteúdo ou o estado de erro existente substitui o sk
 Para verificar, limite a velocidade da rede e abra um paciente; repita ao navegar
 entre pacientes, em desktop e celular, conferindo sucesso e falha da consulta.
 
+A aba Orçamentos usa `/v2/budgets` (`src/api/budgets.js`). Se a lista não carregar,
+a aba mostra o motivo e **Tentar novamente**, em vez de parecer vazia. Falha ao salvar
+fica no rodapé do painel (nome recusado volta para o campo); envio, PDF e exclusão
+avisam com o motivo devolvido pela API.
+
 Na aba Orçamentos, o menu de ações do celular reutiliza `AppDropdownActions`,
 mantendo os bloqueios para importados e para WhatsApp indisponível. Na aba
 Galeria, o filtro de tags reutiliza `StyledMultiSelect` e a navegação entre páginas

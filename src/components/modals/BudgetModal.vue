@@ -209,6 +209,10 @@ function removePaymentMethod(index) {
   paymentMethods.value.splice(index, 1)
 }
 
+const submitError = ref('')
+const nameError = ref('')
+watch(budgetName, () => { nameError.value = '' })
+
 // Bloqueia o Continuar da etapa (StepDrawer :before-next). Devolve false para ficar na etapa.
 function validateStep(step) {
   if (step === 1 && !budgetName.value.trim()) {
@@ -234,6 +238,8 @@ async function handleSubmit() {
   }
 
   isLoading.value = true
+  submitError.value = ''
+  nameError.value = ''
 
   const budgetData = {
     patientId: props.patientId,
@@ -260,7 +266,10 @@ async function handleSubmit() {
     emit('saved', result.data)
     emit('close')
   } else {
-    toast.error(result.error || 'Erro ao salvar orçamento.')
+    // A falha fica no painel; recusa do nome volta para o campo dele.
+    nameError.value = result.fields?.name || ''
+    if (nameError.value) currentStep.value = 1
+    else submitError.value = result.error
   }
 }
 
@@ -293,6 +302,8 @@ watch(globalDiscountPercentage, (val) => {
     :finish-label="budget ? 'Salvar alterações' : 'Criar orçamento'"
     :finish-icon="Save"
     :loading="isLoading"
+    :error="submitError"
+    error-title="Não foi possível salvar o orçamento."
     :before-next="validateStep"
     @finish="handleSubmit"
     @close="$emit('close')"
@@ -312,7 +323,9 @@ watch(globalDiscountPercentage, (val) => {
               placeholder="Ex: Tratamento Facial Completo"
               required
               autofocus
+              :aria-invalid="Boolean(nameError)"
             />
+            <p v-if="nameError" class="field-error" role="alert">{{ nameError }}</p>
           </div>
         </div>
 
@@ -607,6 +620,12 @@ watch(globalDiscountPercentage, (val) => {
 </template>
 
 <style scoped>
+.field-error {
+  margin: 0.25rem 0 0;
+  font-size: 0.8125rem;
+  color: var(--ds-red-600, #dc2626);
+}
+
 .step-content {
   display: flex;
   flex-direction: column;

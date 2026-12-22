@@ -308,7 +308,9 @@ regras de exibição ficam em `src/utils/attendanceTabs.js` (sem Vue).
   **Importar orçamento** (`ImportBudgetModal`) é um `StepDrawer` de etapa única
   ([Sidebar de etapa única](sidebar-etapas.md#sidebar-de-etapa-única)): título sem ícone,
   lista de orçamentos, Cancelar e **Importar orçamento** no rodapé. Falha ao listar aparece
-  na lista e falha ao importar na faixa do rodapé (“Não foi possível importar.”), sem toast.
+  na lista e falha ao importar na faixa do rodapé (“Não foi possível importar.”), com o
+  motivo que a API devolver (atendimento já finalizado, orçamento de outro paciente etc.),
+  sem toast.
 - Celular (≤ 768 px): resumos em 2 colunas, cartões com valor, etiquetas
   (quantidade, estoque, desconto) e seta; aberto mostra os lotes, o lucro e
   **Remover**. Total num cartão no fim.

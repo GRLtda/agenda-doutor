@@ -93,7 +93,8 @@ async function handleImport() {
     emit('imported', result.data)
     emit('close')
   } else {
-    submitError.value = IMPORT_ERROR
+    // O motivo (atendimento finalizado, outro paciente etc.) vem da API.
+    submitError.value = result.error || IMPORT_ERROR
   }
 }
 </script>

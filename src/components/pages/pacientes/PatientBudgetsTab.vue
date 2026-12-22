@@ -98,7 +98,7 @@ async function handleSendWhatsApp(budget) {
   if (result.success) {
     toast.success('Orçamento enviado via WhatsApp!')
   } else {
-    toast.error(result.error || 'Erro ao enviar via WhatsApp.')
+    toast.error(result.error)
   }
 }
 
@@ -111,14 +111,14 @@ async function handleDeleteBudget(budget) {
   if (result.success) {
     toast.success('Orçamento excluído.')
   } else {
-    toast.error(result.error || 'Erro ao excluir orçamento.')
+    toast.error(result.error)
   }
 }
 
 async function handleDownloadPdf(budget) {
   const result = await budgetsStore.downloadPdf(budget._id, budget.name)
   if (!result.success) {
-    toast.error(result.error || 'Erro ao baixar PDF.')
+    toast.error(result.error)
   }
 }
 </script>
@@ -148,6 +148,13 @@ async function handleDownloadPdf(budget) {
 
     <div v-if="budgetsStore.isLoading" class="loading-state">
       Carregando orçamentos...
+    </div>
+
+    <div v-else-if="budgetsStore.loadError" class="load-error" role="alert">
+      <p>{{ budgetsStore.loadError }}</p>
+      <AppButton variant="outline" size="sm" @click="budgetsStore.fetchBudgetsByPatient(patientId)">
+        Tentar novamente
+      </AppButton>
     </div>
 
     <ul v-else-if="budgetsStore.budgets.length > 0" class="budgets-list">
@@ -289,6 +296,16 @@ async function handleDownloadPdf(budget) {
   display: flex;
   flex-direction: column;
   gap: 1rem;
+}
+
+.load-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 2rem;
+  text-align: center;
+  color: var(--ds-slate-500);
 }
 
 .loading-state {
