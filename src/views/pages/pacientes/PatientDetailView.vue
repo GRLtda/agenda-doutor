@@ -288,18 +288,24 @@ function cancelEditing() {
   editablePatient.value = JSON.parse(JSON.stringify(patient.value))
 }
 
+// Mensagens da API nos campos do formulário; somem quando a pessoa edita o campo.
+const editableErrorFields = ['name', 'cpf', 'phone', 'email']
+const editErrors = ref({})
+editableErrorFields.forEach((field) => watch(() => editablePatient.value?.[field], () => { delete editErrors.value[field] }))
+
 async function handleSaveChanges() {
   const payload = JSON.parse(JSON.stringify(editablePatient.value))
 
-  // Lógica de salvamento aqui...
-
-  const { success } = await patientsStore.updatePatient(patient.value._id, payload)
+  editErrors.value = {}
+  const { success, error, fieldErrors } = await patientsStore.updatePatient(patient.value._id, payload)
   if (success) {
     toast.success('Paciente atualizado com sucesso!')
     isEditing.value = false
     await patientsStore.fetchPatientById(patient.value._id)
   } else {
-    toast.error('Erro ao atualizar o paciente.')
+    // Erro de campo aparece no próprio input; o resto, em aviso.
+    editErrors.value = Object.fromEntries(Object.entries(fieldErrors || {}).filter(([field]) => editableErrorFields.includes(field)))
+    if (!Object.keys(editErrors.value).length) toast.error(error)
   }
 }
 
@@ -702,6 +708,7 @@ async function deleteAppointment(appointment) {
                     <div class="section-content grid-2-cols">
                       <FormInput
                         v-model="editablePatient.name"
+                        :error="editErrors.name"
                         label="Nome Completo"
                         placeholder="Nome do paciente"
                         required
@@ -737,6 +744,7 @@ async function deleteAppointment(appointment) {
 
                       <FormInput
                         v-model="editablePatient.cpf"
+                        :error="editErrors.cpf"
                         label="CPF"
                         placeholder="000.000.000-00"
                         cpf-mask
@@ -745,12 +753,14 @@ async function deleteAppointment(appointment) {
                         <PhoneInputWithDDI
                           v-model="editablePatient.phone"
                           v-model:countryCode="editablePatient.countryCode"
+                          :error="editErrors.phone"
                           label="Telefone"
                           required
                         />
                       </div>
                       <FormInput
                         v-model="editablePatient.email"
+                        :error="editErrors.email"
                         label="E-mail"
                         placeholder="email@exemplo.com"
                         type="email"

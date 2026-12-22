@@ -187,7 +187,7 @@ async function submitForm() {
 
       // Toast lista todas as mensagens (campos + falha geral), sem o texto genérico
       const messages = [...new Set(Object.values(fieldErrors || {}).filter(Boolean))]
-      if (messages.length === 0) messages.push(error || 'Erro ao cadastrar paciente.')
+      if (messages.length === 0) messages.push(error || 'Não foi possível cadastrar o paciente. Tente novamente.')
       toast.error(messages.map((message) => `• ${message}`).join('\n'))
 
       if (Object.keys(step1Errors).length > 0) {

@@ -12,5 +12,5 @@ export default defineConfig({
       'vue-toastification': fileURLToPath(new URL('./src/lib/sonnerToastification.js', import.meta.url)),
     },
   },
-  test: { environment: 'jsdom', include: ['tests/patient-tabs*.spec.js', 'tests/patient-records*.spec.js'], clearMocks: true },
+  test: { environment: 'jsdom', include: ['tests/patient-tabs*.spec.js', 'tests/patient-records*.spec.js', 'tests/patients-api-v2.spec.js'], clearMocks: true },
 })

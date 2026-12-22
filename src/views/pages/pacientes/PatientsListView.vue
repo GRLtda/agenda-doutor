@@ -108,8 +108,9 @@ function handlePageChange(page) { clearTimeout(debounceTimeout); patientsStore.f
 function goToPatient(id) { router.push(`/pacientes/${id}`) }
 async function handleDelete(id) {
   if (!confirm('Tem certeza que deseja excluir este paciente? Esta ação não pode ser desfeita.')) return
-  const { success } = await patientsStore.deletePatient(id)
+  const { success, futureAppointments } = await patientsStore.deletePatient(id)
   if (success) toast.success('Paciente excluído com sucesso!')
+  if (success && futureAppointments) toast.warning(`Ainda há ${futureAppointments} atendimento(s) marcado(s) para este paciente. Cancele ou confira na agenda.`)
   else toast.error(patientsStore.error || 'Não foi possível excluir o paciente.')
 }
 const dateFormatter = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'America/Sao_Paulo' })

@@ -178,3 +178,11 @@ sem deslocamento em 1440×900 e 390×844. Conferidos primeira/última página,
 limites desabilitados, ausência de nova consulta ao clicar na página atual e
 manutenção da página sem rolagem vertical.
 Essa revisão não substitui o fluxo autenticado com dados reais da clínica.
+
+## Pacientes na API v2
+
+`src/api/patients.js` e `src/api/patientNotes.js` usam `/v2/patients` (contrato em
+`api-agendadoutor/docs/PACIENTES_V2.md`) e devolvem às telas o mesmo formato de antes.
+Os stores mostram o motivo que a API mandou; na edição do cadastro, o erro de nome,
+CPF, telefone ou e-mail aparece no próprio campo. Ao excluir um paciente com
+atendimentos futuros, a lista avisa quantos continuam marcados.

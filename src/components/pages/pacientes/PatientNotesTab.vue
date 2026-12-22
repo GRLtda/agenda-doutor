@@ -100,14 +100,14 @@ async function handleCreateNote() {
   }
 
   isSubmitting.value = true
-  const { success } = await notesStore.createNote(props.patientId, content)
+  const { success, error } = await notesStore.createNote(props.patientId, content)
 
   if (success) {
     editor.value.commands.setContent('')
     toast.success('Anotação postada com sucesso!')
     showEditorMobile.value = false // Return to list on mobile
   } else {
-    toast.error('Erro ao postar anotação.')
+    toast.error(error)
   }
   isSubmitting.value = false
 }
@@ -115,18 +115,18 @@ async function handleCreateNote() {
 async function handleDeleteNote(noteId) {
   if (!confirm('Tem certeza que deseja excluir esta anotação?')) return
 
-  const { success } = await notesStore.deleteNote(noteId)
+  const { success, error } = await notesStore.deleteNote(noteId)
   if (success) {
     toast.success('Anotação excluída.')
   } else {
-    toast.error('Erro ao excluir anotação.')
+    toast.error(error)
   }
 }
 
 async function handleTogglePin(note) {
-  const { success } = await notesStore.togglePin(note._id, note.isPinned)
+  const { success, error } = await notesStore.togglePin(note._id, note.isPinned)
   if (!success) {
-    toast.error('Erro ao alterar destaque da anotação.')
+    toast.error(error)
   }
 }
 
