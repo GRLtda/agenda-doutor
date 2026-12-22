@@ -57,7 +57,7 @@ export async function generateAnamnesisPdf(anamnesis, patient, clinic) {
       )
       try {
         // Busca o template completo da API
-        const templateData = await getAnamnesisTemplateById(fullTemplate._id)
+        const { data: templateData } = await getAnamnesisTemplateById(fullTemplate._id)
         if (!templateData || !templateData.questions) {
           throw new Error('Não foi possível carregar as perguntas do template.')
         }

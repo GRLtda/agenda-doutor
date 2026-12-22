@@ -1,74 +1,70 @@
+// Anamneses na v2 (API: src/v2/anamnesis). As funções devolvem `{ data }` já sem o envelope.
 import apiClient from './index'
 
-// Busca a lista de todos os modelos
-export const getAnamnesisTemplates = () => {
-  return apiClient.get('/anamnesis-templates')
+const BASE = '/v2/anamneses'
+const TEMPLATES = '/v2/anamnesis-templates'
+const PUBLIC = { skipAuth: true }
+
+const payload = async (request) => (await request).data.data
+const pick = async (request, key) => ({ data: (await payload(request))[key] })
+// Formato que as listas usam: { data, total, page, pages, limit }.
+const list = async (path, params) => {
+  const { anamneses, pagination } = await payload(apiClient.get(path, { params }))
+  return { data: { ...pagination, pages: pagination.pages || 1, data: anamneses } }
 }
+
+// Busca a lista de todos os modelos
+export const getAnamnesisTemplates = () => pick(apiClient.get(TEMPLATES), 'templates')
 
 // Cria um novo modelo
-export const createAnamnesisTemplate = (templateData) => {
-  return apiClient.post('/anamnesis-templates', templateData)
-}
+export const createAnamnesisTemplate = (templateData) => pick(apiClient.post(TEMPLATES, templateData), 'template')
 
 // Deleta um modelo pelo ID
-export const deleteAnamnesisTemplate = (templateId) => {
-  return apiClient.delete(`/anamnesis-templates/${templateId}`)
-}
+export const deleteAnamnesisTemplate = (templateId) => apiClient.delete(`${TEMPLATES}/${templateId}`)
 
 // Busca um modelo completo pelo ID
-export const getAnamnesisTemplateById = (templateId) => {
-  return apiClient.get(`/anamnesis-templates/${templateId}`)
-}
+export const getAnamnesisTemplateById = (templateId) => pick(apiClient.get(`${TEMPLATES}/${templateId}`), 'template')
 
 // Atualiza um modelo pelo ID
-export const updateAnamnesisTemplate = (templateId, templateData) => {
-  return apiClient.put(`/anamnesis-templates/${templateId}`, templateData)
-}
+export const updateAnamnesisTemplate = (templateId, templateData) =>
+  pick(apiClient.put(`${TEMPLATES}/${templateId}`, templateData), 'template')
 
-// Atribui uma anamnese (cria uma resposta pendente)
-export const assignAnamnesis = (patientId, payload) => {
-  // O backend espera { templateId, mode, tokenTtlDays, sendNotification }
-  return apiClient.post(`/patients/${patientId}/anamnesis`, payload)
-}
+// Atribui uma anamnese (cria uma resposta pendente): { templateId, mode, tokenTtlDays, sendNotification }
+export const assignAnamnesis = (patientId, body) =>
+  pick(apiClient.post(`${BASE}/patient/${patientId}`, body), 'anamnesis')
 
 // Busca o formulário público usando o token do paciente
-export const getPublicAnamnesis = (token) => {
-  return apiClient.get(`/anamnesis/public/${token}`, { skipAuth: true })
+export const getPublicAnamnesis = (token) => pick(apiClient.get(`${BASE}/public/${token}`, PUBLIC), 'form')
+
+export const submitPublicAnamnesis = async (token, body) => ({
+  data: await payload(apiClient.put(`${BASE}/public/${token}`, body, PUBLIC)),
+})
+
+// Todas as anamneses do paciente, página por página.
+export const getAnamnesisForPatient = async (patientId) => {
+  const anamneses = []
+  let page = 1
+  let pages = 1
+  do {
+    const { data } = await list(`${BASE}/patient/${patientId}`, { page, limit: 100 })
+    anamneses.push(...data.data)
+    pages = data.pages
+    page += 1
+  } while (page <= pages)
+  return { data: anamneses }
 }
 
-export const submitPublicAnamnesis = (token, payload) => {
-  return apiClient.put(`/anamnesis/public/${token}`, payload, { skipAuth: true })
-}
-
-// Busca todas as respostas de anamnese de um paciente
-export const getAnamnesisForPatient = (patientId) => {
-  return apiClient.get(`/patients/${patientId}/anamnesis`)
-}
-
-// ✨ FUNÇÃO ADICIONADA ✨
-// Médico atualiza as respostas de uma anamnese
-export const updateAnamnesisResponse = (patientId, responseId, payload) => {
-  // 'payload' é o objeto { answers: [...] }
-  return apiClient.put(`/patients/${patientId}/anamnesis/${responseId}`, payload)
-}
+// Profissional preenche as respostas
+export const updateAnamnesisResponse = (patientId, responseId, { answers }) =>
+  pick(apiClient.put(`${BASE}/patient/${patientId}/${responseId}`, { answers }), 'anamnesis')
 
 // Busca todas as anamneses pendentes da clínica com paginação
-export const getPendingAnamneses = (page = 1, limit = 20) => {
-  return apiClient.get('/anamnesis/pending', {
-    params: { page, limit }
-  })
-}
+export const getPendingAnamneses = (page = 1, limit = 20) => list(`${BASE}/pending`, { page, limit })
 
 // Busca TODAS as anamneses da clínica com paginação, filtro de status e busca
-export const getAllAnamneses = (page = 1, limit = 20, status = 'Todos', search = '') => {
-  return apiClient.get('/anamnesis/all', {
-    params: { page, limit, status, search }
-  })
-}
+export const getAllAnamneses = (page = 1, limit = 20, status = 'Todos', search = '') =>
+  list(BASE, { page, limit, status: status || undefined, search: search || undefined })
 
-// Download do PDF de uma anamnese respondida
-export const downloadAnamnesisPdf = (patientId, anamnesisId) => {
-  return apiClient.get(`/patients/${patientId}/anamnesis/${anamnesisId}/pdf`, {
-    responseType: 'blob'
-  })
-}
+// Download do PDF de uma anamnese respondida (arquivo, sem envelope)
+export const downloadAnamnesisPdf = (patientId, anamnesisId) =>
+  apiClient.get(`${BASE}/patient/${patientId}/${anamnesisId}/pdf`, { responseType: 'blob', timeout: 60000 })

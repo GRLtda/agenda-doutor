@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref, onMounted, watch } from 'vue';
 import { useAnamnesisStore } from '@/stores/anamnesis';
+import { apiMessage } from '@/utils/apiError';
 import { useCrmStore } from '@/stores/crm';
 import { usePermissions } from '@/composables/usePermissions';
 import { useToast } from 'vue-toastification';
@@ -83,7 +84,7 @@ async function handleGenerateLink() {
     sendNotification: canSendWhatsappNotification.value && sendNotification.value
   }
   // Atualiza a chamada para enviar o payload completo
-  const { success, data } = await anamnesisStore.assignAnamnesis(props.patientId, payload);
+  const { success, data, error } = await anamnesisStore.assignAnamnesis(props.patientId, payload);
   // <-- FIM DA MUDANÇA
 
   if (success) {
@@ -94,7 +95,7 @@ async function handleGenerateLink() {
     emit('saved', data)
 
   } else {
-    submitError.value = 'O link da anamnese não foi criado porque a conexão caiu. Confira sua internet e tente de novo.';
+    submitError.value = apiMessage(error, 'O link da anamnese não foi criado porque a conexão caiu. Confira sua internet e tente de novo.');
   }
   isLoading.value = false;
 }

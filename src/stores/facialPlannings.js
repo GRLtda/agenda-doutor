@@ -11,18 +11,9 @@ import {
   updateFacialPlanning as apiUpdate,
 } from '@/api/facial-plannings'
 import { apiMessage } from '@/utils/apiError'
+import { readBlobError } from '@/utils/blobError'
 
 const OFFLINE = 'Confira sua conexão e tente de novo.'
-// No download o erro também chega como arquivo.
-async function readBlobError(err) {
-  const data = err.response?.data
-  if (!(data instanceof Blob)) return err
-  try {
-    return { response: { status: err.response.status, data: JSON.parse(await data.text()) } }
-  } catch {
-    return err
-  }
-}
 
 export const useFacialPlanningsStore = defineStore('facialPlannings', () => {
   const plannings = ref([])

@@ -10,10 +10,10 @@ vi.mock('vue-toastification', () => ({ useToast: () => ({ error: vi.fn(), succes
 vi.mock('canvas-confetti', () => ({ default: vi.fn() }))
 
 const token = 'AbCd-12_3456'
-const url = '/anamnesis/public/' + token
-const valid = { data: { template: { name: 'Ficha teste', questions: [
+const url = '/v2/anamneses/public/' + token
+const valid = { data: { data: { form: { template: { name: 'Ficha teste', questions: [
   { qId: 'q1', title: 'Teste', questionType: 'text' },
-] } } }
+] } } } } }
 beforeEach(() => {
   vi.resetAllMocks()
   mocks.token = token
@@ -50,6 +50,6 @@ it.each([undefined, 429, 503])('permite nova tentativa após falha %s', async st
   expect(view.text()).toContain('Ficha teste')
 })
 it('não anuncia expiração se faltar o modelo', async () => {
-  mocks.get.mockResolvedValue({ data: { template: null } })
+  mocks.get.mockResolvedValue({ data: { data: { form: { template: null } } } })
   expect((await open()).text()).toContain('Formulário indisponível')
 })
