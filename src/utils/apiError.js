@@ -11,6 +11,12 @@ function readFields(fields) {
   return fields && typeof fields === 'object' ? fields : null
 }
 
+/** Texto para um aviso: o motivo do primeiro campo recusado, a mensagem da API ou o texto de apoio. */
+export function apiMessage(error, fallback) {
+  const { fields, message } = parseApiError(error)
+  return Object.values(fields || {})[0] || message || fallback
+}
+
 export function parseApiError(error) {
   const response = error?.response
   if (!response) {

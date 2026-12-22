@@ -7,6 +7,7 @@ import { UploadCloud, Building, MapPin, Save, ArrowRight } from 'lucide-vue-next
 import FormInput from '@/components/global/FormInput.vue'
 import AppButton from '@/components/global/AppButton.vue'
 import { onBeforeRouteLeave } from 'vue-router'
+import { parseApiError, apiMessage } from '@/utils/apiError'
 
 const authStore = useAuthStore()
 const clinicStore = useClinicStore()
@@ -79,12 +80,14 @@ async function handleUpdate() {
   // sobrescreva as mudanças de texto com os dados antigos do banco.
   const payload = JSON.parse(JSON.stringify(clinicData.value))
   delete payload.address
+  // Esta aba só altera a identidade. Horários e preferências têm abas e permissões próprias.
+  const changes = Object.fromEntries(['name', 'cnpj', 'marketingName', 'responsibleName'].map((key) => [key, payload[key] ?? '']))
 
   if (selectedLogoFile.value) {
     const formData = new FormData()
     formData.append('image', selectedLogoFile.value)
 
-    const { success, data } = await clinicStore.uploadLogo(formData)
+    const { success, data, error } = await clinicStore.uploadLogo(formData)
 
     if (success) {
       // Atualizamos o payload com a nova URL
@@ -94,14 +97,14 @@ async function handleUpdate() {
       clinicData.value.logoUrl = data.logoUrl
     } else {
       toast.dismiss(savingToast)
-      toast.error('Falha ao enviar o novo logo. Nenhuma alteração foi salva.')
+      toast.error(parseApiError(error).message || 'Falha ao enviar o novo logo. Nenhuma alteração foi salva.')
       return
     }
   }
 
   // Envia o payload que contém os dados digitados PELO USUÁRIO (+ nova logo),
   // ignorando qualquer reset que o watcher tenha feito nesse meio tempo.
-  const { success: updateSuccess } = await clinicStore.updateClinicDetails(payload)
+  const { success: updateSuccess, error: updateError } = await clinicStore.updateClinicDetails(changes)
 
   toast.dismiss(savingToast)
 
@@ -112,7 +115,7 @@ async function handleUpdate() {
     clinicData.value = JSON.parse(JSON.stringify(payload))
     originalClinicData.value = JSON.parse(JSON.stringify(payload))
   } else {
-    toast.error('Erro ao salvar as informações da clínica.')
+    toast.error(apiMessage(updateError, 'Erro ao salvar as informações da clínica.'))
   }
 }
 
