@@ -172,7 +172,7 @@ export const usePatientsStore = defineStore('patients', () => {
         await fetchAllPatients(pagination.value.page - 1)
       }
 
-      return { success: true, futureAppointments: data?.futureAppointments || 0 }
+      return { success: true, cancelledAppointments: data?.cancelledAppointments || 0 }
     } catch (err) {
       error.value = apiMessage(err, 'Não foi possível excluir o paciente. Tente novamente.')
       console.error('Falha em deletePatient:', err)

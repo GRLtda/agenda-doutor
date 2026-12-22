@@ -222,6 +222,8 @@ const isConfirmingCancel = ref(false)
 const showFooterActions = computed(() => !props.loading && !props.error && !!props.event)
 const canCancel = computed(() => can('atendimentos.cancelar') && !['Cancelado', 'Realizado'].includes(appointment.value.status))
 const canDelete = computed(() => can('atendimentos.delete'))
+// Atendimento concluído não é remarcado.
+const canReschedule = computed(() => can('atendimentos.remarcar') && appointment.value.status !== 'Realizado')
 const primaryAction = computed(() => {
   if (!showFooterActions.value) return null
   const status = appointment.value.status
@@ -683,8 +685,8 @@ function handleApprove() {
       </section>
 
       <!-- Ações Rápidas -->
-      <section v-if="can('atendimentos.create') || can('atendimentos.remarcar')" class="section">
-         <div class="actions-grid" :class="{ 'actions-grid-single': !(can('atendimentos.create') && can('atendimentos.remarcar')) }">
+      <section v-if="can('atendimentos.create') || canReschedule" class="section">
+         <div class="actions-grid" :class="{ 'actions-grid-single': !(can('atendimentos.create') && canReschedule) }">
             <button v-if="can('atendimentos.create')" @click="$emit('return')" class="action-card-btn">
                <div class="icon-box">
                   <RotateCw :size="20" />
@@ -694,7 +696,7 @@ function handleApprove() {
                   <span class="action-desc">Agendar nova consulta</span>
                </div>
             </button>
-            <button v-if="can('atendimentos.remarcar')" @click="$emit('reschedule')" class="action-card-btn">
+            <button v-if="canReschedule" @click="$emit('reschedule')" class="action-card-btn">
                <div class="icon-box">
                   <CalendarClock :size="20" />
                </div>

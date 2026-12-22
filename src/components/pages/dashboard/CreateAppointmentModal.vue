@@ -441,7 +441,13 @@ async function findNextFreeTime(conflictingTime) {
     try {
       const startTimeISO = getISOString(appointmentData.value.date, candidate)
       const endTimeISO = getISOString(appointmentData.value.date, candidateEnd)
-      const response = await checkConflict(appointmentData.value.patient, startTimeISO, endTimeISO)
+      const response = await checkConflict(
+        appointmentData.value.patient,
+        startTimeISO,
+        endTimeISO,
+        resolvedDoctorIdForConflict.value,
+        isRebookMode.value ? props.initialData?._id : null,
+      )
 
       if (!response.data?.conflict) {
         return candidate

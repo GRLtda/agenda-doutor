@@ -184,5 +184,5 @@ Essa revisão não substitui o fluxo autenticado com dados reais da clínica.
 `src/api/patients.js` e `src/api/patientNotes.js` usam `/v2/patients` (contrato em
 `api-agendadoutor/docs/PACIENTES_V2.md`) e devolvem às telas o mesmo formato de antes.
 Os stores mostram o motivo que a API mandou; na edição do cadastro, o erro de nome,
-CPF, telefone ou e-mail aparece no próprio campo. Ao excluir um paciente com
-atendimentos futuros, a lista avisa quantos continuam marcados.
+CPF, telefone ou e-mail aparece no próprio campo. Excluir um paciente cancela
+os atendimentos futuros dele; a confirmação avisa antes e a lista diz quantos foram cancelados.

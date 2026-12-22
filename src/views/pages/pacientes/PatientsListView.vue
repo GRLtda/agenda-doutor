@@ -107,11 +107,12 @@ onUnmounted(() => { clearTimeout(debounceTimeout); ++appointmentRequest })
 function handlePageChange(page) { clearTimeout(debounceTimeout); patientsStore.fetchAllPatients(page, pagination.value.limit, filters()) }
 function goToPatient(id) { router.push(`/pacientes/${id}`) }
 async function handleDelete(id) {
-  if (!confirm('Tem certeza que deseja excluir este paciente? Esta ação não pode ser desfeita.')) return
-  const { success, futureAppointments } = await patientsStore.deletePatient(id)
-  if (success) toast.success('Paciente excluído com sucesso!')
-  if (success && futureAppointments) toast.warning(`Ainda há ${futureAppointments} atendimento(s) marcado(s) para este paciente. Cancele ou confira na agenda.`)
-  else toast.error(patientsStore.error || 'Não foi possível excluir o paciente.')
+  if (!confirm('Excluir este paciente? Os atendimentos futuros dele serão cancelados. Esta ação não pode ser desfeita.')) return
+  const { success, cancelledAppointments } = await patientsStore.deletePatient(id)
+  if (success) {
+    toast.success('Paciente excluído com sucesso!')
+    if (cancelledAppointments) toast.info(cancelledAppointments === 1 ? '1 atendimento futuro foi cancelado.' : `${cancelledAppointments} atendimentos futuros foram cancelados.`)
+  } else toast.error(patientsStore.error || 'Não foi possível excluir o paciente.')
 }
 const dateFormatter = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'America/Sao_Paulo' })
 const timeFormatter = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' })

@@ -66,3 +66,7 @@ cliques em agendamentos existentes continuam abrindo seus detalhes.
 Erros de salvamento aparecem no campo indicado pela API; falha ao carregar a agenda
 mostra o motivo, para não parecer agenda vazia. Ao remarcar, os lembretes começam
 com os valores já gravados no atendimento.
+
+O mesmo profissional não recebe dois atendimentos no mesmo horário (a verificação de
+conflito e as sugestões consideram o profissional). Atendimento concluído não mostra o
+botão Reagendar.

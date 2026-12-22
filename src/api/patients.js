@@ -34,7 +34,7 @@ export const createPatient = (patientData) => one(apiClient.post(BASE, patientDa
 
 export const updatePatient = (patientId, patientData) => one(apiClient.patch(`${BASE}/${patientId}`, patientData))
 
-/** `data.futureAppointments` diz quantos atendimentos do paciente continuam marcados. */
+/** `data.cancelledAppointments` diz quantos atendimentos futuros foram cancelados junto. */
 export const deletePatient = async (patientId) => ({ data: await payload(apiClient.delete(`${BASE}/${patientId}`)) })
 
 export const addProcedureToPatient = (patientId, procedureData) => {
