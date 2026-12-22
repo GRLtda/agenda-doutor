@@ -95,7 +95,7 @@ em volta do gráfico de pacientes), `grid` e `blur` mudam display e filtro. Use 
 - Canvas 390 × 694 exportado em **PNG 1080 × 1920** (`html-to-image`), respeitando as zonas
   seguras do Instagram (≈ 250 px no topo, 340 px embaixo). As fontes DM Sans/DM Mono vêm de
   `@fontsource` e são embutidas no PNG; a dimensão final é conferida e corrigida se preciso.
-  O logo da clínica é convertido em data URL antes, **em segundo plano ao abrir o player** (só se a clínica tem logo), para o cartão já sair pronto: primeiro por `GET /retrospectives/current/logo`
+  O logo da clínica é convertido em data URL antes, **em segundo plano ao abrir o player** (só se a clínica tem logo), para o cartão já sair pronto: primeiro por `GET /v2/retrospectives/current/logo`
   (bytes servidos pela API, porque o CloudFront não envia CORS e o canvas não pode ler a URL assinada), depois pela
   URL do `/auth/me`; se tudo falhar, o cartão usa a inicial (aviso `[Retrospectiva] Logo da clínica indisponível` no console).
   Com a `api-clinic` em `npm run dev` sem recarga automática, reinicie a API para a rota existir.
@@ -132,4 +132,4 @@ Parâmetros da prévia: `?view=banner|player|loading|error|cards`, `&seq=full|re
 
 ## Só aparece publicada
 
-O `GET /auth/me` traz `user.retrospective` (`{ id, year, designKey, viewed }`) só para o dono e só se houver retrospectiva **publicada**. Banner e atalho da barra usam esse resumo, o nome e a logo de `user.clinic`: **nenhuma requisição extra ao entrar**. Os stories (`GET /retrospectives/current`) só são pedidos quando a pessoa clica em "Ver"; o logo do cartão PNG é baixado em segundo plano ao abrir o player, por `GET /retrospectives/current/logo`. Rascunho/agendada não aparecem no `/me`. Quem gera e publica, clínica a clínica, é o admin: [Retrospectiva no detalhe da clínica](../../crm-clinica-admin/docs/RETROSPECTIVA.md).
+O `GET /auth/me` traz `user.retrospective` (`{ id, year, designKey, viewed }`) só para o dono e só se houver retrospectiva **publicada**. Banner e atalho da barra usam esse resumo, o nome e a logo de `user.clinic`: **nenhuma requisição extra ao entrar**. Os stories (`GET /v2/retrospectives/current`) só são pedidos quando a pessoa clica em "Ver"; o logo do cartão PNG é baixado em segundo plano ao abrir o player, por `GET /v2/retrospectives/current/logo`. Rascunho/agendada não aparecem no `/me`. Quem gera e publica, clínica a clínica, é o admin: [Retrospectiva no detalhe da clínica](../../crm-clinica-admin/docs/RETROSPECTIVA.md).
