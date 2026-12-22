@@ -12,6 +12,7 @@ import { useScheduleBlocksStore } from '@/stores/scheduleBlocks'
 import { useClinicStore } from '@/stores/clinic'
 import { useAuthStore } from '@/stores/auth'
 import { usePermissionsStore } from '@/stores/permissions'
+import { parseApiError } from '@/utils/apiError'
 
 const props = defineProps({
   initialData: {
@@ -54,7 +55,8 @@ const clinicDoctorOptions = computed(() => {
 const doctorOptions = computed(() => {
   const options = clinicDoctorOptions.value
 
-  if (!isEditMode.value && !isCurrentUserDoctor.value && options.length > 1) {
+  // Bloquear a clínica toda exige alcance total; a API recusa os demais.
+  if (!isEditMode.value && permissionsStore.scopeOf('agenda.bloqueios_manage') === 'all' && options.length > 1) {
     return [{ value: ALL_DOCTORS_OPTION, label: 'Todos os médicos' }, ...options]
   }
 
@@ -210,6 +212,13 @@ function getPayload() {
 
 const submitError = ref('')
 
+// Campo recusado pela API fica marcado no formulário e o motivo aparece no rodapé.
+function showApiError(error, fallback) {
+  const { fields, message } = parseApiError(error)
+  if (fields) errors.value = { ...fields, interval: fields.startAt || fields.endAt }
+  submitError.value = Object.values(fields || {})[0] || message || fallback
+}
+
 async function handleSubmit() {
   submitError.value = ''
   if (!validateForm()) return
@@ -225,7 +234,7 @@ async function handleSubmit() {
   if (isEditMode.value) {
     const previewResult = await scheduleBlocksStore.previewBlockConflicts(previewPayload)
     if (!previewResult.success) {
-      submitError.value = previewResult.error?.response?.data?.message || 'Não foi possível verificar os agendamentos em conflito com este período. Tente de novo.'
+      showApiError(previewResult.error, 'Não foi possível verificar os agendamentos em conflito com este período. Tente de novo.')
       return
     }
 
@@ -249,7 +258,7 @@ async function handleSubmit() {
     })
 
     if (!success) {
-      const conflictSummary = error?.response?.data?.conflictSummary
+      const conflictSummary = error?.response?.data?.error?.details?.conflictSummary
       const conflictItems = conflictSummary?.conflicts || []
 
       if (error?.response?.status === 409 && conflictItems.length > 0) {
@@ -265,7 +274,7 @@ async function handleSubmit() {
         return
       }
 
-      submitError.value = error?.response?.data?.message || 'A conexão caiu antes de salvar o bloqueio. Tente de novo.'
+      showApiError(error, 'A conexão caiu antes de salvar o bloqueio. Tente de novo.')
       return
     }
 
@@ -283,7 +292,7 @@ async function handleSubmit() {
 
   const previewResult = await scheduleBlocksStore.previewBlockConflicts(previewPayload)
   if (!previewResult.success) {
-    submitError.value = previewResult.error?.response?.data?.message || 'Não foi possível verificar os agendamentos em conflito com este período. Tente de novo.'
+    showApiError(previewResult.error, 'Não foi possível verificar os agendamentos em conflito com este período. Tente de novo.')
     return
   }
 
@@ -306,7 +315,7 @@ async function handleSubmit() {
   })
 
   if (!createResult.success) {
-    const conflictSummary = createResult.error?.response?.data?.conflictSummary
+    const conflictSummary = createResult.error?.response?.data?.error?.details?.conflictSummary
     const conflictItems = conflictSummary?.conflicts || []
 
     if (createResult.error?.response?.status === 409 && conflictItems.length > 0) {
@@ -321,7 +330,7 @@ async function handleSubmit() {
       return
     }
 
-    submitError.value = createResult.error?.response?.data?.message || 'A conexão caiu antes de salvar o bloqueio. Tente de novo.'
+    showApiError(createResult.error, 'A conexão caiu antes de salvar o bloqueio. Tente de novo.')
     return
   }
 

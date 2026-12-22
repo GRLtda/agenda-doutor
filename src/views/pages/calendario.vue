@@ -948,7 +948,7 @@ async function handleConflictsResolved() {
     const { success, error } = result
 
     if (!success) {
-      const conflictSummary = error?.response?.data?.conflictSummary
+      const conflictSummary = error?.response?.data?.error?.details?.conflictSummary
       const conflictItems = conflictSummary?.conflicts || []
 
       if (error?.response?.status === 409 && conflictItems.length > 0) {

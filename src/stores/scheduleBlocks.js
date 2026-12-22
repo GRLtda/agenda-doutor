@@ -23,12 +23,11 @@ export const useScheduleBlocksStore = defineStore('scheduleBlocks', () => {
     currentDoctorFilter.value = doctor || null
 
     try {
-      const response = await apiGetScheduleBlocks({
+      blocks.value = await apiGetScheduleBlocks({
         startDate,
         endDate: endDate || startDate,
         doctor: doctor || undefined,
       })
-      blocks.value = Array.isArray(response.data) ? response.data : []
     } catch (error) {
       console.error('Erro ao buscar bloqueios de agenda:', error)
       blocks.value = []
@@ -48,9 +47,9 @@ export const useScheduleBlocksStore = defineStore('scheduleBlocks', () => {
   async function createBlock(payload) {
     isLoading.value = true
     try {
-      const response = await apiCreateScheduleBlock(payload)
+      const data = await apiCreateScheduleBlock(payload)
       await refreshCurrentWindow()
-      return { success: true, data: response.data }
+      return { success: true, data }
     } catch (error) {
       console.error('Erro ao criar bloqueio:', error)
       return { success: false, error }
@@ -61,8 +60,8 @@ export const useScheduleBlocksStore = defineStore('scheduleBlocks', () => {
 
   async function previewBlockConflicts(payload) {
     try {
-      const response = await apiPreviewScheduleBlockConflicts(payload)
-      return { success: true, data: response.data }
+      const data = await apiPreviewScheduleBlockConflicts(payload)
+      return { success: true, data }
     } catch (error) {
       console.error('Erro ao prever conflitos do bloqueio:', error)
       return { success: false, error }
@@ -72,9 +71,9 @@ export const useScheduleBlocksStore = defineStore('scheduleBlocks', () => {
   async function updateBlock(blockId, payload) {
     isLoading.value = true
     try {
-      const response = await apiUpdateScheduleBlock(blockId, payload)
+      const data = await apiUpdateScheduleBlock(blockId, payload)
       await refreshCurrentWindow()
-      return { success: true, data: response.data }
+      return { success: true, data }
     } catch (error) {
       console.error('Erro ao atualizar bloqueio:', error)
       return { success: false, error }
@@ -99,8 +98,8 @@ export const useScheduleBlocksStore = defineStore('scheduleBlocks', () => {
 
   async function fetchBlockConflicts(blockId) {
     try {
-      const response = await apiGetScheduleBlockConflicts(blockId)
-      return { success: true, data: response.data }
+      const data = await apiGetScheduleBlockConflicts(blockId)
+      return { success: true, data }
     } catch (error) {
       console.error('Erro ao buscar conflitos do bloqueio:', error)
       return { success: false, error }
