@@ -6,6 +6,7 @@ import {
   forgotPassword as apiForgotPassword,
   resetPassword as apiResetPassword,
 } from '@/api/auth'
+import { parseApiError } from '@/utils/apiError'
 import {
   loginV2,
   refreshV2,
@@ -564,7 +565,7 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   /**
-   * Registro de novo usuário (ainda usa V1 pois não há V2 para register)
+   * Registro de novo usuário
    */
   async function register(userData) {
     // Limpa sessão local sem redirecionar para evitar salto para /login durante cadastro.
@@ -579,11 +580,11 @@ export const useAuthStore = defineStore('auth', () => {
       const response = await apiRegister(userData)
       const registerData = response.data.data || response.data
 
-      // Registro ainda usa V1: em cookie a API já abre a sessão; senão vem o token simples.
+      // Em cookie a API já abre a sessão; senão o cadastro devolve um token simples.
       _saveTokens(registerData.session || {
         access_token: registerData.token,
-        refresh_token: null, // V1 não tem refresh
-        expires_in: 86400, // 24h default para V1
+        refresh_token: null, // o cadastro não devolve refresh
+        expires_in: 86400, // 24h
       })
 
       const newUser = await fetchUser()
@@ -598,7 +599,8 @@ export const useAuthStore = defineStore('auth', () => {
         error: {
           code: apiError?.code,
           message: apiError?.message ?? responseData?.message ?? 'Não foi possível concluir o cadastro.',
-          details: apiError?.details,
+          // A tela de cadastro lê os campos como { campo: mensagem }.
+          details: apiError?.details && { ...apiError.details, fields: parseApiError(error).fields || undefined },
           requestId: responseData?.meta?.request_id,
           status: error.response?.status,
         },
@@ -696,7 +698,7 @@ export const useAuthStore = defineStore('auth', () => {
     return false
   }
 
-  // --- Funções de Recuperação de Senha (V1) ---
+  // --- Funções de Recuperação de Senha ---
 
   async function requestPasswordReset(email) {
     try {
@@ -743,7 +745,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   async function updateProfile(data) {
     try {
-      const response = await apiClient.put('/auth/me', data)
+      const response = await apiClient.put('/v2/auth/me', data)
       const responseUser = response.data.data || response.data
 
       const currentUserState = user.value || {}

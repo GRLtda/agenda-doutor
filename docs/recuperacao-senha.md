@@ -21,9 +21,10 @@ com o e-mail preenchido, sem login automático. Código errado/expirado (400 da
 API) devolve à etapa do código, com a mensagem no campo; a senha digitada é
 preservada para correção. Código incompleto não avança de etapa.
 
-`api/auth.js` envia `{ email }` para `/auth/forgot-password` e
-`{ email, token, newPassword }` para `/auth/reset-password`. O caminho final
-segue o baseURL V1 existente. Não usar telefone nem redefinir só pelo código.
+`api/auth.js` envia `{ email }` para `/v2/auth/forgot-password` e
+`{ email, token, newPassword }` para `/v2/auth/reset-password`. Cadastro,
+convite, campanha e edição do perfil (`PUT /v2/auth/me`) também usam a v2.
+Não usar telefone nem redefinir só pelo código.
 
 Erros de e-mail, código e senha aparecem nos campos. Falhas de conexão e envio
 indisponível aparecem no formulário; o e-mail e a senha digitados são preservados
