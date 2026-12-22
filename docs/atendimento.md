@@ -267,7 +267,9 @@ atendimento. Os cartões de modelo e de forma de assinatura continuam sendo opç
 A quantidade dos itens de kit é a do cadastro. Campos e botões usam `FormInput`,
 `AppSearchInput` e `AppButton`.
 
-O envio é uma única chamada (`POST /records/procedures`) com um `clientRequestId`
+O prontuário usa a API v2 (`/v2/records`, `src/api/records.js`).
+
+O envio é uma única chamada (`POST /v2/records/procedures`) com um `clientRequestId`
 gerado ao abrir o painel: a API baixa o estoque e grava o procedimento juntos, e
 desfaz a baixa se a gravação falhar. Repetir depois de perder a conexão não duplica.
 Falhas (`describeProcedureAddError`) aparecem na faixa do rodapé do `StepDrawer`, acima dos botões, como
@@ -289,7 +291,7 @@ regras de exibição ficam em `src/utils/attendanceTabs.js` (sem Vue).
   baixados”), valor unitário com o desconto, total com o valor cheio riscado.
   Clicar abre a linha com a barra azul: lotes baixados (lote, validade,
   quantidade; vencem antes, primeiro), custo, lucro e quem adicionou. Os lotes vêm
-  de `GET /records/:recordId/procedures/details`, recarregado quando a lista
+  de `GET /v2/records/:recordId/procedures/details`, recarregado quando a lista
   muda; se falhar, a linha continua com a contagem do prontuário.
 - Remover pede confirmação na própria linha, sem janela do navegador: “Remover X?
   Os itens baixados (...) voltam para o estoque.” A API devolve os lotes e

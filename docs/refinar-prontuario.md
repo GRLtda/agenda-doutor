@@ -34,7 +34,7 @@ com a escrita melhorada e organizada em Markdown (parágrafos, listas, negrito e
 
 - `src/views/pages/atendimentos/InProgressAppointmentView.vue`: fluxo (`refineWithLia`, `acceptRefinement`, `rejectRefinement`).
 - `src/components/pages/appointments/RecordRefineButton.vue` e `RecordRefinementReview.vue`.
-- `src/stores/records.js` e `src/api/records.js`: chamadas à API.
+- `src/stores/records.js` e `src/api/records.js`: chamadas à API v2 (`/v2/records`).
 
 ## Testes
 

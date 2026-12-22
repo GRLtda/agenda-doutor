@@ -125,7 +125,7 @@ const isAddingProcedure = ref(false)
 const addError = ref(null)
 
 /**
- * Salva o procedimento e a baixa de estoque numa chamada só (POST /records/procedures).
+ * Salva o procedimento e a baixa de estoque numa chamada só (POST /v2/records/procedures).
  * A API desfaz a baixa se o procedimento não for salvo, e o clientRequestId do painel
  * deixa repetir o envio sem duplicar. Erros ficam no rodapé do painel (contrato PROCEDURE_*).
  */

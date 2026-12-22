@@ -1,7 +1,7 @@
 <script setup>
 // "Adicionar procedimento" em 3 etapas, no mesmo padrão do SideDrawer + Stepper do agendamento:
 // 1. Procedimento, 2. Quantidade e valor (com o consumo de estoque logo abaixo), 3. Resumo.
-// Procedimento e baixa de estoque são salvos juntos pela API (POST /records/procedures,
+// Procedimento e baixa de estoque são salvos juntos pela API (POST /v2/records/procedures,
 // contrato PROCEDURE_*), e o envio leva um clientRequestId para repetir com segurança.
 // Documentação: docs/atendimento.md#adicionar-procedimento
 import { computed, onMounted, reactive, ref, watch } from 'vue'
