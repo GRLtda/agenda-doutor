@@ -25,7 +25,7 @@ const store = useRecordsStore(pinia)
 store.currentRecord = { _id: 'record', patient: patientId, appointment: appointmentId, attachments: [files[0], files[1]] }
 api.interceptors.request.clear(); api.interceptors.response.clear()
 api.defaults.adapter = async config => {
-  const url = config.url, method = config.method, params = config.params || {}
+  const url = config.url.replace(/^\/v2\/(gallery|records)/, '/$1'), method = config.method, params = config.params || {}
   const body = typeof config.data === 'string' ? JSON.parse(config.data) : config.data
   let data
   if (url.endsWith('/custom-folders') && method === 'get') data = { folders: folders.map(folder => ({ ...folder, fileCount: files.filter(file => file.galleryFolder === folder._id).length, cover: files.find(file => file.galleryFolder === folder._id) })) }
@@ -43,7 +43,13 @@ api.defaults.adapter = async config => {
   else if (url === '/records/record/attachments') { const selected = files.filter(file => body.uploadIds.includes(file._id) && !store.currentRecord.attachments.some(att => att._id === file._id)); data = { ...store.currentRecord, attachments: [...store.currentRecord.attachments, ...selected] } }
   else if (url.startsWith('/v2/uploads/') && method === 'delete') { const id = url.split('/').pop(); if (store.currentRecord.attachments.some(file => file._id === id)) throw { response: { data: { message: 'Desvincule o arquivo dos atendimentos antes de excluí-lo.' } } }; files = files.filter(file => file._id !== id); data = {} }
   else throw new Error(`Operação não simulada: ${method} ${url}`)
-  return { data, status: 200, statusText: 'OK', headers: {}, config }
+  // Mesmo envelope da v2 (`/v2/gallery`, `/v2/records` e `/v2/uploads`).
+  if (url.startsWith('/gallery/item/')) data = { item: data }
+  else if (url.endsWith('/folders')) data = { folders: data }
+  else if (url.endsWith('/files')) data = { files: data.files, pagination: { ...data.pagination, pages: data.pagination.totalPages } }
+  else if (/\/files\/[^/]+$/.test(url) && method === 'patch') data = { file: data }
+  else if (url === '/records/record/attachments') data = { record: data }
+  return { data: { success: true, data }, status: 200, statusText: 'OK', headers: {}, config }
 }
 const mode = ref(new URLSearchParams(location.search).get('mode') || 'gallery')
 const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: { template: '<div />' } }, { path: '/atendimento/:appointmentId/:patientId', name: 'atendimento-em-andamento', component: { template: '<div>Atendimento de demonstração</div>' } }] })

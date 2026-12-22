@@ -37,7 +37,7 @@ As regras sem Vue (rótulos, tag nova, pasta lembrada, sugestões de comparar) f
 - **Celular.** Barra inferior com Detalhes, Comparar, Mover e Baixar; os detalhes abrem como folha **ancorada acima dessa barra** (altura máxima entre o cabeçalho e a barra), para a última seção nunca ficar cortada atrás dela. A tira de miniaturas continua visível (compacta, sem o rótulo da lista) logo acima da barra quando a folha está fechada, com a foto atual destacada e rolada para o centro ao deslizar entre fotos — substitui as bolinhas de posição.
 - **Somente leitura.** Sem paciente (galeria da clínica) ou com o atendimento bloqueado, o painel só mostra os dados. Excluir aparece apenas na galeria do paciente e passa pela confirmação de exclusão da galeria. No atendimento, o botão de voltar diz "Atendimento" e as edições valem na hora no anexo.
 
-A edição usa `PATCH /gallery/patient/:patientId/files/:uploadId` (documentado na API em `docs/GALERIA_PACIENTES.md`).
+A edição usa `PATCH /v2/gallery/patient/:patientId/files/:uploadId` (documentado na API em `docs/GALERIA_PACIENTES.md`).
 
 ## Escolher fotos da galeria
 
