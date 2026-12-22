@@ -41,7 +41,6 @@ import OAuthCallbackView from '@/views/pages/autenticacao/OAuthCallbackView.vue'
 
 const stubs = {
   PasswordInput: { props: ['modelValue', 'label', 'error'], template: '<div class="pw" :data-label="label"><input class="pw-input" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" /><span class="pw-error">{{ error }}</span></div>' },
-  AuthCard: { template: '<div><slot name="title" /><slot /></div>' },
   ClinicLogo: true,
   FormInput: { props: ['modelValue', 'error', 'label'], template: '<div class="fi"><span>{{ label }}</span><span class="fi-error">{{ error }}</span></div>' },
   AppButton: { template: '<button type="button" @click="$emit(\'click\')"><slot /></button>' },

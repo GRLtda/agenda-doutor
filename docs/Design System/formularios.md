@@ -87,7 +87,6 @@ FormInput e **crescem sozinhas** conforme o texto:
 - Ajuste a altura também ao carregar um valor existente (edição).
 
 Ainda não existe um componente compartilhado de textarea. Telas como
-[ProcedureForm](../../src/views/pages/procedimentos/ProcedureForm.vue) e
 [AppointmentDetailsModal](../../src/components/pages/dashboard/AppointmentDetailsModal.vue)
 já fazem o crescimento automático localmente. Algumas telas ainda têm
 `resize: vertical` e ficam fora do padrão até serem ajustadas.

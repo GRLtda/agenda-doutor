@@ -25,9 +25,7 @@ As fundações de bordas, cores, fontes e skeleton ficam no
   Preservação de sessão, critérios de falha, recuperação e testes estão em
   [Autenticação e indisponibilidade](autenticacao.md).
 
-- `StepBars` mostra as etapas de um formulário em página em barras de 4px (props `steps`
-  `[{ label, description, icon }]`, `current`, `disabled`; evento `select` só nas etapas
-  concluídas). `FormAlert` é o aviso dentro de formulário (props `variant`
+- `FormAlert` é o aviso dentro de formulário (props `variant`
   `error|info|success|warning`, `title`, `icon`, `borderless` (sem contorno, usado na aba Segurança); slots padrão e `action`).
   `StatusPill` é o selo de status em pílula (`tone` `success|warning|danger|neutral`, `icon` opcional;
   ponto colorido por padrão). A aba Segurança do perfil usa `SecurityOverview` (resumo com escudo e
@@ -275,7 +273,6 @@ o padrão. Escolher apenas a primeira data não altera o filtro aplicado.
 | Financeiro → A receber e A pagar | Mantém `dueStart`/`dueEnd`, filtros na URL e recarregamento automático. Limpar filtros mantém o comportamento de retornar ao mês atual. |
 | Financeiro → Caixa | Mantém `startDate`/`endDate` e filtros da URL. |
 | Financeiro → Resumo | Atualiza resumo, gráficos e rankings com o intervalo completo. |
-| Dashboard financeiro (`FinanceDashboardView`) | Período personalizado usa um intervalo único; atalhos Hoje/Semana/Mês/Ano e botão Aplicar permanecem. |
 | Atendimentos | Mostra ambas as datas; preserva filtros da URL e recarrega a listagem. O período ocupa a largura do componente, sem espaço reservado adicional antes do seletor Kanban/Lista; ambos os botões exibem seus ícones. Verificar o espaçamento e a troca de visualização em desktop e celular. |
 | Galeria da clínica | Mantém `from`/`to`, volta à primeira página; Limpar período remove as duas datas. |
 | Estoque → Movimentações | Converte datas selecionadas para `dataInicio`/`dataFim` em `YYYY-MM-DD` sem conversão UTC, volta à primeira página e recarrega. Limpar período remove ambas. |
