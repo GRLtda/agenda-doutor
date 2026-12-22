@@ -28,6 +28,7 @@ import { storageUploadError } from '@/api/storage'
 import { isCanceledApiError, isInvalidSessionError } from '@/utils/apiErrors'
 import { groupNotifications } from '@/utils/notifications'
 import { reportApiFailure } from '@/services/apiAvailability'
+import { COOKIE_SESSION, isCookieAuth } from '@/services/sessionMode'
 // router import removed to avoid circular dependency
 
 // Storage keys
@@ -84,9 +85,18 @@ export const useAuthStore = defineStore('auth', () => {
     if (stored) {
       try {
         const parsed = JSON.parse(stored)
+        if (parsed.session === COOKIE_SESSION) {
+          // Modo cookie desligado depois do login: não há token para usar.
+          if (!isCookieAuth()) return localStorage.removeItem(STORAGE_KEY_TOKENS)
+          accessToken.value = COOKIE_SESSION
+          refreshToken.value = COOKIE_SESSION
+          expiresAt.value = parsed.expires_at || 0
+          return
+        }
         accessToken.value = parsed.access_token || null
         refreshToken.value = parsed.refresh_token || null
-        expiresAt.value = parsed.expires_at || 0
+        // Ao ligar o modo cookie, renova logo para tirar os tokens do armazenamento.
+        expiresAt.value = isCookieAuth() && parsed.refresh_token ? 0 : parsed.expires_at || 0
 
         // Configura header de autorização se tiver token válido
         if (accessToken.value) {
@@ -123,6 +133,14 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   function _saveTokens(tokens) {
+    if (tokens.token_type === 'Cookie') {
+      accessToken.value = COOKIE_SESSION
+      refreshToken.value = COOKIE_SESSION
+      expiresAt.value = Date.now() + tokens.expires_in * 1000
+      localStorage.setItem(STORAGE_KEY_TOKENS, JSON.stringify({ session: COOKIE_SESSION, expires_at: expiresAt.value }))
+      delete apiClient.defaults.headers.common['Authorization']
+      return
+    }
     accessToken.value = tokens.access_token
     refreshToken.value = tokens.refresh_token
     expiresAt.value = Date.now() + tokens.expires_in * 1000
@@ -168,7 +186,9 @@ export const useAuthStore = defineStore('auth', () => {
     user.value = newUser
 
     if (newUser) {
-      localStorage.setItem(STORAGE_KEY_USER, JSON.stringify(newUser))
+      // Token que algumas rotas antigas devolvem junto do perfil não é guardado.
+      const { token: _legacyToken, session: _session, ...profile } = newUser
+      localStorage.setItem(STORAGE_KEY_USER, JSON.stringify(profile))
       Sentry.setUser({
         id: newUser.id,
         email: newUser.email,
@@ -402,6 +422,12 @@ export const useAuthStore = defineStore('auth', () => {
     return pending
   }
 
+  // Em cookie, quem encerra a sessão anterior é a API ao emitir a nova: um logout
+  // daqui atingiria a sessão que acabou de ser aberta.
+  function endPreviousSession(previous) {
+    if (previous && previous !== COOKIE_SESSION) logoutV2(previous).catch(() => {})
+  }
+
   /**
    * Abre a sessão com tokens já emitidos pela API (login por provedor externo, ex.: Google).
    * Mesmo caminho do login por senha: salva tokens e carrega o perfil completo.
@@ -409,7 +435,7 @@ export const useAuthStore = defineStore('auth', () => {
   async function loginWithTokens(tokens) {
     const previousRefreshToken = refreshToken.value
     clearLocalSession()
-    if (previousRefreshToken) logoutV2(previousRefreshToken).catch(() => {})
+    endPreviousSession(previousRefreshToken)
     _saveTokens(tokens)
     const fullUserData = await fetchUser()
     // Conta nova ainda não tem clínica: /me responde CLINIC_NOT_FOUND e `fullUserData` fica nulo, mas a sessão
@@ -424,7 +450,7 @@ export const useAuthStore = defineStore('auth', () => {
   async function login(credentials) {
     const previousRefreshToken = refreshToken.value
     clearLocalSession()
-    if (previousRefreshToken) logoutV2(previousRefreshToken).catch(() => {})
+    endPreviousSession(previousRefreshToken)
     try {
       const response = await loginV2(credentials.email, credentials.password)
       const { data } = response.data // API V2 retorna { success, data: { access_token, ... } }
@@ -466,6 +492,24 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  // Os cookies são divididos entre as abas: uma renovação por vez.
+  function withTabLock(task) {
+    if (isCookieAuth() && navigator.locks) return navigator.locks.request('ad-auth-refresh', task)
+    return Promise.resolve().then(task)
+  }
+
+  // Outra aba já renovou: aproveita a validade nova em vez de renovar de novo.
+  function adoptNewerCookieSession() {
+    try {
+      const stored = JSON.parse(localStorage.getItem(STORAGE_KEY_TOKENS))
+      if (stored?.session !== COOKIE_SESSION || !(stored.expires_at > expiresAt.value) || stored.expires_at < Date.now() + 60000) return false
+      expiresAt.value = stored.expires_at
+      return true
+    } catch {
+      return false
+    }
+  }
+
   /**
    * Renova os tokens usando refresh_token
    * IMPORTANTE: O refresh_token também é renovado (rotação)
@@ -483,8 +527,9 @@ export const useAuthStore = defineStore('auth', () => {
 
     const generation = sessionGeneration
     const tokenToRefresh = refreshToken.value
-    const pending = Promise.resolve().then(async () => {
+    const pending = withTabLock(async () => {
       try {
+        if (tokenToRefresh === COOKIE_SESSION && adoptNewerCookieSession()) return true
         const response = await refreshV2(tokenToRefresh)
         if (generation !== sessionGeneration) return false
         const { data } = response.data
@@ -533,12 +578,10 @@ export const useAuthStore = defineStore('auth', () => {
     try {
       const response = await apiRegister(userData)
       const registerData = response.data.data || response.data
-      const authToken = registerData.token
 
-      // Registro ainda usa V1, então salvamos como token simples temporariamente
-      // O usuário precisará fazer login após para ter tokens V2
-      _saveTokens({
-        access_token: authToken,
+      // Registro ainda usa V1: em cookie a API já abre a sessão; senão vem o token simples.
+      _saveTokens(registerData.session || {
+        access_token: registerData.token,
         refresh_token: null, // V1 não tem refresh
         expires_in: 86400, // 24h default para V1
       })
