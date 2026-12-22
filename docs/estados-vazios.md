@@ -36,7 +36,8 @@ Imagens e anexos do atendimento já é a referência implementada. As demais tel
 
 | Ordem | Telas | Ilustração sugerida | Situação |
 | --- | --- | --- | --- |
-| 1 | Galeria da clínica; galeria do paciente | Pasta e fotografias; reutilizar SVG de anexos | Pendente |
+| 1 | Galeria da clínica | Pasta e fotografias; reutilizar SVG de anexos | Implementado (`AppEmptyState` + `attachments-empty.svg`); [contrato](galeria-clinica.md) |
+| 1 | Galeria do paciente | Pasta e fotografias; reutilizar SVG de anexos | Pendente |
 | 1 | Atendimento: procedimentos; termos | Ficha clínica; documento e assinatura | Pendente |
 | 1 | Paciente: orçamentos; termos | Folha de orçamento; documento e assinatura | Pendente |
 | 2 | Pacientes | Fichas de pacientes (`patients-empty.svg`) | Implementado; [contrato](listagem-pacientes.md) |

@@ -64,11 +64,10 @@ mudar suas dimensões. Nome e e-mail permanecem em uma linha com reticências. O
 direto de editar foi removido; Editar paciente continua no menu de três pontos.
 Adicionar paciente mostra ícone e texto no desktop; no celular, somente ícone
 com rótulo acessível.
-Paginação móvel mostra apenas anterior, página atual/total e próxima, sem resumo
-de resultados ou atalhos para primeira/última página.
-O número da página é editável no indicador anterior, sem botão Ir: confirme com
-Enter ou ao sair do campo. Aceita apenas dígitos; valores acima do total vão à
-última página, zero vai à primeira e campo vazio restaura a página atual.
+Paginação móvel mantém anterior, números tocáveis e próxima (padrão único do
+`AppPagination`, sem resumo de resultados nem atalhos para primeira/última
+página nesta moldura compacta). O campo “Página x de y” não aparece no celular;
+para saltar páginas distantes, usa-se a última página ou os números visíveis.
 O cabeçalho usa fundo cinza suave, tipografia discreta e altura constante de
 44px. O indicador do checkbox não participa do fluxo, evitando salto ao
 selecionar uma linha, todas ou entrar no estado parcial. Paginação usa o

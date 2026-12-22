@@ -26,6 +26,7 @@ import { useClinicStore } from './clinic'
 import { usePermissionsStore } from './permissions'
 import { storageUploadError } from '@/api/storage'
 import { isCanceledApiError, isInvalidSessionError } from '@/utils/apiErrors'
+import { groupNotifications } from '@/utils/notifications'
 import { reportApiFailure } from '@/services/apiAvailability'
 // router import removed to avoid circular dependency
 
@@ -187,7 +188,13 @@ export const useAuthStore = defineStore('auth', () => {
   // --- Funções Firebase Notifications ---
 
   const notifications = computed(() => user.value?.notifications || [])
-  const unreadCount = computed(() => notifications.value.filter(n => !n.isRead).length)
+  // A caixa de entrada agrupa repetições iguais (utils/notifications);
+  // o selo do sino conta GRUPOS não lidos, para casar com o que a lista mostra.
+  const notificationGroups = computed(() => groupNotifications(notifications.value))
+  const unreadCount = computed(() => notificationGroups.value.filter(g => g.isUnread).length)
+  // Cada abertura do sino chamava _registerAndListen de novo, empilhando um
+  // listener onMessage por abertura (mesmo push entrava N vezes na sessão).
+  let pushListenerRegistered = false
 
   async function initPushNotifications() {
     if (!messaging) return
@@ -201,33 +208,37 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  // Sem alert(): permissão negada/bloqueada vira aviso discreto na própria
+  // caixa de entrada (o dropdown lê `Notification.permission` ao abrir).
+  // Retorna true só quando as notificações push ficaram ativas.
   async function requestPushPermission() {
     if (!messaging || !('Notification' in window)) {
-      alert("Navegador não suporta notificações Push ou SDK não carregou.");
-      return;
+      console.warn('[FCM] Notificações push indisponíveis neste navegador.');
+      return false;
     }
     try {
       if (Notification.permission === 'default') {
         const permission = await Notification.requestPermission();
         if (permission === 'granted') {
-          console.log('[FCM] Permissão concedida. Registrando token...');
           await _registerAndListen();
-        } else {
-          alert("Permissão para notificações foi negada.");
+          return true;
         }
+        return false;
       } else if (Notification.permission === 'granted') {
-        console.log('[FCM] Permissão já estava concedida. Registrando token...');
         await _registerAndListen();
-      } else {
-        alert("As notificações estão bloqueadas nas configurações do navegador.");
+        return true;
       }
+      return false;
     } catch (e) {
       console.warn('[FCM] Erro ao pedir permissão (user gesture):', e);
-      alert("Erro ao pedir permissão: " + e.message);
+      return false;
     }
   }
 
   async function _registerAndListen() {
+    // Token + listener se registram uma vez por sessão; aberturas seguintes
+    // do sino não repetem o getToken nem empilham listeners.
+    if (pushListenerRegistered) return;
     console.log('[FCM] Solicitando token ao Firebase... Verificando Service Worker...');
     try {
       const vapidKey = import.meta.env.VITE_FIREBASE_VAPID_KEY;
@@ -262,38 +273,87 @@ export const useAuthStore = defineStore('auth', () => {
         console.log('[FCM] Token salvo no backend:', response.data);
       } else {
         console.warn('[FCM] Nenhum token retornado pelo Firebase.');
-        alert("O Firebase não retornou nenhum Token. Verifique o console.");
       }
 
+      pushListenerRegistered = true
       onMessage(messaging, (payload) => {
-        console.log('[FCM] Nova mensagem foreground: ', payload)
-        if (user.value) {
-          const newNotif = {
-            id: payload.messageId || Date.now().toString(),
-            title: payload.notification?.title || payload.data?.title,
-            message: payload.notification?.body || payload.data?.body,
-            type: payload.data?.type || 'info',
-            isRead: false,
-            time: new Date().toISOString(),
-            data: payload.data
+        if (!user.value) return
+        const current = user.value.notifications || []
+        const newId = payload.messageId || Date.now().toString()
+        // Entrega duplicada do mesmo push não entra duas vezes.
+        if (payload.messageId && current.some(n => n.id === payload.messageId)) return
+
+        const title = payload.notification?.title || payload.data?.title
+        const message = payload.notification?.body || payload.data?.body
+        const type = payload.data?.type || 'info'
+        const dedupeKey = payload.data?.dedupeKey || null
+        const nowIso = new Date().toISOString()
+
+        // Mesmo aviso repetido em primeiro plano: renova o existente (espelha
+        // a coalescência do backend) em vez de empilhar outro na lista.
+        if (dedupeKey) {
+          const existing = current.find(n => !n.isRead && (n.dedupeKey === dedupeKey || n.data?.dedupeKey === dedupeKey))
+          if (existing) {
+            existing.title = title
+            existing.message = message
+            existing.type = type
+            existing.data = payload.data
+            existing.time = nowIso
+            existing.occurredCount = (existing.occurredCount || 1) + 1
+            return
           }
-          user.value.notifications = [newNotif, ...(user.value.notifications || [])]
         }
+
+        const newNotif = {
+          id: newId,
+          title,
+          message,
+          type,
+          isRead: false,
+          time: nowIso,
+          firstTime: nowIso,
+          occurredCount: 1,
+          dedupeKey,
+          data: payload.data
+        }
+        user.value.notifications = [newNotif, ...current]
       })
     } catch (error) {
       console.error('[FCM] Erro ao registrar e ouvir mensagens:', error)
     }
   }
 
-  async function markAllNotificationsAsRead() {
+  // Marca como lidas as notificações dos ids (todas, se `ids` for omitido).
+  // Retorna false em caso de falha — quem chama mostra o erro inline, sem
+  // marcar nada localmente (a lista continua como estava).
+  async function markNotificationsAsReadByIds(ids) {
     try {
-      await markNotificationsAsRead()
-      if (user.value?.notifications) {
-        user.value.notifications.forEach(n => n.isRead = true)
+      // Avisos recebidos por push em primeiro plano têm id do FCM (não é id
+      // do banco): esses só existem localmente. Se o grupo tem algum id do
+      // banco, manda só esses para a API; sem nenhum, marca só no cliente.
+      // (Nunca chama a API sem ids quando `ids` foi informado — sem o corpo
+      // o endpoint marcaria TODAS como lidas, que é outro contrato.)
+      if (!ids?.length) {
+        await markNotificationsAsRead()
+      } else {
+        const serverIds = ids.filter(id => /^[0-9a-f]{24}$/i.test(String(id)))
+        if (serverIds.length) await markNotificationsAsRead(serverIds)
       }
+      if (user.value?.notifications) {
+        const idSet = ids?.length ? new Set(ids) : null
+        user.value.notifications.forEach(n => {
+          if (!idSet || idSet.has(n.id)) n.isRead = true
+        })
+      }
+      return true
     } catch (error) {
       console.error('[FCM] Erro ao marcar como lidas:', error)
+      return false
     }
+  }
+
+  async function markAllNotificationsAsRead() {
+    return markNotificationsAsReadByIds()
   }
 
   // --- Funções Públicas ---
@@ -681,8 +741,10 @@ export const useAuthStore = defineStore('auth', () => {
     sessionValidationUnavailable,
 
     notifications,
+    notificationGroups,
     unreadCount,
     markAllNotificationsAsRead,
+    markNotificationsAsReadByIds,
     initPushNotifications,
     requestPushPermission,
 

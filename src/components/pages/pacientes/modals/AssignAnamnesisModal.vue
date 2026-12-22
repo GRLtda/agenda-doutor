@@ -9,7 +9,8 @@ import FormInput from '@/components/global/FormInput.vue';
 import StepLinkCard from '@/components/global/StepLinkCard.vue';
 import StepSuccess from '@/components/global/StepSuccess.vue';
 import StepDrawer from '@/components/global/StepDrawer.vue';
-import { CheckCircle2, Copy, Link2 } from 'lucide-vue-next';
+import FormAlert from '@/components/global/FormAlert.vue';
+import { CheckCircle2, Clock, Copy, Link2 } from 'lucide-vue-next';
 
 const props = defineProps({
   patientId: { type: String, required: true },
@@ -29,6 +30,14 @@ const generatedLink = ref(null);
 const notificationSent = ref(null);
 const copied = ref(false);
 const submitError = ref('');
+// Validade do link enviado ao paciente (dias). Depois disso o link deixa de abrir.
+const LINK_VALIDITY_DAYS = 7;
+const expiresAt = ref(null);
+const expiresLabel = computed(() => {
+  const d = expiresAt.value ? new Date(expiresAt.value) : null;
+  if (!d || Number.isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('pt-BR') + ' às ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+});
 const isLoading = ref(false);
 const sendNotification = ref(true); // <-- NOVO ESTADO
 const whatsappUnavailableMessage = 'Não está ativo o WhatsApp.';
@@ -70,7 +79,7 @@ async function handleGenerateLink() {
   const payload = {
     templateId: selectedTemplateId.value,
     mode: 'Paciente', // Obrigatório para notificação
-    tokenTtlDays: 7, // Definido no README
+    tokenTtlDays: LINK_VALIDITY_DAYS,
     sendNotification: canSendWhatsappNotification.value && sendNotification.value
   }
   // Atualiza a chamada para enviar o payload completo
@@ -81,6 +90,7 @@ async function handleGenerateLink() {
     const token = data.patientAccessToken;
     generatedLink.value = `${window.location.origin}/anamnese/${token}`;
     notificationSent.value = data.notificationSent;
+    expiresAt.value = data.patientAccessTokenExpires;
     emit('saved', data)
 
   } else {
@@ -147,6 +157,10 @@ function copyLink() {
             :disabled="!canSendWhatsappNotification"
             :disabled-help="!canSendWhatsappNotification ? whatsappUnavailableMessage : ''"
           />
+
+          <FormAlert variant="warning" :icon="Clock" title="O link vale por 7 dias">
+            O paciente precisa responder em até 7 dias depois do envio. Depois disso o link expira e será preciso gerar outro.
+          </FormAlert>
         </div>
         <div v-else class="confirmation-step">
           <StepSuccess
@@ -154,6 +168,11 @@ function copyLink() {
             text="Você pode copiar o link agora ou concluir e acessá-lo depois na aba de anamneses."
             label="Anamnese anexada com sucesso"
           />
+
+          <FormAlert variant="warning" :icon="Clock" title="O link vale por 7 dias">
+            <template v-if="expiresLabel">Ele expira em {{ expiresLabel }}.</template>
+            <template v-else>Depois desse prazo o paciente precisará de um novo link.</template>
+          </FormAlert>
 
           <StepLinkCard
             label="Link público"

@@ -33,4 +33,34 @@ describe('perguntas condicionais da anamnese pública', () => {
   it.each([['Não'], [false], ['false'], ['nao']])('esconde a sub-pergunta quando a resposta é %s', (answer) => {
     expect(render(answer).text()).not.toContain('Quais medicamentos?')
   })
+
+  it('rotula a sub-pergunta com o número da principal (1A) e marca respondida só com texto de verdade', () => {
+    const wrapper = render('Sim')
+    expect(wrapper.text()).toContain('1A')
+    expect(wrapper.find('#qb-q1').classes()).toContain('is-done')
+    const blank = mount(AnamnesisQuestionsRenderer, {
+      props: { questions, answers: { q1: { answer: '   ' } } },
+    })
+    expect(blank.find('#qb-q1').classes()).not.toContain('is-done')
+  })
+
+  it('mostra o erro junto da pergunta, sem termo técnico, e trata false como resposta', () => {
+    const wrapper = mount(AnamnesisQuestionsRenderer, {
+      props: { questions, answers: { q1: { answer: null } }, validationErrors: { q1: true } },
+    })
+    expect(wrapper.find('[role="alert"]').text()).toContain('Responda esta pergunta')
+    const no = mount(AnamnesisQuestionsRenderer, {
+      props: { questions, answers: { q1: { answer: false } } },
+    })
+    expect(no.find('#qb-q1').classes()).toContain('is-done')
+  })
+
+  it('no formulário do paciente a sub-pergunta some ao trocar Sim por Não, mesmo já preenchida', () => {
+    const answers = { q1: { answer: 'Não' }, q1a: { answer: 'resposta antiga' } }
+    const form = mount(AnamnesisQuestionsRenderer, { props: { questions, answers } })
+    expect(form.text()).not.toContain('Quais medicamentos?')
+    // Leitura (modal da clínica): continua mostrando o que foi respondido.
+    const readonly = mount(AnamnesisQuestionsRenderer, { props: { questions, answers, readonly: true } })
+    expect(readonly.text()).toContain('Quais medicamentos?')
+  })
 })

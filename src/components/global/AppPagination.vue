@@ -72,6 +72,9 @@ const summaryText = computed(() => {
 </script>
 
 <template>
+  <!-- Padrão único em todos os tamanhos: resumo + números + setas (+ salto
+       "Página x de y" quando cabe). Nada de trocar os números por um
+       "1 / 4" no celular — ver docs/Design System/componentes.md#paginação -->
   <nav class="pagination-container" aria-label="Paginação">
     <span class="summary-text">{{ summaryText }}</span>
     <div class="pagination-navigation">
@@ -83,61 +86,157 @@ const summaryText = computed(() => {
           <button v-else type="button" class="btn-page" :class="{ active: page === currentPage }" :aria-label="`Página ${page}`" :aria-current="page === currentPage ? 'page' : undefined" @click="changePage(page)">{{ page }}</button>
         </template>
       </div>
-      <form v-if="showPageJump" class="page-jump mobile-jump" @submit.prevent="submitPage">
-        <input v-model="pageDraft" type="text" inputmode="numeric" aria-label="Número da página" @input="pageDraft = pageDraft.replace(/\D/g, '')" @blur="submitPage" @keydown.enter.prevent="$event.target.blur()" />
-        <span>/ {{ totalPages }}</span>
-      </form>
-      <span v-if="!showPageJump" class="mobile-page" aria-label="Página atual">{{ currentPage }} / {{ totalPages }}</span>
       <button type="button" class="btn-nav" :disabled="isLastPage" aria-label="Próxima página" title="Próxima página" @click="changePage(currentPage + 1)"><ChevronRight :size="16" /></button>
       <button type="button" class="btn-nav" :disabled="isLastPage" aria-label="Última página" title="Última página" @click="changePage(totalPages)"><ChevronsRight :size="16" /></button>
     </div>
-    <form v-if="showPageJump" class="page-jump desktop-jump" @submit.prevent="submitPage"><span>Página</span><input v-model="pageDraft" type="text" inputmode="numeric" aria-label="Número da página" @input="pageDraft = pageDraft.replace(/\D/g, '')" @blur="submitPage" @keydown.enter.prevent="$event.target.blur()" /><span>de {{ totalPages }}</span></form>
+    <form v-if="showPageJump" class="page-jump" @submit.prevent="submitPage">
+      <span>Página</span>
+      <input v-model="pageDraft" type="text" inputmode="numeric" aria-label="Número da página" @input="pageDraft = pageDraft.replace(/\D/g, '')" @blur="submitPage" @keydown.enter.prevent="$event.target.blur()" />
+      <span>de {{ totalPages }}</span>
+    </form>
   </nav>
 </template>
 
 <style scoped>
-.page-jump { position: relative; display: flex; align-items: center; gap: .375rem; color: var(--ds-slate-500); font-size: .75rem; }
-.page-jump input { width: 42px; height: 30px; padding: 0 .25rem; border: 1px solid var(--ds-slate-200); border-radius: 6px; text-align: center; background: var(--branco); color: var(--ds-slate-700); }
-.mobile-jump { display: none; }
-.page-jump input:focus-visible { outline: 2px solid var(--azul-principal); outline-offset: 2px; }
 .pagination-container {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
   align-items: center;
-  gap: .75rem 1rem;
-  width: 100%;
-  min-height: 64px;
-  padding: .875rem 1.25rem;
-  border-top: 1px solid var(--ds-slate-200);
-  background: var(--branco);
+  background: var(--ds-surface);
+  border-top: 1px solid var(--ds-border-subtle);
   box-sizing: border-box;
+  display: flex;
   flex-shrink: 0;
+  flex-wrap: wrap;
   font-variant-numeric: tabular-nums;
+  gap: var(--ds-space-2) var(--ds-space-4);
+  justify-content: space-between;
+  min-height: 64px;
+  padding: var(--ds-space-3) var(--ds-space-5);
+  width: 100%;
 }
-.summary-text, .page-summary { color: var(--ds-slate-500); font-size: .75rem; line-height: 1.5; }
-.page-summary { white-space: nowrap; }
-.page-summary strong { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 28px; margin: 0 .25rem; border: 1px solid var(--ds-slate-200); border-radius: 6px; color: var(--ds-slate-700); font-weight: 500; }
-.pagination-navigation, .page-numbers { display: flex; align-items: center; gap: .375rem; }
-.page-numbers { margin: 0 .375rem; }
-.btn-nav, .btn-page { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 30px; height: 30px; padding: 0; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--ds-slate-600); font-size: .75rem; font-weight: 500; cursor: pointer; transition: background-color 150ms, border-color 150ms, color 150ms; }
-.btn-nav { border-color: var(--ds-slate-200); background: var(--branco); box-shadow: 0 1px 2px color-mix(in srgb, var(--ds-slate-900) 2%, transparent); }
-.btn-nav:hover:not(:disabled), .btn-page:hover:not(.active) { background: var(--ds-slate-100); border-color: var(--ds-slate-200); color: var(--ds-slate-900); }
-.btn-nav:disabled { color: var(--ds-slate-300); background: var(--ds-slate-50); cursor: not-allowed; box-shadow: none; }
-.btn-page.active { background: var(--azul-principal); border-color: var(--azul-principal); color: var(--branco); }
-.btn-nav:focus-visible, .btn-page:focus-visible { outline: 2px solid var(--azul-principal); outline-offset: 2px; }
-.dots { width: 24px; text-align: center; color: var(--ds-slate-400); }
-.mobile-page { display: none; min-width: 68px; text-align: center; font-size: .8125rem; font-weight: 600; color: var(--ds-slate-700); }
-.mobile-page span { font-weight: 400; color: var(--ds-slate-500); }
-@media (max-width: 1100px) { .page-summary { display: none; } }
+
+.summary-text {
+  color: var(--ds-text-muted);
+  font-size: var(--ds-font-xs);
+  line-height: var(--ds-leading-normal);
+}
+
+.pagination-navigation,
+.page-numbers {
+  align-items: center;
+  display: flex;
+  gap: var(--ds-space-1);
+}
+
+.page-numbers {
+  margin: 0 var(--ds-space-1);
+}
+
+.btn-nav,
+.btn-page {
+  align-items: center;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--ds-radius-sm);
+  color: var(--ds-text-secondary);
+  cursor: pointer;
+  display: inline-flex;
+  flex-shrink: 0;
+  font-size: var(--ds-font-sm);
+  font-weight: 500;
+  height: var(--ds-control-height-sm);
+  justify-content: center;
+  padding: 0;
+  transition: background-color var(--ds-duration-fast) var(--ds-ease), border-color var(--ds-duration-fast) var(--ds-ease), color var(--ds-duration-fast) var(--ds-ease);
+  width: var(--ds-control-height-sm);
+}
+
+.btn-nav {
+  background: var(--ds-surface);
+  border-color: var(--ds-border);
+  box-shadow: var(--ds-shadow-xs);
+}
+
+.btn-nav:hover:not(:disabled),
+.btn-page:hover:not(.active) {
+  background: var(--ds-surface-muted);
+  border-color: var(--ds-border);
+  color: var(--ds-text);
+}
+
+.btn-nav:disabled {
+  background: var(--ds-surface-subtle);
+  border-color: var(--ds-border-subtle);
+  box-shadow: none;
+  color: var(--ds-text-subtle);
+  cursor: not-allowed;
+}
+
+.btn-page.active {
+  background: var(--azul-principal);
+  border-color: var(--azul-principal);
+  color: var(--ds-surface);
+}
+
+.btn-nav:focus-visible,
+.btn-page:focus-visible {
+  outline: 2px solid var(--azul-principal);
+  outline-offset: 2px;
+}
+
+.dots {
+  color: var(--ds-text-subtle);
+  text-align: center;
+  width: 24px;
+}
+
+.page-jump {
+  align-items: center;
+  color: var(--ds-text-muted);
+  display: flex;
+  font-size: var(--ds-font-xs);
+  gap: var(--ds-space-2);
+}
+
+.page-jump input {
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-control);
+  color: var(--ds-text-secondary);
+  height: var(--ds-control-height-sm);
+  padding: 0 var(--ds-space-1);
+  text-align: center;
+  width: 44px;
+}
+
+.page-jump input:focus-visible {
+  outline: 2px solid var(--azul-principal);
+  outline-offset: 2px;
+}
+
+/* Celular: mesmo padrão, só muda o arranjo — resumo centrado em cima e a
+   navegação completa (números inclusive) centrada embaixo. O salto
+   "Página x de y" é o único item ocultado, por falta de espaço. */
 @media (max-width: 768px) {
-  .desktop-jump { display: none; }
-  .mobile-jump { display: flex; }
-  .pagination-container { justify-content: center; gap: .5rem; padding: .75rem 1rem; }
-  .summary-text { width: 100%; text-align: center; }
-  .page-numbers { display: none; }
-  .mobile-page { display: inline-block; }
-  .btn-nav { width: 32px; height: 32px; }
+  .pagination-container {
+    justify-content: center;
+    min-height: 0;
+    padding: var(--ds-space-3) var(--ds-space-4);
+  }
+
+  .summary-text {
+    text-align: center;
+    width: 100%;
+  }
+
+  .page-jump {
+    display: none;
+  }
 }
-@media (prefers-reduced-motion: reduce) { .btn-nav, .btn-page { transition: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-nav,
+  .btn-page {
+    transition: none;
+  }
+}
 </style>

@@ -31,7 +31,8 @@ O layout usa o padding natural da página, sem container adicional com fundo.
 Filtros extras expandem/recolhem com animação de 200ms, respeitando movimento
 reduzido e impedindo foco nos controles recolhidos. Novo workflow é um botão
 com ícone no celular e ícone/texto no desktop. Paginação móvel compacta mantém
-anterior, número editável e próxima, sem resumo de resultados.
+anterior, números tocáveis e próxima, sem resumo de resultados (padrão único
+do `AppPagination`).
 
 Seleção é local. Ao marcar workflows, a barra de seleção compartilhada
 ([AppTableSelectionBar](componentes-compartilhados.md#apptableselectionbar)) flutua no centro do

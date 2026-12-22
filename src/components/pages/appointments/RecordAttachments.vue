@@ -12,7 +12,7 @@ import MontageEditor from './MontageEditor.vue'
 import PhotoViewerUpload from './PhotoViewerUpload.vue'
 import MediaViewerModal from '@/views/pages/pacientes/components/MediaViewerModal.vue'
 import GalleryPickerModal from '@/components/pages/patients/GalleryPickerModal.vue'
-import { compressImage, MAX_IMAGE_BYTES as MAX_FILE_SIZE_BYTES, IMAGE_ACCEPT, isSupportedPhoto } from '@/utils/imageUpload'
+import { compressImage, MAX_IMAGE_BYTES as MAX_FILE_SIZE_BYTES, IMAGE_ACCEPT, isSupportedPhoto, tooLargeHeif, HEIF_LIMIT_ERROR } from '@/utils/imageUpload'
 import { getGalleryItem } from '@/api/gallery'
 import { usePermissions } from '@/composables/usePermissions'
 import { applyGalleryDelivery, galleryImageCandidates, recoverGalleryImage, revokeGalleryObjectUrl } from '@/utils/galleryImage'
@@ -433,8 +433,12 @@ function triggerFileUpload() {
 }
 function validateFiles(files) {
   uploadValidationError.value = ''
+  if (files.some(tooLargeHeif)) {
+    uploadValidationError.value = HEIF_LIMIT_ERROR
+    return false
+  }
   if (files.some(file => !isSupportedPhoto(file))) {
-    uploadValidationError.value = 'Selecione apenas arquivos de imagem PNG, JPG ou WEBP.'
+    uploadValidationError.value = 'Selecione apenas arquivos de imagem PNG, JPG, WebP, HEIC ou HEIF.'
     return false
   }
   if ((props.record?.attachments?.length || 0) + files.length > MAX_ATTACHMENTS) {

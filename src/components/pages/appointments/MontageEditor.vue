@@ -3,7 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ArrowLeft, ArrowRight, Crosshair, Download, Image as ImageIcon, LayoutGrid, Loader2, Minus, Plus, Trash2, Upload, X } from 'lucide-vue-next'
 import { useToast } from 'vue-toastification'
 import { useAuthStore } from '@/stores/auth'
-import { IMAGE_ACCEPT, isSupportedPhoto } from '@/utils/imageUpload'
+import { IMAGE_ACCEPT, isSupportedPhoto, tooLargeHeif, HEIF_LIMIT_ERROR, isHeif, previewHeif } from '@/utils/imageUpload'
 import { MONTAGE_GAP, MONTAGE_LAYOUTS, MONTAGE_RATIOS, cellRects, clamp, cropRect, layoutFor, montageCaption, panOffset, previewImageStyle } from '@/utils/montage'
 
 // Criar montagem: escolhe layout e formato, preenche os espaços com fotos do
@@ -141,11 +141,26 @@ function onFile(event) {
   event.target.value = ''
   if (!file) return
   if (!isSupportedPhoto(file)) {
-    toast.error('Use uma foto PNG, JPG ou WEBP.')
+    toast.error('Use uma foto PNG, JPG, WebP, HEIC ou HEIF.')
     return
   }
-  const url = URL.createObjectURL(file)
-  placeAt(fileTarget >= 0 ? fileTarget : targetIndex(), makeSlot({ src: url, thumb: url, createdAt: new Date(file.lastModified || Date.now()).toISOString() }, { objectUrl: url }))
+  placeFile(file, fileTarget >= 0 ? fileTarget : targetIndex())
+}
+async function placeFile(file, i) {
+  if (tooLargeHeif(file)) return toast.error(HEIF_LIMIT_ERROR)
+  const previous = slots.value[i]
+  let blob = file
+  if (isHeif(file)) {
+    try {
+      blob = await previewHeif(file)
+    } catch {
+      toast.error('Não foi possível abrir a foto HEIC/HEIF. Tente outra foto.')
+      return
+    }
+    if (!props.visible || slots.value[i] !== previous) return
+  }
+  const url = URL.createObjectURL(blob)
+  placeAt(i, makeSlot({ src: url, thumb: url, createdAt: new Date(file.lastModified || Date.now()).toISOString() }, { objectUrl: url }))
 }
 function removeSlot(index) {
   const list = [...slots.value]
@@ -260,10 +275,7 @@ function onSlotDrop(i, event) {
     return
   }
   const file = [...(event.dataTransfer.files || [])].find(isSupportedPhoto)
-  if (file) {
-    const url = URL.createObjectURL(file)
-    placeAt(i, makeSlot({ src: url, thumb: url, createdAt: new Date().toISOString() }, { objectUrl: url }))
-  }
+  if (file) placeFile(file, i)
 }
 
 // Fechar sem perder o trabalho por engano.

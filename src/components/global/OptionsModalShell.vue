@@ -633,8 +633,15 @@ watch(
 }
 
 .mobile-detail-content {
+  /* Preenche a tela no celular: cada aba rola internamente (mesmo modelo do desktop) */
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
   margin-top: 0.5rem;
-  padding-bottom: 5.5rem;
+  padding-bottom: 1.25rem;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 @keyframes options-overlay-in {

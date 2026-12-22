@@ -184,16 +184,10 @@ export const useAnamnesisStore = defineStore('anamnesis', () => {
     try {
       const response = await apiGetPublic(token)
       publicTemplate.value = response.data
-      return { success: true }
+      return { success: true, data: response.data }
     } catch (error) {
-      console.error('Erro ao buscar anamnese pública:', error)
-      const errorMessage =
-        error.response?.data?.message ||
-        error.message ||
-        'Token inválido ou expirado'
-      toast.error(`Erro ao carregar formulário: ${errorMessage}`)
       publicTemplate.value = null
-      return { success: false }
+      return { success: false, status: error.response?.status, details: error.response?.data?.details || {} }
     } finally {
       isLoading.value = false
     }
@@ -208,13 +202,16 @@ export const useAnamnesisStore = defineStore('anamnesis', () => {
       toast.success(response.data.message || 'Respostas enviadas com sucesso!')
       return { success: true }
     } catch (error) {
-      console.error('Erro ao enviar respostas da anamnese:', error)
+      const status = error.response?.status
+      if ([404, 409, 410].includes(status)) return { success: false, status }
       // A API devolve o motivo em português; sem ele, não exibimos texto técnico.
+      // Em erro de servidor (5xx) o texto da API pode ser técnico: usa o padrão.
+      const apiMessage = status && status < 500 ? error.response?.data?.message : null
       const errorMessage =
-        error.response?.data?.message ||
+        apiMessage ||
         'Não foi possível enviar suas respostas agora. Suas respostas continuam preenchidas; confira sua conexão e tente novamente.'
-      toast.error(errorMessage)
-      return { success: false, error }
+      // Sem toast: a tela pública mostra o motivo junto ao botão Enviar.
+      return { success: false, error, message: errorMessage }
     } finally {
       isLoading.value = false
     }

@@ -8,6 +8,13 @@ e [Agendamentos](../../api-agendadoutor/docs/APPOINTMENT_UPDATES.md).
 
 ## Abertura do atendimento
 
+Como o atendimento fica em uma camada fixa, a própria tela reserva os recuos
+seguros da janela, incluindo o topo acima de Finalizar, as laterais em paisagem
+e a área inferior. O menu móvel e o painel do cronômetro também respeitam os
+recuos. Verificar no Safari e no aplicativo instalado, em retrato e paisagem,
+abrindo o menu, o cronômetro e a tela de finalização sem confirmar a consulta.
+Conferir novamente após minimizar e restaurar.
+
 A tela consulta uma vez `GET /appointments/:id/attendance` e recebe agendamento,
 paciente, prontuário (ou null), anamneses ativas, catálogo de procedimentos e
 `summary` (última consulta realizada, totais de consultas e faltas, até 5 notas
@@ -381,7 +388,8 @@ Somente imagens são aceitas. O lote não pode exceder o limite de 40 anexos
 do atendimento: arquivos incompatíveis ou excesso de quantidade mostram erro
 no próprio container, limpo na próxima seleção/soltura. Somente leitura,
 envio em andamento e editores abertos impedem um novo upload por arraste.
-Imagens maiores que 10 MB passam pela compressão existente; se continuarem
+Fotos HEIC/HEIF de até 10 MB e 54 MP seguem o fluxo da [galeria](galeria-pacientes.md), com original preservado e visualização WebP.
+Imagens PNG, JPG e WebP maiores que 10 MB passam pela compressão existente; se continuarem
 maiores que 10 MB, o arquivo não é enviado. O backend mantém a validação final
 de formato, autorização, quantidade e armazenamento; as rotas não mudaram.
 

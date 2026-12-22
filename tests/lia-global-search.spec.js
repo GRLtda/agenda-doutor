@@ -15,6 +15,9 @@ vi.mock('@/stores/records', () => ({ useRecordsStore: () => ({ isLoading: false 
 vi.mock('@/stores/anamnesis', () => ({ useAnamnesisStore: () => ({ isLoading: false }) }))
 vi.mock('@/stores/employees', () => ({ useEmployeesStore: () => ({ isLoading: false }) }))
 vi.mock('@/stores/dashboard', () => ({ useDashboardStore: () => ({ isLoading: false }) }))
+// A TopBar mostra o atalho da retrospectiva; aqui ele fica oculto (sem Pinia real).
+vi.mock('@/features/retrospective/stores/retrospective.store', () => ({ useRetrospectiveStore: () => ({ available: false, bannerHidden: false, summary: null }) }))
+vi.mock('@/features/retrospective/composables/useRetrospectiveOpener', () => ({ useRetrospectiveOpener: () => ({ open: vi.fn() }) }))
 
 const answer = {
   id: 'a1', role: 'assistant', content: 'Encontrei **3** atendimentos neste mês.',
