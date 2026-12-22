@@ -163,3 +163,9 @@ Durante a carga e a recarga, as tabelas de Anamneses e Termos (`PatientRecordsTa
 As telas usam `/v2/anamneses` e `/v2/anamnesis-templates` (API: `docs/ANAMNESE_V2.md`).
 A lista do paciente busca todas as páginas. Falhas mostram o motivo devolvido pela
 API; o download lê o erro mesmo vindo como arquivo (`src/utils/blobError.js`).
+
+## Termos na v2
+
+As telas usam `/v2/consent-terms` e `/v2/consent-term-templates` (API: `docs/TERMOS_V2.md`).
+A tela pública diz se o termo já foi assinado, se o link venceu, se não existe ou
+se a conexão falhou (neste caso há “Tentar de novo”).

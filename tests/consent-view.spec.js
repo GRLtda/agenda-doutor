@@ -122,7 +122,7 @@ describe('assinatura pública', () => {
     expect(mocks.store.submitSignature).toHaveBeenCalledTimes(2)
   })
   it('erro da API associado à assinatura fica na área de assinatura', async () => {
-    mocks.store.submitSignature.mockResolvedValue({ success: false, message: 'Imagem inválida', error: { response: { data: { field: 'signatureData' } } } })
+    mocks.store.submitSignature.mockResolvedValue({ success: false, message: 'Imagem inválida', error: { response: { status: 400, data: { error: { details: { fields: [{ field: 'signatureData', message: 'Imagem inválida' }] } } } } } })
     const wrapper = await open()
     await typed(wrapper)
     await wrapper.find('.submit-button').trigger('click')
@@ -137,6 +137,10 @@ describe('assinatura pública', () => {
     await flushPromises()
     expect(wrapper.find('.submit-button').element.disabled).toBe(true)
     expect(wrapper.find('.submit-button').text()).toContain('Enviando assinatura')
+  })
+  it.each([[409, 'Termo já assinado'], [410, 'Link expirado'], [404, 'Termo não encontrado'], [undefined, 'Não foi possível abrir agora']])('explica por que o link não abre (%s)', async (status, title) => {
+    mocks.store.fetchPublicTerm.mockResolvedValue({ success: false, status })
+    expect((await open()).text()).toContain(title)
   })
   it('falha ao carregar não oferece formulário de assinatura', async () => {
     mocks.store.fetchPublicTerm.mockResolvedValue({ success: false })

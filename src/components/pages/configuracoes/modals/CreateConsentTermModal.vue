@@ -1,6 +1,7 @@
 <script setup>
 import { ref, onMounted, onBeforeUnmount, computed, watch } from 'vue'
 import { useConsentTermsStore } from '@/stores/consent-terms'
+import { apiMessage } from '@/utils/apiError'
 import { useToast } from 'vue-toastification'
 import StepDrawer from '@/components/global/StepDrawer.vue'
 import FormInput from '@/components/global/FormInput.vue'
@@ -223,7 +224,7 @@ async function handleSubmit() {
     }
     emit('close')
   } catch (error) {
-    submitError.value = error.response?.data?.message || 'O modelo não foi salvo porque a conexão caiu. Seu texto continua aqui; tente de novo.'
+    submitError.value = apiMessage(error, 'O modelo não foi salvo porque a conexão caiu. Seu texto continua aqui; tente de novo.')
   } finally {
     isLoading.value = false
   }

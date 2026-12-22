@@ -19,6 +19,8 @@ import {
     submitConsentTermSignature as apiSubmitSignature,
 } from '@/api/consent-terms'
 import { useToast } from 'vue-toastification'
+import { apiMessage } from '@/utils/apiError'
+import { readBlobError } from '@/utils/blobError'
   import { consentSignatureError } from '@/utils/consent-signature-error'
 
 export const useConsentTermsStore = defineStore('consentTerms', () => {
@@ -60,8 +62,7 @@ export const useConsentTermsStore = defineStore('consentTerms', () => {
             templates.value = response.data
         } catch (error) {
             console.error('Erro ao buscar modelos de termos:', error)
-            const errorMessage = error.response?.data?.message || error.message || 'Erro desconhecido'
-            toast.error(`Erro ao buscar modelos: ${errorMessage}`)
+            toast.error(apiMessage(error, 'Os modelos de termo não foram carregados. Confira sua conexão e tente de novo.'))
             templates.value = []
         } finally {
             isFetchingTemplates.value = false
@@ -89,8 +90,7 @@ export const useConsentTermsStore = defineStore('consentTerms', () => {
             return response.data
         } catch (error) {
             console.error('Erro ao buscar modelo por ID:', error)
-            const errorMessage = error.response?.data?.message || error.message || 'Erro desconhecido'
-            toast.error(`Erro ao carregar modelo: ${errorMessage}`)
+            toast.error(apiMessage(error, 'O modelo não foi carregado. Confira sua conexão e tente de novo.'))
             return null
         } finally {
             isLoading.value = false
@@ -122,8 +122,7 @@ export const useConsentTermsStore = defineStore('consentTerms', () => {
             return { success: true }
         } catch (error) {
             console.error('Erro ao excluir modelo:', error)
-            const errorMessage = error.response?.data?.message || error.message || 'Erro desconhecido'
-            toast.error(`Erro ao excluir modelo: ${errorMessage}`)
+            toast.error(apiMessage(error, 'O modelo não foi excluído. Confira sua conexão e tente de novo.'))
             return { success: false, error }
         } finally {
             isLoading.value = false
@@ -139,8 +138,7 @@ export const useConsentTermsStore = defineStore('consentTerms', () => {
             return { success: true, data: response.data }
         } catch (error) {
             console.error('Erro ao duplicar modelo:', error)
-            const errorMessage = error.response?.data?.message || error.message || 'Erro desconhecido'
-            toast.error(`Erro ao duplicar modelo: ${errorMessage}`)
+            toast.error(apiMessage(error, 'O modelo não foi duplicado. Confira sua conexão e tente de novo.'))
             return { success: false, error }
         } finally {
             isLoading.value = false
@@ -172,16 +170,11 @@ export const useConsentTermsStore = defineStore('consentTerms', () => {
         if (!keepList) patientTerms.value = []
         try {
             const response = await apiGetForPatient(patientId)
-            if (Array.isArray(response.data)) {
-                patientTerms.value = response.data
-            } else if (response.data?.data) {
-                patientTerms.value = response.data.data
-            }
+            patientTerms.value = response.data
         } catch (error) {
             console.error('Erro ao buscar termos do paciente:', error)
             toast.error(
-                error.response?.data?.message ||
-                    'Não foi possível carregar os termos do paciente agora. Confira sua conexão e tente novamente.',
+                apiMessage(error, 'Não foi possível carregar os termos do paciente agora. Confira sua conexão e tente novamente.'),
             )
             if (!keepList) patientTerms.value = []
         } finally {
@@ -196,8 +189,7 @@ export const useConsentTermsStore = defineStore('consentTerms', () => {
             return response.data
         } catch (error) {
             console.error('Erro ao buscar termo:', error)
-            const errorMessage = error.response?.data?.message || error.message || 'Erro desconhecido'
-            toast.error(`Erro ao carregar termo: ${errorMessage}`)
+            toast.error(apiMessage(error, 'O termo não foi carregado. Confira sua conexão e tente de novo.'))
             return null
         } finally {
             isLoading.value = false
@@ -215,8 +207,7 @@ export const useConsentTermsStore = defineStore('consentTerms', () => {
             return { success: true }
         } catch (error) {
             console.error('Erro ao buscar termos pendentes:', error)
-            const errorMessage = error.response?.data?.message || error.message || 'Erro desconhecido'
-            toast.error(`Erro ao buscar termos pendentes: ${errorMessage}`)
+            toast.error(apiMessage(error, 'Os termos pendentes não foram carregados. Confira sua conexão e tente de novo.'))
             pendingTermsList.value = []
             return { success: false, error }
         } finally {
@@ -238,8 +229,7 @@ export const useConsentTermsStore = defineStore('consentTerms', () => {
             return { success: true }
         } catch (error) {
             console.error('Erro ao buscar todos os termos:', error)
-            const errorMessage = error.response?.data?.message || error.message || 'Erro desconhecido'
-            toast.error(`Erro ao buscar termos: ${errorMessage}`)
+            toast.error(apiMessage(error, 'Os termos não foram carregados. Confira sua conexão e tente de novo.'))
             allTermsList.value = []
             return { success: false, error }
         } finally {
@@ -264,8 +254,7 @@ export const useConsentTermsStore = defineStore('consentTerms', () => {
             return { success: true }
         } catch (error) {
             console.error('Erro ao baixar PDF do termo:', error)
-            const errorMessage = error.response?.data?.message || error.message || 'Erro ao baixar PDF.'
-            toast.error(errorMessage)
+            toast.error(apiMessage(await readBlobError(error), 'O PDF não foi baixado. Confira sua conexão e tente de novo.'))
             return { success: false, error }
         } finally {
             isLoading.value = false
@@ -280,8 +269,7 @@ export const useConsentTermsStore = defineStore('consentTerms', () => {
             return { success: true }
         } catch (error) {
             console.error('Erro ao enviar PDF do termo:', error)
-            const errorMessage = error.response?.data?.message || error.message || 'Erro ao enviar PDF.'
-            toast.error(errorMessage)
+            toast.error(apiMessage(error, 'O PDF não foi enviado. Confira sua conexão e tente de novo.'))
             return { success: false, error }
         } finally {
             isLoading.value = false
@@ -296,15 +284,10 @@ export const useConsentTermsStore = defineStore('consentTerms', () => {
         }
         try {
             const response = await apiGetForAppointment(appointmentId)
-            if (Array.isArray(response.data)) {
-                appointmentTerms.value = response.data
-            } else if (response.data?.data) {
-                appointmentTerms.value = response.data.data
-            }
+            appointmentTerms.value = response.data
         } catch (error) {
             console.error('Erro ao buscar termos do atendimento:', error)
-            const errorMessage = error.response?.data?.message || error.message || 'Erro desconhecido'
-            toast.error(`Erro ao buscar termos: ${errorMessage}`)
+            toast.error(apiMessage(error, 'Os termos deste atendimento não foram carregados. Confira sua conexão e tente de novo.'))
             appointmentTerms.value = []
         } finally {
             isLoading.value = false
@@ -322,7 +305,7 @@ export const useConsentTermsStore = defineStore('consentTerms', () => {
         } catch (error) {
             console.error('Erro ao buscar termo público:', error)
             publicTerm.value = null
-            return { success: false }
+            return { success: false, status: error.response?.status }
         } finally {
             isLoading.value = false
         }
@@ -331,7 +314,7 @@ export const useConsentTermsStore = defineStore('consentTerms', () => {
     async function submitSignature(token, payload) {
         isLoading.value = true
         try {
-            const response = await apiSubmitSignature(token, payload)
+            await apiSubmitSignature(token, payload)
             return { success: true }
         } catch (error) {
             console.error('Erro ao submeter assinatura:', error)

@@ -1,6 +1,8 @@
 <script setup>
 import { ref, onMounted, computed } from 'vue'
 import { useConsentTermsStore } from '@/stores/consent-terms'
+import { apiMessage } from '@/utils/apiError'
+import { readBlobError } from '@/utils/blobError'
 import { downloadConsentTermPdf, sendConsentTermPdf } from '@/api/consent-terms'
 import { useToast } from 'vue-toastification'
 import StepDrawer from '@/components/global/StepDrawer.vue'
@@ -95,7 +97,7 @@ async function handleDownloadPdf() {
     toast.success('PDF baixado com sucesso!')
   } catch (err) {
     console.error('Erro ao baixar PDF:', err)
-    toast.error('Erro ao gerar PDF do termo.')
+    toast.error(apiMessage(await readBlobError(err), 'O PDF não foi baixado. Confira sua conexão e tente de novo.'))
   } finally {
     isDownloading.value = false
   }
@@ -110,8 +112,7 @@ async function handleSendPdf() {
     toast.success('PDF enviado para o paciente via WhatsApp!')
   } catch (err) {
     console.error('Erro ao enviar PDF:', err)
-    const message = err.response?.data?.message || 'Erro ao enviar PDF.'
-    toast.error(message)
+    toast.error(apiMessage(err, 'O PDF não foi enviado. Confira sua conexão e tente de novo.'))
   } finally {
     isSending.value = false
   }
