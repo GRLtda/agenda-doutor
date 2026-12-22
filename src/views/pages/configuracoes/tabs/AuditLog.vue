@@ -1,4 +1,5 @@
 <script setup>
+import { useToast } from 'vue-toastification'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useAuditStore } from '@/stores/audit'
 import { useEmployeesStore } from '@/stores/employees'
@@ -20,6 +21,7 @@ import {
 import AppTableList from '@/components/global/AppTableList.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
 
+const toast = useToast()
 const auditStore = useAuditStore()
 const employeesStore = useEmployeesStore()
 
@@ -45,12 +47,13 @@ const entityOptions = computed(() => [
 ])
 
 async function fetchData() {
-  await auditStore.fetchLogs({
+  const result = await auditStore.fetchLogs({
     page: currentPage.value,
     limit: 20,
     userId: selectedUserId.value || undefined,
     entity: selectedEntity.value || undefined,
   })
+  if (result && !result.success) toast.error(result.error)
 }
 
 onMounted(() => {

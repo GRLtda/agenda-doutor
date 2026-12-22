@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { getAuditLogs } from '@/api/audit'
+import { apiMessage } from '@/utils/apiError'
 
 export const useAuditStore = defineStore('audit', () => {
   const logs = ref([])
@@ -24,7 +25,7 @@ export const useAuditStore = defineStore('audit', () => {
       }
       return { success: true }
     } catch (err) {
-      error.value = 'Erro ao carregar auditoria.'
+      error.value = apiMessage(err, 'Não foi possível carregar o histórico. Verifique sua conexão e tente de novo.')
       console.error('Erro ao buscar logs de auditoria:', err)
       return { success: false, error: error.value }
     } finally {

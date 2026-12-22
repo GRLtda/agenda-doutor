@@ -5,6 +5,7 @@ import { useDashboardStore } from '@/stores/dashboard'
 import { useAuthStore } from '@/stores/auth'
 import RetrospectiveBanner from '@/features/retrospective/components/RetrospectiveBanner.vue'
 import { storeToRefs } from 'pinia'
+import { useToast } from 'vue-toastification'
 import { formatDistanceToNow, format } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
 import {
@@ -34,9 +35,14 @@ const authStore = useAuthStore()
 const { summary, isLoading } = storeToRefs(dashboardStore)
 const { user } = storeToRefs(authStore)
 
-onMounted(() => {
-  dashboardStore.fetchDashboardStats()
-})
+// Sem o aviso, uma falha aparecia como um painel zerado.
+const toast = useToast()
+async function loadDashboard() {
+  await dashboardStore.fetchDashboardStats()
+  if (dashboardStore.error) toast.error(dashboardStore.error)
+}
+
+onMounted(loadDashboard)
 
 // --- Computed Properties ---
 const clinicName = computed(() => user.value?.clinic?.name || 'Clínica Médica')
@@ -120,7 +126,7 @@ function getFeedIconColorClass(type) {
 
 // Ação do botão de atualizar
 function handleRefresh() {
-  dashboardStore.fetchDashboardStats()
+  loadDashboard()
 }
 </script>
 

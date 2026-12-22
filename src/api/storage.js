@@ -1,7 +1,8 @@
 import apiClient from './index'
 
-export const getStorageSummary = () => apiClient.get('/storage/summary')
-export const getStorageDetails = () => apiClient.get('/storage/details')
+// Uso de armazenamento na v2; devolve { data } já sem o envelope.
+export const getStorageSummary = async () => ({ data: (await apiClient.get('/v2/storage/summary')).data.data.summary })
+export const getStorageDetails = async () => ({ data: (await apiClient.get('/v2/storage/details')).data.data.categories })
 
 export function storageUploadError(error) {
   const data = error?.response?.data
