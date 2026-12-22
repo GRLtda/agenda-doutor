@@ -6,6 +6,7 @@ import { listUnits, getUnit, formatUnitAddress } from '@/api/units'
 import { useAppointmentsStore } from '@/stores/appointments'
 import { useAuthStore } from '@/stores/auth'
 import { useToast } from 'vue-toastification'
+import { apiMessage } from '@/utils/apiError'
 import {
   Calendar,
   Phone,
@@ -205,7 +206,7 @@ async function saveReason({ confirmedPastEdit = false } = {}) {
     cancelReasonEdit()
   } catch (error) {
     console.error('Erro ao atualizar motivo/queixa:', error)
-    toast.error(error?.response?.data?.message || 'Erro ao atualizar motivo/queixa.')
+    toast.error(apiMessage(error, 'Não foi possível salvar o motivo/queixa. Tente novamente.'))
   } finally {
     isSavingReason.value = false
   }
@@ -286,12 +287,12 @@ function goToPatient() {
 
 async function updateStatus(status) {
   const appointmentId = props.event.originalEvent._id
-  const success = await appointmentsStore.updateAppointmentStatus(appointmentId, status)
+  const { success, error } = await appointmentsStore.updateAppointmentStatus(appointmentId, status)
   if (success) {
     toast.success(`Status atualizado para: ${status}`)
     emit('close')
   } else {
-    toast.error('Erro ao atualizar status.')
+    toast.error(apiMessage(error, 'Não foi possível atualizar o status. Tente novamente.'))
   }
 }
 
@@ -330,11 +331,11 @@ async function performCancellation(reasonToCancel) {
         showCancelInput.value = false
         emit('close')
     } else {
-        throw new Error('Falha ao atualizar')
+        throw result.error
     }
   } catch (error) {
     console.error('Erro ao cancelar:', error)
-    toast.error('Erro ao cancelar agendamento.')
+    toast.error(apiMessage(error, 'Não foi possível cancelar o agendamento. Tente novamente.'))
   } finally {
     isCancelling.value = false
   }
@@ -378,7 +379,7 @@ async function confirmDelete() {
     toast.success('Agendamento excluído.')
     emit('close')
   } else {
-    toast.error('Erro ao excluir agendamento.')
+    toast.error(apiMessage(result.error, 'Não foi possível excluir o agendamento. Tente novamente.'))
   }
 }
 

@@ -6,6 +6,7 @@ import { useRoute, useRouter, onBeforeRouteUpdate } from 'vue-router'
 import { usePatientsStore } from '@/stores/patients'
 import { useAnamnesisStore } from '@/stores/anamnesis'
 import { useAppointmentsStore } from '@/stores/appointments'
+import { apiMessage } from '@/utils/apiError'
 import { useAuthStore } from '@/stores/auth'
 import { usePermissionsStore } from '@/stores/permissions'
 import { allowedPatientTabs } from '@/permissions/routeAccess'
@@ -514,7 +515,7 @@ async function reopenAppointment(appointment) {
       toast.success('Atendimento reaberto!')
     } else {
       appointment.status = previousStatus
-      toast.error('Erro ao reabrir atendimento.')
+      toast.error(apiMessage(result.error, 'Não foi possível reabrir o atendimento. Tente novamente.'))
     }
   } catch (error) {
     appointment.status = previousStatus
@@ -535,7 +536,7 @@ async function deleteAppointment(appointment) {
     toast.success('Atendimento excluído!')
     await appointmentsStore.fetchAppointmentsByPatient(patient.value._id)
   } else {
-    toast.error('Erro ao excluir atendimento.')
+    toast.error(apiMessage(result.error, 'Não foi possível excluir o atendimento. Tente novamente.'))
   }
 }
 </script>

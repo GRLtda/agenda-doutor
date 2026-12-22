@@ -12,6 +12,7 @@ import { formatPhone } from '@/directives/phone-mask'
 import CreateAppointmentModal from '@/components/pages/dashboard/CreateAppointmentModal.vue'
 import AppointmentDetailsModal from '@/components/pages/dashboard/AppointmentDetailsModal.vue'
 import { useToast } from 'vue-toastification'
+import { apiMessage } from '@/utils/apiError'
 import { format } from 'date-fns'
 import { useStatusBadge } from '@/composables/useStatusBadge'
 import AppButton from '@/components/global/AppButton.vue'
@@ -293,13 +294,13 @@ async function persistStatusChange(appointment, newStatus, { successMessage = nu
   appointmentsStore.updateLocalStatus(appointment._id, newStatus)
 
   try {
-    const { success } = await appointmentsStore.updateAppointmentStatus(appointment._id, newStatus, { refetch })
+    const { success, error } = await appointmentsStore.updateAppointmentStatus(appointment._id, newStatus, { refetch })
 
     if (success) {
       if (successMessage) toast.success(successMessage)
     } else {
       appointmentsStore.updateLocalStatus(appointment._id, oldStatus)
-      toast.error('Erro ao atualizar status.')
+      toast.error(apiMessage(error, 'Não foi possível atualizar o status. Tente novamente.'))
     }
 
     return success
@@ -359,11 +360,11 @@ async function handleCancelConfirm(reason) {
            showCancelInput.value = false
            apptToCancel.value = null
        } else {
-           throw new Error('Falha ao atualizar')
+           throw result.error
        }
    } catch (error) {
        appointmentsStore.updateLocalStatus(appointment._id, oldStatus)
-       toast.error('Erro ao cancelar agendamento.')
+       toast.error(apiMessage(error, 'Não foi possível cancelar o agendamento. Tente novamente.'))
    } finally {
        setStatusPending(appointment._id, false)
        isCancelling.value = false

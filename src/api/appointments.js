@@ -1,55 +1,54 @@
+// api/appointments.js — agendamentos na v2 (API: docs/AGENDAMENTOS_V2.md)
+// As funções devolvem `{ data }` já sem o envelope. Erros ficam em response.data.error.
 import apiClient from './index'
 
-export const getAttendance = (appointmentId) => apiClient.get(`/appointments/${appointmentId}/attendance`)
+const BASE = '/v2/appointments'
+const payload = (response) => response.data.data
+const one = async (request) => ({ data: payload(await request).appointment })
+// Campo vazio da tela é o mesmo que não mandar: a v2 recusa '' onde espera um id.
+const clean = (body) => Object.fromEntries(Object.entries(body).filter(([key, value]) => !(['doctor', 'unitId'].includes(key) && !value)))
+
+export const getAttendance = async (appointmentId) => ({ data: payload(await apiClient.get(`${BASE}/${appointmentId}/attendance`)) })
 
 /**
- * Busca agendamentos dentro de um período de datas.
- * @param {object} params - Parâmetros de data.
+ * Busca agendamentos dentro de um período de datas. O calendário desenha todos,
+ * então lê todas as páginas.
+ * @param {object} params
  * @param {string} params.startDate - Data de início (YYYY-MM-DD).
  * @param {string} params.endDate - Data de fim (YYYY-MM-DD).
- * @returns {Promise}
+ * @returns {Promise<{data: Array}>}
  */
-export const getAppointments = ({ startDate, endDate }) => {
-  return apiClient.get('/appointments', {
-    params: { startDate, endDate },
-  })
+export const getAppointments = async ({ startDate, endDate }) => {
+  const all = []
+  let page = 1
+  let pages = 1
+  do {
+    const result = payload(await apiClient.get(BASE, { params: { startDate, endDate, page } }))
+    all.push(...result.appointments)
+    pages = result.pagination.pages
+    page += 1
+  } while (page <= pages)
+  return { data: all }
 }
 
-export const createAppointment = (appointmentData) => {
-  return apiClient.post('/appointments', appointmentData)
-}
+export const getPatientAppointments = async (patientId) => ({ data: payload(await apiClient.get(`${BASE}/patient/${patientId}`)).appointments })
 
-export const updateAppointment = (appointmentId, data) => {
-  return apiClient.put(`/appointments/${appointmentId}`, data)
-}
+export const createAppointment = (appointmentData) => one(apiClient.post(BASE, clean(appointmentData)))
 
-export const rescheduleAppointment = (appointmentId, data) => {
-  return apiClient.patch(`/appointments/${appointmentId}/reschedule`, data)
-}
+export const updateAppointment = (appointmentId, data) => one(apiClient.patch(`${BASE}/${appointmentId}`, clean(data)))
+
+export const rescheduleAppointment = (appointmentId, data) => one(apiClient.patch(`${BASE}/${appointmentId}/reschedule`, clean(data)))
+
+export const getAppointmentById = (appointmentId, options = {}) => one(apiClient.get(`${BASE}/${appointmentId}`, options))
 
 /**
- * ✨ Busca um agendamento específico pelo ID.
- * @param {string} appointmentId - ID do agendamento.
- * @returns {Promise}
+ * Verifica se há conflito de horário para o paciente ou bloqueio na agenda do profissional.
+ * @returns {Promise<{data: {conflict: boolean, message?: string}}>}
  */
-export const getAppointmentById = (appointmentId, options = {}) => {
-  return apiClient.get(`/appointments/${appointmentId}`, options)
-}
+export const checkConflict = async (patientId, startTime, endTime, doctorId = null, ignoreId = null) => ({
+  data: payload(await apiClient.get(`${BASE}/check-conflict`, {
+    params: { patientId, startTime, endTime, doctorId: doctorId || undefined, ignoreId: ignoreId || undefined },
+  })),
+})
 
-/**
- * ✨ NOVA FUNÇÃO ADICIONADA ✨
- * Verifica se há conflito de horário para um paciente.
- * @param {string} patientId - ID do paciente.
- * @param {string} startTime - Data e hora de início (ISO String).
- * @param {string} endTime - Data e hora de fim (ISO String).
- * @returns {Promise}
- */
-export const checkConflict = (patientId, startTime, endTime, doctorId = null, ignoreId = null) => {
-  return apiClient.get('/appointments/check-conflict', {
-    params: { patientId, startTime, endTime, doctorId, ignoreId },
-  })
-}
-
-export const deleteAppointment = (appointmentId) => {
-  return apiClient.delete(`/appointments/${appointmentId}`)
-}
+export const deleteAppointment = (appointmentId) => apiClient.delete(`${BASE}/${appointmentId}`)

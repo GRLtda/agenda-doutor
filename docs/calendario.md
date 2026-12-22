@@ -58,3 +58,11 @@ exceção. Clique também no espaço do cabeçalho nativo. Depois clique em uma
 célula futura: o formulário deve abrir com a data e o horário corretos.
 Repita em uma célula passada, nas visões de dia/semana/mês e no celular;
 cliques em agendamentos existentes continuam abrindo seus detalhes.
+
+## Agendamentos na API v2
+
+`src/api/appointments.js` usa `/v2/appointments` (contrato em
+`api-agendadoutor/docs/AGENDAMENTOS_V2.md`). O calendário lê todas as páginas do período.
+Erros de salvamento aparecem no campo indicado pela API; falha ao carregar a agenda
+mostra o motivo, para não parecer agenda vazia. Ao remarcar, os lembretes começam
+com os valores já gravados no atendimento.

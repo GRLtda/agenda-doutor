@@ -15,14 +15,14 @@ recuos. Verificar no Safari e no aplicativo instalado, em retrato e paisagem,
 abrindo o menu, o cronômetro e a tela de finalização sem confirmar a consulta.
 Conferir novamente após minimizar e restaurar.
 
-A tela consulta uma vez `GET /appointments/:id/attendance` e recebe agendamento,
+A tela consulta uma vez `GET /v2/appointments/:id/attendance` e recebe agendamento,
 paciente, prontuário (ou null), anamneses ativas, catálogo de procedimentos e
 `summary` (última consulta realizada, totais de consultas e faltas, até 5 notas
 com as fixadas primeiro). O paciente da URL deve corresponder ao paciente retornado;
 se não corresponder, a tela mostra o erro `ATTENDANCE_PATIENT_MISMATCH` (gerado no
 app) e só oferece voltar. Os stores são preenchidos a partir dessa resposta.
 
-Iniciar continua sendo uma escrita separada na rota auditada `PUT /appointments/:id`
+Iniciar continua sendo uma escrita separada na rota auditada `PATCH /v2/appointments/:id`
 (`status: 'Iniciado'`), só quando ainda não iniciado nem realizado. A API grava
 `startedAt` na primeira vez e devolve no corpo; o cronômetro conta a partir dele
 (não zera ao recarregar a página nem ao minimizar). Ao finalizar, a API grava

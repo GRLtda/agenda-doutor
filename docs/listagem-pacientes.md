@@ -111,7 +111,7 @@ ausentes não são botões. Cards mobile continuam somente exibindo os contatos,
 sem cópia por toque. O componente também bloqueia cópia até 768px.
 
 Próximo agendamento é um botão com calendário azul, data e horário. Consulta
-`GET /appointments/:id` e abre `AppointmentDetailsModal` (SideDrawer) na lista,
+`GET /v2/appointments/:id` e abre `AppointmentDetailsModal` (SideDrawer) na lista,
 sem redirecionar ao calendário. Abre imediatamente o mesmo drawer e exibe
 skeleton de identidade, motivo e informações enquanto a consulta carrega.
 O skeleton usa apenas o padding natural do corpo do SideDrawer, sem margem

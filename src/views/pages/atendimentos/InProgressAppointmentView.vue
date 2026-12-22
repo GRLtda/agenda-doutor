@@ -6,6 +6,7 @@ import { usePermissions } from '@/composables/usePermissions'
 import { ref, onMounted, onBeforeUnmount, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { getAttendance, updateAppointment } from '@/api/appointments'
+import { apiMessage } from '@/utils/apiError'
 import AppSkeleton from '@/components/global/AppSkeleton.vue'
 import StepDrawer from '@/components/global/StepDrawer.vue'
 import { useAppointmentsStore } from '@/stores/appointments'
@@ -770,7 +771,7 @@ async function reopenAppointment() {
     isLoadingData.value = true
     const result = await appointmentsStore.updateAppointmentStatus(appointmentId, 'Iniciado')
     if (!result.success) {
-      toast.error(result.error || 'Não foi possível reabrir o atendimento. Tente novamente.')
+      toast.error(apiMessage(result.error, 'Não foi possível reabrir o atendimento. Tente novamente.'))
       return
     }
     toast.success('Atendimento reaberto!')

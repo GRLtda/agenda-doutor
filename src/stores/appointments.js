@@ -7,11 +7,15 @@ import {
   getAppointments as apiGetAppointments,
   getAppointmentById as apiGetAppointmentById,
   deleteAppointment as apiDeleteAppointment,
+  getPatientAppointments as apiGetPatientAppointments,
 } from '@/api/appointments'
-import apiClient from '@/api'
+import { useToast } from 'vue-toastification'
+import { apiMessage } from '@/utils/apiError'
 import { useDashboardStore } from './dashboard'
 
 export const useAppointmentsStore = defineStore('appointments', () => {
+  // Falha ao carregar não pode parecer agenda vazia.
+  const warn = (error, fallback) => useToast().error(apiMessage(error, fallback))
   const appointments = ref([])
   const patientAppointments = ref([])
   const isLoading = ref(false)
@@ -42,6 +46,7 @@ export const useAppointmentsStore = defineStore('appointments', () => {
     } catch (error) {
       console.error('Erro ao buscar agendamentos:', error)
       appointments.value = []
+      warn(error, 'Não foi possível carregar a agenda. Confira a internet e atualize a página.')
     } finally {
       isLoading.value = false
     }
@@ -68,6 +73,7 @@ export const useAppointmentsStore = defineStore('appointments', () => {
     } catch (error) {
       console.error('Erro ao buscar agendamentos de hoje:', error)
       todayAppointments.value = []
+      warn(error, 'Não foi possível carregar os atendimentos de hoje.')
     } finally {
       isTodayLoading.value = false
     }
@@ -179,12 +185,13 @@ export const useAppointmentsStore = defineStore('appointments', () => {
   async function fetchAppointmentsByPatient(patientId) {
     isLoading.value = true
     try {
-      const response = await apiClient.get(`/appointments/patient/${patientId}`)
+      const response = await apiGetPatientAppointments(patientId)
       patientAppointments.value = response.data
       return { success: true, data: response.data }
     } catch (error) {
       console.error('Erro ao buscar atendimentos do paciente:', error)
       patientAppointments.value = []
+      warn(error, 'Não foi possível carregar os atendimentos do paciente.')
       return { success: false, error }
     } finally {
       isLoading.value = false

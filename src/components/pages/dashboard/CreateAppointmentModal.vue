@@ -22,6 +22,7 @@ import {
   LoaderCircle,
 } from 'lucide-vue-next'
 import { checkConflict } from '@/api/appointments'
+import { apiMessage, parseApiError } from '@/utils/apiError'
 import {
   isToday,
   setHours,
@@ -80,21 +81,16 @@ async function focusFirstError() {
   appointmentForm.value?.querySelector('.has-error input, .has-error button, button.has-error, select.has-error, textarea.has-error, .form-error')?.focus()
 }
 async function showSubmitError(error) {
-  const data = error?.response?.data || {}
-  const fields = data.fields || data.error?.details?.fields
+  const { fields, message: apiText } = parseApiError(error)
   errors.value = {}
+  const message = apiText || 'Não foi possível salvar o atendimento. Confira a internet e tente novamente.'
   if (fields) {
-    for (const [key, message] of Object.entries(fields)) {
-      if (['patient', 'doctor', 'unitId', 'notes', 'startTime', 'endTime', 'date'].includes(key)) errors.value[['startTime', 'endTime', 'date'].includes(key) ? 'time' : key] = message
-      else formError.value = data.message || message
+    for (const [key, fieldMessage] of Object.entries(fields)) {
+      if (['patient', 'doctor', 'unitId', 'notes', 'startTime', 'endTime', 'date'].includes(key)) errors.value[['startTime', 'endTime', 'date'].includes(key) ? 'time' : key] = fieldMessage
+      else formError.value = fieldMessage || message
     }
   } else {
-    const message = data.message || 'Não foi possível salvar o atendimento. Tente novamente.'
-    if (/paciente/i.test(message)) errors.value.patient = message
-    else if (/médico|medico|profissional/i.test(message)) errors.value.doctor = message
-    else if (/horário|horario|intervalo|data|bloqueio/i.test(message)) errors.value.time = message
-    else if (/queixa|motivo|notes/i.test(message)) errors.value.notes = message
-    else formError.value = message
+    formError.value = message
   }
   if (errors.value.doctor && clinicStore.currentClinic?.plan === 'basic') { formError.value = errors.value.doctor; delete errors.value.doctor }
   if (errors.value.patient || errors.value.doctor) currentStep.value = 1
@@ -189,6 +185,11 @@ async function hydrateExistingAppointment() {
   appointmentData.value.doctor = data.doctor?._id || data.doctor || appointmentData.value.doctor
   appointmentData.value.unitId = data.unitId?._id || data.unitId || ''
   appointmentData.value.notes = data.notes || appointmentData.value.notes || ''
+  // Remarcar mantém os lembretes como estavam, a não ser que a pessoa mude.
+  if (props.initialData._mode === 'rebook') {
+    appointmentData.value.sendReminder = !!data.sendReminder
+    appointmentData.value.remindersSent = { ...data.reminderEnabled }
+  }
   existingReady.value = true
   return true
 }
@@ -536,8 +537,9 @@ async function checkAppointmentConflict() {
       }
     } catch (error) {
       console.error('Erro ao verificar conflito:', error)
-      conflictError.value = 'Erro ao verificar disponibilidade.'
-      errors.value.time = 'Erro ao verificar disponibilidade.'
+      const message = apiMessage(error, 'Não foi possível verificar se o horário está livre. Tente de novo.')
+      conflictError.value = message
+      errors.value.time = message
     } finally {
       isCheckingConflict.value = false
     }
