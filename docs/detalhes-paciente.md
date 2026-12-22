@@ -120,3 +120,10 @@ Verificação: em um planejamento editável, selecione um procedimento, entre em
 O sidebar **Novo planejamento facial** abre dentro do contêiner do planejador durante a tela cheia nativa do navegador. Fora dela, abre no `body`. O destino acompanha a entrada e a saída da tela cheia, mantendo o formulário aberto e seu nome digitado. Verifique abrir, cancelar e criar um planejamento em tela cheia; confira também sair com Escape enquanto digita, preservando o formulário e seu conteúdo.
 
 A imagem de fundo do rosto (incluindo o SVG alternativo) não permite seleção nem arraste nativo do navegador. O mapa bloqueia `dragstart`; a navegação permanece restrita a Ctrl + arrastar ou botão do meio com zoom. Verifique arrastar diretamente o rosto com o botão esquerdo comum: não deve aparecer uma cópia arrastável nem deslocar o fundo. Repita em tela cheia e confira os dois gestos de navegação e a edição de pontos.
+
+## Atendimentos excluídos
+
+Excluir um atendimento leva junto o prontuário e os pagamentos, mas nada é apagado de vez.
+A aba Histórico mostra "Atendimentos excluídos" para quem tem `atendimentos.delete`, com o
+botão Restaurar (`GET /v2/appointments/deleted` e `POST /v2/appointments/:id/restore`).
+O motivo de uma restauração recusada aparece no aviso.

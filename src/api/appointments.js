@@ -52,3 +52,7 @@ export const checkConflict = async (patientId, startTime, endTime, doctorId = nu
 })
 
 export const deleteAppointment = (appointmentId) => apiClient.delete(`${BASE}/${appointmentId}`)
+
+export const getDeletedAppointments = async (patientId) => ({ data: payload(await apiClient.get(`${BASE}/deleted`, { params: { patientId } })).appointments })
+
+export const restoreAppointment = (appointmentId) => one(apiClient.post(`${BASE}/${appointmentId}/restore`))

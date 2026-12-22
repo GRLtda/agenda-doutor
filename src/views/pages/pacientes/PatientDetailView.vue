@@ -47,6 +47,7 @@ import {
   Plus,
   RefreshCw
 } from 'lucide-vue-next'
+import DeletedAppointments from '@/components/pages/pacientes/DeletedAppointments.vue'
 import FormInput from '@/components/global/FormInput.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
 import AppButton from '@/components/global/AppButton.vue'
@@ -532,14 +533,17 @@ async function reopenAppointment(appointment) {
   }
 }
 
+const deletedVersion = ref(0)
+
 async function deleteAppointment(appointment) {
-  if (!confirm('Tem certeza que deseja excluir este atendimento? Esta ação não pode ser desfeita.')) {
+  if (!confirm('Excluir este atendimento? O prontuário e os pagamentos dele saem junto e voltam se você restaurar.')) {
     return
   }
 
   const result = await appointmentsStore.deleteAppointment(appointment._id)
   if (result.success) {
     toast.success('Atendimento excluído!')
+    deletedVersion.value += 1
     await appointmentsStore.fetchAppointmentsByPatient(patient.value._id)
   } else {
     toast.error(apiMessage(result.error, 'Não foi possível excluir o atendimento. Tente novamente.'))
@@ -1083,6 +1087,12 @@ async function deleteAppointment(appointment) {
                     Agendar Atendimento
                   </AppButton>
                 </div>
+                <DeletedAppointments
+                  v-if="patient?._id && can('atendimentos.delete')"
+                  :patient-id="patient._id"
+                  :version="deletedVersion"
+                  @restored="appointmentsStore.fetchAppointmentsByPatient(patient._id)"
+                />
               </div>
             </div>
 
