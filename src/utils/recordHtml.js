@@ -1,6 +1,6 @@
-// Utilitários para exibir texto de prontuário na revisão da sugestão da Lia.
+// Limpeza do HTML escrito por uma pessoa e exibido para outra: prontuário, anotações e termos.
 // O HTML é reconstruído a partir de uma lista de tags permitidas, sem atributos.
-const ALLOWED = new Set(['p', 'br', 'strong', 'b', 'em', 'i', 'u', 's', 'ul', 'ol', 'li', 'h1', 'h2', 'h3', 'blockquote', 'code', 'pre', 'hr'])
+const ALLOWED = new Set(['p', 'br', 'strong', 'b', 'em', 'i', 'u', 's', 'del', 'ul', 'ol', 'li', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'code', 'pre', 'hr', 'div', 'table', 'thead', 'tbody', 'tr', 'th', 'td'])
 const WORD = /[\p{L}\p{N}]+/gu
 
 function sanitizeInto(source, target) {

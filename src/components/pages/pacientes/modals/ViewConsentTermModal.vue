@@ -18,6 +18,7 @@ import {
   Send,
 } from 'lucide-vue-next'
 import { marked } from 'marked'
+import { sanitizeRecordHtml } from '@/utils/recordHtml'
 
 const props = defineProps({
   patientId: { type: String, required: true },
@@ -62,11 +63,11 @@ const renderedContent = computed(() => {
   
   // Se já é HTML (novo formato TipTap), retorna direto
   if (isHtml(content)) {
-    return content
+    return sanitizeRecordHtml(content)
   }
   
   // Caso contrário, processa como markdown (termos antigos)
-  return marked.parse(content)
+  return sanitizeRecordHtml(marked.parse(content))
 })
 
 const isSigned = computed(() => term.value?.status === 'Assinado')

@@ -2,6 +2,7 @@
 // EstoqueFormProduto.vue — Formulário de produto (criar/editar)
 import { ref, watch } from 'vue'
 import { AlertCircle } from 'lucide-vue-next'
+import AppTextarea from '@/components/global/AppTextarea.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
 
 const props = defineProps({
@@ -62,7 +63,11 @@ function update(field, value) {
   }
 }
 
-defineExpose({ validate })
+function setErrors(fields = {}) {
+  errors.value = { ...fields }
+}
+
+defineExpose({ validate, setErrors })
 
 const unidades = [
   { label: 'Unidade', value: 'UNIDADE' },
@@ -137,6 +142,15 @@ const categorias = [
       />
       <span v-if="errors.fabricante" class="error-msg">{{ errors.fabricante }}</span>
     </div>
+
+    <AppTextarea
+      label="Descrição"
+      placeholder="Ex: indicação de uso, conservação ou apresentação"
+      :maxlength="1000"
+      :model-value="form.descricao || ''"
+      :error="errors.descricao || ''"
+      @update:model-value="update('descricao', $event)"
+    />
 
     <!-- Estoque mínimo -->
     <div class="field">

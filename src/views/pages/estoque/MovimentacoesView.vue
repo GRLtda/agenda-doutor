@@ -65,10 +65,15 @@ function aplicarFiltros() { page.value = 1; carregar() }
 function irParaPagina(p) { page.value = p; carregar() }
 
 // Remove prefixo USO_ do motivo: USO_PACIENTE → PACIENTE
-function formatarMotivo(motivo) {
-  if (!motivo) return null
-  return motivo.replace(/^USO_/, '')
+const MOTIVOS = {
+  USO_PACIENTE: 'Uso no paciente',
+  VENCIMENTO: 'Vencimento',
+  AVARIA: 'Avaria',
+  AJUSTE_INVENTARIO: 'Ajuste de estoque',
+  PERDA: 'Perda / extravio',
+  COMPENSACAO: 'Compensação',
 }
+const formatarMotivo = (motivo) => MOTIVOS[motivo] || 'Outro motivo'
 
 // Navega para o perfil do paciente
 function irParaPaciente(id) {

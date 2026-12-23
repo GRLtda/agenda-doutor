@@ -147,7 +147,7 @@ async function shareLink() {
   try {
     await navigator.share({
       title: 'Convite para a Clínica',
-      text: `Olá! Você foi convidado como ${formattedRole.value}. Acesse o link para se cadastrar.`,
+      text: `Olá! Você foi convidado como ${formattedRole.value}. Abra o link para criar sua conta ou, se já tiver uma, entrar e aceitar.`,
       url: generatedLink.value,
     })
   } catch (err) {
@@ -194,7 +194,7 @@ async function shareLink() {
         <div v-else key="done" class="success-body">
           <StepSuccess
             title="Convite criado com sucesso"
-            text="Envie o link abaixo para a pessoa convidada acessar e concluir o cadastro."
+            text="Também enviamos por e-mail. Se preferir, mande o link: a pessoa cria a conta ou entra com a que já tem."
             label="Convite criado com sucesso"
           />
 

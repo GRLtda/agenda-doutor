@@ -12,11 +12,10 @@
  */
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Loader2, AlertCircle, Check, LifeBuoy, ArrowLeft, Mail, RotateCw, KeyRound, X, Smartphone, ArrowRight } from 'lucide-vue-next'
+import { Loader2, AlertCircle, Check, LifeBuoy, ArrowLeft, Mail, RotateCw, KeyRound, X, ArrowRight } from 'lucide-vue-next'
 import { useAuthStore } from '@/stores/auth'
 import { exchangeOAuthCode, completeOAuthSignup, finalizeOAuthLink } from '@/api/oauth'
-import { twoFactorVerify } from '@/api/twofactor'
-import { parseTwoFactorApiError } from '@/composables/useTwoFactor'
+import TwoFactorChallenge from '@/components/auth/TwoFactorChallenge.vue'
 import {
   clearOAuthBinding,
   getOAuthBinding,
@@ -28,7 +27,6 @@ import AuthHeader from '@/components/auth/AuthHeader.vue'
 import FormInput from '@/components/global/FormInput.vue'
 import PasswordInput from '@/components/global/PasswordInput.vue'
 import AppButton from '@/components/global/AppButton.vue'
-import VerificationCodeInput from '@/components/global/VerificationCodeInput.vue'
 import { getProviderConfig } from '@/components/auth/providers.config'
 
 const route = useRoute()
@@ -62,29 +60,6 @@ const submitError = ref('')
 
 // Verificação em duas etapas (login por Google em conta com 2FA).
 const challengeToken = ref('')
-const twoFactorCode = ref('')
-const twoFactorError = ref('')
-const twoFactorTrust = ref(false)
-const twoFactorBusy = ref(false)
-
-async function submitTwoFactorChallenge() {
-  twoFactorError.value = ''
-  if (!/^\d{6}$/.test(twoFactorCode.value.trim())) {
-    twoFactorError.value = 'Informe o código de 6 dígitos do app autenticador.'
-    return
-  }
-  twoFactorBusy.value = true
-  try {
-    const response = await twoFactorVerify(challengeToken.value, twoFactorCode.value.trim(), twoFactorTrust.value)
-    await finishLogin(response.data?.data)
-  } catch (error) {
-    const parsed = parseTwoFactorApiError(error)
-    if (parsed.code === 'challenge_invalid_or_expired') showError('state_invalid_or_expired')
-    else twoFactorError.value = parsed.message
-  } finally {
-    twoFactorBusy.value = false
-  }
-}
 
 const isLinkFlow = computed(() => intent.value === 'link' || intent.value === 'reauth')
 const googleIcon = getProviderConfig('google').icon
@@ -302,23 +277,15 @@ onMounted(async () => {
     </div>
 
     <!-- Verificação em duas etapas: código do app autenticador (conta com 2FA) -->
-    <form v-else-if="view === 'twofactor'" novalidate class="step-body" aria-label="Verificação em duas etapas" @submit.prevent="submitTwoFactorChallenge">
-      <span class="oauth-badge is-brand" aria-hidden="true">
-        <Smartphone :size="28" />
-      </span>
-      <AuthHeader accent="Verificação" after="em duas etapas" subtitle="Digite o código do app autenticador para concluir seu acesso." />
-      <VerificationCodeInput
-        v-model="twoFactorCode"
-        label="Código do app autenticador"
-        :error="twoFactorError"
-        :disabled="twoFactorBusy"
-        @input="twoFactorError = ''"
-      />
-      <FormInput v-model="twoFactorTrust" type="checkbox" name="trust-device" label="Confiar neste dispositivo por 30 dias" :disabled="twoFactorBusy" />
-      <div class="oauth-actions">
-        <AppButton type="submit" variant="primary" :loading="twoFactorBusy">Entrar</AppButton>
-      </div>
-    </form>
+    <TwoFactorChallenge
+      v-else-if="view === 'twofactor'"
+      :challenge-token="challengeToken"
+      subtitle="Digite o código do app autenticador para concluir seu acesso."
+      @success="finishLogin"
+      @expired="showError('state_invalid_or_expired')"
+      @unavailable="showError('unknown')"
+      @back="goToLogin"
+    />
     <!-- Erro: sempre com uma saída -->
     <div v-else-if="view === 'error'" class="step-body" role="alert" aria-live="assertive">
       <span class="oauth-badge is-danger" aria-hidden="true">

@@ -30,13 +30,13 @@ Antes de alterar a biblioteca, catálogo de aulas, links YouTube, player ou prog
 leia [docs/tutoriais.md](docs/tutoriais.md). Aulas ficam em `/ajuda`, dentro das
 guardas existentes. Use o player nativo e as URLs temporárias da API; não crie
 iframe ou assinatura de chave arbitrária. Para envio em lote e infraestrutura,
-leia [API — tutoriais](../api-agendadoutor/docs/TUTORIALS.md).
+leia [API — tutoriais](../api-clinic/docs/TUTORIALS.md).
 Atualize a documentação e rode `npm run test:tutorials` e `npm run build`.
 
 ## E-mail e recuperação de senha
 
 Consulte [Recuperação por e-mail](docs/recuperacao-senha.md),
-[serviço Resend da API](../api-agendadoutor/docs/EMAIL.md) e
+[serviço Resend da API](../api-clinic/docs/EMAIL.md) e
 [Preferências de e-mail](docs/preferencias-email.md) (aba E-mails do perfil).
 Login e Perfil → Segurança enviam e-mail + código na redefinição. Nunca exponha
 a chave do Resend em variáveis VITE nem volte a buscar códigos globalmente sem
@@ -57,7 +57,7 @@ Antes de alterar login social, vinculo de contas, senha de contas criadas por pr
 
 Antes de alterar login por chave de acesso, criacao/renomeacao/remocao de chaves, confirmacao de
 identidade por biometria (reauth) ou o cartao "Chaves de acesso" do perfil, leia
-[WEBAUTHN_PASSKEYS.md](../api-agendadoutor/docs/auth/WEBAUTHN_PASSKEYS.md) (backend, seguranca,
+[WEBAUTHN_PASSKEYS.md](../api-clinic/docs/auth/WEBAUTHN_PASSKEYS.md) (backend, seguranca,
 variaveis, erros, auditoria) e [docs/auth/PASSKEYS.md](docs/auth/PASSKEYS.md) (frontend). Rode
 `npm run test:webauthn` no CRM e na API.
 
@@ -65,7 +65,7 @@ variaveis, erros, auditoria) e [docs/auth/PASSKEYS.md](docs/auth/PASSKEYS.md) (f
 
 Antes de alterar o 2FA por aplicativo autenticador, dispositivos confiáveis, recuperação de conta
 ou o painel de reforço de identidade (StepUpPanel), leia
-[TWO_FACTOR.md](../api-agendadoutor/docs/auth/TWO_FACTOR.md) (backend: política adaptativa,
+[TWO_FACTOR.md](../api-clinic/docs/auth/TWO_FACTOR.md) (backend: política adaptativa,
 níveis de reforço, janela de recuperação, variáveis, auditoria) e
 [docs/auth/TWO_FACTOR.md](docs/auth/TWO_FACTOR.md) (frontend). Rode `npm run test:twofactor` no
 CRM e na API.
@@ -240,6 +240,11 @@ Antes de alterar o botão Refinar com IA, a revisão da sugestão ou a API de re
 A IA só pode melhorar a redação: nunca remova as travas que preservam números, doses, datas e negações,
 nunca grave a sugestão antes do aceite e nunca coloque texto clínico em logs ou auditoria.
 
+## Orçamentos
+
+Consulte [docs/orcamentos.md](docs/orcamentos.md) (formas de pagamento com valor, aprovação, vencimento, importação) e a
+[API](../api-clinic/docs/ORCAMENTOS_V2.md). Rode `npm run test:attendance` e, na API, `npm run test:budgets-v2`.
+
 ## Detalhes do paciente
 
 Cabeçalho das abas (ícone, título e subtítulo), Galeria e demais regras da tela em
@@ -258,7 +263,7 @@ Consulte [API e trial](../api-clinic/docs/ASSINATURA_E_TRIAL.md) e [Interface da
 
 ## Atendimento em andamento
 
-Consulte [docs/atendimento.md](docs/atendimento.md) (layout, visão geral, minimizar, salvamento, contrato de erros, checkout e fotos) e o contrato da API em `api-agendadoutor/docs/ATENDIMENTO_CONTRATO.md`. Rode `npm run test:attendance` e `npm run test:uploads`.
+Consulte [docs/atendimento.md](docs/atendimento.md) (layout, visão geral, minimizar, salvamento, contrato de erros, checkout e fotos) e o contrato da API em `api-clinic/docs/ATENDIMENTO_CONTRATO.md`. Rode `npm run test:attendance` e `npm run test:uploads`.
 
 ## Onboarding (criação da clínica e planos)
 
@@ -284,7 +289,7 @@ O balão azul de novidade e a tag "Novo" são componentes prontos. Leia
 
 ## Notificações (caixa de entrada do sino)
 
-Consulte [docs/notificacoes.md](docs/notificacoes.md) (dropdown da TopBar, agrupamento de repetições, marcar como lida, permissão de push) e o contrato da API em [api-agendadoutor/docs/NOTIFICATIONS.md](../api-agendadoutor/docs/NOTIFICATIONS.md) (coalescência de 24h, `POST /read` por ids). Rode `npm run test:notifications` no CRM e na API.
+Consulte [docs/notificacoes.md](docs/notificacoes.md) (dropdown da TopBar, agrupamento de repetições, marcar como lida, permissão de push) e o contrato da API em [api-clinic/docs/NOTIFICATIONS.md](../api-clinic/docs/NOTIFICATIONS.md) (coalescência de 24h, `POST /read` por ids). Rode `npm run test:notifications` no CRM e na API.
 
 ## Monitoramento de workflows
 

@@ -31,6 +31,7 @@ const showDrawer = ref(false)
 const isSaving = ref(false)
 const submitError = ref('')
 const produtoForm = ref(novoProdutoVazio())
+const formProdutoRef = ref(null)
 
 const categorias = ['Preenchimento', 'Toxina Botulínica', 'Skinbooster', 'Fio', 'Anestésico', 'Material cirúrgico', 'Descartáveis', 'Outros']
 
@@ -78,8 +79,7 @@ function fecharDrawer() {
 async function salvar() {
   if (isSaving.value) return
   submitError.value = ''
-  if (!produtoForm.value.nome?.trim()) { submitError.value = 'Informe o nome do produto.'; return }
-  if (!produtoForm.value.unidadeMedida) { submitError.value = 'Escolha a unidade de medida do produto.'; return }
+  if (formProdutoRef.value && !formProdutoRef.value.validate()) return
   isSaving.value = true
   try {
     const isEdit = !!produtoForm.value._id
@@ -90,6 +90,8 @@ async function salvar() {
     if (result.success) {
       toast.success(isEdit ? 'Produto atualizado!' : 'Produto criado com sucesso!')
       fecharDrawer()
+    } else if (result.fields) {
+      formProdutoRef.value?.setErrors(result.fields)
     } else {
       submitError.value = result.error || 'O produto não foi salvo porque a conexão caiu. Tente de novo.'
     }
@@ -343,7 +345,7 @@ function irParaPagina(p) {
       @close="fecharDrawer"
     >
 
-      <EstoqueFormProduto v-model="produtoForm" />
+      <EstoqueFormProduto ref="formProdutoRef" v-model="produtoForm" />
 
     </StepDrawer>
   </div>

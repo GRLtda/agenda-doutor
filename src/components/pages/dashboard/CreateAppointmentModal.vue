@@ -33,6 +33,7 @@ import {
 
 import SearchableSelect from '@/components/global/SearchableSelect.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
+import { appointmentTypeOptions } from '@/utils/appointmentReturn'
 import AppSkeleton from '@/components/global/AppSkeleton.vue'
 import Switch from '@/components/global/Switch.vue'
 import StepDrawer from '@/components/global/StepDrawer.vue'
@@ -86,14 +87,14 @@ async function showSubmitError(error) {
   const message = apiText || 'Não foi possível salvar o atendimento. Confira a internet e tente novamente.'
   if (fields) {
     for (const [key, fieldMessage] of Object.entries(fields)) {
-      if (['patient', 'doctor', 'unitId', 'notes', 'startTime', 'endTime', 'date'].includes(key)) errors.value[['startTime', 'endTime', 'date'].includes(key) ? 'time' : key] = fieldMessage
+      if (['patient', 'doctor', 'type', 'unitId', 'notes', 'startTime', 'endTime', 'date'].includes(key)) errors.value[['startTime', 'endTime', 'date'].includes(key) ? 'time' : key] = fieldMessage
       else formError.value = fieldMessage || message
     }
   } else {
     formError.value = message
   }
   if (errors.value.doctor && clinicStore.currentClinic?.plan === 'basic') { formError.value = errors.value.doctor; delete errors.value.doctor }
-  if (errors.value.patient || errors.value.doctor) currentStep.value = 1
+  if (errors.value.patient || errors.value.doctor || errors.value.type) currentStep.value = 1
   else if (errors.value.time || errors.value.notes || errors.value.unitId) currentStep.value = 2
   await focusFirstError()
 }
@@ -164,6 +165,7 @@ const appointmentData = ref({
   patient: null,
   doctor: null,
   unitId: '',
+  type: '',
   notes: '',
   date: new Date(),
   startTime: null,
@@ -203,7 +205,9 @@ onMounted(async () => {
 
     if (isEditMode.value) {
       currentStep.value = 2
-      appointmentData.value.date = new Date()
+      // Retorno recomendado no fim do atendimento: abre já no dia sugerido.
+      appointmentData.value.date = isRescheduleMode.value && props.initialData.date ? new Date(props.initialData.date) : new Date()
+      if (isRescheduleMode.value) appointmentData.value.type = 'Retorno'
       appointmentData.value.startTime = null
       appointmentData.value.endTime = null
     }
@@ -613,7 +617,7 @@ watch(
 
 // ✨ 7. Função de validação atualizada
 watch(() => ({ ...appointmentData.value }), (value, previous) => {
-  for (const key of ['patient', 'doctor', 'unitId', 'notes']) if (value[key] !== previous[key]) delete errors.value[key]
+  for (const key of ['patient', 'doctor', 'type', 'unitId', 'notes']) if (value[key] !== previous[key]) delete errors.value[key]
   if (value.date !== previous.date || value.startTime !== previous.startTime || value.endTime !== previous.endTime) delete errors.value.time
   formError.value = ''
 })
@@ -715,7 +719,8 @@ async function handleSubmit() {
       startTime: startTime.toISOString(),
       endTime: endTime.toISOString(),
       sendReminder: appointmentData.value.sendReminder,
-      isReturn: isRescheduleMode.value,
+      ...(appointmentData.value.type ? { type: appointmentData.value.type } : {}),
+      isReturn: isRescheduleMode.value || appointmentData.value.type === 'Retorno',
       // 👇 CORREÇÃO: Adicionando o objeto 'reminderEnabled' ao payload
       reminderEnabled: appointmentData.value.remindersSent,
     }
@@ -800,6 +805,12 @@ async function handleSubmit() {
               :error="!!errors.doctor"
             />
             <p v-if="errors.doctor" class="error-message">{{ errors.doctor }}</p>
+          </div>
+
+          <div v-if="!isEditMode" class="form-group">
+            <label class="form-label">Tipo do atendimento</label>
+            <StyledSelect v-model="appointmentData.type" :options="appointmentTypeOptions" :error="!!errors.type" />
+            <p v-if="errors.type" class="error-message">{{ errors.type }}</p>
           </div>
 
           <div class="form-group">

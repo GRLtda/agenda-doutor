@@ -13,7 +13,7 @@ export const getEmployeesAndInvites = async () => {
   for (let page = 2; page <= first.pagination.pages; page += 1) {
     activeEmployees.push(...unwrap(await apiClient.get(BASE, { params: { page } })).data.activeEmployees)
   }
-  return { data: { activeEmployees, pendingInvitations: first.pendingInvitations } }
+  return { data: { activeEmployees, pendingInvitations: first.pendingInvitations, declinedInvitations: first.declinedInvitations ?? [] } }
 }
 
 /** @param {object} invitationData - { email, role } ou { email, roleId }. */
@@ -38,6 +38,9 @@ export const getInvitationDetails = async (token) => {
 }
 
 export const cancelInvitation = async (inviteId) => unwrap(await apiClient.delete(`${BASE}/invitations/${inviteId}`))
+
+/** Gera um link novo e reenvia o e-mail; o link anterior deixa de valer. */
+export const renewInvitation = async (inviteId) => unwrap(await apiClient.post(`${BASE}/invitations/${inviteId}/renew`))
 
 // Convite para quem já tem conta: exige login com o e-mail convidado.
 const invitationPath = (token, action) => `${BASE}/invitations/${encodeURIComponent(token)}/${action}`

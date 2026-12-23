@@ -5,6 +5,7 @@ import {
   CreditCard,
   DollarSign,
   FileText,
+  Pencil,
   Plus,
   Repeat,
   Save,
@@ -16,6 +17,7 @@ import {
 import VueDatePicker from '@vuepic/vue-datepicker'
 import '@vuepic/vue-datepicker/dist/main.css'
 import StepDrawer from '@/components/global/StepDrawer.vue'
+import FormInput from '@/components/global/FormInput.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
 import SearchableSelect from '@/components/global/SearchableSelect.vue'
 import { useFinanceiroStore } from '@/stores/financeiro'
@@ -41,6 +43,15 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  // Recusa da API: por campo e geral.
+  errors: {
+    type: Object,
+    default: () => ({}),
+  },
+  error: {
+    type: String,
+    default: '',
+  },
 })
 
 const emit = defineEmits(['close', 'save'])
@@ -61,8 +72,11 @@ const form = reactive({
   recurrenceEnabled: false,
   recurrenceEndDate: '',
   recurrenceMonthsAhead: 12,
+  applyToNext: false,
 })
 
+// Categoria que está sendo renomeada; null cria uma nova.
+const renamingCategory = ref(null)
 const showCategoryForm = ref(false)
 const categoryError = ref('')
 const patientSearchQuery = ref('')
@@ -89,6 +103,7 @@ const title = computed(() => {
   return props.tipo === 'RECEIVABLE' ? 'Nova conta a receber' : 'Nova despesa'
 })
 const canUseRecurrence = computed(() => props.tipo === 'PAYABLE' && !isEditing.value)
+const repeats = computed(() => isEditing.value && props.conta?.recurrence?.active === true)
 const categoryType = computed(() => props.tipo === 'RECEIVABLE' ? 'REVENUE' : 'EXPENSE')
 const isReceivable = computed(() => props.tipo === 'RECEIVABLE')
 
@@ -97,13 +112,26 @@ const fieldErrors = computed(() => {
   const partyName = isReceivable.value ? selectedPatientName() : form.partyName.trim()
 
   return {
-    title: attemptedSteps[1] && !form.title.trim() ? 'Informe o título.' : '',
-    patientId: attemptedSteps[1] && isReceivable.value && !form.patientId ? 'Selecione o paciente.' : '',
-    partyName: attemptedSteps[1] && !isReceivable.value && !partyName ? 'Informe o fornecedor.' : '',
-    amount: attemptedSteps[2] && amountCents <= 0 ? 'Informe um valor maior que zero.' : '',
-    dueDate: attemptedSteps[2] && !form.dueDate ? 'Informe o vencimento.' : '',
+    title: attemptedSteps[1] && !form.title.trim() ? 'Informe o título.' : apiErrors.value.title || '',
+    categoryId: apiErrors.value.categoryId || '',
+    patientId: attemptedSteps[1] && isReceivable.value && !form.patientId ? 'Selecione o paciente.' : apiErrors.value['party.patientId'] || '',
+    partyName: attemptedSteps[1] && !isReceivable.value && !partyName ? 'Informe o fornecedor.' : apiErrors.value['party.name'] || '',
+    amount: attemptedSteps[2] && amountCents <= 0 ? 'Informe um valor maior que zero.' : apiErrors.value.amountCents || '',
+    dueDate: attemptedSteps[2] && !form.dueDate ? 'Informe o vencimento.' : apiErrors.value.dueDate || '',
   }
 })
+
+// Erro da API some quando o campo muda e leva à etapa em que ele está.
+const apiErrors = ref({})
+watch(() => props.errors, (errors) => {
+  apiErrors.value = { ...errors }
+  const keys = Object.keys(apiErrors.value)
+  if (!keys.length) return
+  if (keys.some((key) => key === 'title' || key === 'categoryId' || key.startsWith('party'))) currentStep.value = 1
+  else if (keys.some((key) => ['amountCents', 'dueDate', 'competenceDate', 'expectedPaymentMethod'].includes(key))) currentStep.value = 2
+  else currentStep.value = 3
+})
+watch(form, () => { apiErrors.value = {} })
 
 const dueDatePickerModel = computed({
   get: () => parseLocalDate(form.dueDate),
@@ -234,6 +262,8 @@ function resetForm() {
   form.recurrenceEnabled = false
   form.recurrenceEndDate = ''
   form.recurrenceMonthsAhead = 12
+  form.applyToNext = false
+  renamingCategory.value = null
   showCategoryForm.value = false
   categoryError.value = ''
   patientSearchQuery.value = ''
@@ -244,7 +274,21 @@ function resetForm() {
   attemptedSteps[3] = false
 }
 
-async function createCategory() {
+function openCategoryForm(option = null) {
+  renamingCategory.value = option?.value || null
+  newCategory.name = option?.label || ''
+  categoryError.value = ''
+  showCategoryForm.value = true
+}
+
+function closeCategoryForm() {
+  showCategoryForm.value = false
+  renamingCategory.value = null
+  newCategory.name = ''
+  categoryError.value = ''
+}
+
+async function saveCategory() {
   const name = newCategory.name.trim()
   if (name.length < 2) {
     categoryError.value = 'Informe um nome com pelo menos 2 caracteres.'
@@ -252,19 +296,17 @@ async function createCategory() {
   }
 
   categoryError.value = ''
-  const result = await financeiroStore.createCategoria({
-    type: categoryType.value,
-    name,
-  })
+  const result = renamingCategory.value
+    ? await financeiroStore.updateCategoria(renamingCategory.value, { name })
+    : await financeiroStore.createCategoria({ type: categoryType.value, name })
 
   if (!result.success) {
     categoryError.value = result.error
     return
   }
 
-  form.categoryId = result.data?._id || ''
-  showCategoryForm.value = false
-  newCategory.name = ''
+  if (!renamingCategory.value) form.categoryId = result.data?._id || ''
+  closeCategoryForm()
 }
 
 async function deleteCategory(option) {
@@ -324,6 +366,16 @@ function validateStep(step) {
   return canAdvanceStep(step)
 }
 
+/** Mantém quem já estava na conta (ex.: repasse a profissional); só o nome é editável. */
+function partyPayload(name) {
+  if (isReceivable.value) return { type: 'PATIENT', name, patientId: form.patientId }
+  const current = props.conta?.party
+  if (!current?.type || current.type === 'PATIENT') return { type: 'SUPPLIER', name }
+  const { type, document, phone } = current
+  const userId = getId(current.userId)
+  return { type, name, ...(document ? { document } : {}), ...(phone ? { phone } : {}), ...(userId ? { userId } : {}) }
+}
+
 function submit() {
   attemptedSteps[1] = true
   attemptedSteps[2] = true
@@ -346,19 +398,24 @@ function submit() {
     amountCents,
     dueDate: form.dueDate,
     competenceDate: form.competenceDate || form.dueDate,
-    party: {
-      type: isReceivable.value ? 'PATIENT' : 'SUPPLIER',
-      name: partyName,
-    },
+    party: partyPayload(partyName),
     source: {
       type: props.tipo === 'PAYABLE' ? 'EXPENSE' : 'MANUAL',
     },
     notes: form.notes?.trim() || undefined,
   }
 
-  if (isReceivable.value) payload.party.patientId = form.patientId
   if (form.categoryId) payload.categoryId = form.categoryId
   if (form.expectedPaymentMethod) payload.expectedPaymentMethod = form.expectedPaymentMethod
+  if (isEditing.value) {
+    // Ao editar, `null` limpa o que a pessoa apagou. Tipo e origem não mudam.
+    delete payload.type
+    delete payload.source
+    payload.categoryId = form.categoryId || null
+    payload.expectedPaymentMethod = form.expectedPaymentMethod || null
+    payload.notes = form.notes?.trim() || null
+    payload.scope = repeats.value && form.applyToNext ? 'FUTURE' : 'ONE'
+  }
   if (canUseRecurrence.value && form.recurrenceEnabled) {
     payload.recurrence = {
       enabled: true,
@@ -392,6 +449,8 @@ onMounted(() => {
     :finish-label="isEditing ? 'Salvar alterações' : 'Adicionar'"
     :finish-icon="Save"
     :loading="loading"
+    :error="error"
+    error-title="Não foi possível salvar a conta."
     :before-next="validateStep"
     @finish="submit"
     @close="$emit('close')"
@@ -434,7 +493,6 @@ onMounted(() => {
                 required
                 @search="handlePatientSearch"
               />
-              <span v-if="fieldErrors.patientId" class="field-error">{{ fieldErrors.patientId }}</span>
               <input
                 v-else
                 v-model="form.partyName"
@@ -444,6 +502,7 @@ onMounted(() => {
                 placeholder="Nome do fornecedor"
                 required
               />
+              <span v-if="fieldErrors.patientId" class="field-error">{{ fieldErrors.patientId }}</span>
               <span v-if="fieldErrors.partyName" class="field-error">{{ fieldErrors.partyName }}</span>
             </div>
             <div class="form-group">
@@ -456,13 +515,13 @@ onMounted(() => {
                 :options="categoryOptions"
                 placeholder="Sem categoria"
               >
-                <template v-if="can('financeiro.create')" #footer>
+                <template v-if="can('financeiro.create') || showCategoryForm" #footer>
                   <div class="category-select-footer">
                     <button
                       v-if="!showCategoryForm"
                       type="button"
                       class="category-footer-action"
-                      @click.stop="showCategoryForm = true"
+                      @click.stop="openCategoryForm()"
                     >
                       <Plus :size="14" />
                       Criar nova categoria
@@ -474,18 +533,18 @@ onMounted(() => {
                         class="category-footer-input"
                         type="text"
                         placeholder="Nome da categoria"
-                        @keydown.enter.prevent="createCategory"
+                        @keydown.enter.prevent="saveCategory"
                       />
                       <div class="category-footer-actions">
                         <button
                           type="button"
                           class="category-footer-save"
                           :disabled="financeiroStore.loadingCategorias"
-                          @click.stop="createCategory"
+                          @click.stop="saveCategory"
                         >
-                          Criar
+                          {{ renamingCategory ? 'Renomear' : 'Criar' }}
                         </button>
-                        <button type="button" class="category-footer-cancel" @click.stop="showCategoryForm = false">
+                        <button type="button" class="category-footer-cancel" @click.stop="closeCategoryForm">
                           Cancelar
                         </button>
                       </div>
@@ -494,6 +553,16 @@ onMounted(() => {
                   </div>
                 </template>
                 <template #option-action="{ option }">
+                  <button
+                    v-if="option.canDelete && can('financeiro.edit')"
+                    type="button"
+                    class="category-option-delete category-option-rename"
+                    title="Renomear categoria"
+                    :aria-label="`Renomear ${option.label}`"
+                    @mousedown.prevent.stop="openCategoryForm(option)"
+                  >
+                    <Pencil :size="13" />
+                  </button>
                   <button
                     v-if="option.canDelete && can('financeiro.delete')"
                     type="button"
@@ -506,6 +575,7 @@ onMounted(() => {
                 </template>
               </StyledSelect>
               <span v-if="categoryError && !showCategoryForm" class="inline-error">{{ categoryError }}</span>
+              <span v-if="fieldErrors.categoryId" class="field-error">{{ fieldErrors.categoryId }}</span>
             </div>
           </div>
           </section>
@@ -592,6 +662,14 @@ onMounted(() => {
 
         <div v-show="currentStep === 3" class="step-content">
           <section class="form-section">
+            <FormInput
+              v-if="repeats"
+              v-model="form.applyToNext"
+              type="checkbox"
+              name="apply-to-next"
+              label="Aplicar também às próximas contas desta repetição"
+            />
+
             <div v-if="canUseRecurrence" class="recurrence-inline" :class="{ 'is-active': form.recurrenceEnabled }">
               <div class="recurrence-head">
                 <button type="button" class="recurrence-toggle" @click="form.recurrenceEnabled = !form.recurrenceEnabled">
@@ -804,7 +882,11 @@ onMounted(() => {
   opacity: 0.76;
 }
 
-.category-option-delete:hover {
+.category-option-rename:hover {
+  background: var(--ds-slate-100);
+  color: var(--ds-slate-700);
+}
+.category-option-delete:not(.category-option-rename):hover {
   background: var(--ds-red-100);
   color: var(--ds-red-600);
   opacity: 1;

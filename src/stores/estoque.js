@@ -87,6 +87,13 @@ export const useEstoqueStore = defineStore('estoque', () => {
         )
     }
 
+    /** Erros por campo da API ({ campo: mensagem }), ou undefined. */
+    function errosPorCampo(err) {
+        const fields = err.response?.data?.error?.details?.fields
+        if (!Array.isArray(fields) || !fields.length) return undefined
+        return Object.fromEntries(fields.map(({ field, message }) => [field, message]))
+    }
+
     /**
      * Normaliza resposta da API para sempre retornar um array.
      */
@@ -178,7 +185,7 @@ export const useEstoqueStore = defineStore('estoque', () => {
             console.error('[estoque] createProduto:', err)
             produtos.value = produtos.value.filter((p) => p._id !== tempId)
             error.value = extrairMensagemErro(err, 'Erro ao criar produto')
-            return { success: false, error: error.value }
+            return { success: false, error: error.value, fields: errosPorCampo(err) }
         } finally {
             loadingAcao.value = false
         }
@@ -204,7 +211,7 @@ export const useEstoqueStore = defineStore('estoque', () => {
             // Rollback
             if (idx !== -1 && anterior) produtos.value.splice(idx, 1, anterior)
             error.value = extrairMensagemErro(err, 'Erro ao atualizar produto')
-            return { success: false, error: error.value }
+            return { success: false, error: error.value, fields: errosPorCampo(err) }
         } finally {
             loadingAcao.value = false
         }
@@ -477,7 +484,7 @@ export const useEstoqueStore = defineStore('estoque', () => {
         } catch (err) {
             console.error('[estoque] registrarBaixaAdministrativa:', err)
             error.value = extrairMensagemErro(err, 'Erro ao registrar baixa administrativa')
-            return { success: false, error: error.value }
+            return { success: false, error: error.value, fields: errosPorCampo(err) }
         } finally {
             loadingAcao.value = false
         }

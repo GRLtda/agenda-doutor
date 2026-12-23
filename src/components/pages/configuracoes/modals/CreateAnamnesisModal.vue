@@ -43,9 +43,12 @@ const questionTypes = [
   { value: 'text', label: 'Texto Curto' },
   { value: 'long_text', label: 'Texto Longo' },
   { value: 'yes_no', label: 'Sim / Não' },
+  { value: 'yes_no_dontknow', label: 'Sim / Não / Não sei' },
   { value: 'single_choice', label: 'Múltipla Escolha (1 resposta)' },
   { value: 'multiple_choice', label: 'Múltipla Escolha (várias respostas)' },
 ]
+
+const isYesNo = (question) => ['yes_no', 'yes_no_dontknow'].includes(question.questionType)
 
 function generateQId() {
   return 'q_' + Math.random().toString(36).substring(2, 9)
@@ -176,7 +179,7 @@ function addConditionalQuestionGroup(questionIndex) {
   }
 
   let defaultCondition = ''
-  if (question.questionType === 'yes_no') {
+  if (isYesNo(question)) {
     defaultCondition = 'true'
   } else if (question.questionType === 'single_choice' && question.options.length > 0) {
     defaultCondition = question.options[0]
@@ -248,10 +251,11 @@ function toggleConditionalGroup(questionTempId) {
 }
 
 function getConditionOptions(question) {
-  if (question.questionType === 'yes_no') {
+  if (isYesNo(question)) {
     return [
       { label: 'Sim', value: 'true' },
       { label: 'Não', value: 'false' },
+      ...(question.questionType === 'yes_no_dontknow' ? [{ label: 'Não sei', value: 'Não sei' }] : []),
     ]
   }
   if (question.questionType === 'single_choice') {
@@ -453,7 +457,7 @@ async function handleSubmit() {
             <div
               class="conditional-section"
               v-if="
-                question.questionType === 'yes_no'"
+                isYesNo(question)"
             >
               <button
                 class="btn-toggle-conditional"

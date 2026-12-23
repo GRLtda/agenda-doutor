@@ -1,9 +1,11 @@
 <script setup>
 import { useMoneyMask } from '@/composables/useMoneyMask'
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { Download, Package, Receipt, Check } from 'lucide-vue-next'
 import StepDrawer from '@/components/global/StepDrawer.vue'
+import FormInput from '@/components/global/FormInput.vue'
 import { useBudgetsStore } from '@/stores/budgets'
+import { BUDGET_STATUS as statusLabels, formatDay, isBudgetExpired } from '@/utils/budgets'
 import { useToast } from 'vue-toastification'
 
 // Painel de etapa única no padrão das sidebars (StepDrawer, sem barras de etapa).
@@ -47,17 +49,14 @@ async function loadBudgets() {
 onMounted(loadBudgets)
 
 const availableBudgets = computed(() => {
-  return budgetsStore.budgets.filter(b => b.status !== 'IMPORTED')
+  return budgetsStore.budgets.filter(b => !['IMPORTED', 'REJECTED'].includes(b.status))
 })
+// Vencido só entra depois de a pessoa confirmar que o preço ainda vale.
+const confirmExpired = ref(false)
+const selectedExpired = computed(() => isBudgetExpired(availableBudgets.value.find((b) => b._id === selectedBudgetId.value)))
+watch(selectedBudgetId, () => { confirmExpired.value = false })
 
 const steps = [{ label: 'Orçamento' }]
-
-const statusLabels = {
-  DRAFT: { text: 'Rascunho', class: 'status-draft' },
-  SENT: { text: 'Enviado', class: 'status-sent' },
-  APPROVED: { text: 'Aprovado', class: 'status-approved' },
-  REJECTED: { text: 'Rejeitado', class: 'status-rejected' },
-}
 
 const { maskMoney } = useMoneyMask()
 function formatCurrency(value) {
@@ -84,7 +83,8 @@ async function handleImport() {
   submitError.value = ''
   const result = await budgetsStore.importBudgetToAppointment(
     selectedBudgetId.value,
-    props.appointmentId
+    props.appointmentId,
+    { confirmExpired: confirmExpired.value },
   )
   isLoading.value = false
 
@@ -109,7 +109,7 @@ async function handleImport() {
     retry-label="Tentar importar de novo"
     error-title="Não foi possível importar."
     :loading="isLoading"
-    :finish-disabled="!selectedBudgetId || isLoading"
+    :finish-disabled="!selectedBudgetId || isLoading || (selectedExpired && !confirmExpired)"
     :error="submitError"
     @finish="handleImport"
     @close="$emit('close')"
@@ -127,7 +127,7 @@ async function handleImport() {
       <div v-else-if="availableBudgets.length === 0" class="empty-state">
         <Receipt :size="40" />
         <p>Nenhum orçamento disponível para importar.</p>
-        <span class="hint">Orçamentos já importados não aparecem nesta lista.</span>
+        <span class="hint">Orçamentos já importados ou rejeitados não aparecem nesta lista.</span>
       </div>
 
       <ul v-else class="budgets-list">
@@ -147,8 +147,9 @@ async function handleImport() {
             <div class="budget-header">
               <span class="budget-name">{{ budget.name }}</span>
               <span :class="['status-badge', statusLabels[budget.status]?.class]">
-                {{ statusLabels[budget.status]?.text || budget.status }}
+                {{ statusLabels[budget.status]?.text || 'Em análise' }}
               </span>
+              <span v-if="isBudgetExpired(budget)" class="status-badge status-rejected">Vencido em {{ formatDay(budget.validUntil) }}</span>
             </div>
 
             <div class="budget-meta">
@@ -165,6 +166,13 @@ async function handleImport() {
           </div>
         </li>
       </ul>
+      <FormInput
+        v-if="selectedExpired"
+        v-model="confirmExpired"
+        type="checkbox"
+        name="confirm-expired"
+        label="Este orçamento está vencido. Confirmo que os valores ainda valem."
+      />
     </div>
   </StepDrawer>
 </template>

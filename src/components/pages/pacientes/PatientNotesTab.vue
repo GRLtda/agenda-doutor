@@ -15,7 +15,8 @@ import {
   Send,
   Quote,
   Layout,
-  ArrowLeft
+  ArrowLeft,
+  Pencil
 } from 'lucide-vue-next'
 import AppButton from '@/components/global/AppButton.vue'
 import PatientTabHeader from '@/components/pages/pacientes/PatientTabHeader.vue'
@@ -91,7 +92,24 @@ async function handleLoadMore() {
 
 const sortedNotes = computed(() => notesStore.notes)
 
-async function handleCreateNote() {
+// Edição usa o mesmo editor; o rascunho que estava nele volta ao salvar ou cancelar.
+const editingNote = ref(null)
+let draft = ''
+function startEditing(note) {
+  if (!editingNote.value) draft = editor.value.storage.markdown.getMarkdown()
+  editingNote.value = note
+  editor.value.commands.setContent(note.content)
+  editor.value.commands.focus('end')
+  showEditorMobile.value = true
+}
+function stopEditing() {
+  editingNote.value = null
+  editor.value.commands.setContent(draft)
+  draft = ''
+  showEditorMobile.value = false
+}
+
+async function handleSaveNote() {
   const content = editor.value.storage.markdown.getMarkdown()
 
   if (!content || content.trim() === '') {
@@ -100,9 +118,15 @@ async function handleCreateNote() {
   }
 
   isSubmitting.value = true
-  const { success, error } = await notesStore.createNote(props.patientId, content)
+  const editing = editingNote.value
+  const { success, error } = editing
+    ? await notesStore.updateNoteContent(editing._id, content)
+    : await notesStore.createNote(props.patientId, content)
 
-  if (success) {
+  if (success && editing) {
+    stopEditing()
+    toast.success('Anotação atualizada.')
+  } else if (success) {
     editor.value.commands.setContent('')
     toast.success('Anotação postada com sucesso!')
     showEditorMobile.value = false // Return to list on mobile
@@ -117,6 +141,7 @@ async function handleDeleteNote(noteId) {
 
   const { success, error } = await notesStore.deleteNote(noteId)
   if (success) {
+    if (editingNote.value?._id === noteId) stopEditing()
     toast.success('Anotação excluída.')
   } else {
     toast.error(error)
@@ -174,6 +199,7 @@ async function handleTogglePin(note) {
             :note="note"
             :readonly="!canEditNotes"
             @toggle-pin="handleTogglePin"
+            @edit="startEditing"
             @delete="handleDeleteNote"
           />
           <div
@@ -205,9 +231,11 @@ async function handleTogglePin(note) {
           <button @click="showEditorMobile = false" class="mobile-back-btn mr-2" :class="{ 'md:hidden': !compactMode }">
             <ArrowLeft :size="20" />
           </button>
-          <h3><Plus class="title-icon" :size="20" /> Nova Anotação</h3>
+          <h3 v-if="editingNote"><Pencil class="title-icon" :size="20" /> Editar Anotação</h3>
+          <h3 v-else><Plus class="title-icon" :size="20" /> Nova Anotação</h3>
+          <AppButton v-if="editingNote" variant="outline" size="sm" class="header-cancel-btn" :disabled="isSubmitting" @click="stopEditing">Cancelar</AppButton>
           <AppButton
-            @click="handleCreateNote"
+            @click="handleSaveNote"
             variant="primary"
             size="sm"
             class="header-save-btn"
@@ -219,7 +247,7 @@ async function handleTogglePin(note) {
         </div>
 
         <div class="editor-container-card">
-          <div class="editor-user-info">
+          <div v-if="!editingNote" class="editor-user-info">
             <div class="user-avatar">{{ authStore.user?.name?.charAt(0) }}</div>
             <span class="user-label">Postando como <strong>{{ authStore.user?.nickname || authStore.user?.name }}</strong></span>
           </div>

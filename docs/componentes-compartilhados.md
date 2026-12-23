@@ -154,8 +154,8 @@ As fundações de bordas, cores, fontes e skeleton ficam no
 - <a id="patientnotecard"></a>`PatientNoteCard` (`components/pages/pacientes`): cartão de anotação do
   paciente, o mesmo no histórico de notas (`PatientNotesTab`) e na visão geral do atendimento
   (`AttendanceOverview`). Props: `note` (`_id`, `content` em markdown, `isPinned`, `createdAt`,
-  `author` com `name`/`nickname`), `readonly` (esconde fixar e excluir) e `maxLines` (limita as
-  linhas do texto; 0 mostra tudo). Eventos: `toggle-pin` (recebe a nota) e `delete` (recebe o id).
+  `author` com `name`/`nickname`), `readonly` (esconde fixar, editar e excluir) e `maxLines` (limita as
+  linhas do texto; 0 mostra tudo). Eventos: `toggle-pin` (recebe a nota), `edit` (recebe a nota) e `delete` (recebe o id).
 
 - <a id="apptableselectionbar"></a>`AppTableSelectionBar`: barra "N modelos selecionados · Limpar
   seleção" com botões soltos (`#buttons`) e o menu "Ações ▾" (`#actions`, itens
@@ -170,7 +170,14 @@ As fundações de bordas, cores, fontes e skeleton ficam no
 
 - `AppConfirmDialog`: confirmação de ação destrutiva (`v-model`, `title`,
   `description`, `confirm-label`, `cancel-label`, `variant`, `loading`; evento
-  `confirm`). Escape, clique fora e Cancelar fecham, exceto durante `loading`.
+  `confirm`). Escape, clique fora e Cancelar fecham, exceto durante `loading`. O slot padrão recebe uma
+  escolha que muda o efeito do botão, como "também as próximas".
+
+- `AppTextarea`: texto longo com o visual do `FormInput`, que cresce até 240px (`v-model`, `label`, `placeholder`, `rows`,
+  `maxlength`, `disabled`, `error`).
+
+- `ReceiptPicker` (`components/financeiro`): escolhe e confere o comprovante, PDF ou imagem de até 10 MB (`label`, `loading`;
+  evento `select` com o arquivo). Quem envia é a tela.
 
 - `AppDropdownActions`: botão de ações, apenas um menu aberto entre suas instâncias,
   fechamento por clique externo ou Escape, com retorno de foco no Escape. O painel

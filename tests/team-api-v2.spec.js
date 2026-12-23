@@ -15,7 +15,7 @@ it('entrega equipe, convite e detalhes sem o envelope', async () => {
     .mockResolvedValueOnce(ok({ invitation: { email: 'a@b.c', role: 'medico' } }))
   client.post.mockResolvedValue(ok({ invitation: { token: 't' } }))
 
-  expect((await getEmployeesAndInvites()).data).toEqual({ activeEmployees: [{ _id: '1' }, { _id: '2' }], pendingInvitations: [{ _id: 'c' }] })
+  expect((await getEmployeesAndInvites()).data).toEqual({ activeEmployees: [{ _id: '1' }, { _id: '2' }], pendingInvitations: [{ _id: 'c' }], declinedInvitations: [] })
   expect((await getInvitationDetails('tok')).data.email).toBe('a@b.c')
   expect(client.get).toHaveBeenLastCalledWith('/v2/employees/invitations/tok')
   expect((await inviteEmployee({ email: 'a@b.c', role: 'medico' })).data.invitation.token).toBe('t')

@@ -5,6 +5,7 @@ import { useConsentTermsStore } from '@/stores/consent-terms'
 import { parseApiError } from '@/utils/apiError'
 import confetti from 'canvas-confetti'
 import { marked } from 'marked'
+import { sanitizeRecordHtml } from '@/utils/recordHtml'
 import {
   CheckCircle2,
   AlertTriangle,
@@ -58,13 +59,11 @@ watch(signatureMethod, async () => {
 // Computed
 const renderedContent = computed(() => {
   if (!responseData.value?.renderedContent) return ''
-  // Substitui {assinatura} por um placeholder visual
-  const content = responseData.value.renderedContent.replace(
+  // breaks respeita quebras de linha simples. A limpeza vem antes do marcador, que é HTML nosso.
+  return sanitizeRecordHtml(marked.parse(responseData.value.renderedContent, { breaks: true, gfm: true })).replace(
     /\{ ?assinatura ?\}/gi,
-    '<div class="signature-placeholder" id="signature-area">Área de Assinatura</div>'
+    '<div class="signature-placeholder" id="signature-area">Área de Assinatura</div>',
   )
-  // Configura marked para respeitar quebras de linha simples
-  return marked.parse(content, { breaks: true, gfm: true })
 })
 
 const canSubmit = computed(() => {

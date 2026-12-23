@@ -1,6 +1,7 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
 import { Banknote, CalendarDays, CheckCircle2, CreditCard, StickyNote } from 'lucide-vue-next'
+import ReceiptPicker from '@/components/financeiro/ReceiptPicker.vue'
 import StepDrawer from '@/components/global/StepDrawer.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
 import { localDateForApi } from '@/utils/financialDate'
@@ -14,6 +15,10 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  error: {
+    type: String,
+    default: '',
+  },
 })
 
 const emit = defineEmits(['close', 'save'])
@@ -25,14 +30,15 @@ const form = reactive({
   notes: '',
 })
 const attemptedSubmit = ref(false)
+const receipt = ref(null)
 
 const paymentOptions = [
   { label: 'Dinheiro', value: 'DINHEIRO' },
   { label: 'PIX', value: 'PIX' },
-  { label: 'Cartao de credito', value: 'CARTAO_CREDITO' },
-  { label: 'Cartao de debito', value: 'CARTAO_DEBITO' },
+  { label: 'Cartão de crédito', value: 'CARTAO_CREDITO' },
+  { label: 'Cartão de débito', value: 'CARTAO_DEBITO' },
   { label: 'Boleto', value: 'BOLETO' },
-  { label: 'Transferencia', value: 'TRANSFERENCIA' },
+  { label: 'Transferência', value: 'TRANSFERENCIA' },
   { label: 'Outro', value: 'OUTRO' },
 ]
 
@@ -72,7 +78,7 @@ const amountError = computed(() => {
   if (!attemptedSubmit.value) return ''
   const amount = reaisToCents(form.amount)
   if (amount <= 0) return 'Informe um valor maior que zero.'
-  if (amount > remainingCents.value) return `O valor maximo e ${money(remainingCents.value)}.`
+  if (amount > remainingCents.value) return `O valor máximo é ${money(remainingCents.value)}.`
   return ''
 })
 
@@ -121,6 +127,7 @@ function resetForm() {
   form.method = props.conta.expectedPaymentMethod || 'PIX'
   form.settledAt = localDateForApi()
   form.notes = ''
+  receipt.value = null
 }
 
 function normalizeAmountLimit(event) {
@@ -146,7 +153,7 @@ function submit() {
     method: form.method,
     settledAt: form.settledAt,
     notes: form.notes?.trim() || undefined,
-  })
+  }, receipt.value)
 }
 
 watch(() => props.conta, resetForm, { immediate: true })
@@ -160,6 +167,8 @@ watch(() => props.conta, resetForm, { immediate: true })
     :finish-label="actionLabel"
     :finish-icon="CheckCircle2"
     :loading="loading"
+    :error="error"
+    error-title="A baixa não foi registrada."
     @finish="submit"
     @close="$emit('close')"
   >
@@ -235,7 +244,12 @@ watch(() => props.conta, resetForm, { immediate: true })
           <StickyNote :size="14" />
           Observações
         </label>
-        <textarea v-model="form.notes" rows="4" placeholder="Informacoes internas"></textarea>
+        <textarea v-model="form.notes" rows="4" placeholder="Informações internas"></textarea>
+      </div>
+
+      <div class="form-group">
+        <ReceiptPicker :label="receipt ? 'Trocar comprovante' : 'Anexar comprovante'" @select="receipt = $event" />
+        <span v-if="receipt" class="receipt-name">{{ receipt.name }}</span>
       </div>
     </form>
 
@@ -243,6 +257,7 @@ watch(() => props.conta, resetForm, { immediate: true })
 </template>
 
 <style scoped>
+.receipt-name { font-size: 0.8125rem; color: var(--ds-slate-500); overflow-wrap: anywhere; }
 
 
 

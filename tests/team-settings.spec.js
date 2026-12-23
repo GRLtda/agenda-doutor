@@ -34,6 +34,8 @@ function buildStore(overrides = {}) {
       { _id: 'i1', email: 'novo@clinica.test', role: 'medico', createdAt: new Date(Date.now() - 2 * day).toISOString(), tokenExpires: new Date(Date.now() + 5 * day).toISOString(), token: 'tok-1' },
       { _id: 'i2', email: 'velho@clinica.test', role: 'gerente', createdAt: new Date(Date.now() - 10 * day).toISOString(), tokenExpires: new Date(Date.now() - 3 * day).toISOString(), token: 'tok-2' },
     ],
+    declinedInvitations: [],
+    renewInvitation: vi.fn().mockResolvedValue({ success: true, token: 'novo' }),
     fetchEmployees: vi.fn().mockResolvedValue({ success: true }),
     cancelPendingInvitation: vi.fn().mockResolvedValue({ success: true }),
     deactivateEmployee: vi.fn().mockResolvedValue({ success: true }),
@@ -258,5 +260,29 @@ describe('demitir e alterar cargo', () => {
     await flushPromises()
     expect(wrapper.findComponent({ name: 'StyledSelect' }).exists()).toBe(false)
     expect(mocks.store.updateEmployeeRole).not.toHaveBeenCalled()
+  })
+})
+
+describe('convite recusado e renovação', () => {
+  const declined = { _id: 'i3', email: 'nao@clinica.test', role: 'gerente', status: 'declined', createdAt: new Date().toISOString() }
+
+  it('mostra a recusa e permite convidar de novo', async () => {
+    mocks.store = buildStore({ declinedInvitations: [declined] })
+    await open()
+    await toggle().trigger('click')
+    const row = wrapper.findAll('tbody tr').find((r) => r.text().includes('nao@clinica.test'))
+    expect(row.text()).toContain('Recusado')
+    expect(row.text()).not.toContain('Cancelar convite')
+    await row.findAll('button').find((b) => b.text() === 'Convidar de novo').trigger('click')
+    await flushPromises()
+    expect(mocks.store.renewInvitation).toHaveBeenCalledWith('i3')
+  })
+
+  it('sem permissão, não há ação de renovar', async () => {
+    mocks.store = buildStore({ declinedInvitations: [declined] })
+    await open({ grant: false })
+    await toggle()?.trigger('click')
+    expect(wrapper.text()).not.toContain('Convidar de novo')
+    expect(wrapper.text()).not.toContain('Gerar novo link')
   })
 })

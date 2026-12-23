@@ -88,7 +88,7 @@ export function pickApprovedBudget(budgets = [], { showValues = true } = {}) {
   const count = budget.procedures?.length || 0
   return {
     id: budget._id,
-    title: `Orçamento aprovado em ${dayMonth(budget.updatedAt || budget.createdAt)}`,
+    title: `Orçamento aprovado em ${dayMonth(budget.decidedAt || budget.updatedAt || budget.createdAt)}`,
     text: `com ${count} procedimento${count === 1 ? '' : 's'}${showValues ? ` (${brl(budget.totalFinal)})` : ''}. Importe para não digitar de novo.`,
   }
 }

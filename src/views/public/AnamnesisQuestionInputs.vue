@@ -20,6 +20,13 @@ const localValue = computed({
   },
 })
 
+// Sim/Não grava true/false; "Não sei" grava o próprio texto (é o que o PDF mostra).
+const yesNoOptions = computed(() => {
+  if (!['yes_no', 'yes_no_dontknow'].includes(props.question.questionType)) return []
+  const options = [{ id: 'sim', value: true, label: 'Sim' }, { id: 'nao', value: false, label: 'Não' }]
+  return props.question.questionType === 'yes_no' ? options : [...options, { id: 'nao-sei', value: 'Não sei', label: 'Não sei' }]
+})
+
 // Texto longo cresce sozinho com o conteúdo (a pessoa nunca redimensiona o campo).
 const textareaRef = ref(null)
 function autoGrowTextarea() {
@@ -68,28 +75,17 @@ function handleCheckboxChange(e, option) {
     :aria-describedby="invalid ? 'qe-' + qId : undefined"
   ></textarea>
 
-  <div v-if="question.questionType === 'yes_no'" class="choice-group is-pair" role="radiogroup" :aria-labelledby="'qt-' + qId">
-    <div class="choice-item">
+  <div v-if="yesNoOptions.length" class="choice-group is-pair" role="radiogroup" :aria-labelledby="'qt-' + qId">
+    <div v-for="option in yesNoOptions" :key="option.id" class="choice-item">
       <input
         type="radio"
-        :id="'q-' + qId + '-sim'"
+        :id="'q-' + qId + '-' + option.id"
         :name="'q-' + qId"
-        :value="true"
+        :value="option.value"
         v-model="localValue"
         :disabled="disabled"
       />
-      <label :for="'q-' + qId + '-sim'">Sim</label>
-    </div>
-    <div class="choice-item">
-      <input
-        type="radio"
-        :id="'q-' + qId + '-nao'"
-        :name="'q-' + qId"
-        :value="false"
-        v-model="localValue"
-        :disabled="disabled"
-      />
-      <label :for="'q-' + qId + '-nao'">Não</label>
+      <label :for="'q-' + qId + '-' + option.id">{{ option.label }}</label>
     </div>
   </div>
 

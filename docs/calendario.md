@@ -70,3 +70,9 @@ com os valores já gravados no atendimento.
 O mesmo profissional não recebe dois atendimentos no mesmo horário (a verificação de
 conflito e as sugestões consideram o profissional). Atendimento concluído não mostra o
 botão Reagendar.
+
+## Tipo do atendimento
+
+Ao criar um agendamento, **Tipo do atendimento** aceita Primeira Consulta, Consulta de Avaliação, Retorno, Consulta Normal
+ou Outro. A opção inicial, "Definir pelo histórico do paciente", deixa a API escolher. O detalhe mostra o tipo gravado e o
+retorno recomendado. Opções em `src/utils/appointmentReturn.js`; teste: `npm run test:calendar`.

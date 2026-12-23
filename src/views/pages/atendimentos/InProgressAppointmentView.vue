@@ -7,6 +7,7 @@ import { ref, onMounted, onBeforeUnmount, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { getAttendance, updateAppointment } from '@/api/appointments'
 import { apiMessage } from '@/utils/apiError'
+import { returnDate } from '@/utils/appointmentReturn'
 import AppSkeleton from '@/components/global/AppSkeleton.vue'
 import StepDrawer from '@/components/global/StepDrawer.vue'
 import { useAppointmentsStore } from '@/stores/appointments'
@@ -68,6 +69,8 @@ import {
 import { useToast } from 'vue-toastification'
 
 import CheckoutModal from '@/components/modals/CheckoutModal.vue'
+import { useBudgetsStore } from '@/stores/budgets'
+import { agreedPayments } from '@/utils/budgets'
 import CreateAppointmentModal from '@/components/pages/dashboard/CreateAppointmentModal.vue'
 import AttendanceConsentTermsTab from '@/components/pages/atendimentos/AttendanceConsentTermsTab.vue'
 import AssignAnamnesisModal from '@/components/pages/pacientes/modals/AssignAnamnesisModal.vue'
@@ -89,6 +92,7 @@ const proceduresStore = useProceduresStore()
 const notesStore = usePatientNotesStore()
 const layoutStore = useLayoutStore()
 const authStore = useAuthStore()
+const budgetsStore = useBudgetsStore()
 const session = useAttendanceSessionStore()
 const toast = useToast()
 
@@ -705,6 +709,8 @@ async function saveAndFinish() {
     return
   }
   checkoutError.value = ''
+  // O combinado no orçamento aparece no recebimento. Se a busca falhar, o checkout abre sem a sugestão.
+  if (can('orcamentos.view') && can('financeiro.valores')) await budgetsStore.fetchBudgetsByPatient(patientId)
   showCheckoutModal.value = true
 }
 
@@ -728,13 +734,14 @@ async function leaveAttendance() {
   router.push('/atendimentos')
 }
 
-function openReturnAppointmentModal() {
+function openReturnAppointmentModal(returnInDays = 0) {
   showCheckoutModal.value = false
   returnAppointmentInitialData.value = {
     patient: patient.value?._id || patientId,
     doctor: appointment.value?.doctor?._id || appointment.value?.doctor || null,
     notes: '',
     _mode: 'reschedule',
+    ...(returnInDays > 0 ? { date: returnDate(returnInDays) } : {}),
   }
   showReturnAppointmentModal.value = true
 }
@@ -744,13 +751,14 @@ function closeReturnAppointmentModal() {
   returnAppointmentInitialData.value = null
 }
 
-async function handleCheckoutConfirm(checkoutData) {
+async function handleCheckoutConfirm(checkoutData, { returnInDays = 0 } = {}) {
   isProcessingCheckout.value = true
   checkoutError.value = ''
   try {
     const result = await patientsStore.checkout(checkoutData)
     if (result.success) {
       toast.success('Atendimento finalizado com sucesso!')
+      if (returnInDays > 0) await saveRecommendedReturn(returnInDays)
       showCheckoutModal.value = false
       clearDraft()
       session.close()
@@ -763,6 +771,12 @@ async function handleCheckoutConfirm(checkoutData) {
   } finally {
     isProcessingCheckout.value = false
   }
+}
+
+// O atendimento já foi finalizado: se só isto falhar, avisa e não refaz o checkout.
+async function saveRecommendedReturn(returnInDays) {
+  const { success, error } = await appointmentsStore.updateAppointment(appointmentId, { returnInDays }, { setLoading: false, refetch: false })
+  if (!success) toast.error(`O atendimento foi finalizado, mas o retorno recomendado não foi salvo. ${apiMessage(error, 'Agende o retorno pelo calendário.')}`)
 }
 
 async function reopenAppointment() {
@@ -818,6 +832,7 @@ function openPatientProfile() {
       :appointment-time="appointment ? timeFmt(appointment.startTime) : ''"
       :is-loading="isProcessingCheckout"
       :submit-error="checkoutError"
+      :agreed-payments="agreedPayments(budgetsStore.budgets, appointmentId)"
       @close="showCheckoutModal = false"
       @schedule-return="openReturnAppointmentModal"
       @confirm="handleCheckoutConfirm"

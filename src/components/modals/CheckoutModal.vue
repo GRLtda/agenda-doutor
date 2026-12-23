@@ -17,7 +17,9 @@ import VueDatePicker from '@vuepic/vue-datepicker'
 import '@vuepic/vue-datepicker/dist/main.css'
 import { useMoneyMask } from '@/composables/useMoneyMask'
 import CurrencyInput from '@/components/global/CurrencyInput.vue'
+import { formatDay, installmentText, paymentMethodLabel } from '@/utils/budgets'
 import StyledSelect from '@/components/global/StyledSelect.vue'
+import { returnOptions } from '@/utils/appointmentReturn'
 import StepDrawer from '@/components/global/StepDrawer.vue'
 import StepDrawerAction from '@/components/global/StepDrawerAction.vue'
 import Switch from '@/components/global/Switch.vue'
@@ -32,6 +34,8 @@ const props = defineProps({
   isLoading: { type: Boolean, default: false },
   // Motivo da falha ao finalizar (vem da tela, já em linguagem do usuário).
   submitError: { type: String, default: '' },
+  // Formas combinadas no orçamento importado (budgets.paymentMethods). São sugestão: nada entra como recebido sozinho.
+  agreedPayments: { type: Array, default: () => [] },
 })
 
 const emit = defineEmits(['close', 'confirm', 'schedule-return', 'dismiss-error'])
@@ -46,6 +50,8 @@ const confirmedPayments = ref([])
 const costAdjustments = ref({})
 const displayAmount = ref('0,00')
 const activeStep = ref(1)
+// Retorno recomendado (appointment.returnInDays). Vai fora do corpo do checkout.
+const returnInDays = ref(0)
 const currentPayment = ref({
   method: 'DINHEIRO',
   amount: 0,
@@ -58,6 +64,8 @@ const paymentMethodOptions = [
   { label: 'Cartão de Crédito', short: 'Crédito', value: 'CARTAO_CREDITO', icon: CreditCard },
   { label: 'Cartão de Débito', short: 'Débito', value: 'CARTAO_DEBITO', icon: CreditCard },
   { label: 'Boleto', value: 'BOLETO', icon: Receipt },
+  { label: 'Transferência', value: 'TRANSFERENCIA', icon: Banknote },
+  { label: 'Outra forma', short: 'Outra', value: 'OUTRO', icon: Receipt },
 ]
 
 const totalAmount = computed(() =>
@@ -261,6 +269,14 @@ function confirmPayment() {
   displayAmount.value = formatValueForDisplay(next)
 }
 
+/** Preenche o lançamento com o combinado. Quem recebe confere e adiciona. */
+function useAgreed(agreed) {
+  const amount = Math.min(agreed.amountCents > 0 ? agreed.amountCents / 100 : remainingAmount.value, remainingAmount.value)
+  paidNow.value = true
+  currentPayment.value = { method: agreed.method, amount, installments: agreed.method === 'CARTAO_CREDITO' ? agreed.installments || 1 : 1 }
+  displayAmount.value = formatValueForDisplay(amount)
+}
+
 function removeConfirmedPayment(index) {
   confirmedPayments.value.splice(index, 1)
 }
@@ -329,7 +345,7 @@ function handleSubmit() {
       paymentsNow,
       installments: mode === 'INSTALLMENTS' ? generatedInstallments.value : [],
     },
-  })
+  }, { returnInDays: returnInDays.value })
 }
 
 // Sem financeiro.valores: todo valor vira "*"; custo e lucro nem existem no DOM.
@@ -451,7 +467,7 @@ watch(
     </template>
 
     <template #footer-middle>
-      <StepDrawerAction :icon="Calendar" label="Agendar retorno" short-label="Retorno" :disabled="isLoading" @click="emit('schedule-return')" />
+      <StepDrawerAction :icon="Calendar" label="Agendar retorno" short-label="Retorno" :disabled="isLoading" @click="emit('schedule-return', returnInDays)" />
     </template>
 
     <div class="co-body">
@@ -550,6 +566,20 @@ watch(
           <div class="co-money">
             <span><Clock :size="14" aria-hidden="true" />Falta receber</span>
             <strong :class="hasPendingBalance ? 'text-red' : 'text-green'">{{ formatCurrency(remainingAmount) }}</strong>
+          </div>
+        </div>
+
+        <div v-if="agreedPayments.length && canSeeValues()" class="co-received">
+          <span class="co-small-title">Combinado no orçamento</span>
+          <div v-for="(agreed, index) in agreedPayments" :key="index" class="co-card co-received-row">
+            <div class="co-row-main">
+              <span class="co-row-title">{{ agreed.isDownPayment ? 'Entrada: ' : '' }}{{ paymentMethodLabel(agreed.method) }}</span>
+              <span class="co-row-meta">{{ [installmentText(agreed, formatCurrency), agreed.dueDate && `vence em ${formatDay(agreed.dueDate)}`, agreed.description].filter(Boolean).join(' · ') }}</span>
+            </div>
+            <div class="co-received-actions">
+              <span v-if="agreed.amountCents > 0" class="co-strong">{{ formatCurrency(agreed.amountCents / 100) }}</span>
+              <button v-if="hasPendingBalance" type="button" class="co-btn co-btn-use" @click="useAgreed(agreed)">Usar</button>
+            </div>
           </div>
         </div>
 
@@ -687,6 +717,11 @@ watch(
           <span>Não há saldo para lançar em A receber.</span>
         </div>
 
+        <div class="co-field">
+          <label>Retorno recomendado</label>
+          <StyledSelect v-model="returnInDays" :options="returnOptions" />
+        </div>
+
         <div class="co-metrics">
           <div><span>Total</span><strong>{{ formatCurrency(totalAmount) }}</strong></div>
           <div><span>Recebido agora</span><strong class="text-green">{{ formatCurrency(totalPaid) }}</strong></div>
@@ -762,7 +797,8 @@ watch(
 
 .co-new-payment { display: flex; flex-direction: column; gap: 14px; }
 .co-small-title { font-size: 13px; font-weight: 600; color: var(--ds-slate-700); }
-.co-methods { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.co-methods { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 8px; }
+.co-btn-use { padding: 0 14px; border: 1px solid var(--ds-border); background: var(--branco); color: var(--azul-principal); font-weight: 600; }
 .co-method {
   height: 44px; border-radius: 10px; font-size: 14px; cursor: pointer; font-family: inherit;
   border: 1px solid var(--ds-slate-200); background: var(--branco); color: var(--ds-slate-700); font-weight: 500;

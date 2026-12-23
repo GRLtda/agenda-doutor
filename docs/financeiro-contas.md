@@ -3,7 +3,17 @@
 A listagem usa `FinanceiroContasView.vue` para os dois tipos de conta. O menu
 de ações (três pontos) oferece as mesmas opções na tabela do desktop e nos
 cards do celular: Baixar quando houver saldo e a conta não estiver cancelada,
-Editar e Excluir.
+Editar, Cancelar (ou Reabrir) e Excluir.
+
+- **Totais:** os cartões usam `totals` da API, que soma o filtro inteiro, não só a página.
+- **Atrasada:** só a partir do dia seguinte ao vencimento. Conta parcial e vencida mostra as duas informações.
+- **Cancelar e Reabrir:** conta com baixa não é cancelada; estorne antes. Cancelada precisa ser reaberta para editar.
+- **Contas que se repetem:** ao editar ou excluir, a pessoa escolhe só esta ou também as próximas. Excluir as
+  próximas encerra a repetição; as já pagas são mantidas.
+- **Comprovante:** `ReceiptPicker` anexa PDF ou imagem de até 10 MB ao registrar a baixa ou depois, no resumo da conta.
+- **Categoria:** pode ser renomeada no próprio formulário da conta.
+
+Contrato: [Contas financeiras (API)](../../api-clinic/docs/FINANCEIRO_CONTAS.md).
 
 Excluir fica disponível também para contas pagas, parciais e canceladas.
 A confirmação informa que todas as baixas vinculadas serão estornadas
@@ -31,7 +41,7 @@ Execute `npm run test:financeiro` para os testes de exclusão nos dois layouts
 e `npm run build` para validar a compilação. A revisão visual deve cobrir:
 
 - No desktop e no celular, abrir o menu de uma conta aberta sem baixas e
-  conferir Baixar, Editar e Excluir; cancelar a confirmação não deve chamar a API.
+  conferir Baixar, Editar, Cancelar e Excluir; desistir de a confirmação não deve chamar a API.
 - Confirmar a exclusão e verificar a mensagem de sucesso e a atualização da lista.
 - Conferir Excluir para uma conta cancelada sem baixas e para uma conta sem
   `paidAmountCents` informado.

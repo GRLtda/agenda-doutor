@@ -90,6 +90,9 @@ async function decline() {
       <AuthBanner v-if="!invitation.canAccept" tone="warning">{{ invitation.reason }}</AuthBanner>
       <AuthBanner v-else-if="invitation.currentClinicName" tone="warning">
         Ao aceitar, você sai de {{ invitation.currentClinicName }} e perde o acesso aos dados dela.
+        <template v-if="invitation.futureAppointments">
+          Você tem {{ invitation.futureAppointments === 1 ? '1 atendimento marcado' : `${invitation.futureAppointments} atendimentos marcados` }} lá. Combine com a clínica quem vai atender.
+        </template>
       </AuthBanner>
       <div class="actions">
         <AppButton v-if="invitation.canAccept" variant="primary" :loading="busy === 'accept'" :disabled="!!busy" @click="accept">

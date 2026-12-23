@@ -1,4 +1,5 @@
 <script setup>
+import { appointmentTypeLabel, returnLabel } from '@/utils/appointmentReturn'
 import { usePermissions } from '@/composables/usePermissions'
 import { computed, ref, onUnmounted, nextTick, watch } from 'vue'
 import { useRouter } from 'vue-router'
@@ -119,9 +120,8 @@ const sortedTimeline = computed(() => {
   return [...timeline].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
 })
 
-const isReturn = computed(() => {
-  return props.event.originalEvent?.isReturn === true
-})
+const typeLabel = computed(() => appointmentTypeLabel(props.event.originalEvent))
+const recommendedReturn = computed(() => returnLabel(props.event.originalEvent))
 
 const reasonDraft = ref('')
 const reasonTextarea = ref(null)
@@ -643,7 +643,14 @@ function handleApprove() {
                   <span class="label">Tipo</span>
                   <div class="value">
                      <MessageSquare :size="14" class="booking-icon icon-violet" />
-                     <span>{{ isReturn ? 'Retorno' : 'Consulta' }}</span>
+                     <span>{{ typeLabel }}</span>
+                  </div>
+               </div>
+               <div v-if="recommendedReturn" class="booking-item">
+                  <span class="label">Retorno recomendado</span>
+                  <div class="value">
+                     <Calendar :size="14" class="booking-icon icon-blue" />
+                     <span>{{ recommendedReturn }}</span>
                   </div>
                </div>
                <div class="booking-item">

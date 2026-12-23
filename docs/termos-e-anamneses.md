@@ -169,3 +169,13 @@ API; o download lê o erro mesmo vindo como arquivo (`src/utils/blobError.js`).
 As telas usam `/v2/consent-terms` e `/v2/consent-term-templates` (API: `docs/TERMOS_V2.md`).
 A tela pública diz se o termo já foi assinado, se o link venceu, se não existe ou
 se a conexão falhou (neste caso há “Tentar de novo”).
+
+## Pergunta "Sim / Não / Não sei"
+
+O editor de anamnese oferece esse tipo também em perguntas condicionais. O paciente escolhe entre três opções, e "Não sei"
+conta como resposta.
+
+## Texto seguro
+
+O texto do termo e das anotações passa por `sanitizeRecordHtml` antes de aparecer, inclusive na página pública. A API limpa
+ao gravar. Teste: `tests/consent-safe-html.spec.js`, em `npm run test:consent`.

@@ -5,7 +5,7 @@ import { ref, onMounted, onBeforeUnmount, computed, watch } from 'vue'
 import { format } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
 import { useToast } from 'vue-toastification'
-import { UserPlus, Trash2, UserCog, UserCheck, Mail, Users, XCircle, Copy, Clock, Stethoscope } from 'lucide-vue-next'
+import { UserPlus, Trash2, UserCog, UserCheck, Mail, Users, XCircle, Copy, RotateCw, Clock, Stethoscope } from 'lucide-vue-next'
 import { formatPhone } from '@/directives/phone-mask'
 import { useEmployeesStore } from '@/stores/employees'
 import { useAuthStore } from '@/stores/auth'
@@ -90,7 +90,9 @@ function onAccessSaved() {
 }
 const isActiveView = computed(() => view.value === 'active')
 const employees = computed(() => employeesStore.activeEmployees)
-const invitations = computed(() => employeesStore.pendingInvitations)
+const pendingInvites = computed(() => employeesStore.pendingInvitations)
+// Recusados aparecem depois dos pendentes, para quem convidou saber a resposta.
+const invitations = computed(() => [...pendingInvites.value, ...(employeesStore.declinedInvitations || [])])
 const isFirstLoad = computed(
   () => employeesStore.isLoading && !employees.value.length && !invitations.value.length,
 )
@@ -101,7 +103,7 @@ const loadFailed = computed(
 const viewTitle = computed(() => (isActiveView.value ? 'Equipe ativa' : 'Convites pendentes'))
 const viewSubtitle = computed(() => {
   if (isActiveView.value) return plural(employees.value.length, 'membro', 'membros')
-  return plural(invitations.value.length, 'convite aguardando aceite', 'convites aguardando aceite')
+  return plural(pendingInvites.value.length, 'convite aguardando aceite', 'convites aguardando aceite')
 })
 
 // Cargos da clínica (inclui os personalizados). Sem acesso à lista, usa os modelos.
@@ -180,8 +182,10 @@ function formatDate(value) {
   return format(date, 'dd/MM/yyyy', { locale: ptBR })
 }
 
+const isDeclined = (invite) => invite.status === 'declined'
+
 function isExpired(invite) {
-  return !!invite.tokenExpires && new Date(invite.tokenExpires).getTime() < Date.now()
+  return !isDeclined(invite) && !!invite.tokenExpires && new Date(invite.tokenExpires).getTime() < Date.now()
 }
 
 function isOwner(employee) {
@@ -256,6 +260,13 @@ async function confirmCancelInvite() {
   else toast.error(error)
 }
 
+async function renewInvite(invite) {
+  const { success, token, error } = await employeesStore.renewInvitation(invite._id)
+  if (!success) return toast.error(error)
+  toast.success(`Convite para ${invite.email} reenviado por e-mail. O link novo vale por 7 dias.`)
+  await copyInviteLink(token)
+}
+
 async function copyInviteLink(token) {
   if (!token) return
   const link = `${window.location.origin}/e/${token}`
@@ -294,7 +305,7 @@ async function copyInviteLink(token) {
         <template v-if="isActiveView">
           <Mail :size="16" />
           Convites pendentes
-          <span v-if="invitations.length" class="count-badge">{{ invitations.length }}</span>
+          <span v-if="pendingInvites.length" class="count-badge">{{ pendingInvites.length }}</span>
         </template>
         <template v-else>
           <Users :size="16" />
@@ -467,13 +478,14 @@ async function copyInviteLink(token) {
                 </td>
                 <td><span class="role-badge" :class="`role--${invite.role}`">{{ getRoleLabel(invite.role) }}</span></td>
                 <td>{{ formatDate(invite.createdAt) }}</td>
-                <td>{{ formatDate(invite.tokenExpires) }}</td>
+                <td>{{ isDeclined(invite) ? '—' : formatDate(invite.tokenExpires) }}</td>
                 <td>
-                  <span v-if="isExpired(invite)" class="status-badge status--expired"><Clock :size="13" />Expirado</span>
+                  <span v-if="isDeclined(invite)" class="status-badge status--expired"><XCircle :size="13" />Recusado</span>
+                  <span v-else-if="isExpired(invite)" class="status-badge status--expired"><Clock :size="13" />Expirado</span>
                   <span v-else class="status-badge status--waiting"><Clock :size="13" />Aguardando aceite</span>
                 </td>
                 <td class="actions-cell">
-                  <AppDropdownActions v-if="canInvite || canRemove" menu-width="210px">
+                  <AppDropdownActions v-if="canInvite || (canRemove && !isDeclined(invite))" menu-width="210px">
                     <template #default="{ close }">
                       <button
                         v-if="invite.token && !isExpired(invite) && canInvite"
@@ -483,7 +495,10 @@ async function copyInviteLink(token) {
                       >
                         <Copy :size="14" />Copiar link
                       </button>
-                      <button v-if="canRemove" type="button" class="dropdown-item delete" @click="close(); inviteToCancel = invite">
+                      <button v-if="canInvite" type="button" class="dropdown-item" @click="close(); renewInvite(invite)">
+                        <RotateCw :size="14" />{{ isDeclined(invite) ? 'Convidar de novo' : 'Gerar novo link' }}
+                      </button>
+                      <button v-if="canRemove && !isDeclined(invite)" type="button" class="dropdown-item delete" @click="close(); inviteToCancel = invite">
                         <XCircle :size="14" />Cancelar convite
                       </button>
                     </template>

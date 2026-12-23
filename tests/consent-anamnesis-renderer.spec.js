@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
 import AnamnesisQuestionsRenderer from '@/views/public/AnamnesisQuestionsRenderer.vue'
+import AnamnesisQuestionInputs from '@/views/public/AnamnesisQuestionInputs.vue'
 
 const questions = [
   {
@@ -53,6 +54,14 @@ describe('perguntas condicionais da anamnese pública', () => {
       props: { questions, answers: { q1: { answer: false } } },
     })
     expect(no.find('#qb-q1').classes()).toContain('is-done')
+  })
+
+  it('Sim / Não / Não sei mostra três opções e grava "Não sei"', async () => {
+    const wrapper = mount(AnamnesisQuestionInputs, { props: { question: { qId: 'q9', questionType: 'yes_no_dontknow' }, qId: 'q9' } })
+    const radios = wrapper.findAll('input[type=radio]')
+    expect(wrapper.findAll('label').map(label => label.text())).toEqual(['Sim', 'Não', 'Não sei'])
+    await radios[2].setValue()
+    expect(wrapper.emitted('update:modelValue').at(-1)).toEqual(['Não sei'])
   })
 
   it('no formulário do paciente a sub-pergunta some ao trocar Sim por Não, mesmo já preenchida', () => {

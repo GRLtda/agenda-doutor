@@ -95,6 +95,7 @@ async function salvarProduto() {
   try {
     const res = await store.updateProduto(produto.value._id, formProduto.value)
     if (res.success) { toast.success('Produto atualizado!'); fecharDrawer() }
+    else if (res.fields) formProdutoRef.value?.setErrors(res.fields)
     else submitError.value = res.error || 'O produto não foi salvo porque a conexão caiu. Tente de novo.'
   } finally {
     isSaving.value = false
@@ -133,6 +134,8 @@ async function salvarBaixaAdm() {
       toast.success('Baixa administrativa registrada!')
       await store.fetchLotes({ produtoId })
       fecharDrawer()
+    } else if (res.fields) {
+      formMovAdmRef.value?.setErrors(res.fields)
     } else {
       submitError.value = res.error || 'A baixa não foi registrada porque a conexão caiu. Tente de novo.'
     }

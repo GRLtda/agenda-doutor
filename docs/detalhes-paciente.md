@@ -27,6 +27,8 @@ em ponto.
 - Em **Detalhes** e **Anotações** o cabeçalho fica acima das seções/colunas, que mantêm
   seus próprios títulos. Em **Planejamento Facial** ele fica acima do planejador, que
   preenche o restante da altura do cartão.
+- **Editar anotação:** o lápis do cartão abre o texto no mesmo editor, com Cancelar e Salvar. O rascunho de uma nota
+  nova é guardado e volta ao terminar. O texto é limpo ao mostrar (`sanitizeRecordHtml`) e também na API.
 - As Anotações usadas no atendimento (`compact-mode`) **não** mostram o cabeçalho.
 - O `PatientTabHeader` **não define margem inferior** (a versão inicial tinha 1,5rem, que
   foi removida do componente). Hoje o conteúdo de cada aba começa colado no cabeçalho;

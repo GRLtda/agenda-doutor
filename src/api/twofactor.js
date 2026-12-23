@@ -4,6 +4,17 @@
  */
 import apiClient from './index'
 
+// A confiança no dispositivo fica em um cookie da API. O navegador só o grava e envia com
+// withCredentials; a marca local evita pedir isso em todo login (docs/auth/TWO_FACTOR.md).
+const TRUST_MARK = 'two_factor_trusted'
+export function trustCredentials() {
+  try {
+    return localStorage.getItem(TRUST_MARK) ? { withCredentials: true } : {}
+  } catch {
+    return {}
+  }
+}
+
 /** Status da conta: { enabled, recovery_pending: { active, ends_at? } } */
 export const getTwoFactorStatus = () => apiClient.get('/v2/auth/2fa/status')
 
@@ -24,8 +35,20 @@ export const twoFactorReauthTotp = (code) => apiClient.post('/v2/auth/2fa/reauth
 export const twoFactorReauthRecoveryCode = (code) => apiClient.post('/v2/auth/2fa/reauth/recovery-code', { code })
 
 /** Conclui o login desafiado: troca o desafio + código pela sessão (pode confiar no dispositivo). */
-export const twoFactorVerify = (challengeToken, code, trustDevice) =>
-  apiClient.post('/v2/auth/2fa/verify', { challenge_token: challengeToken, code, trust_device: Boolean(trustDevice) })
+export const twoFactorVerify = async (challengeToken, code, trustDevice) => {
+  const trust = Boolean(trustDevice)
+  const response = await apiClient.post(
+    '/v2/auth/2fa/verify',
+    { challenge_token: challengeToken, code, trust_device: trust },
+    trust ? { withCredentials: true } : {},
+  )
+  try {
+    if (trust) localStorage.setItem(TRUST_MARK, '1')
+  } catch {
+    // sem armazenamento local: o próximo acesso apenas pede o código de novo
+  }
+  return response
+}
 
 /** Recuperação: pede código por e-mail (pelo desafio do login ou pelo e-mail da conta). */
 export const twoFactorRecoveryStart = (payload) => apiClient.post('/v2/auth/2fa/recovery/start', payload)

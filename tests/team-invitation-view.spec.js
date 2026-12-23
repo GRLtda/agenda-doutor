@@ -29,6 +29,12 @@ describe('convite para quem já tem conta', () => {
     expect(wrapper.text()).toContain('Convite recusado')
   })
 
+  it('avisa dos atendimentos que ficam na clínica atual', async () => {
+    api.previewInvitation.mockResolvedValue({ clinicName: 'Nova', roleName: 'Recepção', currentClinicName: 'Antiga', futureAppointments: 3, canAccept: true, reason: null })
+    const wrapper = await open()
+    expect(wrapper.text()).toContain('Você tem 3 atendimentos marcados lá')
+  })
+
   it('mostra o motivo quando não dá para aceitar', async () => {
     api.previewInvitation.mockResolvedValue({ clinicName: 'Nova', roleName: 'Gerente', currentClinicName: 'Minha', canAccept: false, reason: 'Você é dono(a) de uma clínica.' })
     const wrapper = await open()

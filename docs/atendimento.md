@@ -3,8 +3,8 @@
 Tela do médico durante a consulta: `InProgressAppointmentView`, aberta pela rota
 `atendimentos/:appointmentId/patient/:patientId` (nome `atendimento-em-andamento`).
 Desenho aprovado no Claude Design (páginas atendimento, erros e checkout).
-API: [Contrato do atendimento](../../api-agendadoutor/docs/ATENDIMENTO_CONTRATO.md)
-e [Agendamentos](../../api-agendadoutor/docs/APPOINTMENT_UPDATES.md).
+API: [Contrato do atendimento](../../api-clinic/docs/ATENDIMENTO_CONTRATO.md)
+e [Agendamentos](../../api-clinic/docs/APPOINTMENT_UPDATES.md).
 
 ## Abertura do atendimento
 
@@ -203,6 +203,9 @@ das etapas é da tela:
   vem com o que falta. A lista mostra “Recebido às HH:MM” (só exibição).
 - Saldo pendente: cartão “Saldo em A receber”, forma prevista e vencimento, chave
   “Parcelar saldo pendente” com a lista “1/3 · vence dd/mm/aaaa” e o resumo final.
+  Também tem **Retorno recomendado** (7 a 365 dias). Ele é salvo depois de finalizar, aparece no detalhe do
+  agendamento, e **Agendar retorno** já abre no dia sugerido, com o tipo Retorno.
+- Orçamento importado: os pagamentos já vêm com as formas e os valores combinados.
 - Rodapé: Voltar (ou Cancelar na etapa 1) na ponta esquerda, **Agendar retorno** centralizado
   (botão do meio, “Retorno” com ícone no celular) e Continuar ou Finalizar (azul) na ponta direita.
 
@@ -310,7 +313,7 @@ regras de exibição ficam em `src/utils/attendanceTabs.js` (sem Vue).
   lista de orçamentos, Cancelar e **Importar orçamento** no rodapé. Falha ao listar aparece
   na lista e falha ao importar na faixa do rodapé (“Não foi possível importar.”), com o
   motivo que a API devolver (atendimento já finalizado, orçamento de outro paciente etc.),
-  sem toast.
+  sem toast. Vencido pede confirmação e rejeitado não é importado ([Orçamentos](orcamentos.md)).
 - Celular (≤ 768 px): resumos em 2 colunas, cartões com valor, etiquetas
   (quantidade, estoque, desconto) e seta; aberto mostra os lotes, o lucro e
   **Remover**. Total num cartão no fim.

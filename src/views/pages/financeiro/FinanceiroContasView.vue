@@ -4,7 +4,9 @@ import AppDateRangePicker from '@/components/global/AppDateRangePicker.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useToast } from 'vue-toastification'
-import { AlertTriangle, ArrowDownCircle, Ban, CheckCircle2, CircleDashed, Clock3, Pencil, Plus, SlidersHorizontal, Trash2, Users, X } from 'lucide-vue-next'
+import { AlertTriangle, ArrowDownCircle, Ban, CheckCircle2, CircleDashed, Clock3, Pencil, Plus, RotateCcw, SlidersHorizontal, Trash2, Users, X } from 'lucide-vue-next'
+import AppConfirmDialog from '@/components/global/AppConfirmDialog.vue'
+import FormInput from '@/components/global/FormInput.vue'
 import AppButton from '@/components/global/AppButton.vue'
 import AppSearchInput from '@/components/global/AppSearchInput.vue'
 import AppPagination from '@/components/global/AppPagination.vue'
@@ -20,7 +22,7 @@ import FinanceSummaryCard from '@/components/financeiro/FinanceSummaryCard.vue'
 import { useFinanceiroStore } from '@/stores/financeiro'
 import { useFinanceiroProfessionals } from '@/composables/useFinanceiroProfessionals'
 import { usePatientsStore } from '@/stores/patients'
-import { formatFinancialDate, localDateForApi } from '@/utils/financialDate'
+import { formatFinancialDate } from '@/utils/financialDate'
 
 // Ações aparecem só com a permissão do cargo (docs/permissoes.md).
 const { can } = usePermissions()
@@ -28,6 +30,10 @@ const { can } = usePermissions()
 function canBaixarConta(conta) {
   return can('financeiro.baixar') && conta.remainingAmountCents > 0 && conta.status !== 'CANCELED'
 }
+// Cancelada: só reabre ou exclui. Com baixa, o cancelamento pede estorno antes (a API também barra).
+const canEditConta = (conta) => can('financeiro.edit') && conta.status !== 'CANCELED'
+const canCancelConta = (conta) => canEditConta(conta) && !conta.paidAmountCents
+const canReopenConta = (conta) => can('financeiro.edit') && conta.status === 'CANCELED'
 function hasRowActions(conta) {
   return canBaixarConta(conta) || can('financeiro.edit') || can('financeiro.delete')
 }
@@ -62,6 +68,12 @@ const showBaixaDrawer = ref(false)
 const showResumoDrawer = ref(false)
 const editingConta = ref(null)
 const selectedConta = ref(null)
+const contaErrors = ref({})
+const contaError = ref('')
+const baixaError = ref('')
+// Exclusão ou cancelamento à espera da confirmação: { conta, action }.
+const pending = ref(null)
+const alsoNext = ref(false)
 const resumoContaId = ref(null)
 const selectedPatientId = ref(null)
 const patientSearchQuery = ref('')
@@ -106,17 +118,10 @@ const patientOptions = computed(() => {
   }))
 })
 
+// Vem da API: soma o filtro inteiro, não só a página.
 const summary = computed(() => {
-  const total = financeiroStore.contas.reduce((sum, item) => sum + Number(item.amountCents || 0), 0)
-  const open = financeiroStore.contas.reduce((sum, item) => sum + Number(item.remainingAmountCents || 0), 0)
-  const overdue = financeiroStore.contas
-    .filter((item) => item.status === 'OVERDUE')
-    .reduce((sum, item) => sum + Number(item.remainingAmountCents || 0), 0)
-  const today = localDateForApi()
-  const dueToday = financeiroStore.contas
-    .filter((item) => dateOnly(item.dueDate) === today && Number(item.remainingAmountCents || 0) > 0)
-    .reduce((sum, item) => sum + Number(item.remainingAmountCents || 0), 0)
-  return { total, open, overdue, dueToday }
+  const { totalCents = 0, openCents = 0, overdueCents = 0, dueTodayCents = 0 } = financeiroStore.contasTotals || {}
+  return { total: totalCents, open: openCents, overdue: overdueCents, dueToday: dueTodayCents }
 })
 
 const summaryCards = computed(() => [
@@ -182,10 +187,6 @@ function money(cents) {
 
 function formatDate(value) {
   return formatFinancialDate(value) || '-'
-}
-
-function dateOnly(value) {
-  return localDateForApi(value)
 }
 
 function formatDateForApi(dateInput) {
@@ -529,41 +530,95 @@ function onResumoBaixa(conta) {
 }
 
 async function saveConta(payload) {
+  contaErrors.value = {}
+  contaError.value = ''
   const result = editingConta.value
     ? await financeiroStore.updateConta(editingConta.value._id, payload)
     : await financeiroStore.createConta(payload)
   if (!result.success) {
-    toast.error(result.error)
+    if (result.fields) contaErrors.value = result.fields
+    else contaError.value = result.error
     return
   }
-  toast.success(payload.recurrence?.enabled ? 'Despesa recorrente criada.' : (editingConta.value ? 'Conta atualizada.' : 'Conta criada.'))
+  if (payload.recurrence?.enabled) toast.success('Despesa recorrente criada.')
+  else if (payload.scope === 'FUTURE') toast.success('Esta conta e as próximas foram atualizadas.')
+  else toast.success(editingConta.value ? 'Conta atualizada.' : 'Conta criada.')
+  closeContaDrawer()
+  load()
+}
+
+function closeContaDrawer() {
   showContaDrawer.value = false
   editingConta.value = null
-  load()
+  contaErrors.value = {}
+  contaError.value = ''
 }
 
-async function saveBaixa(payload) {
+async function saveBaixa(payload, receipt) {
   if (!selectedConta.value?._id) return
+  baixaError.value = ''
   const result = await financeiroStore.registrarBaixa(selectedConta.value._id, payload)
   if (!result.success) {
-    toast.error(result.error)
+    baixaError.value = result.error
     return
   }
-  toast.success(isReceivable.value ? 'Recebimento registrado.' : 'Pagamento registrado.')
-  showBaixaDrawer.value = false
-  selectedConta.value = null
+  const label = isReceivable.value ? 'Recebimento registrado' : 'Pagamento registrado'
+  // A baixa já valeu: se só o arquivo falhar, ela não é refeita.
+  const sent = receipt ? await financeiroStore.enviarComprovante(result.data.settlement._id, receipt) : { success: true }
+  if (sent.success) toast.success(`${label}.`)
+  else toast.error(`${label}, mas o comprovante não foi anexado. ${sent.error} Você pode anexar nos detalhes da conta.`)
+  closeBaixaDrawer()
   load()
 }
 
-async function removeConta(conta) {
+function closeBaixaDrawer() {
+  showBaixaDrawer.value = false
+  selectedConta.value = null
+  baixaError.value = ''
+}
+
+const confirmTexts = computed(() => pending.value?.action === 'cancel'
+  ? {
+      title: 'Cancelar esta conta?',
+      description: 'Ela sai dos totais e continua na lista, no filtro Cancelada. Você pode reabrir depois.',
+      confirm: 'Cancelar conta',
+    }
+  : {
+      title: 'Excluir esta conta?',
+      description: 'As baixas vinculadas são estornadas automaticamente, ajustando o saldo. Isso não devolve dinheiro ao paciente ou fornecedor e não pode ser desfeito.',
+      confirm: 'Excluir conta',
+    })
+const isConfirmOpen = computed({ get: () => !!pending.value, set: (open) => { if (!open) pending.value = null } })
+
+function askConfirm(conta, action) {
   if (financeiroStore.loadingAcao) return
-  if (!window.confirm('Deseja excluir esta conta? Todas as baixas vinculadas serão estornadas automaticamente, ajustando o saldo financeiro. Essa ação não devolve dinheiro ao paciente ou fornecedor.')) return
-  const result = await financeiroStore.deleteConta(conta._id)
+  alsoNext.value = false
+  pending.value = { conta, action }
+}
+
+async function confirmPending() {
+  if (!pending.value || financeiroStore.loadingAcao) return
+  const { conta, action } = pending.value
+  const all = action === 'delete' && alsoNext.value
+  const result = action === 'cancel'
+    ? await financeiroStore.updateConta(conta._id, { status: 'CANCELED' })
+    : await financeiroStore.deleteConta(conta._id, all ? 'FUTURE' : 'ONE')
+  pending.value = null
   if (!result.success) {
     toast.error(result.error)
     return
   }
-  toast.success('Conta excluída.')
+  const kept = result.data?.keptPaidCount || 0
+  if (action === 'cancel') toast.success('Conta cancelada.')
+  else if (!all) toast.success('Conta excluída.')
+  else toast.success(`Repetição encerrada e contas excluídas.${kept ? ` ${kept === 1 ? '1 conta já paga foi mantida' : `${kept} contas já pagas foram mantidas`}.` : ''}`)
+  load()
+}
+
+async function reopenConta(conta) {
+  const result = await financeiroStore.updateConta(conta._id, { status: 'OPEN' })
+  if (result.success) toast.success('Conta reaberta.')
+  else toast.error(result.error)
   load()
 }
 
@@ -791,14 +846,20 @@ watch(() => route.query, () => {
                       >
                         <ArrowDownCircle :size="14" /> Baixar
                       </button>
-                      <button v-if="can('financeiro.edit')" @click.stop="openEdit(conta); close()" class="dropdown-item">
+                      <button v-if="canEditConta(conta)" @click.stop="openEdit(conta); close()" class="dropdown-item">
                         <Pencil :size="14" /> Editar
+                      </button>
+                      <button v-if="canCancelConta(conta)" @click.stop="askConfirm(conta, 'cancel'); close()" class="dropdown-item">
+                        <Ban :size="14" /> Cancelar
+                      </button>
+                      <button v-if="canReopenConta(conta)" @click.stop="reopenConta(conta); close()" class="dropdown-item">
+                        <RotateCcw :size="14" /> Reabrir
                       </button>
                       <button
                         v-if="can('financeiro.delete')"
                         :disabled="financeiroStore.loadingAcao"
                         title="Excluir conta e estornar automaticamente as baixas vinculadas"
-                        @click.stop="removeConta(conta); close()"
+                        @click.stop="askConfirm(conta, 'delete'); close()"
                         class="dropdown-item delete"
                       >
                         <Trash2 :size="14" /> Excluir
@@ -836,14 +897,20 @@ watch(() => route.query, () => {
                     <button v-if="canBaixarConta(conta)" @click.stop="openBaixa(conta); close()" class="dropdown-item">
                       <ArrowDownCircle :size="14" /> Baixar
                     </button>
-                    <button v-if="can('financeiro.edit')" @click.stop="openEdit(conta); close()" class="dropdown-item">
+                    <button v-if="canEditConta(conta)" @click.stop="openEdit(conta); close()" class="dropdown-item">
                       <Pencil :size="14" /> Editar
+                    </button>
+                    <button v-if="canCancelConta(conta)" @click.stop="askConfirm(conta, 'cancel'); close()" class="dropdown-item">
+                      <Ban :size="14" /> Cancelar
+                    </button>
+                    <button v-if="canReopenConta(conta)" @click.stop="reopenConta(conta); close()" class="dropdown-item">
+                      <RotateCcw :size="14" /> Reabrir
                     </button>
                     <button
                       v-if="can('financeiro.delete')"
                       :disabled="financeiroStore.loadingAcao"
                       title="Excluir conta e estornar automaticamente as baixas vinculadas"
-                      @click.stop="removeConta(conta); close()"
+                      @click.stop="askConfirm(conta, 'delete'); close()"
                       class="dropdown-item delete"
                     >
                       <Trash2 :size="14" /> Excluir
@@ -885,7 +952,9 @@ watch(() => route.query, () => {
       :conta="editingConta"
       :categorias="drawerCategorias"
       :loading="financeiroStore.loadingAcao"
-      @close="showContaDrawer = false"
+      :errors="contaErrors"
+      :error="contaError"
+      @close="closeContaDrawer"
       @save="saveConta"
     />
 
@@ -893,9 +962,28 @@ watch(() => route.query, () => {
       v-if="showBaixaDrawer && selectedConta"
       :conta="selectedConta"
       :loading="financeiroStore.loadingAcao"
-      @close="showBaixaDrawer = false"
+      :error="baixaError"
+      @close="closeBaixaDrawer"
       @save="saveBaixa"
     />
+
+    <AppConfirmDialog
+      v-model="isConfirmOpen"
+      :title="confirmTexts.title"
+      :description="confirmTexts.description"
+      :confirm-label="confirmTexts.confirm"
+      cancel-label="Voltar"
+      :loading="financeiroStore.loadingAcao"
+      @confirm="confirmPending"
+    >
+      <FormInput
+        v-if="pending?.action === 'delete' && pending.conta.recurrence?.active"
+        v-model="alsoNext"
+        type="checkbox"
+        name="also-next"
+        label="Excluir também as próximas e encerrar a repetição"
+      />
+    </AppConfirmDialog>
 
     <FinanceiroResumoDrawer
       v-if="showResumoDrawer && resumoContaId"

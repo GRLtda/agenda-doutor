@@ -35,6 +35,8 @@ watch(
           <div ref="panel" class="confirm-panel" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-description">
             <h2 id="confirm-title" class="confirm-title">{{ title }}</h2>
             <p v-if="description" id="confirm-description" class="confirm-description">{{ description }}</p>
+            <!-- Escolha extra que muda o efeito do botão (ex.: "também as próximas"). -->
+            <div v-if="$slots.default" class="confirm-extra"><slot /></div>
             <div class="confirm-actions">
               <AppButton variant="outline" :disabled="loading" @click="close">{{ cancelLabel }}</AppButton>
               <AppButton :variant="variant" :loading="loading" @click="emit('confirm')">{{ confirmLabel }}</AppButton>
@@ -68,4 +70,5 @@ watch(
 .confirm-title { margin: 0; font-size: 1.125rem; color: var(--ds-text); }
 .confirm-description { margin: var(--ds-space-2) 0 0; color: var(--ds-text-muted); font-size: 0.9rem; line-height: 1.5; }
 .confirm-actions { display: flex; justify-content: flex-end; gap: var(--ds-space-2); margin-top: var(--ds-space-6); }
+.confirm-extra { margin-top: var(--ds-space-4); }
 </style>

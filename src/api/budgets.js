@@ -25,7 +25,8 @@ export const createBudget = (payload) => one(apiClient.post(BASE, payload))
 export const updateBudget = (id, payload) => one(apiClient.put(`${BASE}/${id}`, payload))
 export const deleteBudget = (id) => apiClient.delete(`${BASE}/${id}`)
 export const sendBudgetWhatsApp = (id) => raw(apiClient.post(`${BASE}/${id}/send-whatsapp`, {}, { timeout: 60000 }))
-export const importBudget = (id, appointmentId) => raw(apiClient.post(`${BASE}/${id}/import`, { appointmentId }))
+export const importBudget = (id, appointmentId, confirmExpired = false) =>
+  raw(apiClient.post(`${BASE}/${id}/import`, { appointmentId, ...(confirmExpired ? { confirmExpired: true } : {}) }))
 
 /** Resposta em arquivo, sem envelope. */
 export const downloadBudgetPdf = (id) => apiClient.get(`${BASE}/${id}/pdf`, { responseType: 'blob', timeout: 60000 })

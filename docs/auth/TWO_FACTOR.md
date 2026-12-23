@@ -1,6 +1,6 @@
 # Verificação em duas etapas (2FA) — frontend
 
-Contrato da API, segurança e erros: [api-agendadoutor/docs/auth/TWO_FACTOR.md](../../../api-agendadoutor/docs/auth/TWO_FACTOR.md).
+Contrato da API, segurança e erros: [api-clinic/docs/auth/TWO_FACTOR.md](../../../api-clinic/docs/auth/TWO_FACTOR.md).
 Testes: `npm run test:twofactor`.
 
 > Visual no padrão do cartão de chaves de acesso (tile + badge, corpo progressivo, banners,
@@ -54,7 +54,7 @@ Mesma anatomia das chaves de acesso:
 
 - `loginV2` pode responder **`two_factor_required`** + `challenge_token` (a senha passou; o risco
   decidiu que o código é exigido). `LoginView` abre a etapa **Verificação em duas etapas**:
-  código do app + "Confiar neste dispositivo por 30 dias" + link "Não consigo gerar um código agora".
+  (`TwoFactorChallenge.vue`, o mesmo do retorno do Google) código do app + "Confiar neste dispositivo por 30 dias" + link "Não consigo gerar um código agora".
 - Os códigos de seis dígitos usam `VerificationCodeInput`, com casas centralizadas também
   no reforço de identidade. A opção de confiar no dispositivo usa o checkbox compartilhado
   `FormInput`, acionável pelo texto, pela caixa e pelo teclado no login e no retorno do Google.
@@ -63,6 +63,11 @@ Mesma anatomia das chaves de acesso:
 - **Recuperação**: link abre o fluxo por e-mail (código de 6 dígitos) → **janela de 72 h**
   (tela de "recuperação em andamento" com data e botão "Entrar agora" — durante a janela o
   desafio fica suspenso até a 2FA desativar ou alguém cancelar no perfil).
+- **Código de recuperação**: "Usar código de recuperação" troca o campo de seis dígitos pelo do código guardado.
+- **Saídas**: "Não consigo gerar um código" e voltar ao login existem também no Google. O e-mail de recuperação pode ser
+  reenviado, até 3 vezes.
+- **Confiar no dispositivo** funciona com ou sem `VITE_AUTH_COOKIES`: a chamada envia credenciais (`trustCredentials`), e a
+  API precisa listar a origem do app no CORS com credenciais.
 - **Google** (`OAuthCallbackView`): o exchange pode responder `two_factor_required` — a tela de
   retorno mostra o mesmo desafio inline antes de abrir a sessão.
 - **Passkey**: nunca desafia (2 fatores já garantidos pela biometria com UV).
@@ -103,3 +108,5 @@ refletem a resposta da API, inclusive após recarregar a página.
 
 O token de dispositivo confiável fica em **cookie httpOnly do host da API** (não no
 localStorage). Nada de secret/código no frontend além do que as telas mostram em uma única vez.
+
+Teste do desafio: `tests/twofactor-challenge.spec.js`.

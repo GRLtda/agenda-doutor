@@ -15,6 +15,7 @@ import AppConfirmDialog from '@/components/global/AppConfirmDialog.vue'
 import { Checkbox } from '@/components/ui/checkbox'
 import AppDropdownActions from '@/components/global/AppDropdownActions.vue'
 import StockTableList from '@/components/estoque/StockTableList.vue'
+import AppTextarea from '@/components/global/AppTextarea.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
 import StepDrawer from '@/components/global/StepDrawer.vue'
 
@@ -37,7 +38,7 @@ const pendingIds = ref([])
 const isDeactivating = ref(false)
 
 function novoKit() {
-  return { nome: '', procedimentoId: '', ativo: true, itens: [{ produtoId: '', quantidadePadrao: 1 }] }
+  return { nome: '', descricao: '', procedimentoId: '', ativo: true, itens: [{ produtoId: '', quantidadePadrao: 1 }] }
 }
 
 const procedimentoOptions = computed(() => [
@@ -72,6 +73,7 @@ function abrirNovo() {
 function abrirEditar(kit) {
   kitForm.value = {
     ...kit,
+    descricao: kit.descricao || '',
     itens: kit.itens?.map((i) => ({ 
       produtoId: i.produtoId?._id || i.produtoId, 
       quantidadePadrao: i.quantidadePadrao || i.quantidade 
@@ -335,6 +337,13 @@ function irParaPagina(p) { page.value = p; carregar() }
             :options="procedimentoOptions"
           />
         </div>
+
+        <AppTextarea
+          v-model="kitForm.descricao"
+          label="Descrição"
+          placeholder="Ex: quando usar este kit"
+          :maxlength="500"
+        />
 
         <div class="itens-section">
           <div class="itens-header">

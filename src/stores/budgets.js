@@ -121,7 +121,7 @@ export const useBudgetsStore = defineStore('budgets', () => {
                 if (['DRAFT', 'REJECTED', 'SENT'].includes(budget.status)) budget.status = 'SENT'
                 budget.sentAt = new Date().toISOString()
             }
-            return { success: true, message: data.message }
+            return { success: true, message: data.message, format: data.format }
         } catch (err) {
             error.value = apiMessage(err, 'Não foi possível enviar o orçamento. Confira a conexão do WhatsApp e tente de novo.')
             console.error('[Budgets Store] sendBudgetWhatsApp error:', err)
@@ -160,11 +160,11 @@ export const useBudgetsStore = defineStore('budgets', () => {
     }
 
     // Import budget to appointment
-    async function importBudgetToAppointment(budgetId, appointmentId) {
+    async function importBudgetToAppointment(budgetId, appointmentId, { confirmExpired = false } = {}) {
         isLoading.value = true
         error.value = null
         try {
-            const { data } = await budgetsApi.importBudget(budgetId, appointmentId)
+            const { data } = await budgetsApi.importBudget(budgetId, appointmentId, confirmExpired)
             // Update local budget status
             const index = budgets.value.findIndex(b => b._id === budgetId)
             if (index !== -1) {
