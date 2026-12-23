@@ -13,8 +13,8 @@ import {
   Users,
 } from 'lucide-vue-next'
 import OptionsModalShell from '@/components/global/OptionsModalShell.vue'
-import AppEmptyState from '@/components/global/AppEmptyState.vue'
 import { usePermissionsStore } from '@/stores/permissions'
+import { useFeatureNoticesStore } from '@/stores/featureNotices'
 import UnitsSettings from '@/views/pages/configuracoes/tabs/UnitsSettings.vue'
 import GeneralSettings from '@/views/pages/configuracoes/tabs/GeneralSettings.vue'
 import WorkingHoursSettings from '@/views/pages/configuracoes/tabs/WorkingHoursSettings.vue'
@@ -29,13 +29,16 @@ const emit = defineEmits(['close'])
 const route = useRoute()
 const router = useRouter()
 const permissionsStore = usePermissionsStore()
+const featureNotices = useFeatureNoticesStore()
 const activeTab = ref('identidade')
 const MOBILE_BREAKPOINT = 1024
 
+// `notice` liga a aba a um aviso de novidade: tag "Novo" até a pessoa abrir (docs/avisos-funcionalidades.md).
 // Cada aba exige uma permissão; sem ela a aba nem aparece (docs/permissoes.md).
+// A Identidade é de todos (nome, logo e CNPJ); quem não tem `configuracoes.geral` só lê.
 const allTabs = [
   {
-    value: 'identidade', permission: 'configuracoes.geral',
+    value: 'identidade',
     label: 'Identidade da Clínica',
     description: 'Dados básicos da clínica e marca visual.',
     icon: Building,
@@ -79,6 +82,7 @@ const allTabs = [
   },
   {
     value: 'cargos', permission: 'equipe.view',
+    notice: 'cargos-permissoes',
     label: 'Cargos e Permissões',
     description: 'O que cada cargo vê e faz no sistema.',
     icon: ShieldCheck,
@@ -105,7 +109,9 @@ let mobileMediaListener = null
 let previousBodyOverflow = ''
 let previousHtmlOverflow = ''
 
-const tabs = computed(() => allTabs.filter((tab) => permissionsStore.can(tab.permission)))
+const tabs = computed(() => allTabs
+  .filter((tab) => !tab.permission || permissionsStore.can(tab.permission))
+  .map((tab) => ({ ...tab, isNew: Boolean(tab.notice) && featureNotices.isNew(tab.notice) })))
 const isValidTab = (value) => tabs.value.some((tab) => tab.value === value)
 
 const normalizeTabQuery = (value) => {
@@ -119,6 +125,13 @@ watch(tabs, (list) => {
 }, { immediate: true })
 
 const currentTab = computed(() => tabs.value.find((tab) => tab.value === activeTab.value) || tabs.value[0] || null)
+
+// Abriu a aba da novidade por qualquer caminho: a tag e o balão somem.
+watch(
+  () => (currentTab.value?.isNew && (!isMobile.value || mobileStage.value === 'detail') ? currentTab.value.notice : null),
+  (notice) => { if (notice) void featureNotices.open(notice) },
+  { immediate: true }
+)
 
 const syncMobileStage = (isMobileViewport) => {
   isMobile.value = isMobileViewport
@@ -235,11 +248,5 @@ watch(
     @select-tab="openTab"
   >
     <component :is="currentTab.component" v-if="currentTab" />
-    <AppEmptyState
-      v-else
-      :icon="Settings"
-      title="Nenhuma configuração disponível"
-      text="Seu cargo não libera ajustes da clínica. Peça ao responsável pela clínica se precisar alterar algo."
-    />
   </OptionsModalShell>
 </template>

@@ -20,6 +20,10 @@ Regras obrigatórias:
 - Permissão nova: catálogo da API + espelho em `crm-clinica/src/permissions/catalog.ts` + cargos modelo + docs.
 - Rode `npm run test:permissions` na API e no CRM.
 
+## Onde fica cada módulo da API v2
+
+Consulte [Estrutura da v2](../api-clinic/docs/ESTRUTURA_V2.md) para achar a pasta de cada recurso em `api-clinic/src/v2`.
+
 ## Tutoriais e Central de Ajuda
 
 Antes de alterar a biblioteca, catálogo de aulas, links YouTube, player ou progresso,
@@ -266,7 +270,17 @@ Consulte [docs/equipe.md](docs/equipe.md) para a tabela da equipe ativa, convite
 
 ## Avisos de novas funcionalidades
 
-Consulte [docs/avisos-funcionalidades.md](docs/avisos-funcionalidades.md) para campanhas, expiração e dispensa dos balões da clínica.
+O balão azul de novidade e a tag "Novo" são componentes prontos. Leia
+[docs/avisos-funcionalidades.md](docs/avisos-funcionalidades.md) (como criar, público, prazo e dispensa) e
+[Avisos (API)](../api-clinic/docs/AVISOS_NOVIDADES.md).
+
+- **Ao entregar uma função nova que muda o que a pessoa vê ou faz, pergunte se o produto quer o balão de aviso**
+  (se o pedido já disser, siga o pedido). Ajuste pequeno ou correção não ganha balão.
+- Quando for ter aviso, adicione um item em `src/features/feature-notices/catalog.ts`. **Nunca** crie outro balão,
+  outra tag "Novo" nem guarde "já vi" em `localStorage`.
+- O ícone representa a função (ex.: escudo com check para permissões), o público é uma permissão do catálogo
+  (nunca `user.role`) e todo aviso acaba em **no máximo um mês** depois da publicação.
+- Rode `npm run test:feature-notices` no CRM e na API.
 
 ## Notificações (caixa de entrada do sino)
 

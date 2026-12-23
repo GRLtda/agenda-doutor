@@ -8,7 +8,7 @@
  */
 import { computed, onMounted, ref } from 'vue'
 import { useToast } from 'vue-toastification'
-import { Shield, ShieldPlus, Pencil, Copy, Trash2, Eye, Check, X, Info } from 'lucide-vue-next'
+import { Shield, ShieldPlus, Pencil, Copy, Trash2, Eye, Check, X, Info, AlertTriangle } from 'lucide-vue-next'
 import AppButton from '@/components/global/AppButton.vue'
 import AppEmptyState from '@/components/global/AppEmptyState.vue'
 import AppSkeleton from '@/components/global/AppSkeleton.vue'
@@ -21,6 +21,8 @@ import type { ClinicRole } from '@/api/permissions'
 import { PERMISSION_CATALOG, PERMISSION_ENTRIES } from '@/permissions/catalog'
 import type { PermissionKey } from '@/permissions/catalog'
 import { BASE_ROLE_LABELS, MODULE_GROUPS, SCOPE_TAG } from '@/permissions/groups'
+import { findPermissionIssues } from '@/permissions/dependencies'
+import PermissionIssues from './PermissionIssues.vue'
 import { readPermissionError } from '@/permissions/apiError'
 import { headlineSummary, summarizeModule } from '@/permissions/summary'
 import type { PermissionMap } from '@/permissions/summary'
@@ -67,6 +69,8 @@ const tagOf = (role: ClinicRole) => (role.isProtected ? { label: 'Proprietário'
 const canChange = (role: ClinicRole) => canManage.value && !role.isProtected
 const levelOf = (role: ClinicRole, module: keyof typeof PERMISSION_CATALOG) => summarizeModule(module, mapOf(role)).access
 
+const issuesOf = (role: ClinicRole) => (role.isProtected ? [] : findPermissionIssues(mapOf(role)))
+const currentIssues = computed(() => (current.value ? issuesOf(current.value) : []))
 const allModules = MODULE_GROUPS.flatMap((g) => g.modules)
 const cards = computed(() => roles.value.map((role) => ({
   role,
@@ -74,6 +78,8 @@ const cards = computed(() => roles.value.map((role) => ({
   summary: roleSummary(role),
   members: membersText(role.memberCount),
   category: BASE_ROLE_LABELS[role.baseRole] ?? '',
+  isDoctor: role.baseRole === 'medico' || role.isProtected,
+  issues: issuesOf(role).length,
   bar: allModules.map((m) => ({ module: m, label: PERMISSION_CATALOG[m].label, level: levelOf(role, m) })),
 })))
 
@@ -234,7 +240,8 @@ defineExpose({ reload: load, roles })
               <span class="bar" aria-hidden="true">
                 <span v-for="seg in card.bar" :key="seg.module" class="bar__seg" :class="`bar__seg--${seg.level}`"></span>
               </span>
-              <span class="roles__card-meta">{{ card.members }} · {{ card.category }}</span>
+              <span class="roles__card-meta">{{ card.members }} · {{ card.category }}<template v-if="card.isDoctor"> · Conta como médico</template></span>
+              <span v-if="card.issues" class="roles__card-issue"><AlertTriangle :size="14" aria-hidden="true" /> {{ card.issues === 1 ? '1 permissão precisa' : `${card.issues} permissões precisam` }} de ajuste</span>
             </button>
             <div v-if="card.role._id === selectedId" class="roles__card-actions">
               <AppButton size="sm" variant="default" @click="editing = { role: card.role, readOnly: !canChange(card.role) }">
@@ -256,7 +263,7 @@ defineExpose({ reload: load, roles })
               <span class="tag" :class="`tag--${tagOf(current).kind}`">{{ tagOf(current).label }}</span>
             </div>
             <p v-if="current.description">{{ current.description }}</p>
-            <p class="detail-head__meta">Categoria: {{ BASE_ROLE_LABELS[current.baseRole] }} · {{ membersText(current.memberCount) }}</p>
+            <p class="detail-head__meta">Categoria: {{ BASE_ROLE_LABELS[current.baseRole] }} · {{ membersText(current.memberCount) }}<template v-if="current.baseRole === 'medico' || current.isProtected"> · Conta como médico no plano</template></p>
           </div>
           <div class="legend">
             <button type="button" class="legend__toggle" :aria-expanded="legendOpen" @click="legendOpen = !legendOpen"><Info :size="14" aria-hidden="true" /> Como ler as cores</button>
@@ -267,6 +274,8 @@ defineExpose({ reload: load, roles })
             </ul>
           </div>
         </div>
+
+        <PermissionIssues :issues="currentIssues" :fix-label="canChange(current) ? 'Editar cargo' : ''" @fix="editing = { role: current, readOnly: false }" />
 
         <dl class="counts">
           <div><dt>áreas com acesso total</dt><dd>{{ counts.full }}</dd></div>
@@ -337,6 +346,7 @@ defineExpose({ reload: load, roles })
 </template>
 
 <style scoped>
+.roles__card-issue { display: inline-flex; align-items: center; gap: var(--ds-space-1); color: var(--ds-warning-text); font-size: 0.8rem; font-weight: 600; }
 .roles { display: flex; flex-direction: column; gap: 1.25rem; }
 .roles__error { color: var(--ds-text-danger, #dc2626); display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
 .roles__layout { display: flex; flex-wrap: wrap; gap: 1.5rem; align-items: flex-start; }

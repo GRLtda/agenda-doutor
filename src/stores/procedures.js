@@ -1,5 +1,6 @@
 // stores/procedures.js
 
+import { usePermissionsStore } from '@/stores/permissions'
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import * as proceduresApi from '@/api/procedures'
@@ -20,6 +21,7 @@ export const useProceduresStore = defineStore('procedures', () => {
    * Busca todos os procedimentos
    */
   async function fetchProcedures() {
+    if (!usePermissionsStore().mayRequest('procedimentos.view', 'atendimentos.create', 'atendimentos.finalizar', 'prontuarios.edit', 'orcamentos.edit')) return { success: true, data: [] }
     isLoading.value = true
     error.value = null
     try {

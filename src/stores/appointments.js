@@ -1,3 +1,4 @@
+import { usePermissionsStore } from '@/stores/permissions'
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import {
@@ -183,6 +184,10 @@ export const useAppointmentsStore = defineStore('appointments', () => {
   }
 
   async function fetchAppointmentsByPatient(patientId) {
+    if (!usePermissionsStore().mayRequest('agenda.view', 'atendimentos.view')) {
+      patientAppointments.value = []
+      return { success: true, data: [] }
+    }
     isLoading.value = true
     try {
       const response = await apiGetPatientAppointments(patientId)

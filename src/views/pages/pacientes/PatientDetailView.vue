@@ -664,7 +664,7 @@ async function deleteAppointment(appointment) {
           </div>
         </div>
         <div class="header-actions">
-          <AppButton v-if="can('anamneses.edit')" @click="isAssignModalOpen = true" variant="secondary">
+          <AppButton v-if="can('anamneses.edit') && can('anamneses.view')" @click="isAssignModalOpen = true" variant="secondary">
             <Clipboard :size="16" />
             Aplicar Anamnese
           </AppButton>

@@ -1,3 +1,4 @@
+import { usePermissionsStore } from '@/stores/permissions'
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import {
@@ -43,6 +44,7 @@ export const usePatientsStore = defineStore('patients', () => {
    * ✨ 3. NOVA ACTION: Busca a lista paginada de pacientes.
    */
   async function fetchAllPatients(page = 1, limit = 10, filters = listFilters) {
+    if (!usePermissionsStore().mayRequest('pacientes.view')) return { success: true }
     listFilters = { ...filters }
     const requestSeq = ++listRequestSeq
     isLoading.value = true
@@ -77,6 +79,7 @@ export const usePatientsStore = defineStore('patients', () => {
   }
 
   async function searchPatients(query) {
+    if (!usePermissionsStore().mayRequest('pacientes.view')) return
     const term = String(query || '').trim()
     const requestSeq = ++searchRequestSeq
 

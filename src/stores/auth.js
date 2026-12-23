@@ -25,6 +25,7 @@ import { messaging, getToken, onMessage } from '@/services/firebase'
 import { trackClarityEvent } from '@/services/clarity'
 import { useClinicStore } from './clinic'
 import { usePermissionsStore } from './permissions'
+import { useFeatureNoticesStore } from './featureNotices'
 import { storageUploadError } from '@/api/storage'
 import { isCanceledApiError, isInvalidSessionError } from '@/utils/apiErrors'
 import { groupNotifications } from '@/utils/notifications'
@@ -170,6 +171,7 @@ export const useAuthStore = defineStore('auth', () => {
   function clearLocalSession() {
     user.value = null
     usePermissionsStore().reset()
+    useFeatureNoticesStore().reset()
     _clearTokens()
     sessionValidationUnavailable.value = false
     localStorage.removeItem(STORAGE_KEY_USER)

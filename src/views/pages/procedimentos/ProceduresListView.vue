@@ -23,7 +23,9 @@ const canDelete = computed(() => can('procedimentos.delete'))
 const hasRowActions = computed(() => canEdit.value || canDelete.value)
 // Preço de venda aparece na lista para todos; custo, comissão e edição de valores não.
 const showPrice = computed(() => canSeeValues())
-const tableCols = computed(() => 4 + (hasRowActions.value ? 1 : 0))
+// Kits são do Estoque: sem acesso a ele, nem a coluna nem o atalho existem.
+const canSeeKits = computed(() => can('estoque.view'))
+const tableCols = computed(() => 3 + (canSeeKits.value ? 1 : 0) + (hasRowActions.value ? 1 : 0))
 const listPrice = (procedure) => formatCatalogPrice(procedure.baseValue || procedure.pricePerUnit)
 
 const proceduresStore = useProceduresStore()
@@ -303,7 +305,7 @@ const getPricingTypeInfo = (type) => {
                   <span>Nome do Procedimento</span>
                 </div>
               </th>
-              <th class="col-kit">
+              <th v-if="canSeeKits" class="col-kit">
                 <div class="th-content">
                   <Package :size="14" />
                   <span>Kit de Produtos</span>
@@ -368,7 +370,7 @@ const getPricingTypeInfo = (type) => {
                     <span v-if="procedure.description" class="description">{{ procedure.description }}</span>
                   </div>
                 </td>
-                <td class="procedure-kit">
+                <td v-if="canSeeKits" class="procedure-kit">
                   <div v-if="getKitForProcedure(procedure._id)" class="kit-link" @click="goToKits">
                     <Package :size="14" />
                     <span class="kit-name">{{ getKitForProcedure(procedure._id).nome }}</span>
@@ -444,11 +446,11 @@ const getPricingTypeInfo = (type) => {
                 >
                   {{ getPricingTypeInfo(procedure.pricingType).label }}
                 </span>
-                <div v-if="getKitForProcedure(procedure._id)" class="kit-link mobile-kit-link" @click="goToKits">
+                <div v-if="canSeeKits && getKitForProcedure(procedure._id)" class="kit-link mobile-kit-link" @click="goToKits">
                   <Package :size="12" />
                   <span class="kit-name">{{ getKitForProcedure(procedure._id).nome }}</span>
                 </div>
-                <button v-else class="btn-outline-sm mobile-kit-btn" @click="goToKits">
+                <button v-else-if="canSeeKits" class="btn-outline-sm mobile-kit-btn" @click="goToKits">
                   <Plus :size="12" />
                   <span>Sem Kit</span>
                 </button>

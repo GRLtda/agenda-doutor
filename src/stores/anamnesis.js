@@ -1,3 +1,4 @@
+import { usePermissionsStore } from '@/stores/permissions'
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import {
@@ -231,6 +232,10 @@ export const useAnamnesisStore = defineStore('anamnesis', () => {
 
   // keepList: recarga manual — mantém a lista na tela enquanto busca e se a busca falhar.
   async function fetchAnamnesisForPatient(patientId, { keepList = false } = {}) {
+    if (!usePermissionsStore().mayRequest('anamneses.view')) {
+      patientAnamneses.value = []
+      return
+    }
     isLoading.value = true
     if (!keepList) patientAnamneses.value = [] // Reseta para um array vazio antes da chamada
     try {

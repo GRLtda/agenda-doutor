@@ -3,7 +3,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 
-// Mantém em sincronia com OAUTH_ERRORS (api-clinic/src/v2/auth/oauth/oauth.errors.ts).
+// Mantém em sincronia com OAUTH_ERRORS (api-clinic/src/v2/acesso/auth/oauth/oauth.errors.ts).
 const BACKEND_ERROR_CODES = [
   'provider_unavailable', 'provider_timeout', 'provider_not_configured', 'unknown_provider', 'user_cancelled',
   'consent_denied', 'email_not_verified', 'state_invalid_or_expired', 'account_disabled', 'identity_already_linked',

@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import * as front from '@/permissions/catalog'
-import * as api from '../../api-clinic/src/v2/permissions/permissions.catalog'
+import * as api from '../../api-clinic/src/v2/acesso/permissions/permissions.catalog'
 
 const ROOT = join(__dirname, '..', 'src')
 const walk = (dir: string): string[] => readdirSync(dir).flatMap((name) => {

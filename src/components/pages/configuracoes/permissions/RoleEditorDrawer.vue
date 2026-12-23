@@ -5,20 +5,26 @@
  * fica sempre visível e o que o próprio membro não tem aparece bloqueado com o
  * motivo (anti-escalação). Ver docs/permissoes.md#tela-de-gestão.
  */
-import { computed, reactive, ref, watch } from 'vue'
-import { AlertTriangle, Search, Lock } from 'lucide-vue-next'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { AlertTriangle, Search, Lock, Stethoscope } from 'lucide-vue-next'
 import StepDrawer from '@/components/global/StepDrawer.vue'
 import FormInput from '@/components/global/FormInput.vue'
 import Switch from '@/components/global/Switch.vue'
 import AppButton from '@/components/global/AppButton.vue'
-import { PERMISSION_CATALOG, PERMISSION_ENTRIES, SCOPE_LABELS } from '@/permissions/catalog'
+import { PERMISSION_CATALOG, PERMISSION_ENTRIES, SCOPE_LABELS, isDoctorOnlyPermission } from '@/permissions/catalog'
 import type { GrantedScope, PermissionKey, PermissionModule } from '@/permissions/catalog'
 import { BASE_ROLE_CHOICES, MODULE_GROUPS, SCOPE_NOTE, SCOPE_SHORT } from '@/permissions/groups'
+import { ROLE_PRESETS } from '@/permissions/presets'
 import { summarizeModule } from '@/permissions/summary'
 import type { PermissionMap } from '@/permissions/summary'
+import { canFixIssue, findPermissionIssues, fixPermissionIssues, permissionName } from '@/permissions/dependencies'
+import PermissionIssues from './PermissionIssues.vue'
 import { readPermissionError } from '@/permissions/apiError'
 import { createRole, updateRole } from '@/api/permissions'
 import type { BaseRole, ClinicRole } from '@/api/permissions'
+import { getPlanLimits } from '@/api/employees'
+import { usePlanAccess } from '@/composables/usePlanAccess'
+import type { PlanLimits } from './DoctorSeats.vue'
 import { usePermissionsStore } from '@/stores/permissions'
 
 const props = defineProps<{ role: ClinicRole | null; roles: ClinicRole[]; readOnly?: boolean }>()
@@ -28,6 +34,28 @@ const mine = usePermissionsStore()
 const SCOPE_RANK: Record<GrantedScope, number> = { own: 1, unit: 2, all: 3 }
 const ACCESS_LABEL = { full: 'Acesso total', partial: 'Parcial', none: 'Sem acesso' } as const
 const TOTAL = PERMISSION_ENTRIES.length
+
+/**
+ * Cargo de médico: a pessoa aparece como profissional na agenda e ocupa uma
+ * vaga do plano. No plano de um médico só, a opção nem aparece (o dono atende).
+ */
+const { currentPlan } = usePlanAccess()
+const hasDoctorSeats = computed(() => currentPlan.value !== 'basic')
+const seats = ref<PlanLimits | null>(null)
+onMounted(async () => {
+  if (!hasDoctorSeats.value) return
+  try {
+    seats.value = await getPlanLimits()
+  } catch {
+    seats.value = null // sem a contagem a opção continua; a API confere a vaga ao salvar
+  }
+})
+const seatsText = computed(() => {
+  if (!seats.value) return ''
+  const { availableSlots: free, includedDoctors: total } = seats.value
+  if (free <= 0) return `Seu plano não tem mais vagas de médico (${total} de ${total} em uso). Fale com o suporte para aumentar.`
+  return `${free === 1 ? 'Resta 1 vaga' : `Restam ${free} vagas`} de médico, de ${total} do seu plano.`
+})
 
 const form = reactive({ name: '', description: '', baseRole: 'recepcionista' as Exclude<BaseRole, 'owner'> })
 const perms = ref<PermissionMap>({})
@@ -61,15 +89,51 @@ function load(role: ClinicRole | null): void {
   for (const key of Object.keys(errors)) delete errors[key]
 }
 watch(() => props.role, load, { immediate: true })
+
+const isDoctor = computed(() => form.baseRole === 'medico')
+const isDoctorModel = computed(() => props.role?.systemKey === 'medico')
+/** Tipo para onde o cargo volta quando a opção é desligada. */
+const offCategory = (): 'gerente' | 'recepcionista' => {
+  const own = props.role?.systemKey ?? props.role?.baseRole
+  return own === 'gerente' ? 'gerente' : 'recepcionista'
+}
+/** Cargos antigos mantêm o que já tinham, mas o que for desligado só volta em cargo de médico. */
+const keptDoctorKeys = computed(() => new Set(props.role && props.role.baseRole !== 'medico' ? props.role.permissions.map((p) => p.key).filter(isDoctorOnlyPermission) : []))
+const needsDoctor = (key: PermissionKey): boolean => isDoctorOnlyPermission(key) && !isDoctor.value && !keptDoctorKeys.value.has(key)
+const doctorNote = computed(() => (hasDoctorSeats.value
+  ? 'Só para médico. Ligue "Este cargo atende como médico" em Dados do cargo.'
+  : 'Só para médico. No seu plano, quem atende é o proprietário.'))
+function setDoctor(on: boolean): void {
+  if (locked.value || isDoctorModel.value) return
+  form.baseRole = on ? 'medico' : offCategory()
+  delete errors.baseRole
+  if (!on) perms.value = Object.fromEntries(Object.entries(perms.value).filter(([key]) => !needsDoctor(key as PermissionKey)))
+}
 if (locked.value) panel.value = 'resumo'
 
 const presetChoices = computed(() => props.roles.filter((r) => r._id !== props.role?._id))
-const presetRole = computed(() => props.roles.find((r) => r._id === preset.value) ?? null)
+const presetOptions = computed(() => [...ROLE_PRESETS.map((p) => ({ id: p.id, name: p.name })), ...presetChoices.value.map((r) => ({ id: r._id, name: r.name }))])
+const presetName = computed(() => presetOptions.value.find((p) => p.id === preset.value)?.name ?? '')
 
 /** O ator só concede o que tem, com alcance igual ou menor (o dono pode tudo). */
-const maxScopeFor = (key: PermissionKey): GrantedScope | null => (mine.isOwner ? 'all' : mine.scopeOf(key))
+// Atos de médico dependem do tipo do cargo e da vaga, não do que o ator tem (igual à API).
+const maxScopeFor = (key: PermissionKey): GrantedScope | null => (mine.isOwner || isDoctorOnlyPermission(key) ? 'all' : mine.scopeOf(key))
 // Sem o acesso, o membro não liga nem desliga a linha (a API recusaria igual).
-const canTouch = (key: PermissionKey): boolean => mine.isOwner || Boolean(maxScopeFor(key))
+const canTouch = (key: PermissionKey): boolean => !needsDoctor(key) && (mine.isOwner || isDoctorOnlyPermission(key) || Boolean(maxScopeFor(key)))
+/** Permissões ligadas que não funcionam sem outra (ex.: preencher anamnese sem ver anamnese). */
+const grantable = (key: PermissionKey): GrantedScope | null => (canTouch(key) ? maxScopeFor(key) : null)
+const issues = computed(() => (isProtected.value ? [] : findPermissionIssues(perms.value)))
+const issueOf = computed(() => new Map(issues.value.map((i) => [i.key, i])))
+const issueModules = computed(() => new Set(issues.value.map((i) => i.key.split('.')[0])))
+const canFixKey = (key: PermissionKey): boolean => { const issue = issueOf.value.get(key); return Boolean(issue && !locked.value && canFixIssue(issue, grantable)) }
+const fixLabel = computed(() => (!locked.value && issues.value.some((i) => canFixIssue(i, grantable)) ? 'Corrigir tudo' : ''))
+function fixAll(): void {
+  perms.value = fixPermissionIssues(perms.value, grantable)
+}
+function fixOne(key: PermissionKey): void {
+  const issue = issueOf.value.get(key)
+  if (issue && canFixKey(key)) perms.value = { ...perms.value, [issue.fix]: issue.fixScope }
+}
 const scopeChoices = (key: PermissionKey) => {
   const max = maxScopeFor(key)
   return (['own', 'unit', 'all'] as GrantedScope[]).map((s) => ({ value: s, label: SCOPE_SHORT[s], disabled: Boolean(max && SCOPE_RANK[s] > SCOPE_RANK[max]) }))
@@ -147,7 +211,12 @@ function toggleModule(module: PermissionModule, on: boolean): void {
 }
 function applyPreset(roleId: string): void {
   preset.value = roleId
-  const source = props.roles.find((r) => r._id === roleId)
+  const ready = ROLE_PRESETS.find((p) => p.id === roleId)
+  const source = ready
+    ? { baseRole: 'recepcionista' as BaseRole, permissions: ready.keys.map((key) => ({ key, scope: 'all' as GrantedScope })) }
+    : props.roles.find((r) => r._id === roleId)
+  // Copiar um cargo de médico liga a opção, quando o plano tem essa vaga.
+  if (source && !isDoctorModel.value && !props.role) setDoctor(source.baseRole === 'medico' && hasDoctorSeats.value)
   perms.value = source
     ? Object.fromEntries(source.permissions.filter((p) => canTouch(p.key)).map((p) => {
       const max = maxScopeFor(p.key)
@@ -176,7 +245,7 @@ async function save(): Promise<void> {
     if (info.code === 'ROLE_CONFLICT' && info.details.current) {
       conflict.value = info.details.current as ClinicRole
       formError.value = info.message
-    } else if (info.field === 'name' || info.field === 'description') {
+    } else if (info.field === 'name' || info.field === 'description' || info.field === 'baseRole') {
       errors[info.field] = info.message
       panel.value = 'dados'
     } else if (info.field?.startsWith('permissions') || info.code === 'PRIVILEGE_ESCALATION' || info.code === 'PERMISSION_UNKNOWN') {
@@ -228,11 +297,13 @@ function reloadFromConflict(): void {
       </div>
       <p v-if="errors.permissions" class="role-editor__field-error" role="alert">{{ errors.permissions }}</p>
 
+      <PermissionIssues :issues="issues" :fix-label="fixLabel" @fix="fixAll" />
+
       <div class="role-editor__body">
         <nav class="role-editor__rail" aria-label="Áreas do cargo">
           <FormInput v-model="search" label="Buscar permissão" placeholder="Ex.: financeiro, prontuário" :icon="Search" />
           <button type="button" class="rail-item rail-item--step" :class="{ 'is-active': panel === 'dados' && !isSearching }" @click="goTo('dados')">
-            <strong>1 · Dados do cargo</strong><small>Nome, categoria e ponto de partida</small>
+            <strong>1 · Dados do cargo</strong><small>Médico ou não, nome e ponto de partida</small>
           </button>
           <button type="button" class="rail-item rail-item--step" :class="{ 'is-active': panel === 'resumo' && !isSearching }" @click="goTo('resumo')">
             <strong>2 · Visão geral</strong><small>Veja tudo numa tela só</small>
@@ -243,6 +314,7 @@ function reloadFromConflict(): void {
             <button v-for="item in group.items" :key="item.module" type="button" class="rail-item" :class="{ 'is-active': panel === item.module && !isSearching }" @click="goTo(item.module)">
               <span class="dot dot--round" :class="`dot--${item.access}`"></span>
               <span class="rail-item__label">{{ item.label }}</span>
+              <AlertTriangle v-if="issueModules.has(item.module)" :size="14" class="rail-item__issue" aria-label="Precisa de ajuste" />
               <small>{{ item.count }}</small>
             </button>
           </div>
@@ -253,13 +325,24 @@ function reloadFromConflict(): void {
           <section v-if="panel === 'dados' && !isSearching" class="step">
             <div>
               <h3>Dados do cargo</h3>
-              <p class="muted">Três informações simples. As permissões você ajusta depois.</p>
+              <p class="muted">Comece por aqui. As permissões você ajusta depois.</p>
             </div>
             <FormInput v-model="form.name" label="Nome do cargo" :disabled="locked" :error="errors.name || ''" required @update:model-value="delete errors.name" />
             <FormInput v-model="form.description" label="Descrição (opcional)" placeholder="Ex.: Atende só os próprios pacientes" :disabled="locked" :error="errors.description || ''" @update:model-value="delete errors.description" />
 
-            <fieldset class="choices" :disabled="locked || Boolean(role?.isSystem)">
-              <legend>Categoria</legend>
+            <div v-if="hasDoctorSeats" class="doctor-option" :class="{ 'is-on': isDoctor, 'has-error': errors.baseRole }">
+              <span class="doctor-option__icon" aria-hidden="true"><Stethoscope :size="22" /></span>
+              <div class="doctor-option__text">
+                <strong>Este cargo atende como médico</strong>
+                <span>Quem tiver este cargo aparece como profissional na agenda e nos atendimentos, e ocupa uma vaga de médico do seu plano.</span>
+                <span v-if="isDoctorModel" class="doctor-option__seats">No modelo Médico esta opção fica sempre ligada.</span>
+                <span v-else-if="seatsText && !errors.baseRole" class="doctor-option__seats">{{ seatsText }}</span>
+                <span v-if="errors.baseRole" class="role-editor__field-error" role="alert">{{ errors.baseRole }}</span>
+              </div>
+              <Switch :model-value="isDoctor" label="Este cargo atende como médico" class="hide-label" :disabled="locked || isDoctorModel" @update:model-value="setDoctor" />
+            </div>
+            <fieldset v-if="!isDoctor" class="choices" :disabled="locked || Boolean(role?.isSystem)">
+              <legend>Tipo do cargo</legend>
               <button v-for="choice in BASE_ROLE_CHOICES" :key="choice.value" type="button" class="choice" :class="{ 'is-selected': form.baseRole === choice.value }" :aria-pressed="form.baseRole === choice.value" :disabled="locked || Boolean(role?.isSystem)" @click="form.baseRole = choice.value">
                 <span class="choice__radio"><span></span></span>
                 <span><strong>{{ choice.label }}</strong><small>{{ choice.description }}</small></span>
@@ -270,9 +353,9 @@ function reloadFromConflict(): void {
               <p class="presets__label">Começar de um modelo <span class="muted">(opcional)</span></p>
               <div class="presets__chips">
                 <button type="button" class="preset" :class="{ 'is-selected': preset === '' }" :aria-pressed="preset === ''" @click="applyPreset('')">Em branco</button>
-                <button v-for="r in presetChoices" :key="r._id" type="button" class="preset" :class="{ 'is-selected': preset === r._id }" :aria-pressed="preset === r._id" @click="applyPreset(r._id)">{{ r.name }}</button>
+                <button v-for="option in presetOptions" :key="option.id" type="button" class="preset" :class="{ 'is-selected': preset === option.id }" :aria-pressed="preset === option.id" @click="applyPreset(option.id)">{{ option.name }}</button>
               </div>
-              <p v-if="presetRole" class="presets__note">Copiamos as permissões de "{{ presetRole.name }}". Agora ajuste o que for diferente na etapa 3.</p>
+              <p v-if="presetName" class="presets__note">Copiamos as permissões de "{{ presetName }}". Agora ajuste o que for diferente na etapa 3.</p>
             </div>
 
             <div><AppButton variant="primary" @click="goTo('resumo')">Continuar</AppButton></div>
@@ -329,9 +412,17 @@ function reloadFromConflict(): void {
                       <button v-for="choice in scopeChoices(entry.key)" :key="choice.value" type="button" class="segmented__option" :class="{ 'is-selected': perms[entry.key] === choice.value }" :aria-pressed="perms[entry.key] === choice.value" :disabled="locked || !canTouch(entry.key) || choice.disabled" @click="setScope(entry.key, choice.value)">{{ choice.label }}</button>
                     </div>
                     <p class="role-row__scope-note">{{ SCOPE_NOTE[perms[entry.key]!] }}</p>
+                    <p v-if="!isDoctor && perms[entry.key] === 'own' && entry.module !== 'prontuarios'" class="role-row__blocked">Este cargo não atende como médico, então a lista ficaria vazia. Escolha outro alcance.</p>
                     <p v-if="!locked && capNote(entry.key)" class="role-row__blocked">{{ capNote(entry.key) }}</p>
                   </div>
-                  <p v-if="!locked && !canTouch(entry.key)" class="role-row__blocked"><Lock :size="13" aria-hidden="true" /> Você não tem esse acesso, então não pode concedê-lo.</p>
+                  <div v-if="issueOf.get(entry.key)" class="role-row__issue">
+                    <AlertTriangle :size="16" aria-hidden="true" />
+                    <span>{{ issueOf.get(entry.key)!.message }}</span>
+                    <AppButton v-if="canFixKey(entry.key)" size="sm" variant="default" @click="fixOne(entry.key)">{{ issueOf.get(entry.key)!.kind === 'scope' ? 'Igualar alcance' : `Ligar "${permissionName(issueOf.get(entry.key)!.fix)}"` }}</AppButton>
+                  </div>
+                  <p v-if="!locked && needsDoctor(entry.key)" class="role-row__blocked"><Lock :size="13" aria-hidden="true" /> {{ doctorNote }}</p>
+                  <p v-else-if="!locked && keptDoctorKeys.has(entry.key) && !isDoctor" class="role-row__blocked">Acesso de médico que este cargo já tinha. Se desligar e salvar, só volta em cargo de médico.</p>
+                  <p v-else-if="!locked && !canTouch(entry.key)" class="role-row__blocked"><Lock :size="13" aria-hidden="true" /> Você não tem esse acesso, então não pode concedê-lo.</p>
                 </li>
               </ul>
             </article>
@@ -382,6 +473,14 @@ function reloadFromConflict(): void {
 .step { display: flex; flex-direction: column; gap: 1.25rem; max-width: 760px; }
 .step h3 { margin: 0; font-size: 1.1rem; }
 .step p { margin: 0; }
+.doctor-option { display: flex; align-items: center; gap: var(--ds-space-4); padding: var(--ds-space-4); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-md); background: var(--ds-surface-subtle); }
+.doctor-option.is-on { border-color: var(--azul-principal); background: var(--ds-surface-brand); }
+.doctor-option.has-error { border-color: var(--ds-border-danger); }
+.doctor-option__icon { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 44px; height: 44px; border-radius: var(--ds-radius-control); background: var(--ds-surface-brand); color: var(--azul-principal); }
+.is-on .doctor-option__icon { background: var(--azul-principal); color: var(--branco); }
+.doctor-option__text { display: flex; flex-direction: column; gap: var(--ds-space-1); flex: 1; min-width: 0; font-size: 0.875rem; color: var(--ds-text-secondary); }
+.doctor-option__text strong { font-size: 1rem; color: var(--ds-text); }
+.doctor-option__seats { font-weight: 600; }
 .choices { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
 .choices legend { padding: 0; margin-bottom: 0.5rem; font-weight: 600; }
 .choice { display: flex; align-items: center; gap: 0.85rem; text-align: left; padding: 0.7rem 1rem; border-radius: var(--ds-radius-md, 12px); border: 1px solid var(--ds-border-control, #e5e7eb); background: var(--ds-surface, #fff); font: inherit; cursor: pointer; }
@@ -435,6 +534,10 @@ function reloadFromConflict(): void {
 .segmented__option:disabled { color: #94a3b8; cursor: not-allowed; }
 .segmented__option.is-selected:disabled { color: #fff; opacity: 0.7; }
 .role-row__blocked { display: flex; align-items: center; gap: 0.4rem; margin: 0.5rem 0 0; font-size: 0.82rem; color: var(--ds-warning-text, #92400e); }
+.role-row__issue { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2); margin-top: var(--ds-space-3); padding: var(--ds-space-2) var(--ds-space-3); border: 1px solid var(--ds-warning-border); border-radius: var(--ds-radius-sm); background: var(--ds-warning-bg); color: var(--ds-warning-text); font-size: 0.85rem; }
+.role-row__issue span { flex: 1; min-width: min(100%, 200px); }
+.role-row__issue svg { flex-shrink: 0; }
+.rail-item__issue { flex-shrink: 0; color: var(--ds-warning-solid); }
 .role-editor__empty { display: flex; flex-direction: column; gap: 0.25rem; align-items: center; text-align: center; padding: 2.5rem 1rem; color: var(--ds-text-muted, #64748b); }
 .role-editor__empty strong { color: var(--ds-text, #0f172a); }
 .hide-label :deep(.switch-label) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

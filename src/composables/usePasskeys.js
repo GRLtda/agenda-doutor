@@ -22,7 +22,7 @@ import {
 } from '@/api/webauthn'
 
 // ---------------------------------------------------------------- mensagens
-// Espelha WEBAUTHN_ERRORS (api-agendadoutor/src/v2/auth/webauthn/webauthn.errors.ts).
+// Espelha WEBAUTHN_ERRORS (api-agendadoutor/src/v2/acesso/auth/webauthn/webauthn.errors.ts).
 // `network` e `not_supported` são locais (sem resposta da API ou navegador sem suporte).
 export const PASSKEY_ERROR_MESSAGES = {
   webauthn_disabled: 'Entrar com chave de acesso não está disponível no momento. Entre com seu e-mail e senha.',

@@ -225,7 +225,7 @@ const sidebarSections = computed(() => buildSidebarSections({
   <aside ref="sidebarEl" class="sidebar" :class="{ 'is-collapsed': isCollapsed }">
     <div class="sidebar-header-wrapper" v-click-outside="() => (isClinicDropdownOpen = false)">
       <ClinicDropdown v-if="isClinicDropdownOpen && !isCollapsed" />
-      <div class="sidebar-header" @click="!isCollapsed && (isClinicDropdownOpen = !isClinicDropdownOpen)">
+      <div class="sidebar-header" data-notice-anchor="clinic-menu" @click="!isCollapsed && (isClinicDropdownOpen = !isClinicDropdownOpen)">
         <div class="clinic-logo">
           <img
             v-if="authStore.user?.clinic?.logoUrl"

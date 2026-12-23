@@ -1,3 +1,4 @@
+import { usePermissionsStore } from '@/stores/permissions'
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import {
@@ -21,6 +22,7 @@ export const useEmployeesStore = defineStore('employees', () => {
   const error = ref(null)
 
   async function fetchEmployees() {
+    if (!usePermissionsStore().mayRequest('equipe.view', 'agenda.view')) return { success: true }
     isLoading.value = true
     error.value = null
     try {

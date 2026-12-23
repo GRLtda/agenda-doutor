@@ -25,6 +25,10 @@ As fundações de bordas, cores, fontes e skeleton ficam no
   Preservação de sessão, critérios de falha, recuperação e testes estão em
   [Autenticação e indisponibilidade](autenticacao.md).
 
+- `FeatureBalloon` (balão azul de novidade) e `NewTag` (tag "Novo"): não use direto para anunciar uma função;
+  adicione um item no catálogo descrito em [Avisos de novas funcionalidades](avisos-funcionalidades.md).
+  Abas do `OptionsModalShell` aceitam `isNew` para mostrar a tag.
+
 - `FormAlert` é o aviso dentro de formulário (props `variant`
   `error|info|success|warning`, `title`, `icon`, `borderless` (sem contorno, usado na aba Segurança); slots padrão e `action`).
   `StatusPill` é o selo de status em pílula (`tone` `success|warning|danger|neutral`, `icon` opcional;

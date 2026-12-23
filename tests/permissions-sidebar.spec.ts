@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { buildSidebarSections } from '@/components/layout/sidebarSections'
 import type { SidebarSection } from '@/components/layout/sidebarSections'
 import type { PermissionKey } from '@/permissions/catalog'
-import { SYSTEM_ROLE_TEMPLATES } from '../../api-clinic/src/v2/permissions/permissions.catalog'
+import { SYSTEM_ROLE_TEMPLATES } from '../../api-clinic/src/v2/acesso/permissions/permissions.catalog'
 
 const build = (keys: readonly string[], hasAccess: (f: string) => boolean = () => true) =>
   buildSidebarSections({ hasAccess, can: (k: PermissionKey) => keys.includes(k), canAny: (ks) => ks.some((k) => keys.includes(k)) })

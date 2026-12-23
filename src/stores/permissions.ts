@@ -48,6 +48,14 @@ export const usePermissionsStore = defineStore('permissions', () => {
   function canAll(keys: readonly PermissionKey[]): boolean {
     return isReady.value && keys.length > 0 && keys.every((key) => granted.value.has(key))
   }
+  /**
+   * A API aceitaria esta consulta? Usado pelas stores de lista para nem pedir o
+   * que o membro não vê: o 403 viraria o aviso "Seu acesso foi alterado" sem
+   * nada ter mudado. Sem permissões carregadas, deixa a API decidir.
+   */
+  function mayRequest(...keys: PermissionKey[]): boolean {
+    return !isReady.value || canAny(keys)
+  }
   function scopeOf(key: PermissionKey): GrantedScope | null {
     return isReady.value ? scopes.value[key] ?? null : null
   }
@@ -105,5 +113,5 @@ export const usePermissionsStore = defineStore('permissions', () => {
     lastError.value = null
   }
 
-  return { granted, scopes, version, isOwner, roleName, status, lastError, isReady, can, canAny, canAll, scopeOf, applyFromServer, load, ensureLoaded, syncVersion, reset }
+  return { granted, scopes, version, isOwner, roleName, status, lastError, isReady, can, canAny, canAll, mayRequest, scopeOf, applyFromServer, load, ensureLoaded, syncVersion, reset }
 })

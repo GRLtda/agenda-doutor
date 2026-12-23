@@ -1,4 +1,4 @@
-// Camada de comunicação com o módulo de estoque (v2/estoque)
+// Camada de comunicação com o módulo de estoque (v2/clinica/estoque)
 
 import apiClient from './index'
 

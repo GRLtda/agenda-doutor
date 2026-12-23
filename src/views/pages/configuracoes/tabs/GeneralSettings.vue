@@ -7,11 +7,17 @@ import { UploadCloud, Building, MapPin, Save, ArrowRight } from 'lucide-vue-next
 import FormInput from '@/components/global/FormInput.vue'
 import AppButton from '@/components/global/AppButton.vue'
 import { onBeforeRouteLeave } from 'vue-router'
+import { usePermissionsStore } from '@/stores/permissions'
+import { formatCNPJ } from '@/directives/cnpj-mask.js'
 import { parseApiError, apiMessage } from '@/utils/apiError'
 
 const authStore = useAuthStore()
 const clinicStore = useClinicStore()
 const toast = useToast()
+const { can } = usePermissionsStore()
+// Nome, logo e CNPJ aparecem para toda a equipe; alterar exige `configuracoes.geral`.
+const canEdit = computed(() => can('configuracoes.geral'))
+const cnpjText = computed(() => formatCNPJ(clinicData.value.cnpj || '') || 'Não informado')
 
 const isDataLoaded = ref(false)
 const logoInput = ref(null)
@@ -74,6 +80,7 @@ function handleFileSelect(event) {
 }
 
 async function handleUpdate() {
+  if (!canEdit.value) return
   const savingToast = toast.info('Salvando alterações...', { timeout: false })
 
   // Snapshot dos dados do formulário para evitar que o watcher (ativado pelo uploadLogo -> fetchUser)
@@ -178,8 +185,10 @@ onBeforeRouteLeave((to, from, next) => {
                 accept="image/png, image/jpeg"
                 ref="logoInput"
                 hidden
+                v-if="canEdit"
               />
               <AppButton 
+                v-if="canEdit"
                 type="button" 
                 variant="outline" 
                 size="sm"
@@ -189,11 +198,15 @@ onBeforeRouteLeave((to, from, next) => {
                 <UploadCloud :size="16" />
                 <span>Alterar logo</span>
               </AppButton>
-              <span class="logo-hint">PNG ou JPG, máx 2MB</span>
+              <span v-if="canEdit" class="logo-hint">PNG ou JPG, máx 2MB</span>
             </div>
 
             <!-- Campos de Texto -->
-            <div class="identity-fields">
+            <dl v-if="!canEdit" class="identity-info">
+              <div><dt>Nome da Clínica</dt><dd>{{ clinicData.name }}</dd></div>
+              <div><dt>CNPJ</dt><dd>{{ cnpjText }}</dd></div>
+            </dl>
+            <div v-else class="identity-fields">
               <FormInput 
                 v-model="clinicData.name" 
                 label="Nome da Clínica" 
@@ -214,7 +227,7 @@ onBeforeRouteLeave((to, from, next) => {
 
       </div>
 
-      <aside class="units-callout">
+      <aside v-if="can('configuracoes.unidades')" class="units-callout">
         <div class="section-icon"><MapPin :size="20" /></div>
         <div class="callout-copy">
           <h3>Endereços de atendimento</h3>
@@ -225,7 +238,7 @@ onBeforeRouteLeave((to, from, next) => {
         </AppButton>
       </aside>
 
-      <div class="footer-actions">
+      <div v-if="canEdit" class="footer-actions">
         <span v-if="hasUnsavedChanges" class="unsaved-indicator">
           <span class="dot"></span>
           Alterações não salvas
@@ -264,6 +277,9 @@ onBeforeRouteLeave((to, from, next) => {
 .logo-placeholder { display: grid; place-items: center; height: 100%; color: var(--ds-slate-400); }
 .logo-hint { font-size: .75rem; color: var(--ds-slate-500); text-align: center; }
 .identity-fields { display: grid; gap: .5rem; min-width: 0; padding-top: .25rem; }
+.identity-info { display: grid; gap: 1.25rem; min-width: 0; margin: 0; padding-top: .25rem; }
+.identity-info dt { font-size: .8125rem; color: var(--ds-slate-500); }
+.identity-info dd { margin: .25rem 0 0; font-size: 1rem; font-weight: 500; color: var(--ds-slate-900); overflow-wrap: anywhere; }
 .units-callout { display: flex; gap: 1rem; align-items: center; margin-top: 1.5rem; padding: 1.25rem; border: 1px solid var(--ds-slate-200); border-radius: 1rem; background: var(--ds-slate-50); }
 .section-icon { width: 40px; height: 40px; display: grid; place-items: center; border-radius: .75rem; color: var(--azul-principal); background: var(--ds-indigo-50); flex-shrink: 0; }
 .callout-copy { flex: 1; min-width: 0; }

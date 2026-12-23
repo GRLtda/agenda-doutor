@@ -15,7 +15,6 @@ import SecurityAlertDot from '@/components/auth/SecurityAlertDot.vue'
 import RetrospectiveShortcut from '@/features/retrospective/components/RetrospectiveShortcut.vue'
 import { useAuthStore } from '@/stores/auth'
 import { usePermissionsStore } from '@/stores/permissions'
-import { canOpenSettings } from '@/permissions/routeAccess'
 import { useLiaStore } from '@/stores/lia'
 
 import { usePatientsStore } from '@/stores/patients'
@@ -57,7 +56,7 @@ const allShortcuts = computed(() => [
   { name: 'Novo paciente', icon: UserPlus, path: '/pacientes/novo', allowed: permissionsStore.can('pacientes.create') },
   { name: 'Novo agendamento', icon: CalendarPlus, action: () => emit('open-schedule-modal'), allowed: permissionsStore.can('atendimentos.create') },
   { name: 'Novo bloqueio na agenda', icon: CalendarOff, path: '/calendario?newBlock=1', allowed: permissionsStore.can('agenda.bloqueios_manage') },
-  { name: 'Configurações', icon: Settings, action: openSettingsModal, allowed: canOpenSettings(permissionsStore) },
+  { name: 'Configurações', icon: Settings, action: openSettingsModal, allowed: true },
 ].filter((shortcut) => shortcut.allowed))
 
 // Estado de seleção com teclado
@@ -339,7 +338,7 @@ onUnmounted(() => {
 <template>
   <header class="top-bar">
     <div class="top-bar-left">
-      <button @click="$emit('toggle-sidebar')" class="hamburger-button">
+      <button @click="$emit('toggle-sidebar')" class="hamburger-button" data-notice-anchor="mobile-menu">
         <Menu :size="24" />
       </button>
       <button @click="$emit('toggle-collapse')" class="collapse-button">

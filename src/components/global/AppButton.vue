@@ -6,7 +6,7 @@ const props = defineProps({
   variant: {
     type: String,
     default: 'default',
-    validator: (value) => ['default', 'primary', 'secondary', 'dangerous', 'warning', 'ghost', 'outline'].includes(value),
+    validator: (value) => ['default', 'primary', 'secondary', 'dangerous', 'warning', 'ghost', 'outline', 'inverse', 'inverse-ghost'].includes(value),
   },
   size: {
     type: String,
@@ -218,4 +218,21 @@ const classes = computed(() => {
 .variant-outline:active:not(.is-disabled) {
   background-color: var(--ds-slate-100);
 }
+
+/* Inverse e Inverse ghost: só sobre fundo azul da marca (balão de novidade). */
+.variant-inverse {
+  background-color: var(--branco);
+  color: var(--ds-brand-700);
+}
+.variant-inverse:hover:not(.is-disabled) { background-color: var(--ds-brand-75); }
+.variant-inverse:active:not(.is-disabled) { background-color: var(--ds-brand-100); }
+.variant-inverse-ghost {
+  background-color: transparent;
+  color: var(--branco);
+  padding-left: 0.75rem;
+  padding-right: 0.75rem;
+}
+.variant-inverse-ghost:hover:not(.is-disabled) { background-color: color-mix(in srgb, var(--branco) 14%, transparent); }
+.app-button.variant-inverse:focus-visible,
+.app-button.variant-inverse-ghost:focus-visible { outline-color: var(--branco); }
 </style>

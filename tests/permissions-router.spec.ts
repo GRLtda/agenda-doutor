@@ -8,7 +8,7 @@ import type { RouteLocationNormalized, RouteRecordRaw } from 'vue-router'
 import { permissionGuard, NO_ACCESS_ROUTE } from '@/permissions/guard'
 import { FALLBACK_ROUTE_ORDER, routeAllows, routeDeclaresAccess } from '@/permissions/routeAccess'
 import type { PermissionKey } from '@/permissions/catalog'
-import { SYSTEM_ROLE_TEMPLATES } from '../../api-clinic/src/v2/permissions/permissions.catalog'
+import { SYSTEM_ROLE_TEMPLATES } from '../../api-clinic/src/v2/acesso/permissions/permissions.catalog'
 
 // Views são pesadas; para o teste basta a tabela de rotas.
 vi.mock('../src/layouts/DefaultLayout.vue', () => ({ default: {} }))

@@ -10,6 +10,8 @@ import { defineComponent, h } from 'vue'
 const api = vi.hoisted(() => ({
   fetchRoles: vi.fn(), createRole: vi.fn(), updateRole: vi.fn(), deleteRole: vi.fn(), duplicateRole: vi.fn(),
 }))
+vi.mock('@/composables/usePlanAccess', () => ({ usePlanAccess: () => ({ currentPlan: { value: 'premium' } }) }))
+vi.mock('@/api/employees', () => ({ getPlanLimits: async () => null }))
 vi.mock('@/api/permissions', () => api)
 vi.mock('vue-toastification', () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }) }))
 

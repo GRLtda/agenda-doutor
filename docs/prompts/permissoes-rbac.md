@@ -54,11 +54,11 @@ dono pode editar, duplicar ou apagar (exceto o owner).
   apenas os **valores iniciais dos cargos modelo**.
 
 ### R2. Implementação em TypeScript, na pasta v2
-- **Backend**: todo o código novo vive em `api-clinic/src/v2/permissions/`,
+- **Backend**: todo o código novo vive em `api-clinic/src/v2/acesso/permissions/`,
   em **TypeScript** (`permissions.catalog.ts`, `permissions.resolver.ts`,
   `permissions.middleware.ts`, `permissions.scope.ts`, `models/`, `schemas/`
   em Zod, `controllers/`, `services/`, `permissions.routes.ts`), seguindo a
-  estrutura dos módulos `v2/estoque` e `v2/financeiro` e montado em
+  estrutura dos módulos `v2/clinica/estoque` e `v2/financas/financeiro` e montado em
   `v2Router` no `app.js`. Tipos estritos, sem `any`; tipos de permissão
   derivados do catálogo (`as const`) para que o compilador acuse permissão
   inexistente. Scripts de migração e testes também em TS (`tsx --test`).
@@ -158,7 +158,7 @@ tratada.
 - `requireRoles` só é usado em `employees.routes.js` (owner/gerente para
   convidar, remover, trocar cargo) e `audit-log.routes.js` (owner/gerente).
 - Checagens de cargo soltas, "no braço", que devem migrar para o novo sistema:
-  - `v2/units/units.routes.ts:26` (owner/medico/gerente)
+  - `v2/clinica/units/units.routes.ts:26` (owner/medico/gerente)
   - `api/records/record-refinement.controller.js:134` (owner/gerente ou autor)
   - `api/schedule-blocks/schedule-block.controller.js:73,155,239` (médico só
     mexe nos próprios bloqueios)
@@ -174,7 +174,7 @@ tratada.
 - `/admin` é o painel interno da plataforma (outro sistema de auth). **Fora do
   escopo.**
 - O endpoint de perfil/login devolve `role` (`auth.controller.js:546`,
-  `v2/auth/auth.controller.ts:727`). Hoje não devolve permissões efetivas.
+  `v2/acesso/auth/auth.controller.ts:727`). Hoje não devolve permissões efetivas.
 
 ### Frontend hoje
 - Menu em `components/layout/Sidebar.vue` (`sidebarSections`): **não filtra por
@@ -217,7 +217,7 @@ tratada.
 
 ### 1. Modelo de dados
 - **Catálogo de permissões** versionado em código (fonte única, em
-  `api-clinic/src/v2/permissions/permissions.catalog.ts`), no formato
+  `api-clinic/src/v2/acesso/permissions/permissions.catalog.ts`), no formato
   `modulo.acao`, agrupado por módulo, com rótulo e descrição em português para a
   tela de configuração. Cobrir no mínimo, por módulo, `view`, `create`, `edit`,
   `delete` e ações especiais:
@@ -256,7 +256,7 @@ tratada.
 
 ### 2. Backend (a fonte da verdade)
 - Middleware novo `requirePermission(...perms)` (e `requireAnyPermission`) em
-  `v2/permissions/permissions.middleware.ts` (TS, ver R2; o
+  `v2/acesso/permissions/permissions.middleware.ts` (TS, ver R2; o
   `auth.middleware.js` apenas o reexporta), calculando as permissões efetivas a partir do usuário
   carregado em `isAuthenticated`. Resposta 403 com mensagem em português
   específica ("Você não tem permissão para ver o financeiro") e `code`

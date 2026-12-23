@@ -1,4 +1,4 @@
-// Termos na v2 (API: src/v2/consent-terms). As funções devolvem `{ data }` já sem o envelope.
+// Termos na v2 (API: src/v2/pacientes/consent-terms). As funções devolvem `{ data }` já sem o envelope.
 import apiClient from './index'
 
 const BASE = '/v2/consent-terms'

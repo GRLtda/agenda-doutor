@@ -27,10 +27,12 @@ export const SCOPE_NOTE: Record<GrantedScope, string> = {
   all: 'Todos os registros da clínica, de qualquer profissional ou unidade.',
 }
 
-/** Categorias de cargo (valor guardado → como aparece e o que significa). */
+/**
+ * Tipo do cargo que não atende. "Profissional de saúde" não entra na lista: é a
+ * opção "Este cargo atende como médico" do editor.
+ */
 export const BASE_ROLE_CHOICES = [
   { value: 'recepcionista', label: 'Recepção', description: 'Equipe de atendimento e apoio. Não aparece como profissional na agenda.' },
-  { value: 'medico', label: 'Profissional de saúde', description: 'Atende na agenda e responde pelos próprios pacientes.' },
   { value: 'gerente', label: 'Gestão', description: 'Administra a clínica e acompanha a equipe.' },
 ] as const
 

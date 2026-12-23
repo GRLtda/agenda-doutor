@@ -1,6 +1,7 @@
 // stores/estoque.js
 // Store principal do módulo de estoque com Optimistic UI e rollback
 
+import { usePermissionsStore } from '@/stores/permissions'
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import * as estoqueApi from '@/api/estoque'
@@ -325,6 +326,10 @@ export const useEstoqueStore = defineStore('estoque', () => {
     // ─── KITS ─────────────────────────────────────────────────────────────────
 
     async function fetchKits(params = {}) {
+        if (!usePermissionsStore().mayRequest('estoque.view')) {
+            kits.value = []
+            return { success: true }
+        }
         loadingKits.value = true
         error.value = null
         try {

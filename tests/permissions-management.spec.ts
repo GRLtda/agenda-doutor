@@ -11,6 +11,8 @@ const api = vi.hoisted(() => ({
   createRole: vi.fn(), updateRole: vi.fn(), updateMemberAccess: vi.fn(), fetchMyPermissions: vi.fn(),
 }))
 vi.mock('@/api/permissions', () => api)
+vi.mock('@/api/employees', () => ({ getPlanLimits: async () => null }))
+vi.mock('@/composables/usePlanAccess', () => ({ usePlanAccess: () => ({ currentPlan: { value: 'premium' } }) }))
 vi.mock('@/api/units', () => ({ listUnits: async () => ({ data: { units: [{ _id: 'u1', name: 'Centro' }] } }) }))
 
 // Componentes do Design System trocados por versões simples e acessíveis no teste.

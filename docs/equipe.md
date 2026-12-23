@@ -25,6 +25,10 @@ dois modos, alternados pelo botão à direita do título:
 - **Cargo:** selo colorido. "Alterar cargo" (menu da linha) troca o selo por um seletor
   na própria célula; escolher o cargo salva na hora. Escape ou clique fora cancela.
   No plano básico a opção Médico(a) não existe.
+- <a id="vagas-de-médico"></a>**Vagas de médico:** no cabeçalho, ao lado de "Equipe ativa", `DoctorSeats` mostra em barra de progresso quantos médicos do plano estão em uso
+  (proprietário, membros com cargo de médico e convites pendentes) e quantas vagas restam. Sem vaga,
+  oferece "Falar com o suporte" (WhatsApp). Na tabela, quem ocupa vaga tem o selo cinza "Conta como médico" ao lado do cargo. Telefones usam `formatPhone`. Se a
+  contagem não carregar, só o contador some; a API confere a vaga em cada mudança.
 - **Demitir:** pede confirmação (`AppConfirmDialog`) antes de remover. A pessoa perde o
   acesso à clínica e só volta com um novo convite.
 - **Situação do convite:** "Aguardando aceite" ou "Expirado" (passou de `tokenExpires`,
@@ -58,7 +62,7 @@ dois modos, alternados pelo botão à direita do título:
 ## Erros e mensagens
 
 Falhas de ação aparecem em toast (não há campo de formulário associado) com o motivo
-devolvido pela API, por exemplo "Limite de médicos atingido para o plano Premium…" ou
+devolvido pela API, por exemplo "Não há mais vagas de médico para este cargo…" ou
 "Convite pendente não encontrado.". Sem resposta da API, o store usa um texto de apoio
 ("Não foi possível cancelar o convite. Verifique sua conexão e tente novamente."),
 sem termos técnicos. O erro de e-mail no convite continua no campo, em
@@ -87,7 +91,8 @@ npm run dev:equipe-preview   # prévia isolada em http://127.0.0.1:5186/ (API si
 ```
 
 Na prévia: `?erro=1` faz as ações falharem com o motivo da API; `?papel=recepcionista`
-mostra a visão somente leitura. Na API (`api-clinic`): `npm run test:employees`.
+mostra a visão somente leitura; `?tela=cargos` abre Cargos e Permissões; `?vagas=0` simula o plano
+cheio e `?plano=basic` o plano de um médico. Na API (`api-clinic`): `npm run test:employees`.
 
 Conferir manualmente em desktop e celular: foto e inicial, alternar Equipe ativa e
 Convites pendentes, copiar link, cancelar convite (e reenviar para o mesmo e-mail),

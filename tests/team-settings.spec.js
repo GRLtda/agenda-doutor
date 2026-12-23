@@ -16,6 +16,7 @@ vi.mock('@/stores/employees', () => ({ useEmployeesStore: () => mocks.store }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => mocks.auth }))
 vi.mock('@/composables/usePlanAccess', () => ({ usePlanAccess: () => ({ currentPlan: { value: 'premium' } }) }))
 vi.mock('@/api/permissions', () => ({ fetchMembers: vi.fn().mockResolvedValue([]), fetchRoles: vi.fn().mockResolvedValue([]), changeMemberRole: vi.fn() }))
+vi.mock('@/api/employees', () => ({ getPlanLimits: vi.fn().mockResolvedValue({ includedDoctors: 3, currentDoctors: 0, pendingInvites: 1, availableSlots: 1 }) }))
 vi.mock('vue-toastification', () => ({ useToast: () => mocks.toast }))
 
 const day = 24 * 60 * 60 * 1000
@@ -69,6 +70,15 @@ beforeEach(() => {
 afterEach(() => wrapper?.unmount())
 
 describe('equipe ativa em tabela', () => {
+  it('mostra as vagas de médico do plano e quem conta como médico', async () => {
+    await open()
+    expect(wrapper.text()).toContain('2 de 3 médicos do plano em uso')
+    const rows = wrapper.findAll('tbody tr')
+    expect(rows[0].text()).toContain('Conta como médico')
+    expect(rows[0].text()).toContain('(11) 99999-0000')
+    expect(rows[1].text()).not.toContain('Conta como médico')
+  })
+
   it('mostra a foto de quem tem e a inicial de quem não tem', async () => {
     await open()
     expect(wrapper.find('table').exists()).toBe(true)

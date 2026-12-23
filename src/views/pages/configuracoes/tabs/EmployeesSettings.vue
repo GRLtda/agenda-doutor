@@ -5,7 +5,8 @@ import { ref, onMounted, onBeforeUnmount, computed, watch } from 'vue'
 import { format } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
 import { useToast } from 'vue-toastification'
-import { UserPlus, Trash2, UserCog, UserCheck, Mail, Users, XCircle, Copy, Clock } from 'lucide-vue-next'
+import { UserPlus, Trash2, UserCog, UserCheck, Mail, Users, XCircle, Copy, Clock, Stethoscope } from 'lucide-vue-next'
+import { formatPhone } from '@/directives/phone-mask'
 import { useEmployeesStore } from '@/stores/employees'
 import { useAuthStore } from '@/stores/auth'
 import { usePlanAccess } from '@/composables/usePlanAccess'
@@ -17,9 +18,11 @@ import AppEmptyState from '@/components/global/AppEmptyState.vue'
 import AppSkeleton from '@/components/global/AppSkeleton.vue'
 import AppButton from '@/components/global/AppButton.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
+import DoctorSeats from '@/components/pages/configuracoes/permissions/DoctorSeats.vue'
 import MemberAccessDrawer from '@/components/pages/configuracoes/permissions/MemberAccessDrawer.vue'
 import { usePermissionsStore } from '@/stores/permissions'
 import { changeMemberRole, fetchMembers, fetchRoles } from '@/api/permissions'
+import { getPlanLimits } from '@/api/employees'
 import { MEMBER_CATEGORY_LABELS } from '@/permissions/memberCategory'
 
 const employeesStore = useEmployeesStore()
@@ -60,6 +63,18 @@ async function loadAccessData() {
   } catch (err) {
     // A lista da equipe continua; só os nomes de cargo personalizados não aparecem.
     console.error('[equipe] falha ao carregar cargos', err)
+  }
+}
+
+// Vagas de médico do plano (convites pendentes também contam). Recarrega a cada mudança na lista.
+const planLimits = ref(null)
+async function loadPlanLimits() {
+  if (!permissionsStore.canAny(['equipe.view', 'equipe.invite'])) return
+  try {
+    planLimits.value = await getPlanLimits()
+  } catch (err) {
+    planLimits.value = null // some só o contador; a API confere a vaga em cada mudança
+    console.error('[equipe] falha ao carregar as vagas do plano', err)
   }
 }
 
@@ -116,6 +131,7 @@ const cancelDialogOpen = computed({
 onMounted(() => {
   employeesStore.fetchEmployees()
   loadAccessData()
+  loadPlanLimits()
   document.addEventListener('mousedown', handleOutsideRoleEdit)
   document.addEventListener('keydown', handleEscape)
 })
@@ -125,6 +141,7 @@ onBeforeUnmount(() => {
 })
 
 watch(view, () => { editingRoleFor.value = null })
+watch([employees, invitations], loadPlanLimits)
 
 function plural(count, singular, pluralLabel) {
   return `${count} ${count === 1 ? singular : pluralLabel}`
@@ -268,6 +285,7 @@ async function copyInviteLink(token) {
         <h3>{{ viewTitle }}</h3>
         <p v-if="!isFirstLoad && !loadFailed">{{ viewSubtitle }}</p>
       </div>
+      <DoctorSeats v-if="planLimits && isActiveView" class="toolbar-seats" :limits="planLimits" />
       <AppButton
         variant="outline"
         :aria-pressed="!isActiveView"
@@ -361,10 +379,13 @@ async function copyInviteLink(token) {
                       @update:model-value="handleUpdateRole(employee, $event)"
                     />
                   </div>
-                  <span v-else class="role-badge" :class="`role--${employee.role}`">{{ getRoleLabel(employee.role, employee._id) }}</span>
+                  <div v-else class="role-cell">
+                    <span class="role-badge" :class="`role--${employee.role}`">{{ getRoleLabel(employee.role, employee._id) }}</span>
+                    <span v-if="isOwner(employee) || employee.role === 'medico'" class="doctor-tag" title="Ocupa uma vaga de médico do seu plano"><Stethoscope :size="14" aria-hidden="true" />Conta como médico</span>
+                  </div>
                 </td>
                 <td>
-                  <span v-if="employee.phone">{{ employee.phone }}</span>
+                  <span v-if="employee.phone">{{ formatPhone(employee.phone) }}</span>
                   <span v-else class="empty-value">Não informado</span>
                 </td>
                 <td class="actions-cell">
@@ -498,6 +519,7 @@ async function copyInviteLink(token) {
 
 <style scoped>
 .team-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
+.toolbar-seats { margin: 0 auto 0 var(--ds-space-6); }
 .toolbar-title h3 { font-size: 1rem; font-weight: 600; color: var(--preto); margin: 0; }
 .toolbar-title p { font-size: .8125rem; color: var(--cinza-texto); margin: .125rem 0 0; }
 .count-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 .375rem; border-radius: 99px; background: var(--ds-indigo-50); color: var(--azul-principal); font-size: .75rem; font-weight: 600; }
@@ -528,6 +550,10 @@ tbody tr:has(> .state-cell):hover { background: transparent; }
 
 .role-editor { width: 170px; }
 .role-badge { display: inline-block; font-weight: 600; padding: .25rem .75rem; border-radius: 99px; font-size: .8rem; }
+.role-cell { display: flex; align-items: center; gap: var(--ds-space-2); }
+.role-cell > * { line-height: 1.25rem; }
+.doctor-tag { display: inline-flex; align-items: center; gap: .375rem; padding: .25rem .625rem; border-radius: var(--ds-radius-full); background: var(--ds-surface-muted); color: var(--ds-text-secondary); font-size: .75rem; font-weight: 500; }
+.doctor-tag svg { flex-shrink: 0; }
 .role--medico { background-color: var(--ds-sky-100); color: var(--ds-sky-500); }
 .role--recepcionista { background-color: var(--ds-yellow-50); color: var(--ds-yellow-700); }
 .role--gerente { background-color: var(--ds-green-50); color: var(--ds-green-600); }
@@ -541,6 +567,7 @@ tbody tr:has(> .state-cell):hover { background: transparent; }
 
 @media (max-width: 768px) {
   .team-toolbar { flex-direction: column; align-items: stretch; }
+  .toolbar-seats { margin: 0; }
   th, td { padding: .875rem 1rem; }
   /* As colunas rolam na horizontal, mas o menu de ações fica sempre ao alcance do dedo. */
   th.actions-cell, td.actions-cell { position: sticky; right: 0; box-shadow: -1px 0 0 var(--ds-slate-200); }

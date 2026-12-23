@@ -1,4 +1,4 @@
-// Anamneses na v2 (API: src/v2/anamnesis). As funções devolvem `{ data }` já sem o envelope.
+// Anamneses na v2 (API: src/v2/pacientes/anamnesis). As funções devolvem `{ data }` já sem o envelope.
 import apiClient from './index'
 
 const BASE = '/v2/anamneses'

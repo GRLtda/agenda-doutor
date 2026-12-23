@@ -22,6 +22,13 @@ export const inviteEmployee = async (invitationData) => unwrap(await apiClient.p
 /** Remove o membro da equipe. `data.futureAppointments` diz o que ficou marcado com a pessoa. */
 export const deactivateEmployee = async (employeeId) => unwrap(await apiClient.delete(`${BASE}/${employeeId}`))
 
+/** Vagas de médico do plano: { includedDoctors, currentDoctors, pendingInvites, availableSlots }. */
+export const getPlanLimits = async () => {
+  const limits = unwrap(await apiClient.get(`${BASE}/plan-limits`)).data.planLimits
+  // API ainda não atualizada não manda o total: é o limite de médicos mais o proprietário.
+  return { ...limits, includedDoctors: limits.includedDoctors ?? limits.maxDoctors + 1 }
+}
+
 export const updateEmployeeRole = async (employeeId, role) => unwrap(await apiClient.patch(`${BASE}/${employeeId}/role`, { role }))
 
 /** Rota pública: dados do convite pelo token do link. */

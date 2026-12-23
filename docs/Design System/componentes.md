@@ -72,6 +72,8 @@ estilo local. Ao lado de campos, use `size="lg"` (44px, como o campo).
 | `ghost` | Transparente, texto azul; hover `#EFF6FF` | Ação discreta, link de ação |
 | `warning` | Gradiente âmbar `#FBBF24` → `#F59E0B`, receita do `primary` | Ação que exige atenção |
 | `dangerous` | Gradiente vermelho `#F87171` → `#EF4444`, receita do `primary` | Excluir, cancelar atendimento |
+| `inverse` | Branco com texto `--ds-brand-700`; hover `--ds-brand-75` | Ação principal **sobre fundo azul** (balão de novidade) |
+| `inverse-ghost` | Transparente com texto branco; hover branco a 14% | Ação discreta sobre fundo azul |
 
 Os quatro botões coloridos (`primary`, `secondary`, `warning`, `dangerous`) usam a mesma
 receita: gradiente vertical do tom 400 para o 500, anel de 1px, brilho interno e hover
@@ -143,6 +145,18 @@ O texto sempre nomeia o status; a cor só reforça.
 | Toast | Borda `--ds-border`, raio `--ds-radius-md`, `--ds-shadow-lg`. |
 | Drawer | Raio `--ds-radius-xl` no desktop, `--ds-shadow-lg`. Sempre o `StepDrawer`, com uma ou mais etapas (veja abaixo). |
 | Modal | Raio `--ds-radius-xl`, `--ds-shadow-xl`, sem borda, sobre `--ds-overlay`; rodapé em `--ds-surface-subtle` com as ações à direita. |
+
+### Balão de novidade e tag "Novo"
+
+[FeatureBalloon](../../src/components/global/FeatureBalloon.vue) e [NewTag](../../src/components/global/NewTag.vue).
+Quando usar e como criar: [Avisos de novas funcionalidades](../avisos-funcionalidades.md).
+
+- **Balão:** fundo `--azul-principal`, texto branco, raio `--ds-radius-lg`, 356px (no celular, a largura da tela
+  menos 12px de cada lado) e seta de 14px apontando para o alvo. Ícone lucide da função em bloco de 36px com
+  branco a 18%, título 17px/600, texto 14px, botões `inverse` e `inverse-ghost`, X de 44px. Entra com `ds-pop`.
+- **Camada:** `z-index` 900, acima da página e abaixo de menus, drawers e modais.
+- **Tag:** pílula `--azul-principal` com "Novo" em branco, 11px/600, à direita do item (no celular, ao lado do nome).
+- É a única superfície azul cheia do sistema. Não use o balão para erro, cobrança ou confirmação.
 
 ### Notificações (sino da TopBar)
 

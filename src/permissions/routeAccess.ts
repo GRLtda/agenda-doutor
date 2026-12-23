@@ -99,9 +99,3 @@ export function patientTabRedirect(urlTab: string | undefined, checker: Permissi
   const first = Object.keys(PATIENT_TAB_PERMISSIONS).find((tab) => canSeePatientTab(tab, checker))
   return { allowed: false, ...(first ? { fallbackParam: PATIENT_TAB_TO_URL[first] } : {}) }
 }
-
-/** Permissões que abrem alguma aba de Configurações (para mostrar o atalho). */
-export const SETTINGS_PERMISSIONS: readonly PermissionKey[] = [
-  'configuracoes.geral', 'configuracoes.unidades', 'configuracoes.horarios', 'configuracoes.modelos', 'equipe.view', 'auditoria.view',
-]
-export const canOpenSettings = (checker: PermissionChecker): boolean => checker.canAny(SETTINGS_PERMISSIONS)

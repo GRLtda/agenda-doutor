@@ -12,6 +12,7 @@ import LiaChatDrawer from '@/components/lia/LiaChatDrawer.vue'
 import LiaLauncher from '@/components/lia/LiaLauncher.vue'
 import RetrospectiveOverlay from '@/features/retrospective/components/RetrospectiveOverlay.vue'
 import AttendanceHost from '@/components/pages/atendimentos/session/AttendanceHost.vue'
+import FeatureNoticeHost from '@/features/feature-notices/FeatureNoticeHost.vue'
 import { useAttendanceSessionStore } from '@/stores/attendanceSession'
 import { useRetrospectiveOpener } from '@/features/retrospective/composables/useRetrospectiveOpener'
 import { useLayoutStore } from '@/stores/layout'
@@ -204,6 +205,7 @@ watch(
     <LiaLauncher />
     <RetrospectiveOverlay :open="retrospective.isOpen.value" @close="retrospective.close" />
     <AttendanceHost />
+    <FeatureNoticeHost :paused="isMobileSidebarOpen || isSettingsModalOpen || isProfileModalOpen || isAppointmentModalOpen" />
 
     <Transition name="sidebar-overlay-fade">
       <div

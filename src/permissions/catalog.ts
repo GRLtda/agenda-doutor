@@ -1,5 +1,5 @@
 /**
- * ESPELHO do catálogo da API (api-clinic/src/v2/permissions/permissions.catalog.ts).
+ * ESPELHO do catálogo da API (api-clinic/src/v2/acesso/permissions/permissions.catalog.ts).
  * Não edite à mão: altere a API e copie o bloco do catálogo para cá. O teste
  * tests/permissions-catalog-parity.spec.ts falha se os dois divergirem.
  *
@@ -73,7 +73,6 @@ export const PERMISSION_CATALOG = {
       create: a('Cadastrar', 'Cadastra novos pacientes.', 'cadastrar pacientes'),
       edit: a('Editar', 'Altera dados cadastrais e observações.', 'editar pacientes', true),
       delete: a('Excluir', 'Apaga pacientes.', 'excluir pacientes', true),
-      exportar: a('Exportar', 'Baixa listas de pacientes.', 'exportar pacientes'),
     },
   },
   prontuarios: {
@@ -272,5 +271,12 @@ export const getPermissionEntry = (key: PermissionKey): PermissionEntry => {
 export const isScopedPermission = (key: PermissionKey): boolean => getPermissionEntry(key).scoped;
 export const isPermissionScope = (value: unknown): value is PermissionScope => typeof value === 'string' && (PERMISSION_SCOPES as readonly string[]).includes(value);
 
+/**
+ * Atos do profissional que atende. Só cargos de médico (`baseRole: 'medico'`),
+ * que ocupam vaga do plano, podem receber estas permissões.
+ */
+export const DOCTOR_ONLY_KEYS: readonly PermissionKey[] = ['atendimentos.iniciar', 'atendimentos.finalizar', 'prontuarios.edit', 'prontuarios.anexos', 'prontuarios.refinar_ia', 'planejamento_facial.edit'];
+export const isDoctorOnlyPermission = (key: string): boolean => (DOCTOR_ONLY_KEYS as readonly string[]).includes(key);
+
 /** Versão do catálogo; deve ser igual à da API. */
-export const PERMISSION_CATALOG_VERSION = 1;
+export const PERMISSION_CATALOG_VERSION = 2;
