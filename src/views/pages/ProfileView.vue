@@ -206,7 +206,7 @@ const saveProfile = async () => {
 const emailChangeNeedsReauth = computed(() => formData.email !== (user.value?.email || ''))
 
 // ---------------------------------------------------------------- Segurança: definir / redefinir senha
-const MIN_PASSWORD_LENGTH = 6 // mesma regra da API
+const MIN_PASSWORD_LENGTH = 8 // mesma regra da API
 const RESEND_SECONDS = 60
 
 // Fluxo progressivo (padrão do cartão de chaves): uma coisa por vez.

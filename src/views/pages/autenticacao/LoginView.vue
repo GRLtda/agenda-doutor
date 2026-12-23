@@ -264,10 +264,12 @@ function continueToResetPassword() {
   step.value = 'reset-password'
 }
 
+const isPasswordError = (message) => /^(A|Esta) senha/.test(message || '')
+
 async function handleResetPassword() {
   if (isLoading.value) return
   notice.value = null
-  recoveryErrors.value.password = newPassword.value.length >= 6 && newPassword.value.length <= 128 ? '' : 'A senha deve ter de 6 a 128 caracteres.'
+  recoveryErrors.value.password = newPassword.value.length >= 8 && newPassword.value.length <= 128 ? '' : 'A senha deve ter de 8 a 128 caracteres.'
   if (recoveryErrors.value.password) return
   isLoading.value = true
   const { success, error, status } = await authStore.performPasswordReset({ email: recoveryEmail.value.trim(), token: token.value.trim(), newPassword: newPassword.value })
@@ -279,7 +281,8 @@ async function handleResetPassword() {
     goToStep('login')
     notificationMessage.value = 'Senha redefinida com sucesso. Faça login para continuar.'
   } else {
-    if (status === 400) {
+    if (status === 400 && isPasswordError(error)) recoveryErrors.value.password = error
+    else if (status === 400) {
       // Código errado/expirado volta à etapa dele, com a mensagem no campo; a senha digitada é preservada.
       step.value = 'reset-code'
       recoveryErrors.value.token = error || 'O código está incorreto ou expirou. Peça um novo código.'

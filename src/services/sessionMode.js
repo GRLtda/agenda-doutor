@@ -1,8 +1,8 @@
 /**
- * Sessão em cookie seguro (API: docs/SESSAO_EM_COOKIE.md), ligada por VITE_AUTH_COOKIES=true.
+ * Sessão em cookie seguro (API: docs/SESSAO_EM_COOKIE.md), padrão do app; VITE_AUTH_COOKIES=false desliga.
  * Os tokens ficam em cookies HttpOnly: o app guarda só uma marca e a validade.
  */
-export const isCookieAuth = () => import.meta.env.VITE_AUTH_COOKIES === 'true'
+export const isCookieAuth = () => import.meta.env.VITE_AUTH_COOKIES !== 'false'
 
 /** Ocupa o lugar do token quando a sessão está no cookie. */
 export const COOKIE_SESSION = 'cookie'

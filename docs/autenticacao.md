@@ -218,7 +218,7 @@ Testes: `tests/auth-access-login.spec.js` (`npx vitest run --config vitest.auth.
 
 ## Sessão em cookie seguro
 
-`VITE_AUTH_COOKIES=true` liga o modo cookie (contrato e proteções: API `docs/SESSAO_EM_COOKIE.md`). Publique a API antes do web.
+O modo cookie é o padrão; `VITE_AUTH_COOKIES=false` desliga (contrato e proteções: API `docs/SESSAO_EM_COOKIE.md`). Publique a API antes do web.
 
 - Os tokens ficam em cookies HttpOnly. O `localStorage` guarda só `{ session: "cookie", expires_at }`.
 - Toda chamada (menos as `skipAuth`) vai com `withCredentials` e `X-Auth-Mode: cookie`, sem `Authorization`.

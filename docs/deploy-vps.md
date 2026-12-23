@@ -2,7 +2,8 @@
 
 O CRM é um SPA do Vite servido por nginx (imagem `nginxinc/nginx-unprivileged`, porta 8080), construído
 pelo Coolify com o `Dockerfile` da raiz. O que antes era do `vercel.json` (fallback do SPA, `/health` e
-cache) está em `nginx.conf`.
+cache) está em `nginx.conf`. As proteções do navegador (CSP e afins) ficam em `security-headers.conf`, incluído em cada
+`location`, e têm espelho no `vercel.json`: mude os dois juntos.
 
 ## Ambientes
 

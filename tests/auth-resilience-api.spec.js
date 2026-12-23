@@ -17,6 +17,8 @@ let auth
 const originalAdapter = api.defaults.adapter
 
 beforeEach(() => {
+  // Aqui a sessão é a antiga, com token no corpo; a de cookie tem spec próprio.
+  vi.stubEnv('VITE_AUTH_COOKIES', 'false')
   vi.clearAllMocks()
   localStorage.clear()
   localStorage.setItem('auth_tokens', JSON.stringify({ access_token: 'access', refresh_token: 'refresh', expires_at: Date.now() + 3600000 }))

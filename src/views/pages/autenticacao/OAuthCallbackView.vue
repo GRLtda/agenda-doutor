@@ -182,7 +182,7 @@ async function submitComplete() {
   // Senha é opcional: só valida se a pessoa começou a preencher.
   const sendPassword = wantsPassword.value && (password.value !== '' || passwordConfirmation.value !== '')
   if (sendPassword) {
-    if (password.value.length < 6) fieldErrors.password = 'A senha precisa ter pelo menos 6 caracteres.'
+    if (password.value.length < 8) fieldErrors.password = 'A senha precisa ter pelo menos 8 caracteres.'
     else if (password.value.length > 128) fieldErrors.password = 'Use no máximo 128 caracteres.'
     else if (password.value !== passwordConfirmation.value) fieldErrors.passwordConfirmation = 'As senhas não conferem.'
   }

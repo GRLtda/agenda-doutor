@@ -19,6 +19,8 @@ const cachedUser = { id: 'user', name: 'Usuário de teste', clinic: { _id: 'clin
 const tokens = { access_token: 'access-old', refresh_token: 'refresh-old', expires_at: Date.now() + 3600000 }
 const httpError = status => ({ response: { status, data: { error: { code: status === 401 ? 'AUTH_INVALID_REFRESH_TOKEN' : 'INTERNAL_ERROR' } } } })
 beforeEach(() => {
+  // Aqui a sessão é a antiga, com token no corpo; a de cookie tem spec próprio.
+  vi.stubEnv('VITE_AUTH_COOKIES', 'false')
   vi.clearAllMocks()
   localStorage.clear()
   localStorage.setItem('auth_tokens', JSON.stringify(tokens))

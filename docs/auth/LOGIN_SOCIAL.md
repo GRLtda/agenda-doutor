@@ -76,7 +76,7 @@ Tratamento de erros (nunca toast; textos sem termos técnicos):
 
 | Situação | Onde aparece |
 |---|---|
-| Código vazio / senha vazia / senha com menos de 6 caracteres (mesma regra da API) | No próprio campo, antes de chamar a API |
+| Código vazio / senha vazia / senha com menos de 8 caracteres (mesma regra da API) | No próprio campo, antes de chamar a API |
 | Código incorreto ou expirado (resposta 4xx da API) | No campo "Código de verificação" |
 | Mensagem da API sobre a senha | No campo "Nova senha" |
 | Conexão caiu (sem resposta) | Aviso de erro no cartão, mantendo o que foi digitado |

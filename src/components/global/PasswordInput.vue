@@ -40,8 +40,8 @@ function toggleVisibility() {
 const requirements = computed(() => [
   {
     id: 'length',
-    text: 'Pelo menos 6 caracteres',
-    satisfied: props.modelValue.length >= 6,
+    text: 'Pelo menos 8 caracteres',
+    satisfied: props.modelValue.length >= 8,
   },
   {
     id: 'special',

@@ -88,20 +88,20 @@ it('erros de validação da API aparecem em cada campo e somem ao editar', async
     error: {
       code: 'AUTH_VALIDATION_ERROR',
       message: 'Informe um e-mail válido.',
-      details: { fields: { email: 'Informe um e-mail válido.', password: 'A senha precisa ter pelo menos 6 caracteres.', phone: 'Informe um telefone com DDD.', name: 'Informe seu nome completo.' } },
+      details: { fields: { email: 'Informe um e-mail válido.', password: 'A senha precisa ter pelo menos 8 caracteres.', phone: 'Informe um telefone com DDD.', name: 'Informe seu nome completo.' } },
     },
   })
   const wrapper = mount(RegisterView, { global: { stubs } })
   await fillAndSubmit(wrapper)
   expect(errorOf(wrapper, 'E-mail')).toBe('Informe um e-mail válido.')
-  expect(errorOf(wrapper, 'Senha')).toBe('A senha precisa ter pelo menos 6 caracteres.')
+  expect(errorOf(wrapper, 'Senha')).toBe('A senha precisa ter pelo menos 8 caracteres.')
   expect(errorOf(wrapper, 'Telefone')).toBe('Informe um telefone com DDD.')
   expect(errorOf(wrapper, 'Nome completo')).toBe('Informe seu nome completo.')
   expect(wrapper.find('.error-message').exists()).toBe(false)
 
   await wrapper.findAll('input:not([type=checkbox])')[1].setValue('ana@clinica.com.br')
   expect(errorOf(wrapper, 'E-mail')).toBe('')
-  expect(errorOf(wrapper, 'Senha')).toBe('A senha precisa ter pelo menos 6 caracteres.')
+  expect(errorOf(wrapper, 'Senha')).toBe('A senha precisa ter pelo menos 8 caracteres.')
 })
 
 it('e-mail já cadastrado aparece no campo e-mail', async () => {

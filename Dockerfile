@@ -21,12 +21,15 @@ ARG VITE_FIREBASE_MESSAGING_SENDER_ID
 ARG VITE_FIREBASE_APP_ID
 ARG VITE_FIREBASE_MEASUREMENT_ID
 ARG VITE_FIREBASE_VAPID_KEY
+# Sessao em cookie HttpOnly (docs/autenticacao.md). A API precisa listar a origem deste app.
+ARG VITE_AUTH_COOKIES=true
 # BUILD_MODE=dev desliga Sentry e Clarity (so o modo de producao os liga).
 ARG BUILD_MODE=production
 RUN npx vue-tsc --noEmit && npx vite build --mode "$BUILD_MODE"
 
 FROM nginxinc/nginx-unprivileged:stable-alpine AS runtime
 COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY security-headers.conf /etc/nginx/security-headers.conf
 COPY --from=build /app/dist /usr/share/nginx/html
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \

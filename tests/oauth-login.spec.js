@@ -351,7 +351,7 @@ describe('OAuthCallbackView', () => {
     wrapper.vm.$.setupState.passwordConfirmation = '123'
     await wrapper.find('form').trigger('submit')
     await flushPromises()
-    expect(wrapper.findAll('.pw-error').map((e) => e.text()).join(' ')).toContain('pelo menos 6 caracteres')
+    expect(wrapper.findAll('.pw-error').map((e) => e.text()).join(' ')).toContain('pelo menos 8 caracteres')
     expect(apiMocks.completeOAuthSignup).not.toHaveBeenCalled()
   })
 
