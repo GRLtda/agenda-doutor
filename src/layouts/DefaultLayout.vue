@@ -52,6 +52,8 @@ const hasActivePaymentError = computed(() => Boolean(clinicStore.subscriptionSta
 // Aviso de pagamento e status da assinatura: só para quem gerencia a assinatura.
 const permissionsStore = usePermissionsStore()
 const isOwner = computed(() => permissionsStore.can('assinatura.manage'))
+// Mesma condição do LiaLauncher: sem o botão na tela, não há o que desviar.
+const hasLiaLauncher = computed(() => liaStore.isAvailable && permissionsStore.can('lia.use'))
 const isDismissed = computed(() => dismissedUntil.value > Date.now())
 const shouldShowPaymentErrorBanner = computed(
   () => isOwner.value && hasActivePaymentError.value && !isDismissed.value
@@ -188,7 +190,7 @@ watch(
           @open-schedule-modal="isAppointmentModalOpen = true"
         />
 
-        <main class="main-content" :class="{ 'no-padding': route.meta.layout?.noPadding }">
+        <main class="main-content" :class="{ 'no-padding': route.meta.layout?.noPadding, 'has-lia': hasLiaLauncher }">
           <RouterView />
         </main>
       </div>
@@ -202,7 +204,7 @@ watch(
     <SubscriptionModal />
     <SettingsView v-if="isSettingsModalOpen" @close="closeSettingsModal" />
     <ProfileModal v-if="isProfileModalOpen" @close="closeProfileModal" />
-    <LiaChatDrawer v-if="liaStore.isAvailable && permissionsStore.can('lia.use')" :open="liaStore.isOpen" @close="liaStore.isOpen = false" />
+    <LiaChatDrawer v-if="hasLiaLauncher" :open="liaStore.isOpen" @close="liaStore.isOpen = false" />
     <LiaLauncher />
     <RetrospectiveOverlay :open="retrospective.isOpen.value" @close="retrospective.close" />
     <AttendanceHost />
@@ -245,8 +247,7 @@ watch(
 
 .main-content {
   flex: 1;
-  /* Folga no fim para o botão flutuante da Lia nunca cobrir o último botão da página. */
-  padding: 1.5rem 1.5rem 5.5rem;
+  padding: 1.5rem;
   border-radius: 1rem 0 0 0;
   border: 1px solid var(--ds-slate-200);
   background-color: var(--ds-surface-subtle);
@@ -255,6 +256,14 @@ watch(
 
 .main-content.no-padding {
   padding: 0;
+}
+
+/* Folga só no fim da rolagem, para o botão da Lia não cobrir o que está embaixo. Não é padding:
+   assim a tela de altura cheia (ex.: Pacientes) usa todo o espaço e a folga aparece ao descer. */
+.main-content.has-lia:not(.no-padding)::after {
+  content: '';
+  display: block;
+  height: 4rem;
 }
 
 .mobile-header {
@@ -293,7 +302,7 @@ watch(
   }
 
   .main-content {
-    padding: 1.5rem 1rem 5.5rem;
+    padding: 1.5rem 1rem;
     border-radius: 0;
   }
 

@@ -44,7 +44,9 @@ caso de falha, a mensagem e a ação de nova tentativa ficam visíveis.
 
 ## Folga no fim da página para o botão da Lia
 
-O `.main-content` do `DefaultLayout` reserva `5.5rem` de padding inferior (desktop e mobile). Assim o botão flutuante da Lia nunca cobre o último botão da página, como o "Avançar" do cadastro de paciente. Páginas com `layout.noPadding` controlam o próprio espaçamento.
+O `.main-content` do `DefaultLayout` tem a mesma margem em cima e embaixo (`1.5rem`). Quando o botão flutuante da Lia está na tela (clínica com a Lia ligada e pessoa com `lia.use`), o layout recebe a classe `has-lia` e ganha `4rem` a mais **no fim da rolagem**, por um `::after`. Ao descer até o fim, o último botão da página (como o "Avançar" do cadastro de paciente ou a paginação de uma tabela) fica acima do botão da Lia.
+
+Não troque essa folga por `padding-bottom`: o padding encolhe as telas de altura cheia (Pacientes, Kits, Movimentações) e deixa uma faixa vazia fixa embaixo da tabela. Sem a Lia não há folga. Páginas com `layout.noPadding` controlam o próprio espaçamento.
 
 ## Barra flutuante e botão da Lia (mobile)
 
