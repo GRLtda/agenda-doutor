@@ -1,53 +1,110 @@
 <script setup>
-/** Texto longo com o visual do FormInput: cresce com o conteúdo e nunca é redimensionado à mão. */
-import { nextTick, onMounted, ref, useId, watch } from 'vue'
+// Textarea do Design System: visual do FormInput (.ds-control), sem resize e com altura automática
+// até `maxRows`. Documentação: docs/Design System/formularios.md#apptextarea
+import { nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 
 const props = defineProps({
   modelValue: { type: String, default: '' },
   label: { type: String, default: '' },
   placeholder: { type: String, default: '' },
   rows: { type: Number, default: 3 },
-  maxlength: { type: Number, default: undefined },
+  maxRows: { type: Number, default: 10 },
+  maxlength: { type: Number, default: null },
   disabled: { type: Boolean, default: false },
   error: { type: String, default: '' },
+  // Sem borda/fundo próprios: para campos dentro de outra caixa (ex.: barra de digitação do chat).
+  bare: { type: Boolean, default: false },
+  ariaLabel: { type: String, default: '' },
+  inputAttrs: { type: Object, default: () => ({}) },
 })
-const emit = defineEmits(['update:modelValue'])
+const emit = defineEmits(['update:modelValue', 'keydown', 'paste', 'focus', 'blur'])
+const el = ref(null)
 const id = useId()
-const field = ref(null)
 
 function resize() {
-  if (!field.value) return
-  field.value.style.height = 'auto'
-  // Cresce até 240px; depois disso rola dentro do campo.
-  field.value.style.height = `${Math.min(field.value.scrollHeight + 2, 240)}px`
+  const node = el.value
+  if (!node) return
+  const style = getComputedStyle(node)
+  const line = parseFloat(style.lineHeight) || 20
+  const extra = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom) + parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth)
+  node.style.height = 'auto'
+  const max = line * props.maxRows + extra
+  const next = Math.min(node.scrollHeight + parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth), max)
+  node.style.height = `${Math.max(next, line * props.rows + extra)}px`
+  node.style.overflowY = node.scrollHeight + 2 > max ? 'auto' : 'hidden'
 }
+
+function onInput(event) {
+  emit('update:modelValue', event.target.value)
+  resize()
+}
+
 watch(() => props.modelValue, () => nextTick(resize))
-onMounted(resize)
+// A largura muda (coluna abre/fecha, janela redimensiona): recalcula a altura.
+let observer = null
+let lastWidth = 0
+onMounted(() => {
+  resize()
+  if (typeof ResizeObserver === 'undefined' || !el.value) return
+  observer = new ResizeObserver(([entry]) => {
+    const width = entry.contentRect.width
+    if (Math.abs(width - lastWidth) < 1) return
+    lastWidth = width
+    resize()
+  })
+  observer.observe(el.value)
+})
+onBeforeUnmount(() => observer?.disconnect())
+defineExpose({ focus: () => el.value?.focus(), el, resize })
 </script>
 
 <template>
-  <div class="app-textarea">
-    <label v-if="label" :for="id">{{ label }}</label>
+  <div class="app-textarea" :class="{ 'is-bare': bare }">
+    <label v-if="label" :for="id" class="app-textarea__label">{{ label }}</label>
     <textarea
       :id="id"
-      ref="field"
-      class="ds-control"
-      :class="{ 'has-error': !!error }"
+      ref="el"
+      class="app-textarea__field"
+      :class="{ 'ds-control': !bare, 'has-error': !!error }"
       :value="modelValue"
       :rows="rows"
       :placeholder="placeholder"
-      :maxlength="maxlength"
+      :maxlength="maxlength || undefined"
       :disabled="disabled"
-      :aria-invalid="error ? 'true' : undefined"
-      @input="emit('update:modelValue', $event.target.value)"
+      :aria-label="ariaLabel || label || placeholder"
+      :aria-invalid="!!error || undefined"
+      :aria-describedby="error ? `${id}-error` : undefined"
+      v-bind="inputAttrs"
+      @input="onInput"
+      @keydown="emit('keydown', $event)"
+      @paste="emit('paste', $event)"
+      @focus="emit('focus', $event)"
+      @blur="emit('blur', $event)"
     />
-    <span v-if="error" class="error-message" role="alert">{{ error }}</span>
+    <p v-if="error" :id="`${id}-error`" class="app-textarea__error error-message" role="alert">{{ error }}</p>
   </div>
 </template>
 
 <style scoped>
-.app-textarea { display: flex; flex-direction: column; gap: 0.5rem; }
-label { font-size: 0.875rem; font-weight: 500; color: var(--ds-slate-700); }
-textarea { width: 100%; padding: 0.75rem 1rem; font: inherit; line-height: 1.5; resize: none; overflow-y: auto; }
-.error-message { font-size: 0.8125rem; color: var(--ds-red-600); }
+.app-textarea { display: flex; flex-direction: column; gap: 0.5rem; width: 100%; min-width: 0; }
+.app-textarea__label { font-size: 0.875rem; font-weight: 500; color: var(--ds-slate-700); }
+.app-textarea__field {
+  width: 100%;
+  resize: none;
+  font: inherit;
+  font-size: var(--ds-font-md);
+  line-height: 1.5;
+  padding: 0.75rem 1rem;
+  overflow-y: hidden;
+}
+.is-bare .app-textarea__field {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 10px 0;
+  color: var(--ds-text);
+  outline: none;
+}
+.is-bare .app-textarea__field::placeholder { color: var(--ds-control-placeholder); }
+.app-textarea__error { margin: 0; font-size: 0.8125rem; color: var(--ds-red-600); }
 </style>

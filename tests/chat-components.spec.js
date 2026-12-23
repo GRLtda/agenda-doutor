@@ -1,0 +1,83 @@
+// Componentes do chat: item da lista, balão com falha e barra de digitação (bloqueio, Enter, "/").
+// Documentação: docs/chat-whatsapp.md
+import { describe, expect, it, vi } from 'vitest'
+import { mount } from '@vue/test-utils'
+import ChatConversationItem from '@/features/chat/components/ChatConversationItem.vue'
+import ChatMessage from '@/features/chat/components/ChatMessage.vue'
+import ChatComposer from '@/features/chat/components/ChatComposer.vue'
+
+vi.mock('@/api/chat', () => ({ getMessageMediaUrl: vi.fn() }))
+
+const stubs = { RouterLink: { template: '<a><slot /></a>' } }
+
+describe('ChatConversationItem', () => {
+  const conversation = {
+    id: 'c1', pinned: true, muted: false, unreadCount: 120, lastMessageAt: new Date().toISOString(),
+    lastMessage: { type: 'image', preview: '', direction: 'outbound', status: 'read' },
+    assignedTo: null,
+    contact: { name: 'Maria Souza', tags: [{ id: '1', name: 'Lead', colorKey: 'blue' }, { id: '2', name: 'VIP', colorKey: 'pink' }, { id: '3', name: 'Retorno', colorKey: 'green' }] },
+  }
+
+  it('mostra badge 99+, no máximo 2 tags e "Sem responsável"', () => {
+    const w = mount(ChatConversationItem, { props: { conversation } })
+    expect(w.find('.chat-item__badge').text()).toBe('99+')
+    expect(w.findAll('.chat-tag')).toHaveLength(2)
+    expect(w.find('.chat-item__more').text()).toBe('+1')
+    expect(w.text()).toContain('Sem responsável')
+    expect(w.text()).toContain('Foto')
+    expect(w.attributes('aria-label')).toContain('120 mensagens não lidas')
+  })
+
+  it('troca a prévia por "digitando…"', () => {
+    const w = mount(ChatConversationItem, { props: { conversation, typingName: 'Bia' } })
+    expect(w.text()).toContain('Bia está digitando…')
+  })
+})
+
+describe('ChatMessage', () => {
+  it('mostra o motivo da falha e o botão Reenviar', async () => {
+    const message = { id: 'local:1', _local: true, direction: 'outbound', source: 'crm', type: 'text', text: 'Oi', status: 'failed', errorMessage: 'O contato está bloqueado.', sentAt: new Date().toISOString(), sentBy: { name: 'Ana' } }
+    const w = mount(ChatMessage, { props: { message } })
+    expect(w.text()).toContain('O contato está bloqueado.')
+    await w.find('.chat-msg__retry').trigger('click')
+    expect(w.emitted('retry')[0][0]).toEqual(message)
+    expect(w.find('.sr-only').text()).toContain('Não enviada')
+  })
+
+  it('renderiza links clicáveis sem HTML do texto', () => {
+    const message = { id: 'm1', direction: 'inbound', type: 'text', text: '<b>oi</b> https://exemplo.com', status: 'received', sentAt: new Date().toISOString() }
+    const w = mount(ChatMessage, { props: { message } })
+    expect(w.find('.chat-msg__text b').exists()).toBe(false)
+    expect(w.find('.chat-msg__text a').attributes('href')).toBe('https://exemplo.com')
+  })
+})
+
+describe('ChatComposer', () => {
+  it('vira aviso quando a conversa está com outra pessoa', () => {
+    const w = mount(ChatComposer, { props: { conversationId: 'c1', lock: { kind: 'other', name: 'Ana' }, canTakeOver: true }, global: { stubs } })
+    expect(w.text()).toContain('Esta conversa está com Ana.')
+    expect(w.text()).toContain('Transferir para mim')
+    expect(w.find('textarea').exists()).toBe(false)
+  })
+
+  it('envia com Enter e quebra linha com Shift+Enter', async () => {
+    const w = mount(ChatComposer, { props: { conversationId: 'c2' }, global: { stubs } })
+    const ta = w.find('textarea')
+    await ta.setValue('Bom dia')
+    await ta.trigger('keydown', { key: 'Enter', shiftKey: true })
+    expect(w.emitted('send-text')).toBeFalsy()
+    await ta.trigger('keydown', { key: 'Enter' })
+    expect(w.emitted('send-text')[0]).toEqual(['Bom dia'])
+  })
+
+  it('"/" abre as respostas rápidas filtradas e Enter escolhe', async () => {
+    const quickReplies = [{ id: 'q1', shortcut: 'endereco', title: 'Endereço', text: 'Rua A, 10' }, { id: 'q2', shortcut: 'horario', title: 'Horário', text: '8h às 18h' }]
+    const w = mount(ChatComposer, { props: { conversationId: 'c3', quickReplies }, global: { stubs } })
+    const ta = w.find('textarea')
+    await ta.setValue('/hor')
+    expect(w.findAll('.chat-composer__quick-item')).toHaveLength(1)
+    await ta.trigger('keydown', { key: 'Enter' })
+    expect(ta.element.value).toBe('8h às 18h')
+    expect(w.emitted('send-text')).toBeFalsy()
+  })
+})

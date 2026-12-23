@@ -139,6 +139,37 @@
   --ds-danger-text: var(--ds-red-700);
   --ds-danger-bg: var(--ds-red-50);
   --ds-danger-border: var(--ds-red-200);
+
+  /* Chat do WhatsApp (docs/chat-whatsapp.md). Balões sóbrios: o enviado num tom
+     claro da marca, o recebido em superfície neutra; não imita o app. */
+  --ds-chat-bg: var(--ds-surface-subtle);      /* fundo da área de mensagens */
+  --ds-chat-in-bg: var(--ds-surface);          /* balão recebido */
+  --ds-chat-in-border: var(--ds-border);
+  --ds-chat-out-bg: var(--ds-brand-75);        /* balão enviado */
+  --ds-chat-out-border: var(--ds-brand-100);
+  --ds-chat-read: var(--azul-principal);       /* ✓✓ lido; sempre com texto para leitor de tela */
+  --ds-chat-meta: var(--ds-slate-600);         /* hora, status e origem; text-muted não passa AA sobre brand-75 */
+  --ds-chat-scrim: rgb(15 23 42 / 0.55);       /* fundo de hora, duração e play sobre fotos e vídeos */
+  --ds-chat-doodle: rgb(15 23 42 / 0.055);     /* ícones do papel de parede da conversa (estilo WhatsApp) */
+
+  /* Tags coloridas: colorKey da API -> fundo e texto, contraste AA a 12px.
+     O chip sempre mostra o nome; a cor só ajuda a reconhecer. */
+  --ds-tag-blue-bg: var(--ds-blue-100);
+  --ds-tag-blue-text: var(--ds-brand-700);
+  --ds-tag-green-bg: var(--ds-green-100);
+  --ds-tag-green-text: var(--ds-green-700);
+  --ds-tag-yellow-bg: var(--ds-yellow-100);
+  --ds-tag-yellow-text: var(--ds-yellow-700);
+  --ds-tag-orange-bg: var(--ds-orange-100);
+  --ds-tag-orange-text: var(--ds-orange-700);
+  --ds-tag-red-bg: var(--ds-red-100);
+  --ds-tag-red-text: var(--ds-red-700);
+  --ds-tag-purple-bg: var(--ds-purple-100);
+  --ds-tag-purple-text: var(--ds-purple-700);
+  --ds-tag-pink-bg: var(--ds-pink-100);
+  --ds-tag-pink-text: var(--ds-pink-700);
+  --ds-tag-gray-bg: var(--ds-slate-100);
+  --ds-tag-gray-text: var(--ds-slate-600);
 }
 
 /* Modo escuro: valores dos tokens usados no login social e no perfil. */
@@ -169,4 +200,9 @@
   --ds-danger-text: #fca5a5;
   --ds-danger-bg: rgba(239, 68, 68, 0.12);
   --ds-danger-border: rgba(239, 68, 68, 0.35);
+  --ds-chat-out-bg: rgba(0, 87, 255, 0.16);
+  --ds-chat-out-border: rgba(0, 87, 255, 0.35);
+  --ds-chat-read: #60a5fa;
+  --ds-chat-meta: #94a3b8;
+  --ds-chat-doodle: rgb(255 255 255 / 0.04);
 }

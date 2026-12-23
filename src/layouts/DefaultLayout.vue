@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterView, useRoute, useRouter } from 'vue-router'
 import Sidebar from '@/components/layout/Sidebar.vue'
 import TopBar from '@/components/layout/TopBar.vue'
@@ -11,6 +11,8 @@ const ProfileModal = lazyComponent(() => import('@/views/pages/profile/ProfileMo
 import PaymentErrorBanner from '@/components/layout/PaymentErrorBanner.vue'
 import LiaChatDrawer from '@/components/lia/LiaChatDrawer.vue'
 import LiaLauncher from '@/components/lia/LiaLauncher.vue'
+// Balão do chat do WhatsApp: baixado à parte para não pesar a primeira carga (docs/chat-whatsapp.md).
+const ChatWidget = defineAsyncComponent(() => import('@/features/chat/components/ChatWidget.vue'))
 import RetrospectiveOverlay from '@/features/retrospective/components/RetrospectiveOverlay.vue'
 import AttendanceHost from '@/components/pages/atendimentos/session/AttendanceHost.vue'
 import FeatureNoticeHost from '@/features/feature-notices/FeatureNoticeHost.vue'
@@ -206,6 +208,7 @@ watch(
     <ProfileModal v-if="isProfileModalOpen" @close="closeProfileModal" />
     <LiaChatDrawer v-if="hasLiaLauncher" :open="liaStore.isOpen" @close="liaStore.isOpen = false" />
     <LiaLauncher />
+    <ChatWidget />
     <RetrospectiveOverlay :open="retrospective.isOpen.value" @close="retrospective.close" />
     <AttendanceHost />
     <FeatureNoticeHost :paused="isMobileSidebarOpen || isSettingsModalOpen || isProfileModalOpen || isAppointmentModalOpen" />

@@ -167,6 +167,20 @@ export const PERMISSION_CATALOG = {
       conexao: a('Conexão do WhatsApp', 'Conecta e desconecta o WhatsApp da clínica.', 'gerenciar a conexão do WhatsApp'),
     },
   },
+  chat: {
+    label: 'Chat do WhatsApp',
+    description: 'Conversas do WhatsApp da clínica dentro do sistema.',
+    actions: {
+      read: a('Ver conversas', 'Lê as conversas do WhatsApp da clínica.', 'ver as conversas do WhatsApp'),
+      send: a('Responder', 'Envia mensagens e inicia conversas.', 'enviar mensagens pelo chat'),
+      assign: a('Atender conversas', 'Assume, finaliza e reabre conversas; edita contato, tags do contato e notas.', 'atender conversas do chat'),
+      media_download: a('Abrir arquivos', 'Abre fotos, áudios e documentos recebidos.', 'abrir arquivos do chat'),
+      transfer: a('Transferir conversas de outros', 'Assume e transfere conversas que estão com outra pessoa.', 'transferir conversas de outras pessoas'),
+      tags_manage: a('Gerenciar tags', 'Cria, renomeia e apaga tags do chat.', 'alterar as tags do chat'),
+      quick_replies_manage: a('Gerenciar respostas rápidas', 'Cria, altera e apaga respostas rápidas.', 'alterar as respostas rápidas'),
+      debug: a('Depuração', 'Abre a tela técnica de sincronização do chat.', 'abrir a depuração do chat'),
+    },
+  },
   workflows: {
     label: 'Workflows',
     description: 'Automações da clínica.',
