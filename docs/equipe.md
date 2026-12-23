@@ -95,3 +95,27 @@ alterar cargo, demitir e a visão de um usuário sem permissão de gerenciar.
 O link de convite (`/e/:token`) leva quem já tem conta para `/convite/:token`. A tela pede o
 login com o e-mail convidado, mostra a clínica e o cargo e oferece "Sair da clínica atual e
 aceitar" ou "Recusar convite". Contrato em `api-agendadoutor/docs/EQUIPE_V2.md`.
+
+## Quem já saiu
+
+Quem saiu some da tela da equipe, mas continua no histórico pelo nome atual da conta. A foto não: a clínica
+não recebe mais a imagem (LGPD), e a API nem gera o link.
+
+### Avatar da equipe
+
+Toda tela que mostra alguém da equipe usa [TeamAvatar](../src/components/global/TeamAvatar.vue) (`person`, `size`):
+
+- **Da equipe:** foto; sem foto, ou se ela falhar, a inicial.
+- **Quem saiu:** `UserMinus` em fundo cinza (`--ds-border`) no lugar da foto. "Não faz mais parte da equipe" aparece ao passar o mouse e para leitor de tela.
+- Basta `{ _id, name }`: a foto e a situação vêm de `currentClinic.staff`. Se a API mandar `isFormer`, ele prevalece. Sem `_id` ou sem a equipe carregada, mostra a inicial, sem afirmar que a pessoa saiu.
+- **Onde está:** seletores de profissional e usuário, auditoria, Pacientes, detalhes e histórico do agendamento, conflitos de bloqueio, atendimentos excluídos, procedimentos do atendimento, notas, planejamento facial, orçamento, galeria, movimentações do estoque, acessos do membro e barra lateral.
+
+### Filtros
+
+- **Seletores:** opção de pessoa leva `person`; o `StyledSelect` desenha o avatar.
+- **Auditoria:** o filtro usa `GET /v2/audit/members`. Cada linha traz `user.photoUrl` e `user.isFormer`.
+- **Financeiro e Calendário:** `useFormerProfessionals()` e `withFormer()` (`src/composables/useFormerProfessionals.js`) juntam a equipe atual com quem já atendeu. **Pacientes** recebe tudo pronto da lista.
+- **Criar agendamento e bloqueio:** só a equipe atual. No Calendário, filtrar por quem saiu não preenche o bloqueio novo.
+- Se a consulta falhar, a tela avisa e o filtro segue com a equipe atual.
+
+Testes: `npm run test:team` (avatar), `npm run test:audit`, `npm run test:financeiro` e, na API, `npm run test:employees-v2`.

@@ -1,8 +1,10 @@
 import { usePermissionsStore } from '@/stores/permissions'
+import { useClinicStore } from '@/stores/clinic'
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import {
   getEmployeesAndInvites as apiGetEmployees,
+  getFormerProfessionals as apiGetFormerProfessionals,
   inviteEmployee as apiInviteEmployee,
   deactivateEmployee as apiDeactivateEmployee,
   updateEmployeeRole as apiUpdateEmployeeRole,
@@ -21,6 +23,9 @@ export const useEmployeesStore = defineStore('employees', () => {
   const pendingInvitations = ref([])
   // Recusados nos últimos 30 dias
   const declinedInvitations = ref([])
+  // Já atenderam e não estão mais na equipe: só para filtros de consulta.
+  const formerProfessionals = ref([])
+  let formerRequest = null
   const isLoading = ref(false)
   const error = ref(null)
 
@@ -43,6 +48,16 @@ export const useEmployeesStore = defineStore('employees', () => {
     } finally {
       isLoading.value = false
     }
+  }
+
+  /** Telas com dois filtros montados ao mesmo tempo dividem o mesmo pedido. */
+  function fetchFormerProfessionals() {
+    if (!usePermissionsStore().mayRequest('agenda.view', 'atendimentos.view', 'pacientes.view', 'financeiro.view')) return Promise.resolve({ success: true })
+    formerRequest ??= apiGetFormerProfessionals()
+      .then((people) => { formerProfessionals.value = people || []; return { success: true } })
+      .catch((err) => ({ success: false, error: messageFrom(err, 'Não foi possível carregar quem já saiu da equipe. O filtro mostra só a equipe atual; atualize a tela para tentar de novo.') }))
+      .finally(() => { formerRequest = null })
+    return formerRequest
   }
 
   async function inviteEmployee(invitationData) {
@@ -78,6 +93,9 @@ export const useEmployeesStore = defineStore('employees', () => {
   async function deactivateEmployee(employeeId) {
     try {
       const response = await apiDeactivateEmployee(employeeId)
+      // A foto de quem saiu some na hora, sem esperar a próxima atualização da conta.
+      const clinic = useClinicStore().currentClinic
+      if (clinic?.staff) clinic.staff = clinic.staff.filter((member) => String(member._id) !== String(employeeId))
       await refreshSilently()
       return { success: true, futureAppointments: response?.data?.futureAppointments || 0 }
     } catch (err) {
@@ -134,6 +152,8 @@ export const useEmployeesStore = defineStore('employees', () => {
   }
 
   return {
+    formerProfessionals,
+    fetchFormerProfessionals,
     activeEmployees,
     pendingInvitations,
     declinedInvitations,

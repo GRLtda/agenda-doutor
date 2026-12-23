@@ -1,12 +1,14 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import { getAuditLogs } from '@/api/audit'
+import { getAuditLogs, getAuditMembers } from '@/api/audit'
 import { apiMessage } from '@/utils/apiError'
 
 export const useAuditStore = defineStore('audit', () => {
   const logs = ref([])
   const pagination = ref({ page: 1, pages: 1, total: 0, limit: 20 })
   const displayOptions = ref({ entities: [] })
+  const members = ref([])
+  const isLoadingMembers = ref(false)
   const isLoading = ref(false)
   const error = ref(null)
 
@@ -33,7 +35,22 @@ export const useAuditStore = defineStore('audit', () => {
     }
   }
 
+  async function fetchMembers() {
+    isLoadingMembers.value = true
+    try {
+      members.value = await getAuditMembers()
+      return { success: true }
+    } catch (err) {
+      return { success: false, error: apiMessage(err, 'Não foi possível carregar as pessoas do filtro. Verifique sua conexão e abra o histórico de novo.') }
+    } finally {
+      isLoadingMembers.value = false
+    }
+  }
+
   return {
+    members,
+    isLoadingMembers,
+    fetchMembers,
     logs,
     pagination,
     displayOptions,

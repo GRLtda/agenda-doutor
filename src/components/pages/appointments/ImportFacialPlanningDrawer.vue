@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { CalendarDays, FileDown, MapPin, Sparkles } from 'lucide-vue-next'
 import { useToast } from 'vue-toastification'
 import StepDrawer from '@/components/global/StepDrawer.vue'
+import TeamAvatar from '@/components/global/TeamAvatar.vue'
 import {
   importFacialPlanningToAppointment,
   listImportableFacialPlannings,
@@ -112,7 +113,7 @@ onMounted(loadPlannings)
             ><CalendarDays :size="13" /> Atualizado em {{ formatDate(planning.updatedAt) }}</small
           >
           <small><MapPin :size="13" /> {{ planning.points?.length || 0 }} ponto(s) no mapa</small>
-          <em>{{ planning.author?.name || 'Profissional não informado' }}</em>
+          <em><TeamAvatar v-if="planning.author" :person="planning.author" :size="20" />{{ planning.author?.name || 'Profissional não informado' }}</em>
         </span>
       </button>
     </div>
@@ -204,6 +205,9 @@ onMounted(loadPlannings)
 }
 
 .option-content em {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   margin-top: 2px;
   color: var(--ds-slate-400);
   font-size: 0.73rem;

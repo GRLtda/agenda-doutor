@@ -7,6 +7,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { AlertTriangle, Search, Save } from 'lucide-vue-next'
 import StepDrawer from '@/components/global/StepDrawer.vue'
+import TeamAvatar from '@/components/global/TeamAvatar.vue'
 import FormInput from '@/components/global/FormInput.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
 import StyledMultiSelect from '@/components/global/StyledMultiSelect.vue'
@@ -148,6 +149,7 @@ async function save(): Promise<void> {
     @finish="save"
     @close="emit('close')"
   >
+    <template #aside><TeamAvatar :person="member" :size="40" /></template>
     <div class="member-access">
       <div v-if="!member.canManage" class="member-access__alert" role="note">
         <AlertTriangle :size="18" aria-hidden="true" />

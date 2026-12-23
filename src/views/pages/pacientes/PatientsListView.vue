@@ -13,6 +13,7 @@ import CreateAppointmentModal from '@/components/pages/dashboard/CreateAppointme
 import { getAppointmentById } from '@/api/appointments'
 import AppSkeleton from '@/components/global/AppSkeleton.vue'
 import AppEmptyState from '@/components/global/AppEmptyState.vue'
+import TeamAvatar from '@/components/global/TeamAvatar.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
 import AppSearchInput from '@/components/global/AppSearchInput.vue'
 import AppButton from '@/components/global/AppButton.vue'
@@ -86,7 +87,7 @@ watch(showProfessional, visible => { if (!visible) professional.value = '' })
 const scheduling = ref('')
 const attendance = ref('')
 const hasFilters = computed(() => !!(search.value.trim() || professional.value || scheduling.value || attendance.value))
-const professionalOptions = computed(() => [{ value: '', label: 'Todos os profissionais' }, ...patientsStore.professionalOptions])
+const professionalOptions = computed(() => [{ value: '', label: 'Todos os profissionais' }, ...patientsStore.professionalOptions.map(({ value, label, image, isFormer }) => ({ value, label, person: { _id: value, name: label, photoUrl: image, isFormer } }))])
 const schedulingOptions = [{ value: '', label: 'Todos' }, { value: 'with', label: 'Com agendamento' }, { value: 'without', label: 'Sem agendamento' }]
 const attendanceOptions = [{ value: '', label: 'Todos' }, { value: 'never', label: 'Nunca atendidos' }, { value: 'recent', label: 'Últimos 30 dias' }, { value: 'overdue', label: 'Há mais de 90 dias' }]
 const failedPhotos = ref(new Set())
@@ -189,7 +190,7 @@ function photoFailed(url) { failedPhotos.value = new Set([...failedPhotos.value,
                 <td><CopyContact v-if="patient.phone" :value="`+${patient.countryCode || '55'}${patient.phone.replace(/\D/g, '')}`" label="Copiar telefone" message="Telefone copiado"><PatientPhoneDisplay :phone="patient.phone" :country-code="patient.countryCode" :show-flag="true" /></CopyContact><span v-else class="secondary">Sem contato</span></td>
                 <td><span v-if="patient.lastAppointment">{{ formatDate(patient.lastAppointment.startTime) }}</span><span v-else class="empty-value">Sem atendimento</span></td>
                 <td><button v-if="patient.nextAppointment" class="appointment-link" :disabled="loadingAppointmentId === patient.nextAppointment._id" @click.stop="openAppointment(patient)"><Calendar :size="17" /><span class="person-details"><span>{{ formatDate(patient.nextAppointment.startTime) }}</span><span class="secondary">{{ formatDate(patient.nextAppointment.startTime, true) }}</span></span></button><span v-else class="empty-value">Sem agendamento</span></td>
-                <td v-if="showProfessional"><div v-if="patient.professional" class="person-cell professional-cell"><div class="avatar professional-avatar"><img v-if="hasPhoto(patient.professional.photoUrl)" :src="patient.professional.photoUrl" alt="" @error="photoFailed(patient.professional.photoUrl)" /><span v-else>{{ initial(patient.professional.name) }}</span></div><span>{{ patient.professional.name }}</span></div><span v-else class="secondary">Sem profissional</span></td>
+                <td v-if="showProfessional"><div v-if="patient.professional" class="person-cell professional-cell"><TeamAvatar :person="patient.professional" /><span>{{ patient.professional.name }}</span></div><span v-else class="secondary">Sem profissional</span></td>
                 <td class="actions-cell" @click.stop><PatientListActions :patient="patient" :loading="loadingAppointmentId === patient.nextAppointment?._id" @view-appointment="openAppointment(patient)" @create-attendance="openCreate(patient)" @delete="handleDelete(patient._id)" /></td>
               </tr>
             </tbody>
@@ -253,7 +254,6 @@ tbody tr:last-child td { border-bottom: none; }
 .secondary { font-size: .8125rem; }
 .avatar { width: 40px; height: 40px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border-radius: 50%; overflow: hidden; color: var(--azul-principal); background: var(--ds-indigo-50); font-weight: 600; }
 .avatar img { width: 100%; height: 100%; object-fit: cover; }
-.professional-avatar { width: 30px; height: 30px; font-size: .75rem; }
 .empty-value { color: var(--cinza-texto); background: var(--ds-slate-100); border-radius: 6px; padding: .3rem .5rem; font-size: .8125rem; }
 .actions-cell { text-align: right; width: 70px; }
 .state-cell { white-space: normal; }

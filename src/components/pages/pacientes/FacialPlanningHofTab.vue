@@ -25,7 +25,7 @@ import ImportFacialPlanningDrawer from '@/components/pages/appointments/ImportFa
 import FacialPlanningNameDrawer from '@/components/pages/pacientes/FacialPlanningNameDrawer.vue'
 import { usePermissions } from '@/composables/usePermissions'
 import { useFacialPlanningsStore } from '@/stores/facialPlannings'
-import { useClinicStore } from '@/stores/clinic'
+import TeamAvatar from '@/components/global/TeamAvatar.vue'
 import faceFemaleImage from '../../../../assets/imgs/facial-planning/face-female.png'
 import faceMaleImage from '../../../../assets/imgs/facial-planning/face-male.png'
 
@@ -40,7 +40,6 @@ const props = defineProps({
 const toast = useToast()
 const router = useRouter()
 const planningStore = useFacialPlanningsStore()
-const clinicStore = useClinicStore()
 
 const procedureTypes = [
   {
@@ -674,25 +673,8 @@ function planningProfessional(planning) {
   )
 }
 
-function planningProfessionalImage(planning) {
-  const authorId = planning.author?._id || planning.author?.id || planning.author
-  if (!authorId) return null
-
-  const staffMember = (clinicStore.currentClinic?.staff || []).find(
-    (staff) => String(staff._id || staff.id) === String(authorId),
-  )
-
-  return staffMember?.profilePhotoUrl || null
-}
-
-function planningProfessionalInitials(planning) {
-  return planningProfessional(planning)
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0])
-    .join('')
-    .toUpperCase()
+function planningPerson(planning) {
+  return { _id: planning.author?._id || planning.author, name: planningProfessional(planning) }
 }
 
 watch(() => props.patientId, loadPlannings)
@@ -788,15 +770,7 @@ onBeforeUnmount(() => {
           class="mobile-history-item"
           @click="openMobilePlanning(item)"
         >
-          <span class="professional-avatar">
-            <span>{{ planningProfessionalInitials(item) }}</span>
-            <img
-              v-if="planningProfessionalImage(item)"
-              :src="planningProfessionalImage(item)"
-              :alt="`Foto de ${planningProfessional(item)}`"
-              @error="$event.target.remove()"
-            />
-          </span>
+          <TeamAvatar :person="planningPerson(item)" :size="34" />
           <span class="mobile-history-copy">
             <span class="history-title-row">
               <strong>{{ item.title || 'Planejamento Facial' }}</strong>
@@ -1232,15 +1206,7 @@ onBeforeUnmount(() => {
             @keydown.enter="selectPlanning(item)"
           >
             <div class="history-item-main">
-              <span class="professional-avatar">
-                <span>{{ planningProfessionalInitials(item) }}</span>
-                <img
-                  v-if="planningProfessionalImage(item)"
-                  :src="planningProfessionalImage(item)"
-                  :alt="`Foto de ${planningProfessional(item)}`"
-                  @error="$event.target.remove()"
-                />
-              </span>
+              <TeamAvatar :person="planningPerson(item)" :size="34" />
               <span class="history-copy">
                 <span class="history-title-row">
                   <strong>{{ item.title || 'Planejamento Facial' }}</strong>
@@ -2097,29 +2063,7 @@ textarea:disabled {
   gap: 9px;
 }
 
-.professional-avatar {
-  position: relative;
-  width: 34px;
-  height: 34px;
-  flex: 0 0 34px;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  border: 1px solid var(--ds-indigo-100);
-  border-radius: 50%;
-  background: var(--ds-indigo-50);
-  color: var(--ds-brand-700);
-  font-size: 0.68rem;
-  font-weight: 800;
-}
 
-.professional-avatar img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
 
 .history-copy {
   min-width: 0;
@@ -2932,12 +2876,6 @@ textarea:disabled {
   .mobile-history-item:active {
     border-color: var(--ds-indigo-200);
     background: var(--ds-brand-50);
-  }
-
-  .mobile-history-item .professional-avatar {
-    width: 36px;
-    height: 36px;
-    flex: 0 0 36px;
   }
 
   .mobile-history-copy {

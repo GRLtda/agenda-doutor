@@ -70,6 +70,9 @@ Campo com letra maior de propósito (`VerificationCodeInput`) repõe o próprio 
 
 ### Seletor sobre vídeo
 
+Opção de pessoa da equipe leva `person`: o `StyledSelect` mostra o `TeamAvatar` antes do nome
+([Avatar da equipe](../equipe.md#avatar-da-equipe)). "Todos os profissionais" ganha um ícone de grupo, para alinhar os nomes.
+
 O `StyledSelect` aceita `overlay` para um acionador compacto e transparente sobre
 controles de vídeo escuros. A lista continua clara e usa o menu padrão. Informe
 `aria-label` quando não houver rótulo visível. Campos de formulário e filtros

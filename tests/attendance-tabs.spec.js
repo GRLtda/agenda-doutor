@@ -96,6 +96,8 @@ const removeMock = vi.fn()
 vi.mock('@/stores/permissions', async () => (await import('./helpers/permissions-mock.js')).default)
 vi.mock('@/stores/records', () => ({ useRecordsStore: () => ({ removeProcedureFromRecord: removeMock, addProcedureToRecord: vi.fn(), fetchRecordByAppointmentId: vi.fn() }) }))
 vi.mock('@/stores/budgets', () => ({ useBudgetsStore: () => ({ budgets: [], fetchBudgetsByPatient: vi.fn() }) }))
+vi.mock('@/stores/clinic', () => ({ useClinicStore: () => ({ currentClinic: null }) }))
+vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ user: null }) }))
 vi.mock('@/api/records', () => ({ getProcedureDetails: vi.fn(() => Promise.resolve({ data: { entries: { e1: detail } } })) }))
 
 describe('aba Procedimentos', () => {

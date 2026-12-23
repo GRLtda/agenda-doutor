@@ -37,6 +37,7 @@ import { formatPhone } from '@/directives/phone-mask.js'
 import AppButton from '@/components/global/AppButton.vue'
 import StepDrawer from '@/components/global/StepDrawer.vue'
 import StepDrawerAction from '@/components/global/StepDrawerAction.vue'
+import TeamAvatar from '@/components/global/TeamAvatar.vue'
 import WorkflowRunsTable from '@/components/pages/workflows/WorkflowRunsTable.vue'
 import { lazyComponent } from '@/utils/lazyComponent'
 const WorkflowRunDetails = lazyComponent(() => import('@/components/pages/workflows/WorkflowRunDetails.vue'))
@@ -664,16 +665,7 @@ function handleApprove() {
                 <div class="booking-item">
                     <span class="label">Profissional</span>
                     <div class="value doctor-name-container">
-                        <div class="doctor-avatar-small">
-                            <img
-                              v-if="appointment.doctor?.profilePhotoUrl"
-                              :src="appointment.doctor.profilePhotoUrl"
-                              alt="Foto do profissional"
-                            />
-                            <span v-else>
-                              {{ appointment.doctor?.name ? appointment.doctor.name.charAt(0).toUpperCase() : '?' }}
-                            </span>
-                        </div>
+                        <TeamAvatar v-if="appointment.doctor" :person="appointment.doctor" :size="24" />
                         <span class="text-truncate" :title="appointment.doctor?.name">
                             {{ appointment.doctor?.name || 'Não atribuído' }}
                         </span>
@@ -733,7 +725,7 @@ function handleApprove() {
                <div class="history-content">
                   <div class="history-header">
                      <span class="history-date">{{ formatTimelineDate(item.timestamp) }}</span>
-                     <span class="history-user" v-if="item.user">por {{ item.user.name }}</span>
+                     <span class="history-user" v-if="item.user">por <TeamAvatar :person="item.user" :size="18" />{{ item.user.name }}</span>
                      <span class="history-user" v-else>Sistema</span>
                   </div>
                   <p class="history-description">{{ item.description }}</p>
@@ -1191,27 +1183,6 @@ function handleApprove() {
   min-width: 0;
 }
 
-.doctor-avatar-small {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: var(--ds-brand-75);
-  color: var(--azul-principal);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 600;
-  font-size: 0.75rem;
-  flex-shrink: 0;
-  overflow: hidden;
-}
-
-.doctor-avatar-small img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
 .status-pill {
   display: inline-flex;
   padding: 0.25rem 0.75rem;
@@ -1413,6 +1384,9 @@ function handleApprove() {
 }
 
 .history-user {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
   font-size: 0.75rem;
   color: var(--ds-slate-500);
   background: var(--ds-slate-100);

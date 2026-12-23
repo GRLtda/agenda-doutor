@@ -9,6 +9,7 @@ import { buildSidebarSections } from './sidebarSections'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import UserDropdown from '@/components/global/UserDropdown.vue'
 import SecurityAlertDot from '@/components/auth/SecurityAlertDot.vue'
+import TeamAvatar from '@/components/global/TeamAvatar.vue'
 import ClinicDropdown from '@/components/global/ClinicDropdown.vue'
 import AppIcon from '@/components/global/AppIcon.vue'
 import {
@@ -373,9 +374,7 @@ const sidebarSections = computed(() => buildSidebarSections({
       >
         <UserDropdown v-if="isUserDropdownOpen && !isCollapsed" />
         <span class="avatar-wrap">
-          <div class="user-avatar">
-            {{ authStore.user?.name.charAt(0) || 'U' }}
-          </div>
+          <TeamAvatar :person="authStore.user" :size="36" />
           <SecurityAlertDot :alerts="authStore.securityAlerts" class="avatar-alert-dot" />
         </span>
         <div v-show="!isCollapsed" class="user-details">
@@ -867,19 +866,6 @@ const sidebarSections = computed(() => buildSidebarSections({
   pointer-events: none;
 }
 
-.user-avatar {
-  width: 36px;
-  height: 36px;
-  flex-shrink: 0;
-  border-radius: 50%;
-  background-color: var(--ds-indigo-50);
-  color: var(--azul-principal);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 600;
-  font-size: 0.875rem;
-}
 .user-details {
   flex-grow: 1;
   overflow: hidden;
@@ -1062,11 +1048,6 @@ const sidebarSections = computed(() => buildSidebarSections({
     min-height: 52px;
     border-radius: 0.75rem;
     padding: 0.5rem 0.45rem;
-  }
-  .user-avatar {
-    width: 38px;
-    height: 38px;
-    font-size: 0.88rem;
   }
   .user-name {
     font-size: 0.84rem;

@@ -5,6 +5,7 @@ import { Check } from 'lucide-vue-next'
 import VueDatePicker from '@vuepic/vue-datepicker'
 import '@vuepic/vue-datepicker/dist/main.css'
 import { useClinicStore } from '@/stores/clinic'
+import { useFormerProfessionals, withFormer } from '@/composables/useFormerProfessionals'
 
 const props = defineProps({
     calendarView: {
@@ -44,6 +45,7 @@ const emit = defineEmits([
 ])
 
 const clinicStore = useClinicStore()
+const { formerProfessionals } = useFormerProfessionals()
 
 const filteredStaff = computed(() => {
     if (!clinicStore.currentClinic?.staff) return []
@@ -54,7 +56,10 @@ const filteredStaff = computed(() => {
 
 const doctorOptions = computed(() => [
   { value: '', label: 'Todos os profissionais' },
-  ...filteredStaff.value.map(staff => ({ value: String(staff._id), label: staff.name, image: staff.profilePhotoUrl })),
+  ...withFormer(
+    filteredStaff.value.map(staff => ({ value: String(staff._id), label: staff.name, person: staff })),
+    formerProfessionals.value,
+  ),
 ])
 
 const localDatePickerModel = computed({
@@ -63,7 +68,7 @@ const localDatePickerModel = computed({
 })
 
 function handleSelectDoctor(id) {
-    emit('selectDoctor', filteredStaff.value.find(staff => String(staff._id) === id) || null)
+    emit('selectDoctor', id ? { _id: id } : null)
 }
 
 function handleSwitchView(view) {

@@ -9,6 +9,7 @@ import { useEstoqueStore } from '@/stores/estoque'
 import { BookOpen } from 'lucide-vue-next'
 import EstoqueMovimentacaoTipo from '@/components/estoque/EstoqueMovimentacaoTipo.vue'
 import AppButton from '@/components/global/AppButton.vue'
+import TeamAvatar from '@/components/global/TeamAvatar.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
 
 const store = useEstoqueStore()
@@ -142,8 +143,7 @@ function prefixoAtendimento(atendimentoId) {
                 </td>
                 <td>
                   <div class="user-info">
-                    <img v-if="mov.fotoUrl" :src="mov.fotoUrl" class="user-avatar" loading="lazy" />
-                    <div v-else class="user-avatar-placeholder">{{ mov.usuario?.name?.[0] || '?' }}</div>
+                    <TeamAvatar v-if="mov.usuario" :person="mov.usuario" :size="32" />
                     <span class="name-truncate" :title="mov.usuario?.name">{{ mov.usuario?.name || 'Sistema' }}</span>
                   </div>
                 </td>
@@ -193,7 +193,7 @@ function prefixoAtendimento(atendimentoId) {
             <span class="produto-nome-mb">{{ mov.produto?.nome || '—' }}</span>
             <span class="lote-num-mb">Lote: {{ mov.lote?.numeroLote || '—' }}</span>
             <div class="card-meta">
-              <span class="responsible name-truncate" style="max-width:100px">{{ mov.usuario?.name || 'Sistema' }}</span>
+              <span class="responsible"><TeamAvatar v-if="mov.usuario" :person="mov.usuario" :size="20" /><span class="name-truncate" style="max-width:100px">{{ mov.usuario?.name || 'Sistema' }}</span></span>
               <!-- Paciente: link clicável com #ID + nome truncado no mobile -->
               <button
                 v-if="mov.paciente"
@@ -257,8 +257,6 @@ th { background:var(--ds-slate-50); color:var(--ds-slate-500); font-size:.72rem;
 .qtd--saida { color:var(--ds-red-600); }
 
 .user-info { display:flex; align-items:center; gap:.65rem; }
-.user-avatar { width:32px; height:32px; border-radius:50%; object-fit:cover; border:1px solid var(--ds-slate-200); }
-.user-avatar-placeholder { width:32px; height:32px; border-radius:50%; background:var(--ds-slate-100); color:var(--ds-slate-400); display:flex; align-items:center; justify-content:center; font-size:.78rem; font-weight:700; border:1px solid var(--ds-slate-200); }
 
 .name-truncate {
   max-width: 140px;
@@ -359,7 +357,7 @@ th { background:var(--ds-slate-50); color:var(--ds-slate-500); font-size:.72rem;
     border-top: 1px dashed var(--ds-slate-200);
     padding-top: 4px;
   }
-  .responsible { font-size:.75rem; color:var(--ds-slate-400); font-weight:500; }
+  .responsible { display:inline-flex; align-items:center; gap:.35rem; font-size:.75rem; color:var(--ds-slate-400); font-weight:500; }
   .patient {
     min-height:44px;
     font-size:.8125rem;

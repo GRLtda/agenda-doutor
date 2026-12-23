@@ -196,7 +196,7 @@
             </section>
             <section class="mv-sec mv-file">
               <span class="mv-label">Arquivo</span>
-              <div v-if="uploadedBy"><span>Enviada por</span><span>{{ uploadedBy }}</span></div>
+              <div v-if="uploadedBy"><span>Enviada por</span><span class="mv-person"><TeamAvatar :person="uploadedBy" :size="20" />{{ uploadedBy.name }}</span></div>
               <div><span>Data</span><span>{{ formatDate(file.createdAt) }}</span></div>
               <div v-if="sizeText"><span>Tamanho</span><span>{{ sizeText }}</span></div>
               <div v-if="file.metadata?.originalName"><span>Nome</span><span class="mv-ellipsis" :title="file.metadata.originalName">{{ file.metadata.originalName }}</span></div>
@@ -217,6 +217,7 @@
 
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import TeamAvatar from '@/components/global/TeamAvatar.vue';
 import { getGalleryItem, galleryError, moveGalleryFiles, updateGalleryFileDetails } from '@/api/gallery';
 import { useRouter } from 'vue-router';
 import { usePermissions } from '@/composables/usePermissions';
@@ -352,7 +353,7 @@ const description = computed(() => meta.value.description || '');
 const tags = computed(() => visibleGalleryTags(meta.value.tags));
 const angle = computed(() => angleTagOf(tags.value));
 const folderId = computed(() => (localFolder.value !== undefined ? localFolder.value : String(detail.value?.galleryFolder ?? props.file?.galleryFolder ?? '') || ''));
-const uploadedBy = computed(() => detail.value?.uploadedBy?.name || props.file?.uploadedBy?.name || '');
+const uploadedBy = computed(() => [detail.value?.uploadedBy, props.file?.uploadedBy].find((person) => person?.name) || null);
 const sizeText = computed(() => (meta.value.sizeBytes ? formatBytes(meta.value.sizeBytes) : ''));
 const origin = computed(() => props.file?.appointment || detail.value?.appointment || props.file?.metadata?.appointmentOrigin || null);
 const originId = computed(() => (props.file?.appointment || detail.value?.appointment)?._id || null);
@@ -825,6 +826,7 @@ function formatAppointment(appointment) {
 .mv-appt-text span { font-size: 12px; color: var(--ds-slate-500); }
 .mv-appt-go { color: var(--ds-slate-400); flex-shrink: 0; }
 .mv-file { gap: 6px; font-size: 13px; }
+.mv-person { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .mv-file > div { display: flex; justify-content: space-between; gap: 12px; }
 .mv-file > div > span:first-child { color: var(--ds-slate-500); flex-shrink: 0; }
 .mv-ellipsis { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

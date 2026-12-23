@@ -55,6 +55,7 @@ export function buildProcedureRow(entry, detail = null, { showValues = true } = 
     cost: !showValues ? MASK : costCents ? brl(costCents / 100) : 'Sem custo cadastrado',
     profit: !showValues ? MASK : costCents ? `${brl(profitCents / 100)} · ${margin}%` : brl(final),
     addedBy: [detail?.addedBy, addedAt].filter(Boolean).join(' · ') || '—',
+    addedByPerson: detail?.addedBy ? { _id: detail.addedById, name: detail.addedBy } : null,
     removeText: lots.length
       ? `Os itens baixados (${lots.map((l) => `${l.qty} de ${l.product}`).join(', ')}) voltam para o estoque.`
       : lotCount

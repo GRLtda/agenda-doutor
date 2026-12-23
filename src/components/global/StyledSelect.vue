@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, watch, nextTick, onUnmounted, useId } from 'vue'
-import { ChevronDown } from 'lucide-vue-next'
+import { ChevronDown, Users } from 'lucide-vue-next'
+import TeamAvatar from '@/components/global/TeamAvatar.vue'
 
 const props = defineProps({
   modelValue: [String, Number],
@@ -56,6 +57,9 @@ const selectedIcon = computed(() => {
 const hasImages = computed(() => {
   return props.options.some((opt) => opt.image)
 })
+
+// Opção com `person` mostra o avatar da equipe (foto, inicial ou ícone de quem saiu).
+const hasPeople = computed(() => props.options.some((opt) => opt.person))
 
 const hasIcons = computed(() => {
   return props.options.some((opt) => opt.icon)
@@ -216,6 +220,7 @@ defineExpose({
               <component :is="prefixIcon" v-if="prefixIcon" :size="14" aria-hidden="true" />{{ prefix }}
             </span>
           </slot>
+          <TeamAvatar v-if="selectedOption?.person" :person="selectedOption.person" :size="24" />
           <div v-if="selectedImage || hasImages" class="avatar-wrapper">
             <img v-if="selectedImage" :src="selectedImage" class="select-avatar" alt="" />
             <div v-else-if="hasImages && selectedOption" class="select-avatar-placeholder">
@@ -259,6 +264,8 @@ defineExpose({
               @mousedown.prevent="selectOption(option)"
               class="option-item flex items-center gap-2"
             >
+              <TeamAvatar v-if="option.person" :person="option.person" />
+              <span v-else-if="hasPeople" class="everyone-avatar" aria-hidden="true"><Users :size="15" /></span>
               <div v-if="option.image || hasImages" class="avatar-wrapper">
                 <img v-if="option.image" :src="option.image" class="select-avatar" alt="" />
                 <div v-else class="select-avatar-placeholder">
@@ -355,7 +362,7 @@ defineExpose({
 }
 .options-list {
   position: fixed;
-  max-height: 200px;
+  max-height: 280px;
   background-color: var(--branco);
   border: 1px solid var(--ds-slate-200);
   border-radius: 0.75rem;
@@ -449,6 +456,19 @@ defineExpose({
   font-size: 0.75rem;
   font-weight: 700;
   border: none;
+}
+
+/* "Todos os profissionais" numa lista de pessoas: mantém os nomes alinhados. */
+.everyone-avatar {
+  align-items: center;
+  background: var(--ds-surface-muted);
+  border-radius: var(--ds-radius-full);
+  color: var(--ds-text-muted);
+  display: inline-flex;
+  flex-shrink: 0;
+  height: 30px;
+  justify-content: center;
+  width: 30px;
 }
 
 .option-icon {

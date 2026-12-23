@@ -16,6 +16,9 @@ export const getEmployeesAndInvites = async () => {
   return { data: { activeEmployees, pendingInvitations: first.pendingInvitations, declinedInvitations: first.declinedInvitations ?? [] } }
 }
 
+/** Profissionais que já atenderam e não estão mais na equipe: [{ _id, name, photoUrl, isFormer }]. */
+export const getFormerProfessionals = async () => unwrap(await apiClient.get(`${BASE}/former-professionals`)).data.professionals
+
 /** @param {object} invitationData - { email, role } ou { email, roleId }. */
 export const inviteEmployee = async (invitationData) => unwrap(await apiClient.post(`${BASE}/invitations`, invitationData))
 

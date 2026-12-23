@@ -7,7 +7,9 @@ import { mount, flushPromises } from '@vue/test-utils'
 const apiMocks = vi.hoisted(() => ({ getAuditLogs: vi.fn() }))
 vi.mock('@/api/audit', () => apiMocks)
 
-const storeState = vi.hoisted(() => ({ logs: [], pagination: null, displayOptions: { entities: [] }, isLoading: false, error: null, fetchLogs: null }))
+const storeState = vi.hoisted(() => ({ logs: [], pagination: null, displayOptions: { entities: [] }, isLoading: false, error: null, fetchLogs: null, members: [], fetchMembers: vi.fn() }))
+vi.mock('@/stores/clinic', () => ({ useClinicStore: () => ({ currentClinic: null }) }))
+vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ user: null }) }))
 vi.mock('@/stores/audit', () => ({
   useAuditStore: () => ({
     get logs() { return storeState.logs },
@@ -16,17 +18,14 @@ vi.mock('@/stores/audit', () => ({
     get isLoading() { return storeState.isLoading },
     get error() { return storeState.error },
     fetchLogs: (...args) => storeState.fetchLogs(...args),
+    get members() { return storeState.members },
+    isLoadingMembers: false,
+    fetchMembers: storeState.fetchMembers,
   }),
 }))
 
-const employeesState = vi.hoisted(() => ({ activeEmployees: [], isLoading: false, fetchEmployees: vi.fn() }))
-vi.mock('@/stores/employees', () => ({
-  useEmployeesStore: () => ({
-    get activeEmployees() { return employeesState.activeEmployees },
-    get isLoading() { return employeesState.isLoading },
-    fetchEmployees: employeesState.fetchEmployees,
-  }),
-}))
+const toastError = vi.hoisted(() => vi.fn())
+vi.mock('vue-toastification', () => ({ useToast: () => ({ error: toastError }) }))
 
 const AuditLog = (await import('@/views/pages/configuracoes/tabs/AuditLog.vue')).default
 
@@ -57,7 +56,9 @@ const log = (id, patch = {}) => ({
 
 beforeEach(() => {
   apiMocks.getAuditLogs.mockReset()
-  employeesState.fetchEmployees.mockReset()
+  toastError.mockReset()
+  storeState.members = []
+  storeState.fetchMembers.mockReset().mockResolvedValue({ success: true })
   apiMocks.getAuditLogs.mockImplementation((params) => {
     storeState.pagination = { page: params.page || 1, pages: 2, total: 30, limit: 20 }
     return Promise.resolve(apiResponse({ total: 30, page: params.page || 1, pages: 2, limit: 20, data: storeState.logs, displayOptions: storeState.displayOptions }))
@@ -127,7 +128,7 @@ describe('expansão das mudanças', () => {
 describe('filtros e estado', () => {
   it('aplica os filtros ao trocar usuário e tipo', async () => {
     storeState.logs = [log('1')]
-    employeesState.activeEmployees = [{ _id: 'u1', name: 'Bruno Lima' }]
+    storeState.members = [{ _id: 'u1', name: 'Bruno Lima', photoUrl: null, isFormer: false }]
     const w = await mountTab()
 
     // StyledSelect é um dropdown próprio: o v-model troca por update:modelValue
@@ -138,6 +139,36 @@ describe('filtros e estado', () => {
     await selects[1].vm.$emit('update:modelValue', 'Appointment')
     await flushPromises()
     expect(apiMocks.getAuditLogs).toHaveBeenLastCalledWith(expect.objectContaining({ entity: 'Appointment' }))
+  })
+
+  it('quem saiu continua no filtro e na linha, com o ícone no lugar da foto; foto quebrada vira inicial', async () => {
+    storeState.members = [
+      { _id: 'u1', name: 'Bruno Lima', photoUrl: 'https://fotos.test/bruno.jpg', isFormer: false },
+      { _id: 'u2', name: 'Carla Dias', photoUrl: null, isFormer: true },
+    ]
+    storeState.logs = [
+      log('1', { action: 'EMPLOYEE_LEAVE', title: 'Saiu da equipe', user: { name: 'Carla Dias', photoUrl: null, isFormer: true } }),
+      log('2', { user: { name: 'Bruno Lima', photoUrl: 'https://fotos.test/bruno.jpg', isFormer: false } }),
+    ]
+    const w = await mountTab()
+    const options = w.findAllComponents({ name: 'StyledSelect' })[0].props('options')
+    expect(options[2]).toEqual({ value: 'u2', label: 'Carla Dias', person: storeState.members[1] })
+
+    const [left, current] = w.findAll('.audit-item')
+    expect(left.find('.action-chip').exists()).toBe(false)
+    expect(left.find('.team-avatar.is-former').attributes('aria-label')).toBe('Não faz mais parte da equipe')
+    expect(left.find('img').exists()).toBe(false)
+    expect(current.find('.is-former').exists()).toBe(false)
+    await current.find('.team-avatar img').trigger('error')
+    expect(current.find('.team-avatar').text()).toBe('B')
+  })
+
+  it('falha ao carregar as pessoas avisa e mantém o histórico', async () => {
+    storeState.fetchMembers.mockResolvedValue({ success: false, error: 'Não foi possível carregar as pessoas do filtro.' })
+    storeState.logs = [log('1')]
+    const w = await mountTab()
+    expect(toastError).toHaveBeenCalledWith('Não foi possível carregar as pessoas do filtro.')
+    expect(w.findAll('.audit-item').length).toBe(1)
   })
 
   it('paginação repassa a página nova', async () => {

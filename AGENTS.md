@@ -388,3 +388,19 @@ Tela em rota é sempre `() => import(...)`. Rode `npm run test:auth`.
 ## Deploy na VPS
 
 Consulte [docs/deploy-vps.md](docs/deploy-vps.md) antes de alterar o `Dockerfile`, o `nginx.conf` ou as variáveis `VITE_*` do build.
+
+## Equipe que já passou pela clínica (obrigatório)
+
+Quem já fez parte da equipe continua aparecendo no que é histórico. Guia: [EQUIPE_V2.md](../api-clinic/docs/EQUIPE_V2.md#quem-já-saiu) e [equipe.md](docs/equipe.md#quem-já-saiu).
+
+- Auditoria, registros e **filtros de consulta** mostram a equipe atual **e quem já saiu**, pelo nome.
+  Nunca monte filtro de consulta só com
+  `clinic.staff` ou `activeEmployees`, nem mostre "Sem profissional" ou "Usuário" para quem ainda tem conta.
+- **Foto em todo lugar:** onde aparece alguém da equipe, use `TeamAvatar` (CRM). Mostra a foto, ou a inicial.
+  Quem saiu aparece com o ícone de usuário que saiu em fundo cinza, sem etiqueta.
+- **LGPD:** a API nunca assina a URL da foto de quem saiu. Para foto de equipe em registros, use `peopleByIds`
+  (`former-members.service.ts`), nunca `getSignedProfilePhotoUrl` direto.
+- Tela que **cria ou atribui** algo (agendamento, bloqueio, cargo) usa só a equipe atual.
+- Toda entrada e saída da equipe gera auditoria **com a clínica**: `EMPLOYEE_LEAVE` quando a pessoa sai,
+  `EMPLOYEE_REMOVE` quando outra pessoa a remove.
+- Quem saiu não tem acesso nem conta vaga no plano, e as listas de pessoas não devolvem e-mail nem telefone.

@@ -55,5 +55,6 @@ Todas as decisões abaixo foram tomadas em 10/11/2026.
 | Texto longo | `AppTextarea` é o componente único: visual do `FormInput`, cresce até 240px e nunca é redimensionado à mão. |
 | Escolha dentro da confirmação | `AppConfirmDialog` aceita, no slot padrão, uma opção que muda o efeito do botão ("também as próximas"). |
 | Celular: letra e toque | Campos com 16px em tela de toque, textos com no mínimo 12px, área de toque maior no `Checkbox` (o desenho continua com 18px), fechar da sidebar com 44px e balão de novidade compacto. Pedido do produto em 23/12/2026. |
+| Avatar da equipe | `TeamAvatar`: foto, ou inicial azul. Quem saiu: `UserMinus` em círculo cinza (`--ds-border`, ícone `--ds-text-muted`) no lugar da foto, sem etiqueta. Pedido do produto em 23/12/2026. |
 
 Registre novas decisões nesta tabela sempre que o Design System mudar.

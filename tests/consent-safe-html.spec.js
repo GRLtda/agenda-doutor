@@ -5,6 +5,8 @@ import { reactive } from 'vue'
 
 const mocks = vi.hoisted(() => ({ store: null }))
 vi.mock('@/stores/consent-terms', () => ({ useConsentTermsStore: () => mocks.store }))
+vi.mock('@/stores/clinic', () => ({ useClinicStore: () => ({ currentClinic: null }) }))
+vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ user: null }) }))
 vi.mock('vue-router', () => ({ useRoute: () => ({ params: { token: 't' } }) }))
 vi.mock('canvas-confetti', () => ({ default: vi.fn() }))
 import SignConsentTermView from '@/views/public/SignConsentTermView.vue'

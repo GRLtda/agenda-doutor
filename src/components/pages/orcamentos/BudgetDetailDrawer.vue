@@ -4,6 +4,7 @@ import { computed, ref } from 'vue'
 import { Check, ExternalLink, X } from 'lucide-vue-next'
 import AppTextarea from '@/components/global/AppTextarea.vue'
 import StepDrawer from '@/components/global/StepDrawer.vue'
+import TeamAvatar from '@/components/global/TeamAvatar.vue'
 import StepDrawerAction from '@/components/global/StepDrawerAction.vue'
 import { useMoneyMask } from '@/composables/useMoneyMask'
 import { usePermissions } from '@/composables/usePermissions'
@@ -32,9 +33,9 @@ const expired = computed(() => isBudgetExpired(props.budget))
 const canDecide = computed(() => can('orcamentos.edit') && props.budget.status !== 'IMPORTED')
 const appointmentId = computed(() => props.budget.importedToAppointment?._id || props.budget.importedToAppointment || null)
 const decision = computed(() => {
-  const { status, decidedAt, decidedBy } = props.budget
+  const { status, decidedAt } = props.budget
   if (!decidedAt || !['APPROVED', 'REJECTED'].includes(status)) return ''
-  return `${BUDGET_STATUS[status].text} em ${new Date(decidedAt).toLocaleDateString('pt-BR')}${decidedBy?.name ? ` por ${decidedBy.name}` : ''}`
+  return `${BUDGET_STATUS[status].text} em ${new Date(decidedAt).toLocaleDateString('pt-BR')}`
 })
 
 async function decide(status) {
@@ -75,7 +76,10 @@ async function decide(status) {
 
     <div v-else class="detail">
       <p v-if="expired" class="note is-warning">Venceu em {{ formatDay(budget.validUntil) }}. Atualize a validade antes de aprovar.</p>
-      <p v-if="decision" class="note">{{ decision }}<template v-if="budget.rejectionReason">. Motivo: {{ budget.rejectionReason }}</template></p>
+      <div v-if="decision" class="note">
+        <span class="decision">{{ decision }}<template v-if="budget.decidedBy?.name"> por <TeamAvatar :person="budget.decidedBy" :size="20" /> {{ budget.decidedBy.name }}</template></span>
+        <span v-if="budget.rejectionReason">Motivo: {{ budget.rejectionReason }}</span>
+      </div>
       <div v-if="appointmentId" class="note">
         <span>Este orçamento já foi usado em um atendimento.</span>
         <RouterLink v-if="can('atendimentos.view')" :to="`/atendimentos/${appointmentId}/patient/${patientId}`">
@@ -119,6 +123,7 @@ async function decide(status) {
 <style scoped>
 .detail { display: flex; flex-direction: column; gap: 1.25rem; font-size: 0.875rem; color: var(--ds-slate-700); }
 .note { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem; margin: 0; padding: 0.75rem 1rem; border: 1px solid var(--ds-slate-200); border-radius: 0.75rem; background: var(--ds-slate-50); }
+.decision { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; }
 .note.is-warning { border-color: var(--ds-amber-200); background: var(--ds-amber-50); color: var(--ds-amber-700); }
 .note a { display: inline-flex; align-items: center; gap: 0.25rem; color: var(--azul-principal); font-weight: 600; }
 h3 { margin: 0 0 0.5rem; font-size: 0.875rem; font-weight: 600; color: var(--ds-slate-900); }

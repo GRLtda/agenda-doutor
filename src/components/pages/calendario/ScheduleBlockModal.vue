@@ -48,7 +48,7 @@ const clinicDoctorOptions = computed(() => {
     .map((member) => ({
       value: member._id,
       label: member.name,
-      image: member.profilePhotoUrl,
+      person: member,
     }))
 })
 

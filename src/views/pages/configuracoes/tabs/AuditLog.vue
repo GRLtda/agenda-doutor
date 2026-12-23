@@ -2,12 +2,10 @@
 import { useToast } from 'vue-toastification'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useAuditStore } from '@/stores/audit'
-import { useEmployeesStore } from '@/stores/employees'
 import { format, isToday, isYesterday } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
 import {
   Activity,
-  AlertCircle,
   Box,
   Calendar,
   CalendarMinus,
@@ -17,13 +15,14 @@ import {
   FileText,
   Package,
   User,
+  Users,
 } from 'lucide-vue-next'
 import AppTableList from '@/components/global/AppTableList.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
+import TeamAvatar from '@/components/global/TeamAvatar.vue'
 
 const toast = useToast()
 const auditStore = useAuditStore()
-const employeesStore = useEmployeesStore()
 
 const selectedUserId = ref(undefined)
 const selectedEntity = ref(undefined)
@@ -34,9 +33,11 @@ const logs = computed(() => auditStore.logs)
 const pagination = computed(() => auditStore.pagination)
 
 const userOptions = computed(() => {
-  const users = employeesStore.activeEmployees.map((employee) => ({
-    value: employee._id,
-    label: employee.name,
+  // Equipe atual e quem já saiu: os registros de quem saiu continuam aqui.
+  const users = auditStore.members.map((member) => ({
+    value: member._id,
+    label: member.name,
+    person: member,
   }))
   return [{ value: undefined, label: 'Todos os usuários' }, ...users]
 })
@@ -56,9 +57,10 @@ async function fetchData() {
   if (result && !result.success) toast.error(result.error)
 }
 
-onMounted(() => {
+onMounted(async () => {
   fetchData()
-  employeesStore.fetchEmployees()
+  const result = await auditStore.fetchMembers()
+  if (result && !result.success) toast.error(result.error)
 })
 
 function handlePageChange(newPage) {
@@ -90,6 +92,7 @@ function getEntityIcon(entity) {
   if (entity === 'Appointment') return Calendar
   if (entity === 'ScheduleBlock') return CalendarMinus
   if (entity === 'Patient') return User
+  if (entity === 'User' || entity === 'EmployeeInvitation') return Users
   if (entity === 'Clinic') return FileText
   if (entity === 'ProdutoCatalogo') return Package
   if (entity === 'Lote') return Box
@@ -119,6 +122,8 @@ function getActionType(log) {
 }
 
 function getActionChipLabel(log) {
+  // O título já diz tudo: "Saiu da equipe", "Removido da equipe".
+  if (['EMPLOYEE_LEAVE', 'EMPLOYEE_REMOVE', 'EMPLOYEE_INVITE_ACCEPT'].includes(log.action)) return null
   return ACTION_CHIPS[getActionType(log)]
 }
 
@@ -175,16 +180,9 @@ function toggleExpand(log) {
             v-model="selectedUserId"
             prefix="Usuário:"
             :options="userOptions"
-            :loading="employeesStore.isLoading"
+            :disabled="auditStore.isLoadingMembers"
           />
           <StyledSelect v-model="selectedEntity" prefix="Tipo:" :options="entityOptions" />
-        </div>
-      </template>
-
-      <template #header-info>
-        <div class="retention-info" title="O sistema mantém registros dos últimos 30 dias">
-          <AlertCircle :size="14" />
-          <span>Histórico de 30 dias</span>
         </div>
       </template>
 
@@ -208,14 +206,14 @@ function toggleExpand(log) {
                 <div class="log-content">
                   <div class="log-title-row">
                     <span class="log-title">{{ log.title }}</span>
-                    <span class="action-chip" :class="`is-${getActionType(log)}`">{{ getActionChipLabel(log) }}</span>
+                    <span v-if="getActionChipLabel(log)" class="action-chip" :class="`is-${getActionType(log)}`">{{ getActionChipLabel(log) }}</span>
                     <!-- Sem rótulo de entidade depois do chip: ele já está no
                          ícone, no título ("Agendamento atualizado") e na
                          descrição ("atualizou um agendamento"). Repetir só polui. -->
                   </div>
                   <p class="log-description">{{ log.description }}</p>
                   <p class="log-user">
-                    <span class="log-user-initial" aria-hidden="true">{{ log.user?.name?.charAt(0) || '?' }}</span>
+                    <TeamAvatar :person="log.user" :size="20" />
                     {{ log.user?.name || 'Usuário' }}
                   </p>
                 </div>
@@ -407,19 +405,6 @@ function toggleExpand(log) {
   gap: 0.35rem;
   margin: 0;
 }
-.log-user-initial {
-  align-items: center;
-  background: var(--ds-surface-brand);
-  border-radius: var(--ds-radius-full);
-  color: var(--azul-principal);
-  display: inline-flex;
-  flex-shrink: 0;
-  font-size: var(--ds-font-xs);
-  font-weight: 700;
-  height: 18px;
-  justify-content: center;
-  width: 18px;
-}
 .log-time-mobile {
   display: none;
 }
@@ -536,23 +521,6 @@ function toggleExpand(log) {
   }
 }
 
-.retention-info {
-  align-items: center;
-  background: var(--ds-surface-muted);
-  border-radius: var(--ds-radius-full);
-  color: var(--ds-text-muted);
-  cursor: help;
-  display: flex;
-  font-size: var(--ds-font-xs);
-  gap: 0.5rem;
-  margin-left: auto;
-  padding: 0.35rem 0.75rem;
-}
-.retention-info:hover {
-  background: var(--ds-border-subtle);
-  color: var(--ds-text-secondary);
-}
-
 @media (max-width: 768px) {
   /* Mesmo modelo do desktop: neutraliza o achatar mobile do AppTableList */
   .audit-scroll :deep(.app-table-list-container) {
@@ -595,10 +563,6 @@ function toggleExpand(log) {
   .filter-group :deep(.select-button) {
     min-width: 0;
     width: 100%;
-  }
-  .retention-info {
-    margin-left: 0;
-    width: fit-content;
   }
   /* Paginação discreta, mesma cor do card (sem faixa destoante) */
   .audit-scroll :deep(.pagination-container) {

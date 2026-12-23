@@ -3,6 +3,7 @@ import { onMounted, ref, watch } from 'vue'
 import { useToast } from 'vue-toastification'
 import { RotateCcw } from 'lucide-vue-next'
 import AppButton from '@/components/global/AppButton.vue'
+import TeamAvatar from '@/components/global/TeamAvatar.vue'
 import { getDeletedAppointments, restoreAppointment } from '@/api/appointments'
 import { apiMessage } from '@/utils/apiError'
 
@@ -51,7 +52,7 @@ watch(() => [props.patientId, props.version], load)
       <li v-for="item in items" :key="item._id">
         <div>
           <strong>{{ format.format(new Date(item.startTime)) }}</strong>
-          <span>{{ item.status }} · excluído em {{ format.format(new Date(item.deletedAt)) }}{{ item.deletedBy ? ` por ${item.deletedBy}` : '' }}</span>
+          <span>{{ item.status }} · excluído em {{ format.format(new Date(item.deletedAt)) }}<template v-if="item.deletedBy"> por <TeamAvatar class="deleted-by" :person="{ _id: item.deletedById, name: item.deletedBy }" :size="18" /> {{ item.deletedBy }}</template></span>
         </div>
         <AppButton variant="secondary" :disabled="restoringId !== null" @click="restore(item)">
           <RotateCcw :size="14" />
@@ -63,6 +64,7 @@ watch(() => [props.patientId, props.version], load)
 </template>
 
 <style scoped>
+.deleted-by { vertical-align: middle; }
 .deleted-error { margin-top: 1rem; font-size: 0.8125rem; color: var(--ds-slate-600); }
 .deleted-appointments { margin-top: 1rem; font-size: 0.8125rem; color: var(--ds-slate-600); }
 .deleted-appointments summary { cursor: pointer; font-weight: 500; }

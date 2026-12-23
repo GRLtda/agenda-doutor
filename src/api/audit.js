@@ -9,3 +9,6 @@ export const getAuditLogs = async (params) => {
   const { logs, displayOptions, pagination } = (await apiClient.get('/v2/audit', { params })).data.data
   return { data: { data: logs, displayOptions, ...pagination } }
 }
+
+/** Equipe atual e quem já saiu, para o filtro: [{ _id, name, photoUrl, isFormer }]. */
+export const getAuditMembers = async () => (await apiClient.get('/v2/audit/members')).data.data.members

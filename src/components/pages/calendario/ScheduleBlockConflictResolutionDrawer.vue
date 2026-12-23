@@ -1,11 +1,12 @@
 ﻿<script setup>
 import { computed, ref, watch } from 'vue'
-import { Clock3, Stethoscope, StickyNote, CheckCircle2 } from 'lucide-vue-next'
+import { Clock3, StickyNote, CheckCircle2 } from 'lucide-vue-next'
 import { format } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
 import Datepicker from '@vuepic/vue-datepicker'
 import '@vuepic/vue-datepicker/dist/main.css'
 import StepDrawer from '@/components/global/StepDrawer.vue'
+import TeamAvatar from '@/components/global/TeamAvatar.vue'
 import AppButton from '@/components/global/AppButton.vue'
 import FormInput from '@/components/global/FormInput.vue'
 import { useAppointmentsStore } from '@/stores/appointments'
@@ -59,6 +60,7 @@ function normalizeConflict(item) {
   return {
     appointmentId: item.appointmentId,
     patientName: item.patientName || 'Paciente',
+    doctorId: item.doctorId || null,
     doctorName: item.doctorName || 'Profissional',
     status: item.status || 'Agendado',
     notes: item.notes || '',
@@ -288,7 +290,7 @@ function closeDrawer() {
               <span>{{ formatDateTime(conflict.startTime) }} - {{ format(new Date(conflict.endTime), 'HH:mm') }}</span>
             </div>
             <div class="info-item">
-              <Stethoscope :size="14" />
+              <TeamAvatar :person="{ _id: conflict.doctorId, name: conflict.doctorName }" :size="20" />
               <span>{{ conflict.doctorName }}</span>
             </div>
             <div v-if="conflict.notes" class="info-item note-item">

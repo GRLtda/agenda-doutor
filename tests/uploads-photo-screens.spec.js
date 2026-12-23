@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('@/stores/permissions', async () => (await import('./helpers/permissions-mock.js')).default)
+vi.mock('@/stores/clinic', () => ({ useClinicStore: () => ({ currentClinic: null }) }))
+vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ user: null }) }))
 import { flushPromises, mount } from '@vue/test-utils'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import {

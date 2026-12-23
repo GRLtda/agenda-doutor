@@ -2,6 +2,7 @@
 import { Calendar } from 'lucide-vue-next'
 import { Checkbox } from '@/components/ui/checkbox'
 import PatientPhoneDisplay from '@/components/global/PatientPhoneDisplay.vue'
+import TeamAvatar from '@/components/global/TeamAvatar.vue'
 import PatientListActions from './PatientListActions.vue'
 defineProps({ patient: { type: Object, required: true }, selected: Boolean, loading: Boolean,
   showProfessional: Boolean, initial: Function, hasPhoto: Function, formatDate: Function })
@@ -20,7 +21,7 @@ defineEmits(['select', 'view-appointment', 'create-attendance', 'delete', 'photo
       <div><span class="label">Último atendimento</span><span>{{ patient.lastAppointment ? formatDate(patient.lastAppointment.startTime) : 'Sem atendimento' }}</span></div>
       <div><span class="label">Próximo agendamento</span><button v-if="patient.nextAppointment" class="appointment-link" :disabled="loading" @click="$emit('view-appointment')"><Calendar :size="15" /><span>{{ formatDate(patient.nextAppointment.startTime) }} · {{ formatDate(patient.nextAppointment.startTime, true) }}</span></button><span v-else>Sem agendamento</span></div>
     </div>
-    <div v-if="showProfessional" class="professional"><template v-if="patient.professional"><div class="avatar small"><img v-if="hasPhoto(patient.professional.photoUrl)" :src="patient.professional.photoUrl" alt="" @error="$emit('photo-error', patient.professional.photoUrl)" /><span v-else>{{ initial(patient.professional.name) }}</span></div>{{ patient.professional.name }}</template><span v-else>Sem profissional</span></div>
+    <div v-if="showProfessional" class="professional"><template v-if="patient.professional"><TeamAvatar :person="patient.professional" :size="26" />{{ patient.professional.name }}</template><span v-else>Sem profissional</span></div>
   </article>
 </template>
 <style scoped>
@@ -32,7 +33,6 @@ defineEmits(['select', 'view-appointment', 'create-attendance', 'delete', 'photo
 .identity > span { color: var(--ds-slate-500); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .75rem; }
 .avatar { width: 36px; height: 36px; flex-shrink: 0; border-radius: 50%; overflow: hidden; display: flex; align-items: center; justify-content: center; background: var(--ds-indigo-50); color: var(--azul-principal); font-weight: 600; }
 .avatar img { width: 100%; height: 100%; object-fit: cover; }
-.small { width: 26px; height: 26px; font-size: .7rem; }
 .contact { margin: .875rem 0; color: var(--ds-slate-500); }
 .card-dates { display: grid; gap: .75rem; border-top: 1px solid var(--ds-slate-100); padding-top: .75rem; }
 .card-dates > div { display: flex; flex-direction: column; gap: .25rem; }

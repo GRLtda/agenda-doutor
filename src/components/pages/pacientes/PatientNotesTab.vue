@@ -19,6 +19,7 @@ import {
   Pencil
 } from 'lucide-vue-next'
 import AppButton from '@/components/global/AppButton.vue'
+import TeamAvatar from '@/components/global/TeamAvatar.vue'
 import PatientTabHeader from '@/components/pages/pacientes/PatientTabHeader.vue'
 import PatientNoteCard from '@/components/pages/pacientes/PatientNoteCard.vue'
 
@@ -248,7 +249,7 @@ async function handleTogglePin(note) {
 
         <div class="editor-container-card">
           <div v-if="!editingNote" class="editor-user-info">
-            <div class="user-avatar">{{ authStore.user?.name?.charAt(0) }}</div>
+            <TeamAvatar :person="authStore.user" :size="28" />
             <span class="user-label">Postando como <strong>{{ authStore.user?.nickname || authStore.user?.name }}</strong></span>
           </div>
 
@@ -498,19 +499,6 @@ async function handleTogglePin(note) {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-}
-
-.editor-user-info .user-avatar {
-  width: 28px;
-  height: 28px;
-  background: var(--ds-blue-500);
-  color: white;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: bold;
-  font-size: 0.75rem;
 }
 
 .user-label {

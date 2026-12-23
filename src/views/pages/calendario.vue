@@ -439,7 +439,8 @@ function openCreateBlockDrawer(baseDate = null) {
   initialBlockData.value = {
     startAt: start,
     endAt: end,
-    doctor: selectedDoctorId.value || null,
+    // O filtro pode estar em quem já saiu; bloqueio novo é só para a equipe atual.
+    doctor: activeDoctorIds.value.includes(String(selectedDoctorId.value)) ? selectedDoctorId.value : null,
   }
   isQuickActionMenuOpen.value = false
   isBlockModalOpen.value = true

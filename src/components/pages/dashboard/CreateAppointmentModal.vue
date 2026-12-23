@@ -253,7 +253,7 @@ const doctorOptions = computed(() => {
   return doctors.map((doctor) => ({
     value: doctor._id,
     label: doctor.name,
-    image: doctor.profilePhotoUrl
+    person: doctor
   }))
 })
 

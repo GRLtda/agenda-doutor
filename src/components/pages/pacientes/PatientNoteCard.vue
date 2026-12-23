@@ -4,12 +4,13 @@
 import { computed } from 'vue'
 import { Marked } from 'marked'
 import { Calendar, Pencil, Pin, PinOff, Trash2 } from 'lucide-vue-next'
+import TeamAvatar from '@/components/global/TeamAvatar.vue'
 import { sanitizeRecordHtml } from '@/utils/recordHtml'
 
 const marked = new Marked()
 
 const props = defineProps({
-  // { _id, content (markdown), isPinned, createdAt, author?: { name, nickname } }
+  // { _id, content (markdown), isPinned, createdAt, author?: { _id, name, nickname } }
   note: { type: Object, required: true },
   // Sem fixar/excluir: só leitura (visão geral do atendimento).
   readonly: { type: Boolean, default: false },
@@ -19,7 +20,6 @@ const props = defineProps({
 defineEmits(['toggle-pin', 'edit', 'delete'])
 
 const authorName = computed(() => props.note.author?.nickname || props.note.author?.name || 'Equipe')
-const initial = computed(() => (props.note.author?.name || props.note.author?.nickname || 'E').charAt(0))
 
 const dateLabel = computed(() => new Date(props.note.createdAt).toLocaleDateString('pt-BR', {
   day: '2-digit',
@@ -47,7 +47,7 @@ const html = computed(() => {
 
     <div class="note-header">
       <div class="note-author">
-        <div class="author-avatar">{{ initial }}</div>
+        <TeamAvatar :person="note.author || { name: authorName }" :size="36" />
         <div class="author-details">
           <span class="author-name">{{ authorName }}</span>
           <span class="note-date"><Calendar :size="12" /> {{ dateLabel }}</span>
@@ -119,19 +119,6 @@ const html = computed(() => {
 }
 .note-header { display: flex; justify-content: space-between; margin-bottom: 1rem; }
 .note-author { display: flex; align-items: center; gap: 0.75rem; min-width: 0; }
-.author-avatar {
-  width: 36px;
-  height: 36px;
-  flex-shrink: 0;
-  background: var(--ds-slate-100);
-  color: var(--ds-slate-600);
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: bold;
-  border: 1px solid var(--ds-slate-200);
-}
 .author-details { display: flex; flex-direction: column; min-width: 0; }
 .author-name { font-weight: 600; color: var(--ds-slate-800); font-size: 0.95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .note-date { font-size: 0.75rem; color: var(--ds-slate-400); display: flex; align-items: center; gap: 0.25rem; }

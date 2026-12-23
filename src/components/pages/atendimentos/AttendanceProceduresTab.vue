@@ -12,6 +12,7 @@ import { Syringe, Plus, FileDown, Trash2, ChevronRight, ChevronDown, Package, Wa
 import AddProcedureModal from '@/components/modals/AddProcedureModal.vue'
 import ImportBudgetModal from '@/components/modals/ImportBudgetModal.vue'
 import AppButton from '@/components/global/AppButton.vue'
+import TeamAvatar from '@/components/global/TeamAvatar.vue'
 
 // Aba Procedimentos do atendimento. Regras de exibição em utils/attendanceTabs.js;
 // documentação em docs/atendimento.md#aba-procedimentos.
@@ -247,7 +248,7 @@ async function onImported() {
                   <div><span>Lucro estimado</span><strong class="is-green">{{ p.profit }}</strong></div>
                   <div class="pt-sep"></div>
                 </template>
-                <div><span>Adicionado</span><span class="pt-added">{{ p.addedBy }}</span></div>
+                <div><span>Adicionado</span><span class="pt-added"><TeamAvatar v-if="p.addedByPerson" :person="p.addedByPerson" :size="20" />{{ p.addedBy }}</span></div>
               </div>
             </div>
           </template>
@@ -409,7 +410,7 @@ button:focus-visible, .pt-line:focus-visible, .pt-card-main:focus-visible { outl
 .pt-money { border: 1px solid var(--ds-border-subtle); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; align-self: start; }
 .pt-money > div:not(.pt-sep) { display: flex; justify-content: space-between; gap: 12px; }
 .pt-money span { color: var(--ds-slate-500); }
-.pt-money .pt-added { color: var(--ds-slate-900); text-align: right; }
+.pt-money .pt-added { display: inline-flex; align-items: center; gap: 6px; color: var(--ds-slate-900); text-align: right; }
 .pt-sep { height: 1px; background: var(--ds-border-subtle); }
 .is-green { color: var(--ds-emerald-700); }
 
