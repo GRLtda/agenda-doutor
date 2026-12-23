@@ -165,3 +165,17 @@ it('erro de campo da API vai para o formulário e o comprovante não refaz a bai
   expect(mocks.store.registrarBaixa).toHaveBeenCalledOnce()
   expect(mocks.error).toHaveBeenCalledWith(expect.stringMatching(/Recebimento registrado, mas o comprovante não foi anexado/))
 })
+
+it('no celular o botão Filtros abre os filtros e mostra quantos estão em uso', async () => {
+  await render()
+  const bar = wrapper.get('.filtros-bar')
+  const toggle = bar.get('.filter-toggle')
+  expect(toggle.attributes('aria-expanded')).toBe('false')
+  await toggle.trigger('click')
+  expect(bar.classes()).toContain('filters-open')
+  expect(toggle.attributes('aria-expanded')).toBe('true')
+  expect(wrapper.vm.activeFilterCount).toBe(0)
+  wrapper.vm.filters.status = 'OPEN'
+  await flushPromises()
+  expect(wrapper.vm.activeFilterCount).toBe(1)
+})

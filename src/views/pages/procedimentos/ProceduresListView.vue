@@ -1445,4 +1445,13 @@ th.actions-header .th-content {
     grid-template-columns: 1fr;
   }
 }
+
+@media (max-width: 768px) {
+  .mobile-kit-btn,
+  .mobile-kit-link {
+    min-height: 40px;
+    padding: 0 0.75rem;
+    font-size: 0.75rem;
+  }
+}
 </style>

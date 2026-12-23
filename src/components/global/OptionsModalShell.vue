@@ -619,6 +619,7 @@ watch(
 }
 
 .mobile-back {
+  flex-shrink: 0;
   width: 42px;
   height: 42px;
   border: 1px solid var(--ds-slate-300);

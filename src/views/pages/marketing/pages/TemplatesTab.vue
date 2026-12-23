@@ -758,4 +758,9 @@ async function handleDelete(templateId) {
     transform: translateY(-50%);
   }
 }
+
+@media (max-width: 768px) {
+  .icon-button { width: 44px; height: 44px; margin: -0.75rem -0.25rem -0.75rem 0; }
+  .preview-label, .message-footer, .usage-label { font-size: 0.75rem; }
+}
 </style>

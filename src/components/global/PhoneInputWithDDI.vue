@@ -254,7 +254,7 @@ defineExpose({
                   class="country-item"
                   :class="{ 'is-selected': selectedCountry && country.code === selectedCountry.code }"
                >
-                  <img :src="getFlagUrl(country.code)" :alt="country.name" class="flag-icon-small" />
+                  <img :src="getFlagUrl(country.code)" :alt="country.name" loading="lazy" width="20" height="15" class="flag-icon-small" />
                   <span class="country-name">{{ country.name }}</span>
                   <span class="country-ddi">{{ country.ddi }}</span>
                </li>

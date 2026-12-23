@@ -89,4 +89,9 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
 @media (prefers-reduced-motion: reduce) {
   .app-checkbox, .app-checkbox::before { transition: none; }
 }
+
+/* No toque, a área clicável é maior que o desenho da caixa. */
+@media (pointer: coarse) {
+  .app-checkbox::after { content: ''; position: absolute; inset: -9px -12px; }
+}
 </style>

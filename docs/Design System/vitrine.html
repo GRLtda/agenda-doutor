@@ -1156,6 +1156,7 @@ tbody tr:hover td { background: #f0f4fc; }
       <div class="rules">
         <div class="card rule do"><h4><svg class="i"><use href="#i-check"/></svg>Uma superfície por nível</h4><p>Card branco sobre o canvas. Dentro do card, separe com divisória sutil, não com outro card.</p></div>
         <div class="card rule do"><h4><svg class="i"><use href="#i-check"/></svg>Foco sempre visível</h4><p>Todo controle focável usa <code>--ds-ring</code>. O halo não desloca o layout porque é box-shadow.</p></div>
+        <div class="card rule do"><h4><svg class="i"><use href="#i-check"/></svg>Letra de 16px nos campos do celular</h4><p>Evita o zoom do iPhone ao tocar. A regra é única, em <code>controls.css</code>; no computador nada muda.</p></div>
         <div class="card rule do"><h4><svg class="i"><use href="#i-check"/></svg>Sempre componentes existentes</h4><p>AppButton, FormInput, StyledSelect, SearchableSelect, Switch e AppTableList. Nunca input, select ou textarea nativo; estenda o componente com uma prop se faltar algo.</p></div>
         <div class="card rule dont"><h4><svg class="i"><use href="#i-x"/></svg>Sombra no hover de card estático</h4><p>Só ganha elevação no hover o que é clicável como um todo (ex.: card de agendamento arrastável).</p></div>
         <div class="card rule dont"><h4><svg class="i"><use href="#i-x"/></svg>Hex soltos no componente</h4><p>Use os tokens <code>--ds-*</code>. Um valor novo entra primeiro em <code>tokens.css</code> e na documentação.</p></div>

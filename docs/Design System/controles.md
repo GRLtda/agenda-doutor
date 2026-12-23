@@ -48,6 +48,12 @@ Pacientes, Workflows, Financeiro e Galeria divergiram).
 | Erro | `.is-error` ou `.has-error` | Borda `--ds-border-danger`; em foco, halo `--ds-ring-danger`. |
 | Desabilitado | `:disabled` ou `.is-disabled` | Fundo `--ds-control-bg-disabled`, texto cinza, `not-allowed`. |
 
+## Letra no celular
+
+Até 768px em tela de toque, todo `input`, `textarea` e `select` usa 16px, por uma regra única em `controls.css`:
+abaixo disso o iPhone dá zoom ao focar o campo. Não repita na tela. No computador nada muda.
+Campo com letra maior de propósito (`VerificationCodeInput`) repõe o próprio tamanho com `!important`.
+
 ## Quem já usa
 
 | Controle | Componente |

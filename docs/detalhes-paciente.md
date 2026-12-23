@@ -2,6 +2,10 @@
 
 A aba Galeria agora permite upload direto, pastas personalizadas e integração com os anexos dos atendimentos. Contratos, regras de preservação e verificação em [Galeria dos pacientes](galeria-pacientes.md).
 
+## Barra de abas no celular
+
+A barra rola de lado e traz a aba aberta para o centro ao entrar na tela e ao trocar de aba.
+
 ## Cabeçalho das abas
 
 Toda aba de Detalhes do paciente começa com o mesmo cabeçalho, o componente

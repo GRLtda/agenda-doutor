@@ -1,24 +1,24 @@
 // src/router/dashboard.js
 
 // Layouts
-import DefaultLayout from '../layouts/DefaultLayout.vue'
+const DefaultLayout = () => import('../layouts/DefaultLayout.vue')
 
 // Views do Dashboard
-import Calendario from '../views/pages/calendario.vue'
-import ResumoView from '../views/pages/ResumoView.vue'
-import PatientsListView from '../views/pages/pacientes/PatientsListView.vue'
-import CreatePatientView from '../views/pages/pacientes/CreatePatientView.vue'
-import PatientDetailView from '../views/pages/pacientes/PatientDetailView.vue'
-import AppointmentsView from '../views/pages/atendimentos/AppointmentsView.vue'
+const Calendario = () => import('../views/pages/calendario.vue')
+const ResumoView = () => import('../views/pages/ResumoView.vue')
+const PatientsListView = () => import('../views/pages/pacientes/PatientsListView.vue')
+const CreatePatientView = () => import('../views/pages/pacientes/CreatePatientView.vue')
+const PatientDetailView = () => import('../views/pages/pacientes/PatientDetailView.vue')
+const AppointmentsView = () => import('../views/pages/atendimentos/AppointmentsView.vue')
 import { useAttendanceSessionStore } from '@/stores/attendanceSession'
-import AnamnesesListView from '../views/pages/anamneses/AnamnesesListView.vue'
-import BirthdayPatientsView from '../views/pages/resumo/BirthdayPatientsView.vue'
+const AnamnesesListView = () => import('../views/pages/anamneses/AnamnesesListView.vue')
+const BirthdayPatientsView = () => import('../views/pages/resumo/BirthdayPatientsView.vue')
 
 
-import MessagesTab from '../views/pages/marketing/pages/MessagesTab.vue'
-import TemplatesTab from '../views/pages/marketing/pages/TemplatesTab.vue'
-import ConnectionTab from '../views/pages/marketing/pages/ConnectionTab.vue'
-import LogsTab from '../views/pages/marketing/pages/LogsTab.vue'
+const MessagesTab = () => import('../views/pages/marketing/pages/MessagesTab.vue')
+const TemplatesTab = () => import('../views/pages/marketing/pages/TemplatesTab.vue')
+const ConnectionTab = () => import('../views/pages/marketing/pages/ConnectionTab.vue')
+const LogsTab = () => import('../views/pages/marketing/pages/LogsTab.vue')
 
 // Toda rota declara a permissão que exige (`permission`, `permissionsAny`) ou
 // `anyMember: true`. O guard do router barra e redireciona; o teste

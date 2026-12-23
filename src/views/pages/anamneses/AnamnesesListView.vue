@@ -354,12 +354,14 @@ const showPagination = computed(() => allPages.value > 1)
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
+  gap: 0.75rem;
   padding: 1.25rem;
   border-bottom: 1px solid var(--ds-slate-100);
 }
 
 .patient-info.clickable {
   display: flex;
+  min-width: 0;
   align-items: center;
   gap: 0.75rem;
   cursor: pointer;
@@ -373,7 +375,12 @@ const showPagination = computed(() => allPages.value > 1)
   background-color: var(--ds-slate-50);
 }
 
+.patient-details {
+  min-width: 0;
+}
+
 .patient-avatar {
+  flex-shrink: 0;
   width: 40px;
   height: 40px;
   background: var(--azul-principal);
@@ -394,7 +401,7 @@ const showPagination = computed(() => allPages.value > 1)
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 180px;
+  max-width: 100%;
 }
 
 .patient-phone {
@@ -406,6 +413,7 @@ const showPagination = computed(() => allPages.value > 1)
 }
 
 .status-badge {
+  flex-shrink: 0;
   padding: 0.25rem 0.75rem;
   border-radius: 99px;
   font-size: 0.75rem;
@@ -443,14 +451,19 @@ const showPagination = computed(() => allPages.value > 1)
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 1rem;
   font-size: 0.875rem;
 }
 
 .info-label {
+  flex-shrink: 0;
   color: var(--ds-slate-500);
 }
 
 .info-value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: right;
   color: var(--ds-slate-800);
 }
 

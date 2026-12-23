@@ -1,5 +1,5 @@
 <script setup>
-import { ref, watch, onMounted, onBeforeUnmount, computed, inject } from 'vue'
+import { ref, watch, onMounted, onBeforeUnmount, computed, inject, defineAsyncComponent } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 // Importar as duas APIs de convite
@@ -15,7 +15,8 @@ import PasswordInput from '@/components/global/PasswordInput.vue'
 import { Check, CheckCircle2, User, Mail, Smartphone, ArrowRight, Clock, LifeBuoy, RefreshCw, AlertCircle, WifiOff, ServerCrash } from 'lucide-vue-next'
 import AppButton from '@/components/global/AppButton.vue'
 import SocialLoginSection from '@/components/auth/SocialLoginSection.vue'
-import LottieAnimation from '@/components/global/LottieAnimation.vue'
+// Animação decorativa: se não baixar, a mensagem de sucesso aparece do mesmo jeito.
+const LottieAnimation = defineAsyncComponent(() => import('@/components/global/LottieAnimation.vue'))
 
 const router = useRouter()
 

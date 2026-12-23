@@ -1,5 +1,5 @@
 import { initializeApp } from 'firebase/app';
-import { getMessaging, getToken, onMessage } from 'firebase/messaging';
+import { getMessaging, getToken, isSupported, onMessage } from 'firebase/messaging';
 
 const firebaseConfig = {
     apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -11,13 +11,18 @@ const firebaseConfig = {
 };
 
 let app;
-let messaging;
+let messaging = null;
 
-try {
-    app = initializeApp(firebaseConfig);
-    messaging = getMessaging(app);
-} catch (error) {
-    console.warn('Firebase auth/init error. Did you forget to set the env vars?', error);
-}
+// getMessaging() em navegador sem suporte (ex.: Safari do iPhone fora da tela de início) gera um
+// erro solto a cada visita. Por isso o suporte é conferido antes; sem ele, `messaging` fica nulo.
+const messagingReady = (async () => {
+    try {
+        if (!(await isSupported())) return;
+        app = initializeApp(firebaseConfig);
+        messaging = getMessaging(app);
+    } catch (error) {
+        console.warn('Firebase auth/init error. Did you forget to set the env vars?', error);
+    }
+})();
 
-export { app, messaging, getToken, onMessage };
+export { app, messaging, messagingReady, getToken, onMessage };

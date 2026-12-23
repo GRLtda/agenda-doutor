@@ -147,4 +147,15 @@ onBeforeUnmount(() => {
 .fb-close:focus-visible { outline: 2px solid var(--branco); outline-offset: -4px; }
 .feature-balloon p { margin: 0.75rem 0 0; color: var(--ds-brand-75); font-size: var(--ds-font-base); line-height: 1.5; }
 .fb-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; }
+
+/* No celular o balão é mais compacto para não esconder a tela. */
+@media (max-width: 768px) {
+  .feature-balloon { padding: 0.75rem 0.875rem; }
+  .fb-head { gap: 0.5rem; }
+  .fb-icon { width: 28px; height: 28px; }
+  .fb-icon :deep(svg) { width: 16px; height: 16px; }
+  .fb-head h2 { font-size: var(--ds-font-base); }
+  .feature-balloon p { margin-top: 0.375rem; font-size: 0.8125rem; line-height: 1.4; }
+  .fb-actions { margin-top: 0.625rem; }
+}
 </style>

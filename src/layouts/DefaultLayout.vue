@@ -5,8 +5,9 @@ import Sidebar from '@/components/layout/Sidebar.vue'
 import TopBar from '@/components/layout/TopBar.vue'
 import CreateAppointmentModal from '@/components/pages/dashboard/CreateAppointmentModal.vue'
 import SubscriptionModal from '@/components/global/SubscriptionModal.vue'
-import SettingsView from '@/views/pages/configuracoes/SettingsView.vue'
-import ProfileModal from '@/views/pages/profile/ProfileModal.vue'
+import { lazyComponent } from '@/utils/lazyComponent'
+const SettingsView = lazyComponent(() => import('@/views/pages/configuracoes/SettingsView.vue'), { overlay: true })
+const ProfileModal = lazyComponent(() => import('@/views/pages/profile/ProfileModal.vue'), { overlay: true })
 import PaymentErrorBanner from '@/components/layout/PaymentErrorBanner.vue'
 import LiaChatDrawer from '@/components/lia/LiaChatDrawer.vue'
 import LiaLauncher from '@/components/lia/LiaLauncher.vue'

@@ -2,7 +2,7 @@
 import { usePermissions } from '@/composables/usePermissions'
 import AppDateRangePicker from '@/components/global/AppDateRangePicker.vue'
 import AppDropdownActions from '@/components/global/AppDropdownActions.vue'
-import { onMounted, onUnmounted, computed, ref, watch } from 'vue'
+import { onMounted, onUnmounted, computed, nextTick, ref, watch } from 'vue'
 import { useAppointmentsStore } from '@/stores/appointments'
 import { getAppointmentById } from '@/api/appointments'
 import { useRouter, useRoute } from 'vue-router'
@@ -603,6 +603,8 @@ onMounted(async () => {
   syncKanbanDragCapability()
   kanbanDragMediaQuery.addEventListener('change', syncKanbanDragCapability)
   applyAppointmentsFiltersFromQuery()
+  // Deixa os watchers rodarem ainda como hidratação; senão a agenda é buscada duas vezes.
+  await nextTick()
   isHydratingAppointmentsFilters.value = false
   await syncAppointmentsFiltersToQuery()
   await fetchAppointments()
@@ -1913,6 +1915,21 @@ onUnmounted(() => {
   .patient-info-col {
      align-items: stretch; /* Align text stack to right on mobile */
      max-width: 160px; /* Fixed width to force ellipsis on long names */
+  }
+}
+
+/* Celular estreito: período em cima, seletor de visualização embaixo (senão ele sai da tela). */
+@media (max-width: 360px) {
+  .header-actions {
+    flex-direction: column;
+  }
+}
+
+@media (max-width: 768px) {
+  .patient-phone,
+  .tag-pill,
+  .time-badge {
+    font-size: 0.75rem;
   }
 }
 </style>

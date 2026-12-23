@@ -63,7 +63,8 @@ const emit = defineEmits(['update:activeTab'])
 
 const authStore = useAuthStore()
 const toast = useToast()
-const isLoading = ref(false)
+// Já começa carregando: as abas montavam, sumiam e montavam de novo, repetindo as consultas.
+const isLoading = ref(true)
 const isSaving = ref(false)
 const isEditing = ref(false)
 const showEmailStepUp = ref(false)

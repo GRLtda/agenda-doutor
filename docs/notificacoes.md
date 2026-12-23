@@ -40,6 +40,9 @@ O push em primeiro plano segue a mesma regra: entrega duplicada (mesmo
 em vez de empilhar outro. Token FCM e listener de push são registrados uma
 única vez por sessão (abrir o sino não registra outro listener).
 
+`services/firebase.js` confere o suporte do navegador antes de iniciar o push e avisa por `messagingReady`. Sem suporte,
+`messaging` fica nulo e nada é enviado ao Sentry. Teste em `tests/auth-resilience-firebase-support.spec.js` (`npm run test:auth`).
+
 ## Comportamento
 
 - **Abrir/fechar:** clique no sino; fecha com clique fora ou `Esc`. O botão

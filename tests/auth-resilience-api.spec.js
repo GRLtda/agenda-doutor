@@ -8,7 +8,7 @@ import { getApiAvailabilityRevision, isApiUnavailable, reportApiFailure, reportA
 const mocks = vi.hoisted(() => ({
   capture: vi.fn(), openSubscriptionModal: vi.fn(),
 }))
-vi.mock('@/services/firebase', () => ({ messaging: null, getToken: vi.fn(), onMessage: vi.fn() }))
+vi.mock('@/services/firebase', () => ({ messaging: null, messagingReady: Promise.resolve(), getToken: vi.fn(), onMessage: vi.fn() }))
 vi.mock('@/services/clarity', () => ({ trackClarityEvent: vi.fn() }))
 vi.mock('@/stores/clinic', () => ({ useClinicStore: () => ({ setClinic: vi.fn() }) }))
 vi.mock('@/stores/layout', () => ({ useLayoutStore: () => ({ openSubscriptionModal: mocks.openSubscriptionModal }) }))

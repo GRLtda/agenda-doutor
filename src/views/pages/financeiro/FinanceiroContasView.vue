@@ -24,6 +24,9 @@ import { useFinanceiroProfessionals } from '@/composables/useFinanceiroProfessio
 import { usePatientsStore } from '@/stores/patients'
 import { formatFinancialDate } from '@/utils/financialDate'
 
+// Criar um formatador é lento; estes são reaproveitados em toda a tela.
+const brlFormat = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
+
 // Ações aparecem só com a permissão do cargo (docs/permissoes.md).
 const { can } = usePermissions()
 
@@ -62,6 +65,10 @@ const filters = reactive({
   limit: 20,
   sort: 'dueDate',
 })
+
+// No celular só a busca fica à vista; o resto abre no botão Filtros, que mostra quantos estão em uso.
+const isFiltersOpen = ref(false)
+const activeFilterCount = computed(() => [filters.professionalId, filters.status].filter(Boolean).length)
 
 const showContaDrawer = ref(false)
 const showBaixaDrawer = ref(false)
@@ -179,10 +186,7 @@ function endOfMonthDate() {
 }
 
 function money(cents) {
-  return new Intl.NumberFormat('pt-BR', {
-    style: 'currency',
-    currency: 'BRL',
-  }).format(Number(cents || 0) / 100)
+  return brlFormat.format(Number(cents || 0) / 100)
 }
 
 function formatDate(value) {
@@ -722,7 +726,12 @@ watch(() => route.query, () => {
       </div>
     </div>
 
-    <div class="filtros-bar">
+    <div class="filtros-bar" :class="{ 'filters-open': isFiltersOpen }">
+      <AppButton variant="outline" size="lg" class="filter-toggle" :aria-expanded="isFiltersOpen" @click="isFiltersOpen = !isFiltersOpen">
+        <SlidersHorizontal :size="16" />
+        Filtros
+        <span v-if="activeFilterCount" class="filter-count" :aria-label="`${activeFilterCount} em uso`">{{ activeFilterCount }}</span>
+      </AppButton>
       <StyledSelect
         v-if="showProfessionalFilter"
         v-model="filters.professionalId"
@@ -737,15 +746,9 @@ watch(() => route.query, () => {
         class="status-filter"
         :options="statusOptions"
         placeholder="Todos os status"
+        prefix="Status:"
         @update:model-value="applyFilters"
-      >
-        <template #prefix>
-          <span class="select-prefix">
-            <SlidersHorizontal :size="14" />
-            Status:
-          </span>
-        </template>
-      </StyledSelect>
+      />
 
       <SearchableSelect
         v-if="isReceivable"
@@ -887,7 +890,7 @@ watch(() => route.query, () => {
                 <strong>{{ conta.party?.name || '-' }}</strong>
                 <span>{{ conta.title }}</span>
               </div>
-              <div class="flex items-center gap-2">
+              <div class="mobile-card-side">
                 <span class="status-pill" :class="statusConfig(conta.status).className">
                   <component :is="statusConfig(conta.status).icon" :size="13" />
                   {{ statusConfig(conta.status).label }}
@@ -1168,20 +1171,6 @@ watch(() => route.query, () => {
 
 .status-filter {
   flex: 0 0 270px;
-}
-
-.select-prefix {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  color: var(--ds-slate-500);
-  font-size: 0.86rem;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.select-prefix svg {
-  color: var(--ds-slate-400);
 }
 
 .patient-filter {
@@ -1498,8 +1487,8 @@ th.actions-header {
   }
 
   .filtros-bar {
-    align-items: stretch;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 
   .search-box,
@@ -1535,5 +1524,23 @@ th.actions-header {
     overflow: auto;
     padding: 0.75rem;
   }
+}
+
+.mobile-card-header .mobile-card-side { flex-direction: row; flex-shrink: 0; align-items: center; gap: 0.25rem; }
+.filter-toggle { display: none; }
+.filter-count { display: inline-grid; place-items: center; min-width: 20px; height: 20px; border-radius: 999px; background: var(--azul-principal); color: var(--branco); font-size: 0.75rem; }
+
+@media (max-width: 768px) {
+  .filtros-bar > .search-box,
+  .filtros-bar > .patient-filter { order: -2; }
+  .filtros-bar > .filter-toggle { display: inline-flex; order: -1; padding: 0 0.875rem; }
+  .filtros-bar > .professional-filter,
+  .filtros-bar > .status-filter,
+  .filtros-bar > .period-picker,
+  .filtros-bar > .btn-clear { display: none; grid-column: 1 / -1; }
+  .filtros-bar.filters-open > .professional-filter,
+  .filtros-bar.filters-open > .status-filter,
+  .filtros-bar.filters-open > .period-picker { display: block; }
+  .filtros-bar.filters-open > .btn-clear { display: inline-flex; }
 }
 </style>

@@ -4,7 +4,7 @@ import { beforeEach, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => ({ guard: null, auth: null }))
 vi.mock('vue-router', () => ({
   createWebHistory: () => ({}),
-  createRouter: () => ({ beforeEach: callback => { mocks.guard = callback }, onError: vi.fn() }),
+  createRouter: () => ({ beforeEach: callback => { mocks.guard = callback }, afterEach: vi.fn(), onError: vi.fn() }),
 }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => mocks.auth }))
 vi.mock('@/composables/usePlanAccess', () => ({ checkPlanAccess: () => true, getRouteFeature: () => null }))

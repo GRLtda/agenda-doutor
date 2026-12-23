@@ -951,7 +951,7 @@ async function onThumbError(file, event) {
   .filter-bar {
     display: grid;
     gap: 0.6rem;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     padding: 0.85rem;
   }
 

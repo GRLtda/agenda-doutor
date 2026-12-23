@@ -45,6 +45,11 @@
 <script setup>
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
+// Criar um formatador é lento; estes são reaproveitados em toda a tela.
+const brlFormat = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
+const decimalFormat = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 })
+const integerFormat = new Intl.NumberFormat('pt-BR')
+
 const props = defineProps({
   label: { type: String, required: true },
   value: { type: [String, Number], required: true },
@@ -198,18 +203,15 @@ function formatAnimatedValue(value, template) {
   const rounded = Math.round(value)
 
   if (/R\$\s*/.test(text)) {
-    return new Intl.NumberFormat('pt-BR', {
-      style: 'currency',
-      currency: 'BRL',
-    }).format(value)
+    return brlFormat.format(value)
   }
 
   if (/%/.test(text)) {
-    return `${new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 }).format(value)}%`
+    return `${decimalFormat.format(value)}%`
   }
 
   if (typeof template === 'number' || /^\d+([,.]\d+)?$/.test(text.trim())) {
-    return new Intl.NumberFormat('pt-BR').format(rounded)
+    return integerFormat.format(rounded)
   }
 
   return text

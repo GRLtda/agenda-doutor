@@ -29,7 +29,8 @@ sem resultado, sem duplicar a ação de cadastro do cabeçalho.
 Todas as tabelas do estoque usam `StockTableList` (que envolve o `AppTableList`):
 Produtos, Lotes, Movimentações, **Kits** e os **Lotes do detalhe do produto**. Kits é
 uma tabela (caixa de seleção, Kit, Itens, Status e Ações com menu Editar/Desativar); clicar
-na linha (ou Enter/Espaço) expande os insumos do kit logo abaixo, e a paginação é a compartilhada.
+na linha (ou Enter/Espaço) expande os insumos do kit logo abaixo, e a paginação é a compartilhada. No celular a coluna Itens
+some e a contagem aparece sob o nome do kit.
 
 **Seleção em lote (Kits):** marque kits (caixa por linha ou no cabeçalho) e a barra flutua
 no centro do rodapé da janela com "N kits selecionados", "Limpar seleção" e "Ações ▾ › Desativar
@@ -140,6 +141,8 @@ e categorias ficam lado a lado. Em larguras intermediárias, categorias ocupam
 uma linha própria. No celular, painéis e alertas ficam em uma coluna; abaixo
 de 420px, indicadores e controles também ficam em uma coluna. Há rolagem
 vertical natural, sem esconder textos ou exigir rolagem horizontal.
+
+No celular, textos têm no mínimo 12px e ações (excluir lote, baixa, nova entrada, paciente da movimentação) têm 44px de altura.
 
 ## Verificação
 

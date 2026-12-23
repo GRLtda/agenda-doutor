@@ -1206,4 +1206,8 @@ onUnmounted(() => {
   }
 }
 
+/* Atalhos de teclado não servem em tela de toque. */
+@media (max-width: 768px) and (pointer: coarse) {
+  .palette-footer { display: none; }
+}
 </style>

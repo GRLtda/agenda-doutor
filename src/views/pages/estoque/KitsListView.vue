@@ -232,7 +232,7 @@ function irParaPagina(p) { page.value = p; carregar() }
                 />
               </th>
               <th scope="col">Kit</th>
-              <th scope="col">Itens</th>
+              <th scope="col" class="hide-mobile">Itens</th>
               <th scope="col">Status</th>
               <th v-if="can('estoque.edit')" scope="col" class="actions-header">Ações</th>
             </tr>
@@ -257,10 +257,15 @@ function irParaPagina(p) { page.value = p; carregar() }
                     <div class="kit-info">
                       <span class="kit-nome">{{ kit.nome }}</span>
                       <span class="kit-proc">{{ nomeProcedimento(kit.procedimentoId?._id || kit.procedimentoId) }}</span>
+                      <!-- No celular a coluna Itens some e a contagem vem para cá. -->
+                      <span class="kit-itens-count only-mobile">
+                        {{ kit.itens?.length || 0 }} item(ns)
+                        <component :is="expandido === kit._id ? ChevronUp : ChevronDown" :size="16" class="expand-icon" aria-hidden="true" />
+                      </span>
                     </div>
                   </div>
                 </td>
-                <td>
+                <td class="hide-mobile">
                   <span class="kit-itens-count">
                     {{ kit.itens?.length || 0 }} item(ns)
                     <ChevronUp v-if="expandido === kit._id" :size="16" class="expand-icon" aria-hidden="true" />
@@ -442,6 +447,7 @@ thead .selection-cell { line-height: 0; }
 .kit-nome { font-weight:700; color:var(--ds-slate-900); font-size:.95rem; }
 .kit-proc { font-size:.78rem; color:var(--ds-slate-500); }
 .kit-itens-count { display:inline-flex; align-items:center; gap:.35rem; font-size:.8rem; color:var(--ds-slate-500); font-weight:600; }
+.kit-itens-count.only-mobile { display:none; }
 .expand-icon { color:var(--ds-slate-400); }
 .actions-header { width: 80px; }
 
@@ -481,4 +487,18 @@ thead .selection-cell { line-height: 0; }
 .btn-remove:hover:not(:disabled) { background:var(--ds-red-100); border-color:var(--ds-red-300); color:var(--ds-red-600); }
 .btn-remove:disabled { opacity:.35; cursor:not-allowed; }
 
+@media (max-width: 768px) {
+  .table-container .hide-mobile { display: none; }
+  .kit-itens-count.only-mobile { display: inline-flex; }
+  .kit-icon { display: none; }
+  .kits-page .table-container th, .kits-page .table-container td { padding-left: .5rem; padding-right: .5rem; }
+  .kits-page .table-container td { white-space: normal; }
+  .kits-page .table-container .selection-cell { width: 40px; padding-left: 1rem; }
+  .kits-page .table-container .actions-header { width: 56px; }
+  .kits-page .table-container .kit-detail-row > td { padding: 0; }
+  .kit-nome, .kit-proc, .nome-item { overflow-wrap: anywhere; hyphens: auto; }
+  .kit-nome { font-size: .85rem; }
+  .kit-itens { min-width: 0; padding: .5rem 1rem .75rem; }
+  .kit-item { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); gap: .5rem; }
+}
 </style>

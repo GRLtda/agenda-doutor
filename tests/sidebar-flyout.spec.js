@@ -7,7 +7,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import { grantAllPermissions } from './helpers/grantAllPermissions'
 
-vi.mock('@/services/firebase', () => ({ messaging: null, getToken: vi.fn(), onMessage: vi.fn() }))
+vi.mock('@/services/firebase', () => ({ messaging: null, messagingReady: Promise.resolve(), getToken: vi.fn(), onMessage: vi.fn() }))
 vi.mock('@/components/global/UserDropdown.vue', () => ({ default: { template: '<div />' } }))
 vi.mock('@/components/global/ClinicDropdown.vue', () => ({ default: { template: '<div />' } }))
 vi.mock('@/components/auth/SecurityAlertDot.vue', () => ({ default: { template: '<span />' } }))

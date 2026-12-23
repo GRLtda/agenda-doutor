@@ -249,4 +249,8 @@ th { background:var(--ds-slate-50); color:var(--ds-slate-500); font-size:.72rem;
 }
 .clear-filters { width: 88px; min-width: 88px; }
 @media (max-width: 768px) { .title { font-size: 1.5rem; } .subtitle { font-size: .8125rem; } }
+
+@media (max-width: 768px) {
+  .lote-card .btn-icon { width: 44px; height: 44px; flex-shrink: 0; justify-content: center; }
+}
 </style>

@@ -798,18 +798,23 @@ function handleRefresh() {
       padding: 1rem; /* Compact padding */
   }
 
+  .kpi-header { gap: 0.375rem; }
+
+  .icon-bg { padding: 0.375rem; }
+
   .kpi-value {
       font-size: 1.5rem; /* Slightly smaller number */
   }
 
   .kpi-label {
-      font-size: 0.8rem;
+      font-size: 0.75rem;
+      min-width: 0;
       white-space: normal; /* Allow text to wrap on small screens */
       line-height: 1.2;
       display: -webkit-box;
-      -webkit-line-clamp: 2; /* Limit to 2 lines */
+      -webkit-line-clamp: 3;
       -webkit-box-orient: vertical;
-      overflow: hidden; /* Hide overflow if > 2 lines */
+      overflow: hidden;
       text-overflow: ellipsis; 
   }
   

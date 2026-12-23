@@ -1,7 +1,7 @@
 <script setup>
 import AppDateRangePicker from '@/components/global/AppDateRangePicker.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { Activity, TrendingUp, Users, SearchX } from 'lucide-vue-next'
 import {
   Chart as ChartJS,
@@ -21,6 +21,10 @@ import { useFinanceiroStore } from '@/stores/financeiro'
 import { useFinanceiroProfessionals } from '@/composables/useFinanceiroProfessionals'
 import { useFinanceStore } from '@/stores/finance'
 import { formatFinancialDate } from '@/utils/financialDate'
+
+// Criar um formatador é lento; estes são reaproveitados em toda a tela.
+const compactFormat = new Intl.NumberFormat('pt-BR', { notation: 'compact' })
+const brlFormat = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
 
 ChartJS.register(
   ArcElement,
@@ -501,7 +505,7 @@ const lineOptions = {
         color: '#9ca3af',
         padding: 8,
         font: { family: "'DM Sans', sans-serif", size: 11, weight: 500 },
-        callback: (value) => new Intl.NumberFormat('pt-BR', { notation: 'compact' }).format(value),
+        callback: (value) => compactFormat.format(value),
       },
       border: { display: false },
     },
@@ -556,17 +560,11 @@ function movementTimestamp(movement) {
 }
 
 function money(cents) {
-  return new Intl.NumberFormat('pt-BR', {
-    style: 'currency',
-    currency: 'BRL',
-  }).format(Number(cents || 0) / 100)
+  return brlFormat.format(Number(cents || 0) / 100)
 }
 
 function moneyValue(value) {
-  return new Intl.NumberFormat('pt-BR', {
-    style: 'currency',
-    currency: 'BRL',
-  }).format(Number(value || 0))
+  return brlFormat.format(Number(value || 0))
 }
 
 function buildSparkline(value, multipliers) {
@@ -663,7 +661,14 @@ function load() {
   })
 }
 
-onMounted(load)
+// Os gráficos entram depois da primeira pintura: montar tudo junto travava o celular ao abrir.
+const chartsReady = ref(false)
+let chartsTimer = null
+onMounted(() => {
+  load()
+  requestAnimationFrame(() => { chartsTimer = setTimeout(() => { chartsReady.value = true }, 0) })
+})
+onBeforeUnmount(() => clearTimeout(chartsTimer))
 </script>
 
 <template>
@@ -890,7 +895,7 @@ onMounted(load)
           <div class="section-icon"><TrendingUp :size="18" /></div>
         </div>
         <div class="chart-wrapper">
-          <Line :data="revenueEvolutionChartData" :options="lineOptions" :plugins="[revenueHoverLinePlugin]" />
+          <Line v-if="chartsReady" :data="revenueEvolutionChartData" :options="lineOptions" :plugins="[revenueHoverLinePlugin]" />
         </div>
       </section>
 
@@ -904,7 +909,7 @@ onMounted(load)
         </div>
         <div class="doughnut-layout">
           <div class="doughnut-wrapper">
-            <Doughnut :data="proceduresChartData" :options="doughnutOptions" />
+            <Doughnut v-if="chartsReady" :data="proceduresChartData" :options="doughnutOptions" />
             <div class="doughnut-center">
               <span>Total</span>
               <strong>{{ moneyValue(proceduresChartData.datasets[0].data.reduce((sum, value) => sum + value, 0)) }}</strong>

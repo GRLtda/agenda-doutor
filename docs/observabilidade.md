@@ -4,7 +4,26 @@ O Sentry em src/main.ts e o Clarity em src/services/clarity.js ficam desativados
 
 Nos demais ambientes, Sentry usa VITE_SENTRY_DSN e MODE; Clarity usa VITE_CLARITY_PROJECT_ID com o ID padrao existente.
 
-Validacao: iniciar npm run dev e conferir ausencia de requisicoes para Sentry e clarity.ms, inclusive ao provocar erro ou clicar em acoes rastreadas. Em build de producao, as integracoes mantem o comportamento anterior.
+## Painel do Sentry
+
+Organização "Agenda Doutor" (endereço `clinic-6a`), projetos "Agenda Doutor - CRM" (`agenda-frontend`) e
+"Agenda Doutor - API" (`node`). Os endereços não mudaram, para não quebrar links nem o DSN. Em Security & Privacy:
+limpeza de dados obrigatória, filtros padrão, IP não guardado, compartilhamento público desligado e lista de campos
+escondidos (CPF, telefone, e-mail, prontuário, `propsData`, `modelValue` etc.). Dado pessoal novo em erro entra nessa lista.
+
+O monitor "Agenda Doutor - API no ar" consulta `https://api.agendadoutor.com/health` a cada minuto e abre um aviso após
+3 falhas seguidas. Se o endereço da API mudar, atualize o monitor.
+
+## Gravação de tela do Sentry (dado de saúde)
+
+O replay grava **só quando há erro** (`replaysSessionSampleRate: 0`, `replaysOnErrorSampleRate: 1`), com textos, campos e imagens
+escondidos (`maskAllText`, `maskAllInputs`, `blockAllMedia`). Não ative `networkDetailAllowUrls`: ele envia o corpo das requisições,
+que traz nome, CPF e prontuário. O teste `auth-resilience-lazy-loading.spec.js` (`npm run test:auth`) falha se isso mudar.
+`attachProps: false` impede que um erro num campo envie o valor digitado nele. Não remova.
+
+O mascaramento do Clarity é definido no painel do Clarity, não no código.
+
+Validacao: iniciar npm run dev e conferir ausencia de requisicoes para Sentry e clarity.ms, inclusive ao provocar erro ou clicar em acoes rastreadas. Em build de producao, as integracoes ficam ativas.
 
 Diagnóstico e regressão do `RangeError: Invalid time value` em clique no
 cabeçalho do VueCal: [Calendário](calendario.md#diagnóstico-do-erro-p1).

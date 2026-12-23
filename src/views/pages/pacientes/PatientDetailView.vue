@@ -1,7 +1,7 @@
 <script setup>
 import { usePermissions } from '@/composables/usePermissions'
 import { useMoneyMask } from '@/composables/useMoneyMask'
-import { ref, onMounted, computed, watch } from 'vue'
+import { ref, onMounted, computed, nextTick, watch } from 'vue'
 import { useRoute, useRouter, onBeforeRouteUpdate } from 'vue-router'
 import { usePatientsStore } from '@/stores/patients'
 import { useAnamnesisStore } from '@/stores/anamnesis'
@@ -63,7 +63,8 @@ import AppointmentDetailsModal from '@/components/pages/dashboard/AppointmentDet
 import PdfPreviewModal from '@/components/pages/pacientes/modals/PdfPreviewModal.vue'
 import AddProcedureModal from '@/components/modals/AddProcedureModal.vue'
 import PatientTabHeader from '@/components/pages/pacientes/PatientTabHeader.vue'
-import PatientNotesTab from '@/components/pages/pacientes/PatientNotesTab.vue'
+import { lazyComponent } from '@/utils/lazyComponent'
+const PatientNotesTab = lazyComponent(() => import('@/components/pages/pacientes/PatientNotesTab.vue'))
 import PatientBudgetsTab from '@/components/pages/pacientes/PatientBudgetsTab.vue'
 import PatientConsentTermsTab from '@/components/pages/pacientes/PatientConsentTermsTab.vue'
 import FacialPlanningHofTab from '@/components/pages/pacientes/FacialPlanningHofTab.vue'
@@ -123,6 +124,16 @@ const activeTab = computed({
     })
   }
 })
+
+// No celular a barra de abas rola de lado: traz a aba aberta para o centro.
+const tabBarRef = ref(null)
+watch([activeTab, tabBarRef], async () => {
+  await nextTick()
+  const bar = tabBarRef.value
+  const tab = bar?.querySelector('.patient-tab-button.active')
+  if (!tab || bar.scrollWidth <= bar.clientWidth) return
+  bar.scrollLeft += tab.getBoundingClientRect().left - bar.getBoundingClientRect().left - (bar.clientWidth - tab.offsetWidth) / 2
+}, { flush: 'post' })
 
 async function startEditing() {
   if (activeTab.value !== 'details') {
@@ -677,7 +688,7 @@ async function deleteAppointment(appointment) {
       </header>
 
       <div class="patient-tab-layout">
-        <aside class="patient-tab-sidebar" aria-label="Navegação do paciente">
+        <aside ref="tabBarRef" class="patient-tab-sidebar" aria-label="Navegação do paciente">
           <button
             v-for="tab in patientTabs"
             :key="tab.value"
@@ -2409,5 +2420,14 @@ async function deleteAppointment(appointment) {
   to {
     transform: rotate(360deg);
   }
+}
+
+@media (max-width: 768px) {
+  .patient-tab-button,
+  .btn-footer-action,
+  .btn-icon-action {
+    min-height: 44px;
+  }
+  .btn-icon-action { width: 44px; }
 }
 </style>

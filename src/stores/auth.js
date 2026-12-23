@@ -21,7 +21,7 @@ import {
 import { createCheckoutSession } from '@/api/subscriptions/subscriptions.service'
 import apiClient from '@/api/index'
 import { registerFcmToken, markNotificationsAsRead } from '@/api/notifications-v2'
-import { messaging, getToken, onMessage } from '@/services/firebase'
+import { messaging, messagingReady, getToken, onMessage } from '@/services/firebase'
 import { trackClarityEvent } from '@/services/clarity'
 import { useClinicStore } from './clinic'
 import { usePermissionsStore } from './permissions'
@@ -220,8 +220,9 @@ export const useAuthStore = defineStore('auth', () => {
   let pushListenerRegistered = false
 
   async function initPushNotifications() {
-    if (!messaging) return
     try {
+      await messagingReady
+      if (!messaging) return
       // Inicializa silenciosamente se já tivermos permissão
       if ('Notification' in window && Notification.permission === 'granted') {
         await _registerAndListen()

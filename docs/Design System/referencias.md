@@ -54,5 +54,6 @@ Todas as decisões abaixo foram tomadas em 10/11/2026.
 | Balão de novidade e tag "Novo" | Um só componente (`FeatureBalloon` + `NewTag`) alimentado por catálogo, azul da marca, com ícone da função; o que já foi visto fica na API, por pessoa. `AppButton` ganhou `inverse` e `inverse-ghost` para fundo azul. Pedido do produto em 22/12/2026, no lançamento de cargos e permissões. |
 | Texto longo | `AppTextarea` é o componente único: visual do `FormInput`, cresce até 240px e nunca é redimensionado à mão. |
 | Escolha dentro da confirmação | `AppConfirmDialog` aceita, no slot padrão, uma opção que muda o efeito do botão ("também as próximas"). |
+| Celular: letra e toque | Campos com 16px em tela de toque, textos com no mínimo 12px, área de toque maior no `Checkbox` (o desenho continua com 18px), fechar da sidebar com 44px e balão de novidade compacto. Pedido do produto em 23/12/2026. |
 
 Registre novas decisões nesta tabela sempre que o Design System mudar.

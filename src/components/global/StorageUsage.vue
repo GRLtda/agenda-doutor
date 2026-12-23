@@ -186,6 +186,7 @@ watch(() => [clinicStore.currentClinic?._id || clinicStore.currentClinic?.id || 
 .refresh { display: inline-flex; align-items: center; gap: .3rem; border: 0; background: none; color: var(--azul-principal); cursor: pointer; }
 .refresh:disabled { cursor: wait; opacity: .5; }
 .refresh { margin-left: auto; padding: .2rem; }
+@media (pointer: coarse) { .refresh { justify-content: center; min-width: 44px; min-height: 44px; } }
 .storage-muted { color: var(--ds-slate-500); }
 .storage-breakdown { margin-top: 1.6rem; }
 .storage-breakdown h3 { margin: 0 0 .8rem; font-size: .9rem; }

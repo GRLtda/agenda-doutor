@@ -2,20 +2,23 @@
 // animado (StepSuccess) e cartão de link (StepLinkCard), usados em anamnese, termo e convite.
 // Documentação: docs/sidebar-etapas.md#celebração-de-conclusão
 import { describe, expect, it, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { readFileSync } from 'node:fs'
 import StepSuccess from '@/components/global/StepSuccess.vue'
 import StepLinkCard from '@/components/global/StepLinkCard.vue'
 
 vi.mock('@/components/global/LottieAnimation.vue', () => ({
+  __esModule: true, // a tela carrega a animação sob demanda
   default: { props: ['name'], template: '<div class="lottie-stub" :data-name="name" />' },
 }))
 
 const read = (path) => readFileSync(path, 'utf8').replace(/\r\n/g, '\n')
 
 describe('StepSuccess', () => {
-  it('mostra o check da anamnese, "Tudo pronto", título e texto', () => {
+  it('mostra o check da anamnese, "Tudo pronto", título e texto', async () => {
     const wrapper = mount(StepSuccess, { props: { title: 'Link gerado', text: 'Copie o link.' } })
+    await vi.dynamicImportSettled()
+    await flushPromises()
     expect(wrapper.get('.lottie-stub').attributes('data-name')).toBe('check.json')
     expect(wrapper.get('.eyebrow').text()).toBe('Tudo pronto')
     expect(wrapper.get('h3').text()).toBe('Link gerado')

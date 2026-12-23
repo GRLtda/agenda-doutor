@@ -154,6 +154,7 @@ Quando usar e como criar: [Avisos de novas funcionalidades](../avisos-funcionali
 - **Balão:** fundo `--azul-principal`, texto branco, raio `--ds-radius-lg`, 356px (no celular, a largura da tela
   menos 12px de cada lado) e seta de 14px apontando para o alvo. Ícone lucide da função em bloco de 36px com
   branco a 18%, título 17px/600, texto 14px, botões `inverse` e `inverse-ghost`, X de 44px. Entra com `ds-pop`.
+  Até 768px é compacto: ícone de 28px, título `--ds-font-base`, texto 13px e menos espaço interno.
 - **Camada:** `z-index` 900, acima da página e abaixo de menus, drawers e modais.
 - **Tag:** pílula `--azul-principal` com "Novo" em branco, 11px/600, à direita do item (no celular, ao lado do nome).
 - É a única superfície azul cheia do sistema. Não use o balão para erro, cobrança ou confirmação.

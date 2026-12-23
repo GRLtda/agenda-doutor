@@ -8,6 +8,8 @@ import { useSeoStore } from '@/stores/seo'
 // import ApiAvailabilityBanner from '@/components/layout/ApiAvailabilityBanner.vue'
 import AppSkeleton from '@/components/global/AppSkeleton.vue'
 import AppButton from '@/components/global/AppButton.vue'
+import LazyLoadError from '@/components/global/LazyLoadError.vue'
+import { routeLoadFailed } from '@/services/routeLoadFailure'
 import { isApiUnavailable } from '@/services/apiAvailability'
 import { usePermissionsStore } from '@/stores/permissions'
 import PermissoesIndisponiveisView from '@/views/pages/permissoes/PermissoesIndisponiveisView.vue'
@@ -61,6 +63,7 @@ watch(
   </main>
   <PermissoesIndisponiveisView v-else-if="needsPermissionsRecovery" />
   <RouterView v-else />
+  <LazyLoadError v-if="routeLoadFailed" overlay @close="routeLoadFailed = false" />
   <AppToaster />
 </template>
 

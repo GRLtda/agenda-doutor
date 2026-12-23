@@ -25,6 +25,11 @@ aceitas são copiadas e o horário é formatado em `HH:mm` local, preservando
 o contrato `{ date, startTime }` do formulário. Não há mudança de timezone,
 API, permissões ou regras de confirmação e salvamento do agendamento.
 
+## Abertura no celular
+
+Até 768px a visão já começa em "dia", então a agenda é buscada uma vez só. Até 1024px a coluna de filtros nem é
+montada (ela contém um calendário inteiro); os mesmos filtros ficam na gaveta.
+
 ## Diagnóstico do erro P1
 
 O evento Sentry `7891470da9b54a369f1c7dfe82c684ac`, de 16/10/2026 às

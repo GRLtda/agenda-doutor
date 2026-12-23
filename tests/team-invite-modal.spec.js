@@ -14,7 +14,7 @@ vi.mock('@/api/employees', () => ({
 }))
 // Sem cargos da clínica o convite usa os modelos (recepcionista, médico, gerente).
 vi.mock('@/api/permissions', () => ({ fetchRoles: vi.fn().mockRejectedValue(new Error('offline')) }))
-vi.mock('@/services/firebase', () => ({ messaging: null, getToken: vi.fn(), onMessage: vi.fn() }))
+vi.mock('@/services/firebase', () => ({ messaging: null, messagingReady: Promise.resolve(), getToken: vi.fn(), onMessage: vi.fn() }))
 // O SideDrawer real usa Teleport e ResizeObserver; aqui só importa o contrato dos slots.
 vi.mock('@/components/global/SideDrawer.vue', () => ({
   default: {
@@ -31,6 +31,7 @@ vi.mock('@/components/global/SideDrawer.vue', () => ({
   },
 }))
 vi.mock('@/components/global/LottieAnimation.vue', () => ({
+  __esModule: true, // a tela carrega a animação sob demanda
   default: { props: ['name'], template: '<div class="lottie-stub" :data-name="name" />' },
 }))
 

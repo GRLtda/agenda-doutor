@@ -981,8 +981,9 @@ const sidebarSections = computed(() => buildSidebarSections({
   }
   .mobile-close-button {
     display: inline-flex;
-    width: 32px;
-    height: 32px;
+    flex-shrink: 0;
+    width: 44px;
+    height: 44px;
   }
   .mobile-close-button:hover {
     background-color: var(--ds-slate-100);

@@ -347,6 +347,10 @@ Consulte [API, sorteio da espera, worker e erros](../api-clinic/docs/ADMIN_DISPA
 
 Consulte [Gestão de Equipe](../crm-clinica-admin/docs/GESTAO_EQUIPE.md) para a tela `/team`, rotas e regras de remoção.
 
+## Operação no admin (leads, atendimentos e protocolos)
+
+Consulte [Operação no admin](../crm-clinica-admin/docs/OPERACAO.md) e [API e etapas](../api-clinic/docs/OPERACAO_AGENTES.md). Rode `npm run test:operation` na API.
+
 ## Lia no admin (uso, tokens e erros)
 
 Consulte [Lia no admin](../crm-clinica-admin/docs/LIA_ADMIN.md) e [Observabilidade administrativa da Lia](../api-clinic/docs/LIA.md#observabilidade-administrativa-uso-tokens-e-erros).
@@ -375,6 +379,11 @@ e [Filtros do admin](../crm-clinica-admin/docs/LISTAS_ADMINISTRATIVAS.md#origem-
 ## WhatsApp das clínicas no admin
 
 Consulte [API e regras](../api-clinic/docs/ADMIN_WHATSAPP_CLINICAS.md) e [Interface](../crm-clinica-admin/docs/WHATSAPP_CLINICAS.md) para status de conexão, última queda, erros e dados de depuração por clínica. Rode `npm run test:whatsapp-admin` na API e `npm run test:whatsapp` no admin.
+
+## Carregamento das telas
+
+Antes de criar rota, modal pesado ou importar biblioteca grande, leia [docs/carregamento-telas.md](docs/carregamento-telas.md).
+Tela em rota é sempre `() => import(...)`. Rode `npm run test:auth`.
 
 ## Deploy na VPS
 

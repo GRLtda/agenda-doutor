@@ -119,7 +119,8 @@ defineExpose({ focus: () => focus(0) })
 .code-digits :deep(.form-input) {
   min-width: 0; aspect-ratio: 1;
   padding: 0; text-align: center;
-  font-size: 1.375rem; font-weight: 600;
+  font-size: 1.375rem !important; /* maior que os 16px que controls.css fixa no toque */
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 .code-error { font-size: .8125rem; line-height: 1.5; margin: var(--ds-space-2, 8px) 0 0; }

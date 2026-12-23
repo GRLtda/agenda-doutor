@@ -3,7 +3,7 @@ import { beforeEach, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => ({ guard: null, auth: null }))
 vi.mock('vue-router', () => ({
   createWebHistory: () => ({}),
-  createRouter: () => ({ beforeEach: callback => { mocks.guard = callback }, onError: vi.fn(), getRoutes: () => [] }),
+  createRouter: () => ({ beforeEach: callback => { mocks.guard = callback }, afterEach: vi.fn(), onError: vi.fn(), getRoutes: () => [] }),
 }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => mocks.auth }))
 // O guard de permissão roda depois destas guardas; aqui ele libera tudo (docs/permissoes.md).

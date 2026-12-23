@@ -182,6 +182,10 @@ tbody tr:last-child td { border-bottom: none; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 @media (max-width: 768px) {
   .hide-mobile { display: none; }
-  th, td { padding: .875rem 1rem; }
+  th, td { padding: .875rem .5rem; }
+  .selection-cell { width: 40px; padding-left: 1rem; }
+  .actions-cell { width: 56px; padding-right: .75rem; }
+  /* O nome quebra em linhas para a tabela caber na tela sem rolar de lado. */
+  .template-name { max-width: none; white-space: normal; overflow-wrap: anywhere; }
 }
 </style>

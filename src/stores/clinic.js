@@ -136,7 +136,18 @@ export const useClinicStore = defineStore('clinic', () => {
     }
   }
 
-  async function getSubscriptionStatus() {
+  // Pedidos ao mesmo tempo (layout, perfil e assinatura) dividem a mesma consulta.
+  let subscriptionStatusRequest = null
+  function getSubscriptionStatus() {
+    if (subscriptionStatusRequest) return subscriptionStatusRequest
+    const request = fetchSubscriptionStatus().finally(() => {
+      if (subscriptionStatusRequest === request) subscriptionStatusRequest = null
+    })
+    subscriptionStatusRequest = request
+    return request
+  }
+
+  async function fetchSubscriptionStatus() {
     try {
       const response = await api.get('/subscriptions/status')
       subscriptionStatus.value = response.data
@@ -150,6 +161,7 @@ export const useClinicStore = defineStore('clinic', () => {
   async function cancelSubscription() {
     try {
       const response = await api.post('/subscriptions/cancel')
+      subscriptionStatusRequest = null // a consulta em andamento é de antes do cancelamento
       return { success: true, data: response.data }
     } catch (error) {
       console.error('Erro ao cancelar assinatura:', error)
@@ -170,6 +182,7 @@ export const useClinicStore = defineStore('clinic', () => {
 
   function clearSubscriptionStatus() {
     subscriptionStatus.value = null
+    subscriptionStatusRequest = null
   }
 
   async function getSubscriptionPayments() {

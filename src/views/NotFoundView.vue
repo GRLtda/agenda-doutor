@@ -50,11 +50,12 @@ const router = useRouter();
   font-weight: 700;
   color: var(--azul-principal);
   opacity: 0.2;
+  line-height: 1;
 }
 .title {
   font-size: 2rem;
   font-weight: 700;
-  margin-top: -2rem;
+  margin-top: 0.5rem;
   color: var(--preto);
 }
 .description {
@@ -102,5 +103,11 @@ const router = useRouter();
 }
 .btn-secondary:hover {
   background-color: var(--ds-slate-50);
+}
+
+@media (max-width: 480px) {
+  .title { font-size: 1.5rem; }
+  .actions-wrapper { flex-direction: column-reverse; width: 100%; }
+  .btn-primary, .btn-secondary { justify-content: center; }
 }
 </style>

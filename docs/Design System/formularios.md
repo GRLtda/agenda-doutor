@@ -55,7 +55,7 @@ Props: `modelValue`, `label`, `name`, `error`, `required`, `disabled`. Eventos:
 | --- | --- |
 | Rótulo | 14px (`0.875rem`), peso 500, 8px acima do campo |
 | Altura | 44px (`--ds-control-height`), padding horizontal `1rem` |
-| Fonte do valor | 16px (`1rem`), o que também evita o zoom do iOS |
+| Fonte do valor | 16px (`1rem`), o que também evita o zoom do iOS. No toque vale para todo campo: [Controles](controles.md#letra-no-celular) |
 | Raio | 10px = `--ds-radius-control` |
 | Borda | `1px solid #E2E8F0` = `--ds-border-control` (hover `--ds-border-control-hover`) |
 | Fundo | branco |

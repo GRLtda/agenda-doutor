@@ -35,6 +35,11 @@ No MongoDB standalone, se a API informar falha parcial, repetir Excluir conclui
 somente os estornos pendentes; os já gravados permanecem no histórico e não são
 duplicados. Nesse estado a conta não aceita novas baixas até finalizar a exclusão.
 
+## Filtros no celular
+
+Até 768px só a busca fica à vista. Profissional, status, período e Limpar abrem no botão Filtros, como em Pacientes.
+O número no botão conta profissional e status em uso; o período não entra, porque sempre há um.
+
 ## Verificação
 
 Execute `npm run test:financeiro` para os testes de exclusão nos dois layouts

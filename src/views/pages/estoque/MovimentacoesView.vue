@@ -337,7 +337,7 @@ th { background:var(--ds-slate-50); color:var(--ds-slate-500); font-size:.72rem;
 .mobile-list { display:none; }
 .mov-card { display:flex; align-items:center; justify-content:space-between; padding:1rem 1.25rem; border-bottom:1px solid var(--ds-slate-100); gap:.75rem; }
 .mov-card:last-child { border:none; }
-.mov-card-body { display:flex; flex-direction:column; gap:.25rem; flex:1; }
+.mov-card-body { display:flex; flex-direction:column; gap:.25rem; flex:1; min-width:0; }
 
 @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.5} }
 
@@ -346,22 +346,23 @@ th { background:var(--ds-slate-50); color:var(--ds-slate-500); font-size:.72rem;
   .mobile-list { display:block; }
   .filtros-bar { flex-direction:column; }
 
-  .card-header-flex { display:flex; justify-content:space-between; align-items:center; margin-bottom:.25rem; }
-  .data-cel-mb { font-size:.65rem; font-weight:600; text-transform:uppercase; letter-spacing:.02em; }
+  .card-header-flex { display:flex; gap:.5rem; justify-content:space-between; align-items:center; margin-bottom:.25rem; }
+  .data-cel-mb { white-space:nowrap; font-size:.75rem; font-weight:600; text-transform:uppercase; letter-spacing:.02em; }
   .produto-nome-mb { font-weight:700; color:var(--ds-slate-900); font-size:.9rem; }
   .lote-num-mb { color:var(--ds-slate-500); font-size:.75rem; margin-bottom:.4rem; }
   .card-meta { display:flex; gap:.75rem; align-items:center; flex-wrap:wrap; }
   .mov-obs-mb {
-    font-size: .7rem;
+    font-size: .75rem;
     color: var(--ds-slate-500);
     font-style: italic;
     margin-top: 2px;
     border-top: 1px dashed var(--ds-slate-200);
     padding-top: 4px;
   }
-  .responsible { font-size:.7rem; color:var(--ds-slate-400); font-weight:500; }
+  .responsible { font-size:.75rem; color:var(--ds-slate-400); font-weight:500; }
   .patient {
-    font-size:.7rem;
+    min-height:44px;
+    font-size:.8125rem;
     color:var(--azul-principal);
     font-weight:600;
     background:none;
@@ -370,9 +371,9 @@ th { background:var(--ds-slate-50); color:var(--ds-slate-500); font-size:.72rem;
     cursor:pointer;
     font-family:inherit;
   }
-  .card-right { display:flex; flex-direction:column; align-items:flex-end; justify-content:center; }
+  .card-right { flex:0 0 3rem; display:flex; flex-direction:column; align-items:flex-end; justify-content:center; }
   .snapshot-mb {
-    font-size: .68rem;
+    font-size: .75rem;
     color: var(--ds-slate-500);
     background: var(--ds-slate-50);
     border-radius: 0.375rem;

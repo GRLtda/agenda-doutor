@@ -25,19 +25,17 @@ if (!import.meta.env.DEV && !['dev', 'development', 'test'].includes(import.meta
     app,
     dsn: import.meta.env.VITE_SENTRY_DSN,
     environment: import.meta.env.MODE,
+    // Sem isto, um erro num campo envia o que foi digitado nele, inclusive a senha.
+    attachProps: false,
     integrations: [
       Sentry.browserTracingIntegration({ router }),
-      Sentry.replayIntegration({
-        maskAllText: false,
-        blockAllMedia: false,
-        networkDetailAllowUrls: [
-          window.location.origin,
-          import.meta.env.VITE_API_URL || '',
-        ],
-      }),
+      // Dado de saúde nunca sai na gravação: sem textos, sem imagens e sem corpo das requisições
+      // (não use networkDetailAllowUrls). Ver docs/observabilidade.md.
+      Sentry.replayIntegration({ maskAllText: true, maskAllInputs: true, blockAllMedia: true }),
     ],
     tracesSampleRate: 1.0,
-    replaysSessionSampleRate: 1.0,
+    // Grava só quando há erro, nunca a sessão inteira.
+    replaysSessionSampleRate: 0,
     replaysOnErrorSampleRate: 1.0,
   })
 }

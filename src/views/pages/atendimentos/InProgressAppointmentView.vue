@@ -520,7 +520,7 @@ function rejectRefinement() {
 const editor = useEditor({
   content: '',
   extensions: [StarterKit, Underline, BubbleMenuExtension],
-  editorProps: { attributes: { class: 'prose focus:outline-none max-w-none' } },
+  editorProps: { attributes: { class: 'prose focus:outline-none max-w-none', 'aria-label': 'Anotações do atendimento' } },
   onUpdate({ editor: instance }) {
     if (isViewMode.value || !canEditRecord.value || isLoadingData.value || loadError.value) return
     if (saveStatus.value !== 'offline') saveStatus.value = 'saving'
@@ -1595,7 +1595,7 @@ function openPatientProfile() {
   background-color: transparent;
   border: none;
   padding: 0;
-  justify-content: center;
+  justify-content: flex-start; /* centralizado, os primeiros botões ficavam fora de alcance */
 }
 
 .mobile-editor-toolbar :deep(.toolbar-group) {
@@ -1670,13 +1670,13 @@ function openPatientProfile() {
   .att-sheet-actions { grid-template-columns: 1fr; }
   .att-sheet-btn { height: 46px; }
   /* Barra do editor rola na horizontal; o degradê mostra que há mais botões. */
-  .editor-wrapper > :deep(.editor-toolbar) {
+  .editor-wrapper > :deep(.editor-toolbar-shell .editor-toolbar) {
     scrollbar-width: none;
     -webkit-mask-image: linear-gradient(90deg, var(--ds-black) 85%, transparent);
     mask-image: linear-gradient(90deg, var(--ds-black) 85%, transparent);
     padding-right: 32px;
   }
-  .editor-wrapper > :deep(.editor-toolbar)::-webkit-scrollbar { display: none; }
+  .editor-wrapper > :deep(.editor-toolbar-shell .editor-toolbar)::-webkit-scrollbar { display: none; }
   .att-content { padding: 16px 12px; }
   .att-content.is-flush, .att-content.is-plain { padding: 0; }
   .att-skeleton-grid { grid-template-columns: 1fr; }
@@ -1691,5 +1691,14 @@ function openPatientProfile() {
   .att-sheet-enter-active .att-sheet-item { animation: none; }
   .att-timer-chevron { transition: none; }
   .att-banner, .att-spin { animation: none; }
+}
+
+/* Orientação enquanto o prontuário está vazio (não faz parte do texto salvo). */
+.editor-content :deep(.ProseMirror[contenteditable='true'] > p:only-child:has(> br:only-child))::before {
+  content: 'Escreva aqui as anotações do atendimento.';
+  float: left;
+  height: 0;
+  color: var(--ds-control-placeholder);
+  pointer-events: none;
 }
 </style>

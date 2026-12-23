@@ -12,6 +12,9 @@ import { useFinanceiroStore } from '@/stores/financeiro'
 import { useFinanceiroProfessionals } from '@/composables/useFinanceiroProfessionals'
 import { formatFinancialDate, localDateForApi } from '@/utils/financialDate'
 
+// Criar um formatador é lento; estes são reaproveitados em toda a tela.
+const brlFormat = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
+
 const financeiroStore = useFinanceiroStore()
 const { professionalOptions, showProfessionalFilter } = useFinanceiroProfessionals()
 const route = useRoute()
@@ -74,10 +77,7 @@ const summaryCards = computed(() => [
 ])
 
 function money(cents) {
-  return new Intl.NumberFormat('pt-BR', {
-    style: 'currency',
-    currency: 'BRL',
-  }).format(Number(cents || 0) / 100)
+  return brlFormat.format(Number(cents || 0) / 100)
 }
 
 function formatDate(value) {

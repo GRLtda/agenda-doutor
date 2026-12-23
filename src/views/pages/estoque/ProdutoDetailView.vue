@@ -442,4 +442,8 @@ function formatarData(iso) {
 
 /* A aparência da tabela (cabeçalho, linhas, rolagem) vem do StockTableList. */
 .section :deep(table) { min-width: 540px; }
+
+@media (max-width: 768px) {
+  .btn-outline-sm, .btn-primary-sm { min-height: 44px; }
+}
 </style>

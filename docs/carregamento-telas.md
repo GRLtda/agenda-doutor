@@ -1,0 +1,30 @@
+# Carregamento das telas sob demanda
+
+Cada tela baixa só quando é aberta. O arquivo de entrada tem apenas o necessário para iniciar o app.
+
+## Regras
+
+- **Rotas:** em `src/router/index.js` e `src/router/dashboard.js`, toda tela usa `() => import(...)`. Nunca `import X from '...vue'`.
+- **Partes pesadas dentro de uma tela** (editor de texto, diagrama de workflows, Configurações, Perfil): use
+  [`lazyComponent`](../src/utils/lazyComponent.js). Ele mostra esqueleto, tenta mais duas vezes e, se a conexão falhar, exibe
+  [`LazyLoadError`](../src/components/global/LazyLoadError.vue). Em modais e gavetas, passe `{ overlay: true }`.
+- **Animação decorativa** (`LottieAnimation`): `defineAsyncComponent` simples; se não baixar, a mensagem de sucesso aparece sem ela.
+- **CSS de biblioteca** (`vue-datepicker`, `vue-cal`, `vue-flow`): importe no próprio componente que usa. Outra tela não o carrega mais.
+
+- **Bandeiras dos países:** ficam em arquivos próprios (`assetsInlineLimit` em `vite.config.ts`) e só baixam as que aparecem.
+- **Formatadores** (`Intl.NumberFormat`, `Intl.DateTimeFormat`): crie uma vez, fora da função. Criar um a cada chamada travava o Financeiro e o Calendário.
+- **Gráficos:** monte depois da primeira pintura, com altura reservada (`chartsReady` em `FinanceiroResumoView.vue`).
+- **Consultas ao abrir:** cada dado é pedido uma vez. `getSubscriptionStatus` divide a consulta em andamento entre quem pedir junto.
+
+## Como o roteador trabalha
+
+1. Ao navegar, a guarda começa a baixar a tela enquanto confere a conta (`preloadRouteViews`).
+2. Quatro segundos depois da primeira tela logada, Resumo, Calendário, Pacientes e Atendimentos baixam em segundo plano, um por vez
+   (`preloadMainViews`). Não acontece com economia de dados ligada nem em conexão classificada pelo navegador como 3G ou pior.
+3. Se uma tela não baixar (queda de conexão ou versão nova publicada), a página recarrega uma vez no endereço pedido. Se falhar de
+   novo em menos de 10 segundos, o `App.vue` mostra o `LazyLoadError` (`src/services/routeLoadFailure.js`), nunca tela em branco.
+
+## Testes
+
+`npm run test:auth` inclui `auth-resilience-lazy-loading.spec.js`: nova tentativa, aviso de falha e proibição de tela importada de forma fixa. `auth-resilience-subscription-status.spec.js` cobre a consulta dividida.
+Medições em [Celular e desempenho](testes/celular-e-desempenho.md).

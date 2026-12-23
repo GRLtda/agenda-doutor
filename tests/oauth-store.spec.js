@@ -12,7 +12,7 @@ vi.mock('@/api/auth-v2', () => ({ getMeV2: mocks.me, refreshV2: mocks.refresh, l
 vi.mock('@/api/index', () => ({ default: mocks.client }))
 vi.mock('@/router', () => ({ default: { replace: mocks.replace } }))
 vi.mock('@/stores/clinic', () => ({ useClinicStore: () => ({ setClinic: mocks.setClinic }) }))
-vi.mock('@/services/firebase', () => ({ messaging: null, getToken: vi.fn(), onMessage: vi.fn() }))
+vi.mock('@/services/firebase', () => ({ messaging: null, messagingReady: Promise.resolve(), getToken: vi.fn(), onMessage: vi.fn() }))
 vi.mock('@/services/clarity', () => ({ trackClarityEvent: vi.fn() }))
 vi.mock('@sentry/vue', () => ({ setUser: vi.fn() }))
 

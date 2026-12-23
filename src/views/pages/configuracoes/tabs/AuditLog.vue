@@ -579,13 +579,16 @@ function toggleExpand(log) {
     width: 100%;
     justify-content: flex-end;
   }
+  /* Um filtro por linha: lado a lado, o "Tipo" saía da tela. */
   .filter-group {
+    flex-direction: column;
     flex-wrap: nowrap;
-    align-items: center;
+    width: 100%;
+    min-width: 0;
     gap: 0.5rem;
   }
   .filter-group :deep(.form-group) {
-    flex: 1;
+    width: 100%;
     min-width: 0;
     margin-bottom: 0;
   }

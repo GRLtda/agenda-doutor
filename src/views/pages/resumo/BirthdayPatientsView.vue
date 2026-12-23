@@ -479,6 +479,7 @@ const totalBirthdays = computed(() => birthdayPatients.value.length)
 
 .info-content {
   flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 0.125rem;
@@ -493,6 +494,7 @@ const totalBirthdays = computed(() => birthdayPatients.value.length)
 }
 
 .info-value {
+  overflow-wrap: anywhere;
   font-size: 0.875rem;
   color: var(--ds-slate-800);
   font-weight: 500;

@@ -18,6 +18,7 @@ correção e mudança só de visual não ganham balão. Se o pedido não disser,
 
 - Vale por pessoa e em qualquer aparelho: o que já foi visto fica guardado na [API](../../api-clinic/docs/AVISOS_NOVIDADES.md).
 - Um balão por vez, na ordem do catálogo.
+- Até 768px o balão é compacto (textos, ícone e espaços menores); os botões continuam com 44px de toque.
 - Fica escondido com o menu do celular, Configurações, perfil ou novo agendamento aberto, e volta depois.
 - Não trava a tela nem rouba o foco. Fica abaixo de menus, drawers e modais.
 - Sem o elemento apontado na tela (atendimento em tela cheia), não aparece.

@@ -85,3 +85,8 @@ test('AppButton usa o mesmo raio e as mesmas alturas dos campos', () => {
   assert.match(button, /border-radius:\s*var\(--ds-radius-control\)/)
   for (const size of ['sm', 'md', 'lg']) assert.match(button, new RegExp(`height:\\s*var\\(--ds-control-height-${size}\\)`))
 })
+
+test('no toque, todo campo de digitação tem 16px (evita o zoom do iPhone)', () => {
+  const css = readFileSync(new URL('../src/assets/css/controls.css', import.meta.url), 'utf8')
+  assert.match(css, /@media \(max-width: 768px\) and \(pointer: coarse\) \{[^@]*textarea[^@]*font-size: 16px !important/)
+})

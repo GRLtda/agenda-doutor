@@ -70,7 +70,7 @@ padrão de [Pacientes](listagem-pacientes.md): caixa de seleção por linha e no
 linha clicável (abre a edição) e menu de três pontos com Editar, Duplicar e Excluir.
 
 - **Colunas:** Nome e Ações em ambas. Termos: Status, Criado em e Atualizado em (as datas
-  somem no celular). Anamneses: Perguntas.
+  somem no celular). Anamneses: Perguntas. No celular o nome quebra em linhas para a tabela caber sem rolar de lado.
 - **Seleção em lote:** ao marcar linhas, a barra de seleção do `AppTableList` mostra
   uma cápsula que flutua sobre a tela, centralizada no rodapé da janela (não fica presa à tabela
   nem ao modal), com "N modelos selecionados", "Limpar seleção" e o botão azul "Ações ▾" com

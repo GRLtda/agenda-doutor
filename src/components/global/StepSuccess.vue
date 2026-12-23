@@ -2,7 +2,10 @@
 // Celebração de conclusão dentro de um StepDrawer: check animado (Lottie), "Tudo pronto",
 // título e texto. É o desenho da anamnese anexada; use junto com `success` no StepDrawer,
 // que anima o degradê do cabeçalho. Documentação: docs/sidebar-etapas.md#celebração-de-conclusão
-import LottieAnimation from '@/components/global/LottieAnimation.vue'
+import { defineAsyncComponent } from 'vue'
+
+// Animação decorativa: se não baixar, a mensagem de sucesso aparece do mesmo jeito.
+const LottieAnimation = defineAsyncComponent(() => import('@/components/global/LottieAnimation.vue'))
 
 defineProps({
   title: { type: String, required: true },

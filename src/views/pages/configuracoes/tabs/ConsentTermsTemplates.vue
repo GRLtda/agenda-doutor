@@ -5,7 +5,8 @@ import { FilePlus2 } from 'lucide-vue-next'
 import AppButton from '@/components/global/AppButton.vue'
 import TemplatesTable from '@/components/pages/configuracoes/TemplatesTable.vue'
 import { useCreateFromQuery } from '@/composables/useCreateFromQuery'
-import CreateConsentTermModal from '@/components/pages/configuracoes/modals/CreateConsentTermModal.vue'
+import { lazyComponent } from '@/utils/lazyComponent'
+const CreateConsentTermModal = lazyComponent(() => import('@/components/pages/configuracoes/modals/CreateConsentTermModal.vue'), { overlay: true })
 import { format } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
 

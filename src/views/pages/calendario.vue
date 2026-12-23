@@ -90,11 +90,11 @@ const selectedEventForDetails = ref(null)
 const initialAppointmentData = ref(null)
 const initialBlockData = ref(null)
 const selectedDate = ref(new Date())
-const currentTime = ref(new Date())
 const vueCalRef = ref(null)
-let timer = null
-const calendarView = ref('week')
+const calendarView = ref(window.innerWidth <= 768 ? 'day' : 'week')
 const isMobile = ref(window.innerWidth <= 768)
+// Abaixo disso os filtros ficam no drawer; a coluna lateral (com um calendário inteiro) nem é montada.
+const showSidePanel = ref(window.innerWidth > 1024)
 const isInitialLoad = ref(true)
 const isCalendarLoading = ref(false)
 const isFilterDrawerOpen = ref(false)
@@ -473,6 +473,7 @@ function goToNext() {
 const updateCalendarView = () => {
   const isNowMobile = window.innerWidth <= 768
   isMobile.value = isNowMobile
+  showSidePanel.value = window.innerWidth > 1024
   const newView = isNowMobile ? 'day' : 'week'
 
   if (calendarView.value !== newView) {
@@ -538,9 +539,6 @@ onMounted(async () => {
   syncLiaOffset()
   window.addEventListener('resize', syncLiaOffset)
   window.addEventListener('resize', updateCalendarView)
-  timer = setInterval(() => {
-    currentTime.value = new Date()
-  }, 1000)
 })
 
 watch(
@@ -555,7 +553,6 @@ onUnmounted(() => {
   document.body.classList.remove('has-floating-toolbar')
   document.body.style.removeProperty('--lia-toolbar-offset')
   window.removeEventListener('resize', syncLiaOffset)
-  clearInterval(timer)
   window.removeEventListener('resize', updateCalendarView)
 })
 
@@ -747,12 +744,13 @@ function handleNextAppointment() {
   }
 }
 
+// Criar um formatador é lento; este é reaproveitado em todos os eventos.
+const timeFormat = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' })
+
 function formatTime(dateString) {
   if (!dateString) return ''
-  return new Date(dateString).toLocaleTimeString('pt-BR', {
-    hour: '2-digit',
-    minute: '2-digit',
-  })
+  const date = new Date(dateString)
+  return isNaN(date.getTime()) ? '' : timeFormat.format(date)
 }
 
 function parseCalendarDateTime(value) {
@@ -1264,7 +1262,7 @@ const getDayNumber = (heading) => {
 	        </main>
 
         <!-- SIDEBAR - Lado Direito -->
-        <aside class="calendar-sidebar-panel">
+        <aside v-if="showSidePanel" class="calendar-sidebar-panel">
             <CalendarFilterPanel
                 v-model:calendarView="calendarView"
                 v-model:datePickerModel="datePickerModel"
@@ -1558,7 +1556,7 @@ const getDayNumber = (heading) => {
     width: 55px;
   }
   .vuecal__time-cell-label {
-    font-size: 0.65rem;
+    font-size: 0.75rem;
   }
   .event-title-short,
   .event-title-long {
@@ -1975,6 +1973,23 @@ const getDayNumber = (heading) => {
     height: 460px !important;
     min-height: 460px !important;
     flex-grow: 0 !important;
+  }
+}
+
+/* Celular estreito: abre espaço para a data aparecer inteira na barra. */
+@media (max-width: 360px) {
+  .calendar-nav {
+    gap: 0.35rem;
+  }
+  .separator-vertical {
+    display: none;
+  }
+  .today-btn {
+    padding: 0 0.6rem;
+  }
+  .calendar-header-display {
+    padding: 0;
+    font-size: 0.8125rem;
   }
 }
 </style>

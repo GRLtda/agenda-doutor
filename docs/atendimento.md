@@ -69,6 +69,8 @@ raio de 16px ficam no container do conteúdo (`.att-content`, fundo `#fafbfc`).
   ícone, “Retorno” e Continuar/Finalizar ocupando o resto). O rodapé respeita a
   área segura do iPhone.
 
+- **Prontuário vazio:** mostra "Escreva aqui as anotações do atendimento." É só CSS: não entra no texto salvo.
+
 Prontuário, Procedimentos, Planejamento facial e Termos mantêm o conteúdo de antes;
 só ganharam a nova casca. As abas “Exames”, “Prescrições” e “Documentos”, que nunca
 eram alcançáveis pelo menu, foram removidas.

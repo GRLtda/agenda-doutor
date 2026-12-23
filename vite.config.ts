@@ -95,5 +95,7 @@ export default defineConfig({
   },
   build: {
     chunkSizeWarningLimit: 1000,
+    // Bandeiras ficam em arquivos próprios: embutidas no código, somavam 268 KB em toda tela com telefone.
+    assetsInlineLimit: (filePath) => (/[\\/]assets[\\/]flags[\\/]/.test(filePath) ? false : undefined),
   },
 })
