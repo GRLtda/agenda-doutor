@@ -257,6 +257,7 @@ const sidebarSections = computed(() => {
 
   // Seção Marketing - com subitens
   const allMarketingChildren = [
+    { text: 'Chat', to: '/marketing/chat', icon: 'chat', feature: 'marketing_chat' },
     { text: 'Mensagens', to: '/marketing/mensagens', icon: 'message', feature: 'marketing_messages' },
     { text: 'Modelos', to: '/marketing/modelos', icon: 'template', feature: 'marketing_templates' },
     { text: 'Conexão', to: '/marketing/conexao', icon: 'link', feature: 'marketing_connection' },

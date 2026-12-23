@@ -97,6 +97,42 @@ Tokens (em `tokens.css`, com valores próprios em `.dark`): `--ds-success-*`, `-
 Os componentes podem ter variantes específicas. Mantenha texto ou ícone
 que explique o estado; não dependa somente da cor.
 
+## Chat e tags
+
+Tokens do [chat do WhatsApp](../chat-whatsapp.md) e das tags coloridas, em
+`tokens.css`. O chat deve parecer parte do CRM, não uma cópia do WhatsApp: o
+balão enviado usa um tom claro da marca e o recebido, a superfície neutra.
+A prévia que imita o app (`--ds-whatsapp-*`) continua só nos modelos de mensagem.
+
+| Token | Valor | Uso |
+| --- | --- | --- |
+| `--ds-chat-bg` | `--ds-surface-subtle` | Fundo da área de mensagens. |
+| `--ds-chat-doodle` | `rgb(15 23 42 / 0.055)` (escuro: branco 4%) | Cor dos ícones do papel de parede da conversa (máscara SVG repetida). |
+| `--ds-chat-in-bg` / `--ds-chat-in-border` | `--ds-surface` / `--ds-border` | Balão recebido. |
+| `--ds-chat-out-bg` / `--ds-chat-out-border` | `--ds-brand-75` / `--ds-brand-100` | Balão enviado (no `.dark`, azul da marca a 16% e 35%). |
+| `--ds-chat-meta` | `--ds-slate-600` | Hora, status (relógio, ✓, ✓✓) e origem ("Ana", "Pelo celular", "Automática"). `--ds-text-muted` dá 4,3:1 sobre o balão enviado e não passa AA. |
+| `--ds-chat-scrim` | `rgb(15 23 42 / 0.55)` | Fundo da hora, da duração e do play sobre fotos e vídeos (texto em `--branco`). |
+| `--ds-chat-read` | `--azul-principal` | ✓✓ de mensagem lida. Sempre acompanhado de texto para leitor de tela ("Lida"). |
+
+Tags: o `colorKey` da API vira um par fundo + texto. Todos os pares passam AA
+(4,5:1) a 12px; o chip sempre mostra o nome da tag, a cor só ajuda a reconhecer.
+
+| `colorKey` | Fundo (`--ds-tag-*-bg`) | Texto (`--ds-tag-*-text`) | Contraste |
+| --- | --- | --- | --- |
+| `blue` | `--ds-blue-100` | `--ds-brand-700` | 6,3:1 |
+| `green` | `--ds-green-100` | `--ds-green-700` | 4,6:1 |
+| `yellow` | `--ds-yellow-100` | `--ds-yellow-700` | 4,6:1 |
+| `orange` | `--ds-orange-100` | `--ds-orange-700` | 4,5:1 |
+| `red` | `--ds-red-100` | `--ds-red-700` | 5,3:1 |
+| `purple` | `--ds-purple-100` | `--ds-purple-700` | 5,9:1 |
+| `pink` | `--ds-pink-100` | `--ds-pink-700` | 5,1:1 |
+| `gray` | `--ds-slate-100` | `--ds-slate-600` | 6,9:1 |
+
+No componente, monte o nome do token a partir do `colorKey`
+(`var(--ds-tag-${colorKey}-bg)`), nunca um mapa de hex. `--ds-pink-700` entrou
+na paleta para a tag rosa: `pink-600` dava 3,9:1. Tags ainda não têm valores
+próprios no `.dark`.
+
 ## Tokens semânticos do conjunto UI
 
 `--background`, `--foreground`, `--card`, `--popover`, `--muted`, `--border`,
