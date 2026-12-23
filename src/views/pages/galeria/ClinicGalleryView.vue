@@ -3,7 +3,14 @@
     <MediaViewerModal
       :show="!!selectedFile"
       :file="selectedFile"
+      :files="viewerFiles"
+      strip-label="Galeria da clínica"
+      :has-previous="viewerIndex > 0"
+      :has-next="viewerIndex >= 0 && viewerIndex < viewerFiles.length - 1"
       @close="selectedFile = null"
+      @previous="changeViewer(-1)"
+      @next="changeViewer(1)"
+      @select="openFile"
     />
 
     <header class="gallery-header">
@@ -82,85 +89,94 @@
     </section>
 
     <main class="gallery-content">
-      <div v-if="store.loading && files.length === 0" class="state-block">
-        <LoaderCircle :size="40" class="spin" />
-        <span>Carregando galeria...</span>
+      <!-- Carregamento: esqueleto na mesma distribuição dos cartões finais -->
+      <div v-if="store.loading && files.length === 0" class="skeleton-grid" aria-busy="true" aria-label="Carregando galeria">
+        <div v-for="n in 12" :key="n" class="skeleton-card">
+          <div class="skeleton-thumb"><AppSkeleton width="100%" height="100%" border-radius="0" /></div>
+        </div>
       </div>
 
-      <div v-else-if="!store.loading && files.length === 0" class="state-block">
-        <ImageOff :size="44" />
-        <h3>Nenhum item encontrado</h3>
-        <p>Altere os filtros para ampliar a busca.</p>
-      </div>
+      <AppEmptyState
+        v-else-if="!store.loading && files.length === 0"
+        class="gallery-empty"
+        title="Nenhuma foto encontrada"
+        text="Altere os filtros acima para ampliar a busca."
+      >
+        <template #illustration><AttachmentsEmptyIllustration /></template>
+      </AppEmptyState>
 
-      <div v-else class="media-grid" :class="{ muted: store.loading }">
-        <article
-          v-for="file in files"
-          :key="file._id"
-          class="media-card"
-          @click="openFile(file)"
-        >
-          <div class="thumb-frame">
-            <img
-              v-if="file.fileType === 'image' && getThumbnailUrl(file)"
-              :src="getThumbnailUrl(file)"
-              :alt="file.metadata?.description || file.metadata?.originalName || 'Imagem da galeria'"
-              class="thumb-image"
-              loading="lazy"
-              decoding="async"
-              fetchpriority="low"
-              @error="onThumbError(file, $event)"
-            />
-            <div v-else class="file-placeholder">
-              <FileText :size="34" />
-              <span>{{ fileTypeLabel(file.fileType) }}</span>
-            </div>
+      <!-- Arquivos agrupados por mês (ordem da API preservada): a grade vira
+           uma linha do tempo visual, como uma galeria de verdade. -->
+      <template v-else>
+        <section v-for="group in groupedFiles" :key="group.key" class="month-group">
+          <h2 class="month-title">
+            {{ group.label }}
+            <span class="month-count">{{ group.files.length }} {{ group.files.length === 1 ? 'item' : 'itens' }}</span>
+          </h2>
 
-            <div class="thumb-overlay">
-              <span class="date-chip">
-                <Calendar :size="12" />
-                {{ formatShortDate(file.createdAt) }}
-              </span>
-              <span class="open-chip">
-                <Maximize2 :size="14" />
-              </span>
-            </div>
-          </div>
+          <div class="media-grid" :class="{ muted: store.loading }">
+            <article
+              v-for="file in group.files"
+              :key="file._id"
+              class="media-card"
+              @click="openFile(file)"
+            >
+              <div class="thumb-frame">
+                <img
+                  v-if="file.fileType === 'image' && getThumbnailUrl(file) && !thumbUnavailable[file._id]"
+                  :src="getThumbnailUrl(file)"
+                  :alt="file.metadata?.description || 'Foto da galeria'"
+                  class="thumb-image"
+                  loading="lazy"
+                  decoding="async"
+                  fetchpriority="low"
+                  @error="onThumbError(file, $event)"
+                />
+                <div v-else-if="file.fileType === 'image'" class="file-placeholder">
+                  <ImageOff :size="34" aria-hidden="true" />
+                  <span>{{ thumbUnavailable[file._id] ? 'Imagem indisponível' : 'Sem pré-visualização' }}</span>
+                </div>
+                <div v-else class="file-placeholder">
+                  <FileText :size="34" aria-hidden="true" />
+                  <span>{{ fileTypeLabel(file.fileType) }}</span>
+                </div>
 
-          <div class="media-info">
-            <div class="patient-row">
-              <div class="avatar">{{ file.patient?.name?.charAt(0)?.toUpperCase() || 'P' }}</div>
-              <div class="patient-details">
-                <button type="button" class="patient-name" :title="file.patient?.name || 'Paciente'" @click.stop="goToPatient(file.patient?._id)">
-                  {{ file.patient?.name || 'Paciente' }}
-                </button>
-                <span class="appointment-date">
-                  {{ formatAppointment(file.appointment) }}
-                </span>
+                <!-- Sem rodapé de texto: no mosaico, a informação só aparece no
+                     hover/foco (desktop). No toque, ela está no visualizador. -->
+                <div class="thumb-overlay">
+                  <div class="thumb-meta">
+                    <button v-if="can('pacientes.view')" type="button" class="patient-name" :title="file.patient?.name || 'Paciente'" @click.stop="goToPatient(file.patient?._id)">
+                      {{ file.patient?.name || 'Paciente' }}
+                    </button>
+                    <span v-else class="patient-name patient-name-static">{{ file.patient?.name || 'Paciente' }}</span>
+                    <span class="thumb-sub">
+                      {{ formatAppointment(file.appointment) }} · {{ formatShortDate(file.createdAt) }}
+                    </span>
+                    <span v-if="file.metadata?.description" class="thumb-desc">{{ file.metadata.description }}</span>
+                    <span v-if="visibleGalleryTags(file.metadata?.tags).length" class="tag-row">
+                      <button
+                        v-for="tag in visibleGalleryTags(file.metadata?.tags).slice(0, 3)"
+                        :key="tag"
+                        type="button"
+                        class="mini-tag"
+                        @click.stop="toggleTag(tag)"
+                      >
+                        {{ tag }}
+                      </button>
+                      <span v-if="visibleGalleryTags(file.metadata?.tags).length > 3" class="more-tags">
+                        +{{ visibleGalleryTags(file.metadata?.tags).length - 3 }}
+                      </span>
+                    </span>
+                  </div>
+                  <span class="open-chip" aria-hidden="true">
+                    <Maximize2 :size="14" />
+                  </span>
+                </div>
               </div>
-            </div>
-
-            <p v-if="file.metadata?.description" class="description">
-              {{ file.metadata.description }}
-            </p>
-
-            <div v-if="visibleGalleryTags(file.metadata?.tags).length" class="tag-row">
-              <button
-                v-for="tag in visibleGalleryTags(file.metadata?.tags).slice(0, 3)"
-                :key="tag"
-                type="button"
-                class="mini-tag"
-                @click.stop="toggleTag(tag)"
-              >
-                {{ tag }}
-              </button>
-              <span v-if="visibleGalleryTags(file.metadata?.tags).length > 3" class="more-tags">
-                +{{ visibleGalleryTags(file.metadata?.tags).length - 3 }}
-              </span>
-            </div>
+            </article>
           </div>
-        </article>
-      </div>
+        </section>
+      </template>
     </main>
 
     <AppPagination
@@ -181,14 +197,19 @@ import AppSearchInput from '@/components/global/AppSearchInput.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useDebounceFn } from '@vueuse/core'
-import { Calendar, ChevronDown, FileImage, FileText, Filter, FolderOpen, ImageOff, Images, LoaderCircle, Maximize2 } from 'lucide-vue-next'
+import { ChevronDown, FileImage, FileText, Filter, FolderOpen, ImageOff, Images, Maximize2 } from 'lucide-vue-next'
+import AppEmptyState from '@/components/global/AppEmptyState.vue'
+import AppSkeleton from '@/components/global/AppSkeleton.vue'
+import AttachmentsEmptyIllustration from '@/components/pages/appointments/AttachmentsEmptyIllustration.vue'
 import { useGalleryStore } from '@/stores/gallery'
+import { usePermissions } from '@/composables/usePermissions'
 import StyledSelect from '@/components/global/StyledSelect.vue'
 import MediaViewerModal from '@/views/pages/pacientes/components/MediaViewerModal.vue'
 import { isAutomaticGalleryTag, visibleGalleryTags } from '@/utils/galleryTags'
 import { applyGalleryDelivery, galleryImageCandidates, recoverGalleryImage, revokeGalleryObjectUrl } from '@/utils/galleryImage'
 
 const router = useRouter()
+const { can } = usePermissions()
 const store = useGalleryStore()
 
 const searchFilter = ref('')
@@ -200,6 +221,9 @@ const dateRange = ref(null)
 const isTagMenuOpen = ref(false)
 const selectedFile = ref(null)
 const thumbSrc = ref({})
+// Miniaturas que falharam mesmo após a recuperação: viram placeholder com
+// ícone, nunca o nome do arquivo como texto alternativo visível.
+const thumbUnavailable = ref({})
 const thumbFailed = new Map()
 const thumbBusy = new Set()
 
@@ -217,6 +241,36 @@ const fileTypeOptions = [
 ]
 
 const files = computed(() => store.clinicGallery.files || [])
+
+// Fotos da página atual para a tira de miniaturas do visualizador: mesma
+// lista do mosaico, na mesma ordem — dá para deslizar/setas/teclado entre
+// vizinhas e tocar numa miniatura para saltar. A navegação fica dentro da
+// página carregada (30 itens), como na galeria do paciente.
+const viewerFiles = computed(() => files.value.filter((file) => file.fileType === 'image'))
+const viewerIndex = computed(() => viewerFiles.value.findIndex((file) => file._id === selectedFile.value?._id))
+let viewerRequestSeq = 0
+
+// Agrupa a página por mês do envio (a API já devolve do mais recente para o
+// mais antigo; o grupo preserva essa ordem).
+const monthFormatter = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' })
+const groupedFiles = computed(() => {
+  const groups = []
+  const byKey = new Map()
+  for (const file of files.value) {
+    const date = file.createdAt ? new Date(file.createdAt) : null
+    const valid = date && !Number.isNaN(date.getTime())
+    const key = valid ? `${date.getFullYear()}-${date.getMonth()}` : 'sem-data'
+    let group = byKey.get(key)
+    if (!group) {
+      const rawLabel = valid ? monthFormatter.format(date) : 'Sem data'
+      group = { key, label: rawLabel.charAt(0).toUpperCase() + rawLabel.slice(1), files: [] }
+      byKey.set(key, group)
+      groups.push(group)
+    }
+    group.files.push(file)
+  }
+  return groups
+})
 const availableTags = computed(() => store.clinicGallery.tags || [])
 const visibleFilterTags = computed(() => availableTags.value.filter((tag) => !isAutomaticGalleryTag(tag.name)))
 const pagination = computed(() => store.clinicGallery.pagination || {
@@ -307,7 +361,9 @@ function toggleTag(tag) {
 }
 
 async function openFile(file) {
+  const requestId = ++viewerRequestSeq
   const result = await store.fetchGalleryItem(file._id)
+  if (requestId !== viewerRequestSeq) return // deslizou de novo antes da resposta
   const fullFile = result.success ? result.data : file
 
   if (fullFile.fileType === 'image') {
@@ -318,6 +374,11 @@ async function openFile(file) {
   if (fullFile.signedUrl) {
     window.open(fullFile.signedUrl, '_blank', 'noopener')
   }
+}
+
+async function changeViewer(direction) {
+  const target = viewerFiles.value[viewerIndex.value + direction]
+  if (target) await openFile(target)
 }
 
 function goToPatient(patientId) {
@@ -384,6 +445,7 @@ async function onThumbError(file, event) {
       thumbSrc.value = { ...thumbSrc.value, [file._id]: result.url }
       return
     }
+    thumbUnavailable.value = { ...thumbUnavailable.value, [file._id]: true }
   } finally {
     thumbBusy.delete(file._id)
   }
@@ -436,9 +498,9 @@ async function onThumbError(file, event) {
   align-items: center;
   gap: 0.75rem;
   padding: 1rem;
-  background: var(--branco);
-  border: 1px solid var(--ds-slate-200);
-  border-radius: 1rem;
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-lg);
   flex-wrap: nowrap;
   margin-bottom: 1.5rem;
 }
@@ -509,10 +571,11 @@ async function onThumbError(file, event) {
   top: calc(100% + 0.5rem);
   right: 0;
   width: 280px;
-  border: 1px solid var(--ds-slate-200);
-  border-radius: 0.5rem;
-  background: var(--branco);
-  box-shadow: 0 18px 42px rgba(15, 23, 42, 0.14);
+  max-width: calc(100vw - 24px);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-surface);
+  box-shadow: var(--ds-shadow-md);
   z-index: 50;
   overflow: hidden;
 }
@@ -637,41 +700,52 @@ async function onThumbError(file, event) {
   min-height: 320px;
 }
 
-.state-block {
-  min-height: 320px;
+.gallery-empty :deep(.state-cell) {
+  padding: 2.5rem 1rem;
+}
+
+/* Mosaico estilo galeria de fotos: quadrados encostados, sem moldura de
+   cartão nem texto embaixo. A informação mora no hover (desktop) e no
+   visualizador (toque). Esqueleto segue a mesma distribuição. */
+.skeleton-grid {
+  display: grid;
+  gap: 3px;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+}
+
+.skeleton-thumb {
+  aspect-ratio: 1 / 1;
+}
+
+.month-group {
+  margin-bottom: 1.75rem;
+}
+
+.month-group:last-child {
+  margin-bottom: 0;
+}
+
+.month-title {
+  align-items: baseline;
+  color: var(--ds-text);
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.75rem;
-  color: var(--ds-slate-500);
-  text-align: center;
+  font-size: var(--ds-font-lg);
+  font-weight: 600;
+  gap: 0.5rem;
+  line-height: var(--ds-leading-tight);
+  margin: 0 0 0.75rem;
 }
 
-.state-block h3 {
-  color: var(--ds-slate-700);
-  margin: 0;
-  font-size: 1.125rem;
-}
-
-.state-block p {
-  margin: 0;
-}
-
-.spin {
-  animation: spin 1s linear infinite;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
+.month-count {
+  color: var(--ds-text-muted);
+  font-size: var(--ds-font-xs);
+  font-weight: 500;
 }
 
 .media-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 1rem;
+  gap: 3px;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
 }
 
 .media-grid.muted {
@@ -680,167 +754,140 @@ async function onThumbError(file, event) {
 }
 
 .media-card {
-  border: 1px solid var(--ds-slate-200);
-  border-radius: 1rem;
-  background: var(--branco);
-  overflow: hidden;
-  cursor: pointer;
-  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
   content-visibility: auto;
-  contain-intrinsic-size: 300px;
+  contain-intrinsic-size: 220px;
+  cursor: pointer;
+  overflow: hidden;
+  position: relative;
 }
 
-.media-card:hover {
-  transform: translateY(-2px);
-  border-color: var(--ds-slate-300);
-  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.09);
+.media-card:focus-visible {
+  box-shadow: inset var(--ds-ring);
+  outline: none;
 }
 
 .thumb-frame {
-  position: relative;
-  aspect-ratio: 4 / 3;
-  background: var(--ds-slate-200);
+  aspect-ratio: 1 / 1;
+  background: var(--ds-surface-muted);
   overflow: hidden;
+  position: relative;
 }
 
 .thumb-image {
-  width: 100%;
+  display: block;
   height: 100%;
   object-fit: cover;
-  display: block;
+  transition: transform var(--ds-duration-slow) var(--ds-ease-out);
+  width: 100%;
+}
+
+.media-card:hover .thumb-image {
+  transform: scale(1.06);
 }
 
 .file-placeholder {
-  width: 100%;
+  align-items: center;
+  background: var(--ds-surface-subtle);
+  color: var(--ds-text-muted);
+  display: flex;
+  flex-direction: column;
+  font-size: var(--ds-font-xs);
+  gap: 0.375rem;
   height: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
   justify-content: center;
-  gap: 0.5rem;
-  color: var(--ds-slate-500);
-  background: var(--ds-slate-100);
-  font-size: 0.875rem;
+  padding: 0.5rem;
+  text-align: center;
+  width: 100%;
 }
 
+/* Overlay de informação: invisível até hover/foco; em telas de toque nem
+   aparece (a informação completa abre no visualizador ao tocar na foto). */
 .thumb-overlay {
-  position: absolute;
-  inset: auto 0 0;
-  display: flex;
   align-items: flex-end;
-  justify-content: space-between;
-  gap: 0.5rem;
-  padding: 0.55rem;
-  background: linear-gradient(to top, rgba(15, 23, 42, 0.55), transparent);
-}
-
-.date-chip,
-.open-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  min-height: 26px;
-  padding: 0 0.45rem;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  border-radius: 0.375rem;
-  color: var(--branco);
-  background: rgba(15, 23, 42, 0.42);
-  backdrop-filter: blur(4px);
-  font-size: 0.75rem;
-}
-
-.open-chip {
-  width: 28px;
-  justify-content: center;
-  padding: 0;
-}
-
-.media-info {
-  padding: 0.85rem;
+  background: linear-gradient(to top, rgba(15, 23, 42, 0.72) 0%, rgba(15, 23, 42, 0.28) 55%, transparent 100%);
   display: flex;
+  gap: 0.5rem;
+  inset: auto 0 0;
+  justify-content: space-between;
+  opacity: 0;
+  padding: 1.75rem 0.6rem 0.6rem;
+  pointer-events: none;
+  position: absolute;
+  transition: opacity var(--ds-duration-base) var(--ds-ease);
+}
+
+.thumb-overlay > * {
+  pointer-events: auto;
+}
+
+.media-card:hover .thumb-overlay,
+.media-card:focus-within .thumb-overlay {
+  opacity: 1;
+}
+
+.thumb-meta {
+  display: flex;
+  flex: 1;
   flex-direction: column;
-  gap: 0.7rem;
-}
-
-.patient-row {
-  display: grid;
-  grid-template-columns: 34px minmax(0, 1fr);
-  align-items: center;
-  gap: 0.65rem;
-}
-
-.patient-details {
+  gap: 2px;
   min-width: 0;
 }
 
-.avatar {
-  width: 34px;
-  height: 34px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  background: var(--ds-indigo-50);
-  color: var(--azul-principal);
-  font-weight: 700;
-}
-
 .patient-name {
-  display: block;
-  max-width: 100%;
-  border: 0;
   background: transparent;
-  color: var(--ds-slate-800);
-  font-size: 0.9rem;
-  font-weight: 700;
-  text-align: left;
-  padding: 0;
+  border: 0;
+  color: var(--ds-surface);
   cursor: pointer;
-  white-space: nowrap;
+  display: block;
+  font-size: var(--ds-font-sm);
+  font-weight: 600;
+  max-width: 100%;
   overflow: hidden;
+  padding: 0;
+  text-align: left;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .patient-name:hover {
-  color: var(--azul-principal);
+  text-decoration: underline;
 }
 
-.appointment-date {
-  display: block;
-  color: var(--ds-slate-500);
-  font-size: 0.75rem;
-  white-space: nowrap;
+.thumb-sub {
+  color: rgba(255, 255, 255, 0.78);
+  font-size: var(--ds-font-xs);
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.description {
-  margin: 0;
-  color: var(--ds-slate-600);
-  font-size: 0.8125rem;
-  line-height: 1.4;
+.thumb-desc {
+  color: rgba(255, 255, 255, 0.9);
   display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+  font-size: var(--ds-font-xs);
+  line-height: var(--ds-leading-normal);
   overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
 }
 
 .tag-row {
-  display: flex;
   align-items: center;
-  gap: 0.4rem;
+  display: flex;
   flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-top: 0.3rem;
 }
 
 .mini-tag,
 .more-tags {
-  min-height: 24px;
-  padding: 0 0.5rem;
-  border-radius: 999px;
-  background: var(--ds-slate-100);
-  color: var(--ds-slate-600);
-  border: 1px solid var(--ds-slate-200);
-  font-size: 0.72rem;
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: var(--ds-radius-full);
+  color: var(--ds-surface);
+  font-size: 0.68rem;
+  min-height: 22px;
+  padding: 0 0.45rem;
 }
 
 .mini-tag {
@@ -848,43 +895,116 @@ async function onThumbError(file, event) {
 }
 
 .mini-tag:hover {
-  color: var(--azul-principal);
-  border-color: var(--ds-brand-200);
-  background: var(--ds-brand-75);
+  background: rgba(255, 255, 255, 0.34);
 }
 
-@media (max-width: 900px) {
+.open-chip {
+  align-items: center;
+  background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(4px);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: var(--ds-radius-xs);
+  color: var(--ds-surface);
+  display: inline-flex;
+  flex-shrink: 0;
+  height: 28px;
+  justify-content: center;
+  width: 28px;
+}
+
+@media (hover: none) {
+  .thumb-overlay {
+    display: none;
+  }
+}
+
+/* Filtros: uma linha no desktop largo; quebra organizada até virar grade
+   2×2 no celular (nada em largura cheia empilhado). */
+@media (max-width: 1100px) {
   .filter-bar {
     flex-wrap: wrap;
   }
 
+  .search-box {
+    flex: 1 1 260px;
+    max-width: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .media-grid,
+  .skeleton-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
   .gallery-header {
     align-items: stretch;
     flex-direction: column;
   }
 
-  .search-box,
-  .compact-select,
-  .period-picker,
-  .tag-filter,
-  .tag-filter-button {
-    width: 100%;
+  .result-summary {
+    align-self: flex-start;
+  }
+
+  .filter-bar {
+    display: grid;
+    gap: 0.6rem;
+    grid-template-columns: 1fr 1fr;
+    padding: 0.85rem;
+  }
+
+  .search-box {
+    flex: none;
+    grid-column: 1 / -1;
     max-width: none;
+    min-width: 0;
+    width: 100%;
   }
 
   .compact-select {
-    flex-basis: 100%;
+    flex: none;
+    width: 100%;
   }
 
-  .media-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.75rem;
+  .period-picker {
+    width: 100%;
+  }
+
+  .tag-filter,
+  .tag-filter-button {
+    width: 100%;
+  }
+
+  .month-group {
+    margin-bottom: 1.25rem;
+  }
+
+  .month-title {
+    font-size: var(--ds-font-md);
+    margin-bottom: 0.6rem;
   }
 }
 
-@media (max-width: 520px) {
-  .media-grid {
-    grid-template-columns: 1fr;
+@media (max-width: 640px) {
+  .media-grid,
+  .skeleton-grid {
+    gap: 2px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .thumb-image,
+  .thumb-overlay {
+    transition: none;
+  }
+
+  .media-card:hover .thumb-image {
+    transform: none;
+  }
+}
+.patient-name-static { cursor: default; }
+.patient-name-static:hover { text-decoration: none; color: inherit; }
 </style>

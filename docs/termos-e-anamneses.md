@@ -110,8 +110,42 @@ Para verificar, abra ambas as rotas em largura ampla e estreita, compare o alinh
   explicação. Perguntas de texto longo crescem sozinhas com o conteúdo.
 - **Falha ao enviar respostas:** mensagem amigável que informa que as respostas
   continuam preenchidas; sem texto técnico.
-- **Link já usado ou inválido** (`/termo/:token`, `/anamnese/:token`): exibe
-  "Link Inválido ou Expirado" com os próximos passos.
+- **Termo já usado ou inválido** (`/termo/:token`) exibe "Link Inválido ou Expirado".
+- **Anamnese pública** (`/anamnese/:token`): `AnamnesisLinkStatus.vue` mostra uma tela por
+  motivo, a partir do status de `GET /anamnesis/public/:token`: 410 "Este link expirou" (com
+  linha do tempo enviado/venceu/hoje), 409 "Você já respondeu este formulário" (com data e hora
+  da resposta), 404 "Não encontramos este formulário", modelo sem perguntas "Formulário indisponível" e, para falha de
+  rede, limite de tentativas ou indisponibilidade, "Não foi possível abrir agora" com **Tentar
+  novamente** (recarrega o formulário). Cada tela tem ícone solto, "Por que isso aconteceu" e "O que
+  fazer agora" num card centralizado; até 480px o card ocupa a largura toda. A API manda `code` e,
+  nos erros 409/410, `details` ({ `clinicName`, `sentAt`, `expiresAt`, `answeredAt` }); sem
+  `details`, a tela omite a linha do tempo e assume 7 dias. O envio mantém os campos preenchidos
+  em falhas temporárias. Links antigos enviados em negrito podem trazer um ou dois asteriscos
+  depois do código de 12 caracteres; a abertura e o envio usam o mesmo código sem eles. O prazo e o
+  uso único continuam sob controle da API. Teste com `npm run test:consent` e dados fictícios.
+- **Aviso de validade (paciente):** com o formulário aberto, uma linha discreta com ícone de relógio
+  informa "Link válido até dd/mm/aaaa às hh:mm" (de `patientAccessTokenExpires`).
+- **Tela de resposta (redesenho de 20/12/2026):** `AnswerAnamnesisView.vue` + `AnamnesisQuestionsRenderer.vue`
+  + `AnamnesisQuestionInputs.vue`.
+  - Cabeçalho fixo (respeita a área segura do iPhone) com clínica e barra de progresso "X de N respondidas"
+    (conta as perguntas visíveis, inclusive condicionais ativas; `role="progressbar"`).
+  - Folha única de até 720px: ficha, título, paciente, validade; uma pergunta por bloco com número que vira
+    check verde ao responder e vermelho quando falta; sub-perguntas recuadas e rotuladas 2A, 2B.
+  - Até 560px não há card em volta: o conteúdo usa a largura da tela. Campos de 16px (sem zoom no iPhone),
+    opções de 48px de altura (Sim/Não em duas colunas, múltipla escolha em grade) e texto longo que cresce sozinho.
+  - Validação: só espaços conta como vazio; `false` ("Não") é resposta. O erro aparece na pergunta
+    ("Responda esta pergunta para enviar o formulário.") e um aviso acima do botão conta as pendências e some
+    ao responder a última; o foco/rolagem vai à primeira pendente. Sem toast.
+  - Falha de envio (conexão ou 5xx) mantém o formulário com aviso acima do botão; só 404/409/410 trocam a tela.
+  - O rascunho fica em `localStorage` (chave `anamnesis-answers-<token>`), não mais em cookie: o limite de
+    ~4 KB descartava textos longos em silêncio. O cookie antigo ainda é lido uma vez; o rascunho é apagado após o envio.
+  - Sub-pergunta segue sempre a resposta atual: trocar Sim por Não a esconde (e a resposta dela não é enviada); voltar
+    a Sim traz o texto digitado de volta. Só na leitura (modal da clínica) uma sub-pergunta já respondida continua visível.
+  - O texto de declaração/LGPD ao fim do formulário não mudou. Payload: `{ answers: [{ qId, questionTitle, answer }] }`,
+    sem respostas de sub-perguntas ocultas.
+- **Aviso de validade (clínica):** ao aplicar uma anamnese (`AssignAnamnesisModal`), o aviso "O link
+  vale por 7 dias" aparece antes de gerar e, depois, com a data exata de expiração. A validade
+  padrão do link de anamnese é de 7 dias (`LINK_VALIDITY_DAYS` no modal); a do termo é de 30.
 
 O teste `tests/consent-anamnesis-renderer.spec.js` (roda em `npm run test:consent`) garante que a sub-pergunta condicional aparece com resposta "Sim"/`true` e some com "Não"/`false`.
 
@@ -123,3 +157,25 @@ O paciente responde a anamnese e assina o termo em outra tela, e a ficha aberta 
 - **Termos:** à esquerda de "Enviar Termo". Chama `fetchTermsForPatient(id, { keepList: true })`.
 
 Durante a carga e a recarga, as tabelas de Anamneses e Termos (`PatientRecordsTable`) mostram linhas de `AppSkeleton` (sem spinner nem texto "Carregando"). Com `keepList`, se a busca falhar a lista anterior é mantida, com toast explicando o motivo. O ícone gira e o botão fica desabilitado enquanto carrega, evitando cliques repetidos. Ao abrir um termo ("Ver"), o drawer mostra skeleton do título, status, texto e assinatura até o termo chegar. Teste: `tests/consent-terms-reload.spec.js` (`npm run test:consent`).
+
+## Anamnese na v2
+
+As telas usam `/v2/anamneses` e `/v2/anamnesis-templates` (API: `docs/ANAMNESE_V2.md`).
+A lista do paciente busca todas as páginas. Falhas mostram o motivo devolvido pela
+API; o download lê o erro mesmo vindo como arquivo (`src/utils/blobError.js`).
+
+## Termos na v2
+
+As telas usam `/v2/consent-terms` e `/v2/consent-term-templates` (API: `docs/TERMOS_V2.md`).
+A tela pública diz se o termo já foi assinado, se o link venceu, se não existe ou
+se a conexão falhou (neste caso há “Tentar de novo”).
+
+## Pergunta "Sim / Não / Não sei"
+
+O editor de anamnese oferece esse tipo também em perguntas condicionais. O paciente escolhe entre três opções, e "Não sei"
+conta como resposta.
+
+## Texto seguro
+
+O texto do termo e das anotações passa por `sanitizeRecordHtml` antes de aparecer, inclusive na página pública. A API limpa
+ao gravar. Teste: `tests/consent-safe-html.spec.js`, em `npm run test:consent`.

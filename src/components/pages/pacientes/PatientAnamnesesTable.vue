@@ -2,6 +2,7 @@
 // Tabela de anamneses do paciente (respondidas, pendentes e, sob demanda, expiradas).
 // Sem seleção em lote: a aba não tem ações em massa. Documentação: docs/detalhes-paciente.md
 import { computed } from 'vue'
+import { usePermissions } from '@/composables/usePermissions'
 import { CheckCircle2, ClipboardPlus, Clock, Copy, Eye, FileDown, Loader2, Clipboard, AlertTriangle } from 'lucide-vue-next'
 import AppButton from '@/components/global/AppButton.vue'
 import PatientRecordsTable from '@/components/pages/pacientes/PatientRecordsTable.vue'
@@ -19,6 +20,7 @@ const props = defineProps({
   getName: { type: Function, required: true },
 })
 const emit = defineEmits(['view', 'download-pdf', 'copy-link', 'assign'])
+const { can } = usePermissions()
 
 const columns = [
   { key: 'name', label: 'Anamnese', skeletonWidth: '9rem' },
@@ -53,7 +55,7 @@ function dateText(row) {
 }
 
 // Expiradas não têm ação: não mostram o menu de três pontos.
-const hasActions = (row) => row.kind !== 'expired'
+const hasActions = (row) => row.kind === 'answered' || (row.kind === 'pending' && can('anamneses.edit'))
 const isViewable = (row) => row.kind === 'answered'
 </script>
 
@@ -65,7 +67,7 @@ const isViewable = (row) => row.kind === 'answered'
     :columns="columns"
     caption="Anamneses do paciente"
     empty-title="Nenhuma anamnese aplicada"
-    empty-text="Aplique um modelo de anamnese para gerar um link de resposta para o paciente."
+    :empty-text="can('anamneses.edit') ? 'Aplique um modelo de anamnese para gerar um link de resposta para o paciente.' : 'As anamneses do paciente aparecerão aqui.'"
     :empty-icon="ClipboardPlus"
     :row-has-actions="hasActions"
     :row-clickable="isViewable"
@@ -96,7 +98,7 @@ const isViewable = (row) => row.kind === 'answered'
         </button>
       </template>
       <button
-        v-else-if="item.kind === 'pending'"
+        v-else-if="item.kind === 'pending' && can('anamneses.edit')"
         type="button"
         class="dropdown-item"
         @click="close(); emit('copy-link', item.item.patientAccessToken)"
@@ -105,7 +107,7 @@ const isViewable = (row) => row.kind === 'answered'
       </button>
     </template>
 
-    <template #empty-action>
+    <template v-if="can('anamneses.edit')" #empty-action>
       <AppButton variant="primary" @click="emit('assign')">
         <Clipboard :size="16" />
         Aplicar Anamnese

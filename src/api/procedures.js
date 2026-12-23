@@ -1,39 +1,30 @@
-// api/procedures.js
+// api/procedures.js — catálogo na v2 (API: docs/PROCEDIMENTOS_V2.md)
 
 import apiClient from './index'
 
-/**
- * Busca todos os procedimentos da clínica
- * @returns {Promise}
- */
-export const getProcedures = () => {
-  return apiClient.get('/procedures')
-}
+const BASE = '/v2/procedures'
+const one = (response) => response.data.data.procedure
 
 /**
- * Cria um novo procedimento
- * @param {object} procedureData - Dados do procedimento
- * @returns {Promise}
+ * Catálogo inteiro da clínica: alimenta listas de escolha, então lê todas as páginas.
+ * @returns {Promise<Array>}
  */
-export const createProcedure = (procedureData) => {
-  return apiClient.post('/procedures', procedureData)
+export const getProcedures = async () => {
+  const all = []
+  let page = 1
+  let pages = 1
+  do {
+    const { data } = (await apiClient.get(BASE, { params: { page } })).data
+    all.push(...data.procedures)
+    pages = data.pagination.pages
+    page += 1
+  } while (page <= pages)
+  return all
 }
 
-/**
- * Atualiza um procedimento existente
- * @param {string} procedureId - ID do procedimento
- * @param {object} procedureData - Dados atualizados
- * @returns {Promise}
- */
-export const updateProcedure = (procedureId, procedureData) => {
-  return apiClient.put(`/procedures/${procedureId}`, procedureData)
-}
+export const createProcedure = async (procedureData) => one(await apiClient.post(BASE, procedureData))
 
-/**
- * Remove um procedimento (soft delete)
- * @param {string} procedureId - ID do procedimento
- * @returns {Promise}
- */
-export const deleteProcedure = (procedureId) => {
-  return apiClient.delete(`/procedures/${procedureId}`)
-}
+export const updateProcedure = async (procedureId, procedureData) => one(await apiClient.patch(`${BASE}/${procedureId}`, procedureData))
+
+/** Exclusão lógica: o histórico mantém nome e valor. */
+export const deleteProcedure = (procedureId) => apiClient.delete(`${BASE}/${procedureId}`)

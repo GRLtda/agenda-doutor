@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { getDashboardSummary } from '@/api/summary';
+import { apiMessage } from '@/utils/apiError';
 
 export const useDashboardStore = defineStore('dashboard', () => {
   const summary = ref({
@@ -28,7 +29,7 @@ export const useDashboardStore = defineStore('dashboard', () => {
 
     } catch (err) {
       console.error("Erro ao buscar estatísticas do dashboard:", err);
-      error.value = "Falha ao carregar dados do dashboard.";
+      error.value = apiMessage(err, "Não foi possível carregar o painel. Verifique sua conexão e tente de novo.");
     } finally {
       isLoading.value = false;
     }

@@ -805,7 +805,7 @@ tbody tr:hover td { background: #f0f4fc; }
 
     <section class="block">
       <div class="block-head"><h2>Seleção, opções e textos longos</h2><span class="tag keep">componente existente</span>
-        <p>Select é sempre StyledSelect, SearchableSelect ou StyledMultiSelect. Checkbox e Switch são os componentes atuais. Textarea cresce sozinha conforme o texto e não pode ser redimensionada pela pessoa.</p></div>
+        <p>Select é sempre StyledSelect, SearchableSelect ou StyledMultiSelect. Checkbox e Switch são os componentes atuais. Texto longo é sempre AppTextarea: cresce sozinha conforme o texto e não pode ser redimensionada pela pessoa.</p></div>
       <div class="grid g3">
         <div class="card card-pad" style="display:flex;flex-direction:column;gap:16px">
           <div class="field"><label class="label" for="sel1">Profissional</label><select class="input" id="sel1"><option>Dra. Ana Lima</option><option>Dr. Paulo Reis</option></select></div>
@@ -950,6 +950,19 @@ tbody tr:hover td { background: #f0f4fc; }
             <div class="menu-item danger" role="menuitem"><svg class="i"><use href="#i-trash"/></svg>Cancelar atendimento</div>
           </div>
           <span class="tooltip">Tooltip · raio xs</span>
+          <!-- Balão de novidade (FeatureBalloon) e tag "Novo" (NewTag) -->
+          <div style="position:relative;max-width:356px;margin-left:10px;padding:18px;border-radius:var(--ds-radius-lg);background:var(--azul-principal);color:#fff;box-shadow:0 18px 40px rgba(0,70,204,.28)">
+            <span style="position:absolute;left:-6px;top:29px;width:14px;height:14px;border-radius:2px;background:var(--azul-principal);transform:rotate(45deg)"></span>
+            <div style="display:flex;align-items:center;gap:12px">
+              <span style="width:36px;height:36px;flex-shrink:0;display:grid;place-items:center;border-radius:10px;background:rgba(255,255,255,.18)"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-8 9-4.500-1.500-8-4-8-9V5l8-3 8 3zM9 12l2 2 4-4"/></svg></span>
+              <strong style="flex:1;font-size:17px;font-weight:600;line-height:1.3">Agora existem cargos e permissões</strong>
+              <svg class="i" aria-hidden="true"><use href="#i-x"/></svg>
+            </div>
+            <p style="margin:12px 0 16px;color:#edf3ff;font-size:14px;line-height:1.5">Você escolhe o que cada pessoa da equipe vê e faz.</p>
+            <button class="btn" type="button" style="background:#fff;color:#0046cc">Ver cargos e permissões</button>
+            <button class="btn" type="button" style="background:transparent;color:#fff;padding:0 .75rem">Entendi</button>
+          </div>
+          <span style="font-size:14px;font-weight:500">Cargos e Permissões <span style="margin-left:6px;padding:3px 7px;border-radius:9999px;background:var(--azul-principal);color:#fff;font-size:11px;font-weight:600">Novo</span></span>
         </div>
         <div style="display:flex;flex-direction:column;gap:16px">
           <div class="toast" role="status"><svg class="i ok"><use href="#i-checkc"/></svg><div><strong>Atendimento confirmado</strong><span>Juliana Prado · 10/11 às 09:00</span></div></div>
@@ -959,6 +972,53 @@ tbody tr:hover td { background: #f0f4fc; }
               <div class="modal-foot"><button class="btn default sm" type="button">Voltar</button><button class="btn dangerous sm" type="button">Cancelar atendimento</button></div>
             </div>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Notificações + Paginação (padrão único) -->
+    <section class="block" id="notificacoes-paginacao">
+      <div class="block-head"><h2>Notificações e paginação</h2>
+        <p>Painel do sino: ícone por tipo/ocasião em bloco claro, repetições agrupadas com contagem e horários por dia corrido. Paginação: sempre resumo + números + setas (+ salto quando cabe), igual no desktop e no celular. Contrato: <a href="../notificacoes.md">Notificações</a> e <a href="componentes.md#paginação">Componentes</a>.</p></div>
+      <div style="display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start">
+        <div style="width:380px;max-width:100%;background:var(--ds-surface);border:1px solid var(--ds-border);border-radius:var(--ds-radius-md);box-shadow:var(--ds-shadow-md);overflow:hidden" aria-label="Exemplo de painel de notificações">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;padding:16px 16px 12px">
+            <div><div style="font-size:17px;font-weight:600;color:var(--ds-text)">Notificações</div><div style="font-size:13px;color:var(--ds-text-muted);margin-top:4px">2 não lidas</div></div>
+            <span style="color:var(--azul-principal);font-size:13px;font-weight:500">Marcar todas como lidas</span>
+          </div>
+          <div style="display:flex;gap:12px;padding:12px 16px;border-top:1px solid var(--ds-border-subtle);background:var(--ds-surface-brand)">
+            <span style="width:36px;height:36px;flex-shrink:0;border-radius:var(--ds-radius-sm);background:var(--ds-success-bg);color:var(--ds-success-text);display:flex;align-items:center;justify-content:center"><svg class="i"><use href="#i-msg"/></svg></span>
+            <div style="flex:1;min-width:0">
+              <div style="display:flex;justify-content:space-between;gap:8px"><strong style="font-size:14px;color:var(--ds-text)">WhatsApp reconectado</strong><span style="font-size:12px;color:var(--ds-text-muted);white-space:nowrap">Hoje às 12:28</span></div>
+              <div style="font-size:13px;color:var(--ds-text-secondary);margin-top:4px">Mensagens pendentes e válidas serão enviadas automaticamente.</div>
+              <div style="font-size:12px;color:var(--ds-text-muted);margin-top:4px"><span style="background:var(--ds-surface-muted);border-radius:9999px;padding:1px 7px;font-weight:700;color:var(--ds-text-secondary)">×4</span> primeiro aviso hoje às 12:19</div>
+            </div>
+            <span style="width:7px;height:7px;border-radius:9999px;background:var(--azul-principal);margin-top:6px;flex-shrink:0"></span>
+          </div>
+          <div style="display:flex;gap:12px;padding:12px 16px;border-top:1px solid var(--ds-border-subtle)">
+            <span style="width:36px;height:36px;flex-shrink:0;border-radius:var(--ds-radius-sm);background:var(--ds-warning-bg);color:var(--ds-warning-text);display:flex;align-items:center;justify-content:center"><svg class="i"><use href="#i-msg"/></svg></span>
+            <div style="flex:1;min-width:0">
+              <div style="display:flex;justify-content:space-between;gap:8px"><strong style="font-size:14px;color:var(--ds-text);font-weight:500">WhatsApp desconectado</strong><span style="font-size:12px;color:var(--ds-text-muted);white-space:nowrap">Ontem às 09:02</span></div>
+              <div style="font-size:13px;color:var(--ds-text-secondary);margin-top:4px">3 mensagens automáticas em espera. Reconecte para liberar o envio.</div>
+            </div>
+          </div>
+        </div>
+        <div style="flex:1;min-width:280px;border:1px solid var(--ds-border-subtle);border-radius:var(--ds-radius-lg);overflow:hidden;background:var(--ds-surface)" aria-label="Exemplo de paginação">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 16px;padding:14px 20px;border-top:1px solid var(--ds-border-subtle);font-variant-numeric:tabular-nums">
+            <span style="font-size:12px;color:var(--ds-text-muted)">Mostrando 1 - 20 de 63 resultados</span>
+            <span style="display:inline-flex;align-items:center;gap:4px;font-size:13px">
+              <span style="width:32px;height:32px;border:1px solid var(--ds-border);border-radius:var(--ds-radius-sm);display:inline-flex;align-items:center;justify-content:center;color:var(--ds-text-subtle);background:var(--ds-surface-subtle)">«</span>
+              <span style="width:32px;height:32px;border:1px solid var(--ds-border);border-radius:var(--ds-radius-sm);display:inline-flex;align-items:center;justify-content:center;color:var(--ds-text-subtle);background:var(--ds-surface-subtle)">‹</span>
+              <span style="width:32px;height:32px;border-radius:var(--ds-radius-sm);background:var(--azul-principal);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:600">1</span>
+              <span style="width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;color:var(--ds-text-secondary)">2</span>
+              <span style="width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;color:var(--ds-text-secondary)">3</span>
+              <span style="width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;color:var(--ds-text-secondary)">4</span>
+              <span style="width:32px;height:32px;border:1px solid var(--ds-border);border-radius:var(--ds-radius-sm);display:inline-flex;align-items:center;justify-content:center;color:var(--ds-text-secondary);background:var(--ds-surface)">›</span>
+              <span style="width:32px;height:32px;border:1px solid var(--ds-border);border-radius:var(--ds-radius-sm);display:inline-flex;align-items:center;justify-content:center;color:var(--ds-text-secondary);background:var(--ds-surface)">»</span>
+            </span>
+            <span style="font-size:12px;color:var(--ds-text-muted);display:inline-flex;align-items:center;gap:8px">Página <span style="border:1px solid var(--ds-border);border-radius:var(--ds-radius-control);height:32px;width:44px;display:inline-flex;align-items:center;justify-content:center;color:var(--ds-text-secondary)">1</span> de 4</span>
+          </div>
+          <p class="caption" style="padding:0 20px 14px">No celular, o resumo sobe centrado e esta mesma navegação (com números) fica centrada abaixo; só o salto “Página x de y” some por espaço.</p>
         </div>
       </div>
     </section>

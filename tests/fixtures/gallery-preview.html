@@ -25,7 +25,7 @@ const store = useRecordsStore(pinia)
 store.currentRecord = { _id: 'record', patient: patientId, appointment: appointmentId, attachments: [files[0], files[1]] }
 api.interceptors.request.clear(); api.interceptors.response.clear()
 api.defaults.adapter = async config => {
-  const url = config.url, method = config.method, params = config.params || {}
+  const url = config.url.replace(/^\/v2\/(gallery|records)/, '/$1'), method = config.method, params = config.params || {}
   const body = typeof config.data === 'string' ? JSON.parse(config.data) : config.data
   let data
   if (url.endsWith('/custom-folders') && method === 'get') data = { folders: folders.map(folder => ({ ...folder, fileCount: files.filter(file => file.galleryFolder === folder._id).length, cover: files.find(file => file.galleryFolder === folder._id) })) }
@@ -39,11 +39,17 @@ api.defaults.adapter = async config => {
   else if (url.endsWith('/files')) { let filtered = files.filter(file => (!params.folderId || (params.folderId === 'unfiled' ? !file.galleryFolder : file.galleryFolder === params.folderId)) && (!params.appointmentId || file.appointment?._id === params.appointmentId) && (!params.search || JSON.stringify(file.metadata).toLowerCase().includes(params.search.toLowerCase())) && (!params.tags || params.tags.split(',').some(tag => file.metadata.tags.includes(tag))) && (!params.from || file.createdAt >= params.from) && (!params.to || file.createdAt < params.to)); const page = params.page || 1, limit = params.limit || 20; data = { files: filtered.slice((page - 1) * limit, page * limit), pagination: { total: filtered.length, page, limit, totalPages: Math.ceil(filtered.length / limit) || 1 } } }
   else if (url.startsWith('/gallery/item/')) { const file = files.find(file => file._id === url.split('/').pop()); data = { ...file, signedUrl: file.originalUrl, linkedAppointments: file.appointment ? [file.appointment] : [] } }
   else if (url === '/records/record/attachments/image') { const file = body.get('image'), imageUrl = URL.createObjectURL(file); const saved = { _id: oid(Date.now()), fileType: 'image', appointment: { _id: appointmentId }, createdAt: new Date().toISOString(), metadata: { originalName: file.name, tags: JSON.parse(body.get('tags') || '[]'), description: body.get('description') || '' }, thumbnailUrl: imageUrl, originalUrl: imageUrl }; files.unshift(saved); config.onUploadProgress?.({ loaded: 1, total: 1 }); data = { record: { ...store.currentRecord, attachments: [...store.currentRecord.attachments, saved] } } }
-  else if (url === '/uploads/image') { const file = body.get('image'), imageUrl = URL.createObjectURL(file); const saved = { _id: oid(Date.now()), fileType: 'image', galleryFolder: body.get('galleryFolder'), createdAt: new Date().toISOString(), patient: { _id: patientId, name: 'Paciente de demonstração' }, metadata: { originalName: file.name, tags: JSON.parse(body.get('tags') || '[]'), description: body.get('description') }, thumbnailUrl: imageUrl, originalUrl: imageUrl }; files.unshift(saved); config.onUploadProgress?.({ loaded: 1, total: 1 }); data = { uploadId: saved._id } }
+  else if (url === '/v2/uploads') { const file = body.get('image'), imageUrl = URL.createObjectURL(file); const saved = { _id: oid(Date.now()), fileType: 'image', galleryFolder: body.get('galleryFolder'), createdAt: new Date().toISOString(), patient: { _id: patientId, name: 'Paciente de demonstração' }, metadata: { originalName: file.name, tags: JSON.parse(body.get('tags') || '[]'), description: body.get('description') }, thumbnailUrl: imageUrl, originalUrl: imageUrl }; files.unshift(saved); config.onUploadProgress?.({ loaded: 1, total: 1 }); data = { uploadId: saved._id } }
   else if (url === '/records/record/attachments') { const selected = files.filter(file => body.uploadIds.includes(file._id) && !store.currentRecord.attachments.some(att => att._id === file._id)); data = { ...store.currentRecord, attachments: [...store.currentRecord.attachments, ...selected] } }
-  else if (url.startsWith('/uploads/') && method === 'delete') { const id = url.split('/').pop(); if (store.currentRecord.attachments.some(file => file._id === id)) throw { response: { data: { message: 'Desvincule o arquivo dos atendimentos antes de excluí-lo.' } } }; files = files.filter(file => file._id !== id); data = {} }
+  else if (url.startsWith('/v2/uploads/') && method === 'delete') { const id = url.split('/').pop(); if (store.currentRecord.attachments.some(file => file._id === id)) throw { response: { data: { message: 'Desvincule o arquivo dos atendimentos antes de excluí-lo.' } } }; files = files.filter(file => file._id !== id); data = {} }
   else throw new Error(`Operação não simulada: ${method} ${url}`)
-  return { data, status: 200, statusText: 'OK', headers: {}, config }
+  // Mesmo envelope da v2 (`/v2/gallery`, `/v2/records` e `/v2/uploads`).
+  if (url.startsWith('/gallery/item/')) data = { item: data }
+  else if (url.endsWith('/folders')) data = { folders: data }
+  else if (url.endsWith('/files')) data = { files: data.files, pagination: { ...data.pagination, pages: data.pagination.totalPages } }
+  else if (/\/files\/[^/]+$/.test(url) && method === 'patch') data = { file: data }
+  else if (url === '/records/record/attachments') data = { record: data }
+  return { data: { success: true, data }, status: 200, statusText: 'OK', headers: {}, config }
 }
 const mode = ref(new URLSearchParams(location.search).get('mode') || 'gallery')
 const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: { template: '<div />' } }, { path: '/atendimento/:appointmentId/:patientId', name: 'atendimento-em-andamento', component: { template: '<div>Atendimento de demonstração</div>' } }] })

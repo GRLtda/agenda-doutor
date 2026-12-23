@@ -1,6 +1,9 @@
 <script setup>
 import { computed } from 'vue'
 import { useAuthStore } from '@/stores/auth'
+import { usePermissionsStore } from '@/stores/permissions'
+
+const permissionsStore = usePermissionsStore()
 import { useRoute, useRouter } from 'vue-router'
 import { LogOut, User, CreditCard, LifeBuoy, MessageCircle } from 'lucide-vue-next'
 import StorageUsage from './StorageUsage.vue'
@@ -93,14 +96,14 @@ async function handleLogout() {
           <SecurityAlertDot v-if="!isOnboarding" :alerts="authStore.securityAlerts" size="sm" class="menu-alert-dot" />
         </button>
       </li>
-      <li v-if="!isOnboarding && authStore.user?.role === 'owner'">
+      <li v-if="!isOnboarding && permissionsStore.can('assinatura.manage')">
         <button class="dropdown-item" role="menuitem" @click="openSubscriptionTab">
           <CreditCard :size="16" />
           <span>Assinatura</span>
         </button>
       </li>
 
-      <li v-if="!isOnboarding" class="storage-section">
+      <li v-if="!isOnboarding && permissionsStore.can('configuracoes.armazenamento')" class="storage-section">
         <StorageUsage @details="openStorageTab" />
       </li>
 

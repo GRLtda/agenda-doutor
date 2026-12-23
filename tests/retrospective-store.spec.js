@@ -31,8 +31,9 @@ describe('disponibilidade vem do /auth/me', () => {
     expect(api.fetchCurrentRetrospective).not.toHaveBeenCalled()
   })
 
-  it('só o dono vê; designKey desconhecido nunca aparece', () => {
-    auth.user = { ...owner({ id: 'x', year: 2026, designKey: '2026-v1', viewed: false }), role: 'recepcionista' }
+  it('só quem tem retrospectiva.view vê; designKey desconhecido nunca aparece', () => {
+    // A API só manda `retrospective` no /auth/me para quem tem `retrospectiva.view` (docs/permissoes.md).
+    auth.user = { ...owner(null), role: 'recepcionista' }
     expect(useRetrospectiveStore().available).toBe(false)
     auth.user = owner({ id: 'x', year: 2026, designKey: '2099-v9', viewed: false })
     expect(useRetrospectiveStore().available).toBe(false)

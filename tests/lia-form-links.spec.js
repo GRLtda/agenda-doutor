@@ -7,6 +7,8 @@ import AnamnesisTemplates from '@/views/pages/configuracoes/tabs/AnamnesisTempla
 import UnitsSettings from '@/views/pages/configuracoes/tabs/UnitsSettings.vue'
 
 const mocks = vi.hoisted(() => ({ consent: null, anamnesis: null, auth: null, units: vi.fn(), save: vi.fn() }))
+// Tela fora do escopo do RBAC: todas as permissões liberadas (docs/permissoes.md).
+vi.mock('@/stores/permissions', async () => (await import('./helpers/permissions-mock.js')).default)
 vi.mock('@/stores/consent-terms', () => ({ useConsentTermsStore: () => mocks.consent }))
 vi.mock('@/stores/anamnesis', () => ({ useAnamnesisStore: () => mocks.anamnesis }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => mocks.auth }))
@@ -65,8 +67,11 @@ it('endereço aguarda a carga antes de abrir o rascunho', async () => {
 })
 
 it('recepção não abre criação de endereço por parâmetro de navegação', async () => {
-  mocks.auth.user.role = 'recepcionista'
+  // A recepção (cargo modelo) não tem `configuracoes.unidades` (docs/permissoes.md).
+  const { permissionsMock } = await import('./helpers/permissions-mock.js')
+  permissionsMock.deny(['configuracoes.unidades'])
   await open(UnitsSettings, 'unidades')
+  permissionsMock.reset()
   expect(wrapper.find('form').exists()).toBe(false)
   expect(mocks.save).not.toHaveBeenCalled()
 })

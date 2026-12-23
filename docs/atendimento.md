@@ -3,19 +3,26 @@
 Tela do médico durante a consulta: `InProgressAppointmentView`, aberta pela rota
 `atendimentos/:appointmentId/patient/:patientId` (nome `atendimento-em-andamento`).
 Desenho aprovado no Claude Design (páginas atendimento, erros e checkout).
-API: [Contrato do atendimento](../../api-agendadoutor/docs/ATENDIMENTO_CONTRATO.md)
-e [Agendamentos](../../api-agendadoutor/docs/APPOINTMENT_UPDATES.md).
+API: [Contrato do atendimento](../../api-clinic/docs/ATENDIMENTO_CONTRATO.md)
+e [Agendamentos](../../api-clinic/docs/APPOINTMENT_UPDATES.md).
 
 ## Abertura do atendimento
 
-A tela consulta uma vez `GET /appointments/:id/attendance` e recebe agendamento,
+Como o atendimento fica em uma camada fixa, a própria tela reserva os recuos
+seguros da janela, incluindo o topo acima de Finalizar, as laterais em paisagem
+e a área inferior. O menu móvel e o painel do cronômetro também respeitam os
+recuos. Verificar no Safari e no aplicativo instalado, em retrato e paisagem,
+abrindo o menu, o cronômetro e a tela de finalização sem confirmar a consulta.
+Conferir novamente após minimizar e restaurar.
+
+A tela consulta uma vez `GET /v2/appointments/:id/attendance` e recebe agendamento,
 paciente, prontuário (ou null), anamneses ativas, catálogo de procedimentos e
 `summary` (última consulta realizada, totais de consultas e faltas, até 5 notas
 com as fixadas primeiro). O paciente da URL deve corresponder ao paciente retornado;
 se não corresponder, a tela mostra o erro `ATTENDANCE_PATIENT_MISMATCH` (gerado no
 app) e só oferece voltar. Os stores são preenchidos a partir dessa resposta.
 
-Iniciar continua sendo uma escrita separada na rota auditada `PUT /appointments/:id`
+Iniciar continua sendo uma escrita separada na rota auditada `PATCH /v2/appointments/:id`
 (`status: 'Iniciado'`), só quando ainda não iniciado nem realizado. A API grava
 `startedAt` na primeira vez e devolve no corpo; o cronômetro conta a partir dele
 (não zera ao recarregar a página nem ao minimizar). Ao finalizar, a API grava
@@ -65,6 +72,9 @@ raio de 16px ficam no container do conteúdo (`.att-content`, fundo `#fafbfc`).
 Prontuário, Procedimentos, Planejamento facial e Termos mantêm o conteúdo de antes;
 só ganharam a nova casca. As abas “Exames”, “Prescrições” e “Documentos”, que nunca
 eram alcançáveis pelo menu, foram removidas.
+
+O planejamento facial usa `/v2/facial-plannings` (API: `docs/PLANEJAMENTO_FACIAL_V2.md`).
+Uma falha no salvamento automático mostra o motivo num aviso.
 
 ## Visão geral
 
@@ -193,6 +203,9 @@ das etapas é da tela:
   vem com o que falta. A lista mostra “Recebido às HH:MM” (só exibição).
 - Saldo pendente: cartão “Saldo em A receber”, forma prevista e vencimento, chave
   “Parcelar saldo pendente” com a lista “1/3 · vence dd/mm/aaaa” e o resumo final.
+  Também tem **Retorno recomendado** (7 a 365 dias). Ele é salvo depois de finalizar, aparece no detalhe do
+  agendamento, e **Agendar retorno** já abre no dia sugerido, com o tipo Retorno.
+- Orçamento importado: os pagamentos já vêm com as formas e os valores combinados.
 - Rodapé: Voltar (ou Cancelar na etapa 1) na ponta esquerda, **Agendar retorno** centralizado
   (botão do meio, “Retorno” com ícone no celular) e Continuar ou Finalizar (azul) na ponta direita.
 
@@ -218,9 +231,12 @@ atendimento. Os cartões de modelo e de forma de assinatura continuam sendo opç
   primeiro sugerido vem marcado. “Pré-visualizar” busca o texto já preenchido com os
   dados da paciente só quando é aberto. Sem modelos, aparece o estado vazio com
   “Criar modelo”.
-- Como a paciente vai assinar: **Neste aparelho**, **WhatsApp** (desligado, com o
-  motivo e “Conectar WhatsApp”, quando a clínica não está conectada ou a paciente não
-  tem telefone) e **Só o link**. A validade é fixa em 30 dias; não há escolha.
+- Como a paciente vai assinar, nesta ordem: **WhatsApp** (desligado, com o motivo e
+  “Conectar WhatsApp”, quando a clínica não está conectada ou a paciente não tem
+  telefone), **Neste aparelho** e **Só o link**. **WhatsApp é o padrão** e vem marcado
+  quando está disponível; sem WhatsApp, vem “Neste aparelho”. Se a pessoa escolher outro
+  canal, a escolha é respeitada e não é trocada sozinha (só cai para “Neste aparelho”
+  se o WhatsApp ficar indisponível). A validade é fixa em 30 dias; não há escolha.
 - Depois de aplicar: a **mesma celebração da anamnese anexada** (cabeçalho com degradê
   animado pelo `StepDrawer success`, check Lottie e “Tudo pronto” do `StepSuccess`; ver
   [Celebração de conclusão](sidebar-etapas.md#celebração-de-conclusão)), o link no
@@ -257,7 +273,9 @@ atendimento. Os cartões de modelo e de forma de assinatura continuam sendo opç
 A quantidade dos itens de kit é a do cadastro. Campos e botões usam `FormInput`,
 `AppSearchInput` e `AppButton`.
 
-O envio é uma única chamada (`POST /records/procedures`) com um `clientRequestId`
+O prontuário usa a API v2 (`/v2/records`, `src/api/records.js`).
+
+O envio é uma única chamada (`POST /v2/records/procedures`) com um `clientRequestId`
 gerado ao abrir o painel: a API baixa o estoque e grava o procedimento juntos, e
 desfaz a baixa se a gravação falhar. Repetir depois de perder a conexão não duplica.
 Falhas (`describeProcedureAddError`) aparecem na faixa do rodapé do `StepDrawer`, acima dos botões, como
@@ -279,7 +297,7 @@ regras de exibição ficam em `src/utils/attendanceTabs.js` (sem Vue).
   baixados”), valor unitário com o desconto, total com o valor cheio riscado.
   Clicar abre a linha com a barra azul: lotes baixados (lote, validade,
   quantidade; vencem antes, primeiro), custo, lucro e quem adicionou. Os lotes vêm
-  de `GET /records/:recordId/procedures/details`, recarregado quando a lista
+  de `GET /v2/records/:recordId/procedures/details`, recarregado quando a lista
   muda; se falhar, a linha continua com a contagem do prontuário.
 - Remover pede confirmação na própria linha, sem janela do navegador: “Remover X?
   Os itens baixados (...) voltam para o estoque.” A API devolve os lotes e
@@ -293,7 +311,9 @@ regras de exibição ficam em `src/utils/attendanceTabs.js` (sem Vue).
   **Importar orçamento** (`ImportBudgetModal`) é um `StepDrawer` de etapa única
   ([Sidebar de etapa única](sidebar-etapas.md#sidebar-de-etapa-única)): título sem ícone,
   lista de orçamentos, Cancelar e **Importar orçamento** no rodapé. Falha ao listar aparece
-  na lista e falha ao importar na faixa do rodapé (“Não foi possível importar.”), sem toast.
+  na lista e falha ao importar na faixa do rodapé (“Não foi possível importar.”), com o
+  motivo que a API devolver (atendimento já finalizado, orçamento de outro paciente etc.),
+  sem toast. Vencido pede confirmação e rejeitado não é importado ([Orçamentos](orcamentos.md)).
 - Celular (≤ 768 px): resumos em 2 colunas, cartões com valor, etiquetas
   (quantidade, estoque, desconto) e seta; aberto mostra os lotes, o lucro e
   **Remover**. Total num cartão no fim.
@@ -378,7 +398,8 @@ Somente imagens são aceitas. O lote não pode exceder o limite de 40 anexos
 do atendimento: arquivos incompatíveis ou excesso de quantidade mostram erro
 no próprio container, limpo na próxima seleção/soltura. Somente leitura,
 envio em andamento e editores abertos impedem um novo upload por arraste.
-Imagens maiores que 10 MB passam pela compressão existente; se continuarem
+Fotos HEIC/HEIF de até 10 MB e 54 MP seguem o fluxo da [galeria](galeria-pacientes.md), com original preservado e visualização WebP.
+Imagens PNG, JPG e WebP maiores que 10 MB passam pela compressão existente; se continuarem
 maiores que 10 MB, o arquivo não é enviado. O backend mantém a validação final
 de formato, autorização, quantidade e armazenamento; as rotas não mudaram.
 

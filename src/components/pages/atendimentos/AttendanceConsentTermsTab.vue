@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
+import { usePermissions } from '@/composables/usePermissions'
 import { useConsentTermsStore } from '@/stores/consent-terms'
 import { getConsentTermOptions, renewConsentTermLink } from '@/api/consent-terms'
 import { buildTermRow, buildTermSuggestion } from '@/utils/attendanceTabs'
@@ -18,6 +19,10 @@ const props = defineProps({
   appointmentId: { type: String, required: true },
   disabled: { type: Boolean, default: false },
 })
+
+// Aplicar, assinar aqui, copiar e renovar link exigem termos.edit (docs/permissoes.md).
+const { can } = usePermissions()
+const canManage = computed(() => !props.disabled && can('termos.edit'))
 
 const store = useConsentTermsStore()
 const toast = useToast()
@@ -138,7 +143,7 @@ function downloadPdf(row) {
         <h1>Termos de consentimento</h1>
         <p>{{ subtitle }}</p>
       </div>
-      <div v-if="!disabled" class="ct-actions">
+      <div v-if="canManage" class="ct-actions">
         <AppButton variant="primary" @click="openAssign()"><Plus :size="16" />Aplicar termo</AppButton>
       </div>
     </div>
@@ -151,7 +156,7 @@ function downloadPdf(row) {
       <template v-else>
         <Sparkles :size="18" class="ct-suggest-icon" />
         <span class="ct-suggest-text"><strong>{{ suggestion.title }}</strong> {{ suggestion.text }}</span>
-        <AppButton v-if="!disabled" variant="outline" size="sm" @click="openAssign(suggestion.templateId)">Aplicar</AppButton>
+        <AppButton v-if="canManage" variant="outline" size="sm" @click="openAssign(suggestion.templateId)">Aplicar</AppButton>
       </template>
     </div>
 
@@ -186,14 +191,14 @@ function downloadPdf(row) {
           <span class="ct-valid" :class="{ 'is-expired': t.state === 'expired' }">{{ t.valid }}</span>
           <span class="ct-row-actions">
             <template v-if="t.state === 'opened' || t.state === 'waiting'">
-              <AppButton variant="outline" size="sm" :disabled="!t.token" @click="copyLink(t)"><Copy :size="14" />Copiar link</AppButton>
-              <AppButton v-if="!disabled" variant="secondary" size="sm" :disabled="!t.token" @click="signingToken = t.token"><Tablet :size="14" />Assinar aqui</AppButton>
+              <AppButton v-if="canManage" variant="outline" size="sm" :disabled="!t.token" @click="copyLink(t)"><Copy :size="14" />Copiar link</AppButton>
+              <AppButton v-if="canManage" variant="secondary" size="sm" :disabled="!t.token" @click="signingToken = t.token"><Tablet :size="14" />Assinar aqui</AppButton>
             </template>
             <template v-else-if="t.state === 'signed'">
               <AppButton variant="outline" size="sm" @click="viewingTermId = t.id"><Eye :size="14" />Ver assinado</AppButton>
               <AppButton variant="outline" size="sm" aria-label="Baixar PDF" title="Baixar PDF" @click="downloadPdf(t)"><Download :size="14" /></AppButton>
             </template>
-            <AppButton v-else-if="!disabled" variant="secondary" size="sm" :disabled="renewingId === t.id" @click="renewLink(t)">
+            <AppButton v-else-if="canManage" variant="secondary" size="sm" :disabled="renewingId === t.id" @click="renewLink(t)">
               <RefreshCw :size="14" :class="{ 'ct-spin': renewingId === t.id }" />{{ renewingId === t.id ? 'Gerando…' : 'Gerar novo link' }}
             </AppButton>
           </span>
@@ -217,15 +222,15 @@ function downloadPdf(row) {
               <span v-if="i < t.steps.length - 1" class="ct-line" :style="{ background: lineColor(t, i) }"></span>
             </span>
           </div>
-          <div v-if="t.state === 'opened' || t.state === 'waiting'" class="ct-card-actions" :class="{ 'is-single': disabled }">
-            <AppButton class="ct-block" variant="outline" :disabled="!t.token" @click="copyLink(t)"><Copy :size="15" />Copiar link</AppButton>
-            <AppButton v-if="!disabled" class="ct-block" variant="secondary" :disabled="!t.token" @click="signingToken = t.token"><Tablet :size="15" />Assinar aqui</AppButton>
+          <div v-if="canManage && (t.state === 'opened' || t.state === 'waiting')" class="ct-card-actions" :class="{ 'is-single': !canManage }">
+            <AppButton v-if="canManage" class="ct-block" variant="outline" :disabled="!t.token" @click="copyLink(t)"><Copy :size="15" />Copiar link</AppButton>
+            <AppButton v-if="canManage" class="ct-block" variant="secondary" :disabled="!t.token" @click="signingToken = t.token"><Tablet :size="15" />Assinar aqui</AppButton>
           </div>
           <div v-else-if="t.state === 'signed'" class="ct-card-actions">
             <AppButton class="ct-block" variant="outline" @click="viewingTermId = t.id"><Eye :size="15" />Ver termo assinado</AppButton>
             <AppButton class="ct-block" variant="outline" @click="downloadPdf(t)"><Download :size="15" />Baixar PDF</AppButton>
           </div>
-          <AppButton v-else-if="!disabled" class="ct-block" variant="secondary" :disabled="renewingId === t.id" @click="renewLink(t)">
+          <AppButton v-else-if="canManage" class="ct-block" variant="secondary" :disabled="renewingId === t.id" @click="renewLink(t)">
             <RefreshCw :size="15" :class="{ 'ct-spin': renewingId === t.id }" />{{ renewingId === t.id ? 'Gerando…' : 'Gerar novo link' }}
           </AppButton>
         </div>
@@ -235,8 +240,8 @@ function downloadPdf(row) {
     <div v-else class="ct-empty">
       <span class="ct-empty-icon"><FileSignature :size="26" /></span>
       <strong>Nenhum termo neste atendimento</strong>
-      <p>Aplique o termo antes do procedimento. A paciente pode assinar neste aparelho, pelo WhatsApp ou por um link.</p>
-      <AppButton v-if="!disabled" variant="primary" @click="openAssign()"><Plus :size="16" />Aplicar termo</AppButton>
+      <p>{{ canManage ? 'Aplique o termo antes do procedimento. A paciente pode assinar neste aparelho, pelo WhatsApp ou por um link.' : 'Os termos aplicados neste atendimento aparecerão aqui.' }}</p>
+      <AppButton v-if="canManage" variant="primary" @click="openAssign()"><Plus :size="16" />Aplicar termo</AppButton>
     </div>
 
     <AssignConsentTermModal

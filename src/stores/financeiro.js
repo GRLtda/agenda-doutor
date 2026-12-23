@@ -38,16 +38,26 @@ function extractError(err, fallback) {
   return (
     err.response?.data?.error?.message ||
     err.response?.data?.message ||
-    err.message ||
     fallback
   )
 }
+
+/** Erros por campo da API ({ campo: mensagem }), ou undefined. */
+function extractFields(err) {
+  const fields = err.response?.data?.error?.details?.fields
+  if (!Array.isArray(fields) || !fields.length) return undefined
+  return Object.fromEntries(fields.map(({ field, message }) => [field, message]))
+}
+
+const defaultTotals = () => ({ totalCents: 0, openCents: 0, overdueCents: 0, dueTodayCents: 0 })
 
 export const useFinanceiroStore = defineStore('financeiroV2', () => {
   const resumo = ref(null)
   const contas = ref([])
   const contaAtual = ref(null)
   const contasMeta = ref(defaultMeta())
+  // Totais do filtro inteiro, calculados pela API (não é a soma da página).
+  const contasTotals = ref(defaultTotals())
   const baixas = ref([])
   const baixasMeta = ref(defaultMeta())
   const movimentosCaixa = ref([])
@@ -94,12 +104,14 @@ export const useFinanceiroStore = defineStore('financeiroV2', () => {
     try {
       const response = await financeiroApi.getContas(params)
       contas.value = normalizeList(response.data, 'contas')
+      contasTotals.value = { ...defaultTotals(), ...unwrap(response.data).totals }
       contasMeta.value = normalizeMeta(response.data, contasMeta.value)
       return { success: true, data: contas.value }
     } catch (err) {
       console.error('[financeiro] fetchContas:', err)
       error.value = extractError(err, 'Erro ao carregar contas')
       contas.value = []
+      contasTotals.value = defaultTotals()
       return { success: false, error: error.value }
     } finally {
       loadingContas.value = false
@@ -134,8 +146,8 @@ export const useFinanceiroStore = defineStore('financeiroV2', () => {
       return { success: true, data: conta }
     } catch (err) {
       console.error('[financeiro] createConta:', err)
-      error.value = extractError(err, 'Erro ao criar conta')
-      return { success: false, error: error.value }
+      error.value = extractError(err, 'A conta não foi criada porque a conexão caiu. Tente de novo.')
+      return { success: false, error: error.value, fields: extractFields(err) }
     } finally {
       loadingAcao.value = false
     }
@@ -153,20 +165,20 @@ export const useFinanceiroStore = defineStore('financeiroV2', () => {
       return { success: true, data: conta }
     } catch (err) {
       console.error('[financeiro] updateConta:', err)
-      error.value = extractError(err, 'Erro ao atualizar conta')
-      return { success: false, error: error.value }
+      error.value = extractError(err, 'A conta não foi salva porque a conexão caiu. Tente de novo.')
+      return { success: false, error: error.value, fields: extractFields(err) }
     } finally {
       loadingAcao.value = false
     }
   }
 
-  async function deleteConta(id) {
+  async function deleteConta(id, scope = 'ONE') {
     loadingAcao.value = true
     error.value = null
     try {
-      await financeiroApi.deleteConta(id)
+      const response = await financeiroApi.deleteConta(id, scope)
       contas.value = contas.value.filter((item) => item._id !== id)
-      return { success: true }
+      return { success: true, data: unwrap(response?.data) }
     } catch (err) {
       console.error('[financeiro] deleteConta:', err)
       error.value = extractError(err, 'Erro ao excluir conta')
@@ -214,6 +226,24 @@ export const useFinanceiroStore = defineStore('financeiroV2', () => {
       loadingAcao.value = false
     }
   }
+
+  /** Ação do comprovante. Não mexe em `error`: quem chama mostra o motivo. */
+  async function comprovanteAction(action, fallback) {
+    try {
+      const response = await action()
+      return { success: true, data: unwrap(response.data) }
+    } catch (err) {
+      return { success: false, error: extractError(err, fallback) }
+    }
+  }
+  const enviarComprovante = (settlementId, file) => comprovanteAction(
+    () => financeiroApi.uploadComprovante(settlementId, file),
+    'O comprovante não foi enviado porque a conexão caiu. Tente de novo.',
+  )
+  const abrirComprovante = (settlementId) => comprovanteAction(
+    () => financeiroApi.getComprovante(settlementId),
+    'Não foi possível abrir o comprovante porque a conexão caiu. Tente de novo.',
+  )
 
   async function estornarBaixa(settlementId, data = {}) {
     loadingAcao.value = true
@@ -290,6 +320,22 @@ export const useFinanceiroStore = defineStore('financeiroV2', () => {
     }
   }
 
+  async function updateCategoria(id, data) {
+    loadingCategorias.value = true
+    error.value = null
+    try {
+      const response = await financeiroApi.updateCategoria(id, data)
+      const { categoria } = unwrap(response.data)
+      categorias.value = categorias.value.map((item) => (item._id === id ? { ...item, ...categoria } : item))
+      return { success: true, data: categoria }
+    } catch (err) {
+      error.value = extractError(err, 'A categoria não foi renomeada porque a conexão caiu. Tente de novo.')
+      return { success: false, error: error.value, fields: extractFields(err) }
+    } finally {
+      loadingCategorias.value = false
+    }
+  }
+
   async function deleteCategoria(id) {
     loadingCategorias.value = true
     error.value = null
@@ -336,6 +382,7 @@ export const useFinanceiroStore = defineStore('financeiroV2', () => {
     contas,
     contaAtual,
     contasMeta,
+    contasTotals,
     baixas,
     baixasMeta,
     movimentosCaixa,
@@ -360,10 +407,13 @@ export const useFinanceiroStore = defineStore('financeiroV2', () => {
     deleteConta,
     fetchBaixas,
     registrarBaixa,
+    enviarComprovante,
+    abrirComprovante,
     estornarBaixa,
     fetchCaixa,
     fetchCategorias,
     createCategoria,
+    updateCategoria,
     deleteCategoria,
     fetchLucratividadeProcedimentos,
   }

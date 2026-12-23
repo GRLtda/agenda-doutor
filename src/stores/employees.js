@@ -1,3 +1,4 @@
+import { usePermissionsStore } from '@/stores/permissions'
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import {
@@ -6,6 +7,7 @@ import {
   deactivateEmployee as apiDeactivateEmployee,
   updateEmployeeRole as apiUpdateEmployeeRole,
   cancelInvitation as apiCancelInvitation,
+  renewInvitation as apiRenewInvitation,
 } from '@/api/employees'
 
 // A API devolve a mensagem pronta em português. Sem resposta (queda de conexão),
@@ -17,16 +19,20 @@ function messageFrom(err, fallback) {
 export const useEmployeesStore = defineStore('employees', () => {
   const activeEmployees = ref([])
   const pendingInvitations = ref([])
+  // Recusados nos últimos 30 dias
+  const declinedInvitations = ref([])
   const isLoading = ref(false)
   const error = ref(null)
 
   async function fetchEmployees() {
+    if (!usePermissionsStore().mayRequest('equipe.view', 'agenda.view')) return { success: true }
     isLoading.value = true
     error.value = null
     try {
       const response = await apiGetEmployees()
       activeEmployees.value = response.data.activeEmployees || []
       pendingInvitations.value = response.data.pendingInvitations || []
+      declinedInvitations.value = response.data.declinedInvitations || []
       return { success: true }
     } catch (err) {
       error.value = messageFrom(
@@ -63,6 +69,7 @@ export const useEmployeesStore = defineStore('employees', () => {
       const response = await apiGetEmployees()
       activeEmployees.value = response.data.activeEmployees || []
       pendingInvitations.value = response.data.pendingInvitations || []
+      declinedInvitations.value = response.data.declinedInvitations || []
     } catch {
       // A ação já foi concluída; a lista será atualizada na próxima abertura.
     }
@@ -70,9 +77,9 @@ export const useEmployeesStore = defineStore('employees', () => {
 
   async function deactivateEmployee(employeeId) {
     try {
-      await apiDeactivateEmployee(employeeId)
+      const response = await apiDeactivateEmployee(employeeId)
       await refreshSilently()
-      return { success: true }
+      return { success: true, futureAppointments: response?.data?.futureAppointments || 0 }
     } catch (err) {
       return {
         success: false,
@@ -116,9 +123,20 @@ export const useEmployeesStore = defineStore('employees', () => {
     }
   }
 
+  async function renewInvitation(inviteId) {
+    try {
+      const response = await apiRenewInvitation(inviteId)
+      await refreshSilently()
+      return { success: true, token: response?.data?.invitationToken }
+    } catch (err) {
+      return { success: false, error: messageFrom(err, 'Não foi possível renovar o convite. Verifique sua conexão e tente novamente.') }
+    }
+  }
+
   return {
     activeEmployees,
     pendingInvitations,
+    declinedInvitations,
     isLoading,
     error,
     fetchEmployees,
@@ -126,5 +144,6 @@ export const useEmployeesStore = defineStore('employees', () => {
     deactivateEmployee,
     updateEmployeeRole,
     cancelPendingInvitation,
+    renewInvitation,
   }
 })

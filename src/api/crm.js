@@ -1,6 +1,11 @@
 import apiClient from './index'
 
-export const getAppointmentConfirmationAccess = () => apiClient.get('/crm/appointment-confirmation/access')
+// CRM na v2. As funções devolvem `{ data }` já sem o envelope.
+const BASE = '/v2/crm'
+const unwrap = async (request, pick = (data) => data) => ({ data: pick((await request).data.data) })
+const template = (request) => unwrap(request, (data) => data.template)
+
+export const getAppointmentConfirmationAccess = () => unwrap(apiClient.get(`${BASE}/appointment-confirmation/access`))
 
 // --- Funções de Conexão WhatsApp (existentes) ---
 export const initiateWhatsAppConnection = () => {
@@ -28,134 +33,54 @@ export const requestWhatsAppPairingCode = (phoneNumber) => {
   return apiClient.post('/v2/whatsapp/connection/pairing-code', { phoneNumber })
 }
 
-/**
- * Envia uma mensagem avulsa.
- * Rota: POST /api/crm/send-message
- */
-export const sendMessage = (data) => {
-  return apiClient.post('/crm/send-message', data)
+/** Envia uma mensagem avulsa: { number, message, patientId, templateId?, appointmentId? }. */
+export const sendMessage = (data) => unwrap(apiClient.post(`${BASE}/messages`, data))
+
+/** Envia o modelo como teste: { patientId, templateId }. */
+export const sendTestMessage = (data) => unwrap(apiClient.post(`${BASE}/messages/test`, data))
+
+// --- Modelos de mensagem ---
+
+// A tela mostra todos os modelos, então busca página por página.
+export const listMessageTemplates = async () => {
+  const templates = []
+  let page = 1
+  let pages = 1
+  do {
+    const { data } = (await apiClient.get(`${BASE}/templates`, { params: { page, limit: 100 } })).data
+    templates.push(...data.templates)
+    pages = data.pagination.pages
+    page += 1
+  } while (page <= pages)
+  return { data: templates }
 }
 
-/**
- * Envia uma mensagem de teste (Template).
- * Rota: POST /api/crm/send-test
- */
-export const sendTestMessage = (data) => {
-  return apiClient.post('/crm/send-test', data)
-}
+export const createMessageTemplate = (templateData) => template(apiClient.post(`${BASE}/templates`, templateData))
+export const getMessageTemplateById = (templateId) => template(apiClient.get(`${BASE}/templates/${templateId}`))
+export const updateMessageTemplate = (templateId, templateData) => template(apiClient.put(`${BASE}/templates/${templateId}`, templateData))
+/** Sem `unlink`, um modelo em uso responde 409 TEMPLATE_IN_USE dizendo onde. */
+export const deleteMessageTemplate = (templateId, { unlink } = {}) =>
+  apiClient.delete(`${BASE}/templates/${templateId}`, { params: { unlink: unlink || undefined } })
+export const getTemplateVariables = () => unwrap(apiClient.get(`${BASE}/templates/variables`))
 
-// --- 🚀 NOVAS Funções para Modelos de Mensagem ---
+// --- Envios automáticos ---
 
-/**
- * Lista todos os modelos de mensagem da clínica.
- * Rota: GET /api/crm/templates
- */
-export const listMessageTemplates = () => {
-  return apiClient.get('/crm/templates')
-}
+export const getAvailableMessageTypes = () => unwrap(apiClient.get(`${BASE}/settings/types`))
+/** { type, templateId, isActive? } */
+export const upsertMessageSetting = (settingData) => unwrap(apiClient.post(`${BASE}/settings`, settingData), (data) => data.setting)
+export const listMessageSettings = () => unwrap(apiClient.get(`${BASE}/settings`))
+export const deleteMessageSetting = (messageType) => apiClient.delete(`${BASE}/settings/${encodeURIComponent(messageType)}`)
 
-/**
- * Cria um novo modelo de mensagem.
- * Rota: POST /api/crm/templates
- * @param {object} templateData - Dados do modelo { name, content, tags? }.
- */
-export const createMessageTemplate = (templateData) => {
-  return apiClient.post('/crm/templates', templateData)
-}
+// --- Histórico ---
 
-/**
- * Busca um modelo de mensagem específico por ID.
- * Rota: GET /api/crm/templates/:id
- * @param {string} templateId - O ID do modelo.
- */
-export const getMessageTemplateById = (templateId) => {
-  return apiClient.get(`/crm/templates/${templateId}`)
-}
+export const getLogFiltersOptions = () => unwrap(apiClient.get(`${BASE}/logs/status`))
 
-/**
- * Atualiza um modelo de mensagem existente.
- * Rota: PUT /api/crm/templates/:id
- * @param {string} templateId - O ID do modelo.
- * @param {object} templateData - Dados a serem atualizados { name?, content?, tags? }.
- */
-export const updateMessageTemplate = (templateId, templateData) => {
-  return apiClient.put(`/crm/templates/${templateId}`, templateData)
-}
-
-/**
- * Deleta um modelo de mensagem.
- * Rota: DELETE /api/crm/templates/:id
- * @param {string} templateId - O ID do modelo.
- */
-export const deleteMessageTemplate = (templateId) => {
-  return apiClient.delete(`/crm/templates/${templateId}`)
-}
-
-/**
- * Busca a lista de variáveis suportadas (opcional).
- * Rota: GET /api/crm/templates/variables
- */
-export const getTemplateVariables = () => {
-  return apiClient.get('/crm/templates/variables')
-}
-
-/**
- * Obtém os tipos de gatilhos de mensagem disponíveis.
- * Rota: GET /api/crm/settings/types
- */
-export const getAvailableMessageTypes = () => {
-  return apiClient.get('/crm/settings/types')
-}
-
-/**
- * Cria ou atualiza uma configuração de gatilho de mensagem (Upsert).
- * Rota: POST /api/crm/settings
- * @param {object} settingData - Dados da configuração { type, templateId, isActive? }.
- */
-export const upsertMessageSetting = (settingData) => {
-  return apiClient.post('/crm/settings', settingData)
-}
-
-/**
- * Lista todas as configurações de gatilho salvas para a clínica.
- * Rota: GET /api/crm/settings
- */
-export const listMessageSettings = () => {
-  return apiClient.get('/crm/settings')
-}
-
-/**
- * Exclui uma configuração de gatilho específica.
- * Rota: DELETE /api/crm/settings/:type
- * @param {string} messageType - O tipo de gatilho a ser excluído (ex: "APPOINTMENT_1_DAY_BEFORE").
- */
-export const deleteMessageSetting = (messageType) => {
-  // O tipo vai na URL, então precisamos formatar a string
-  return apiClient.delete(`/crm/settings/${encodeURIComponent(messageType)}`)
-}
-
-// --- 🚀 NOVAS Funções para Logs de Mensagens ---
-
-/**
- * Obtém os status e tipos de ação disponíveis para filtros de log.
- * Rota: GET /api/crm/logs/status
- */
-export const getLogFiltersOptions = () => {
-  return apiClient.get('/crm/logs/status')
-}
-
-/**
- * Lista os logs de mensagens com filtros e paginação.
- * Rota: GET /api/crm/logs
- * @param {object} params - Parâmetros de query (limit, page, status, patientId, actionType).
- */
-export const listMessageLogs = (params = {}) => {
+/** params: limit, page, status, patientId. */
+export const listMessageLogs = async (params = {}) => {
   // Garante que apenas parâmetros definidos sejam enviados
-  const validParams = Object.entries(params).reduce((acc, [key, value]) => {
-    if (value !== null && value !== undefined && value !== '') {
-      acc[key] = value;
-    }
-    return acc;
-  }, {});
-  return apiClient.get('/crm/logs', { params: validParams })
+  const validParams = Object.fromEntries(
+    Object.entries(params).filter(([, value]) => value !== null && value !== undefined && value !== ''),
+  )
+  const { data } = (await apiClient.get(`${BASE}/logs`, { params: validParams })).data
+  return { data: { logs: data.logs, total: data.pagination.total, page: data.pagination.page, limit: data.pagination.limit } }
 }

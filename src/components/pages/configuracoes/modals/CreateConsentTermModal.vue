@@ -1,6 +1,8 @@
 <script setup>
+import { procedureLabel } from '@/utils/procedureCatalog'
 import { ref, onMounted, onBeforeUnmount, computed, watch } from 'vue'
 import { useConsentTermsStore } from '@/stores/consent-terms'
+import { apiMessage } from '@/utils/apiError'
 import { useToast } from 'vue-toastification'
 import StepDrawer from '@/components/global/StepDrawer.vue'
 import FormInput from '@/components/global/FormInput.vue'
@@ -79,7 +81,7 @@ const isEditMode = computed(() => !!props.templateIdToEdit)
 // Procedimentos que pedem este termo: no atendimento ele aparece como "Sugerido".
 const proceduresStore = useProceduresStore()
 const linkedProcedures = ref([])
-const procedureOptions = computed(() => proceduresStore.procedures.map((p) => ({ value: p._id, label: p.name })))
+const procedureOptions = computed(() => proceduresStore.procedures.map((p) => ({ value: p._id, label: procedureLabel(p) })))
 
 // Tags disponíveis para inserção
 const availableTags = [
@@ -223,7 +225,7 @@ async function handleSubmit() {
     }
     emit('close')
   } catch (error) {
-    submitError.value = error.response?.data?.message || 'O modelo não foi salvo porque a conexão caiu. Seu texto continua aqui; tente de novo.'
+    submitError.value = apiMessage(error, 'O modelo não foi salvo porque a conexão caiu. Seu texto continua aqui; tente de novo.')
   } finally {
     isLoading.value = false
   }

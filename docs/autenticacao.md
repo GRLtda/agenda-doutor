@@ -52,6 +52,15 @@ imediatamente e redireciona ao login. A revogação no backend é tentada em
 segundo plano, sem impedir a saída quando o servidor estiver fora do ar.
 Respostas antigas de perfil/renovação não repõem a sessão depois de sair.
 
+## Permissões do membro
+
+`/v2/auth/me` devolve também `permissions`, `permissionScopes`, `permissionsVersion`, `isOwner`
+e `clinicRole`. A store de permissões é preenchida só com essa resposta (ou `/v2/permissions/me`),
+nunca com o perfil salvo no navegador, e é limpa ao sair. O guard de permissão roda depois das
+guardas de clínica, plano e assinatura. Se as permissões não carregarem, a URL é mantida e o
+`App.vue` mostra a recuperação sem montar conteúdo protegido. Um 403 `PERMISSION_DENIED` não
+invalida a sessão: avisa, recarrega as permissões e ajusta a tela. Ver [Permissões](./permissoes.md).
+
 ## Rota e recuperação da identidade
 
 Na abertura/reload, o perfil em cache mantém a interface da conta e as
@@ -206,3 +215,16 @@ Testes: `tests/auth-access-login.spec.js` (`npx vitest run --config vitest.auth.
 - "Termos de Uso" e "Política de Privacidade" do cadastro abrem `/termos` e `/privacidade` do site institucional em nova aba (`VITE_LANDING_URL`, padrão `https://www.agendadoutor.com`).
 
 - `/auth/callback` (retorno do Google, incluindo "Complete seu cadastro") agora também é filha da casca `AuthShell`, com o mesmo visual (título com rabisco azul, campos com ícone, termos com link, painel de senha opcional). A tela de conta criada usa só fade (sem `<Transition>` aninhado), para sempre terminar visível.
+
+## Sessão em cookie seguro
+
+`VITE_AUTH_COOKIES=true` liga o modo cookie (contrato e proteções: API `docs/SESSAO_EM_COOKIE.md`). Publique a API antes do web.
+
+- Os tokens ficam em cookies HttpOnly. O `localStorage` guarda só `{ session: "cookie", expires_at }`.
+- Toda chamada (menos as `skipAuth`) vai com `withCredentials` e `X-Auth-Mode: cookie`, sem `Authorization`.
+- Quem já estava logado troca os tokens por cookie na primeira chamada, sem entrar de novo.
+- Sem a variável, tudo segue como antes (Bearer).
+
+## Erros da v2
+
+O interceptor copia `error.message` e `error.code` para a raiz (`utils/errorBody.js`), e `parseApiError` entrega `fields` como `{ campo: mensagem }`.

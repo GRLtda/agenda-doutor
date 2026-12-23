@@ -115,7 +115,7 @@ const steps = computed(() => [
 | `steps` | uma etapa sem nome | `[{ label, description? }]`. Sem `steps` (ou com um item) o painel é de **etapa única**: sem barras. |
 | `step` (`v-model:step`) | `1` | Etapa atual, de 1 até `steps.length`. |
 | `first-step` | `1` | Primeira etapa disponível. Em edições que pulam etapas iniciais, ela mostra Cancelar no lugar de Voltar e as anteriores ficam como concluídas, sem clique. |
-| `size` | `wide` | `wide` (680px) é o padrão. Use `xl` (800px) só para conteúdo em duas colunas ou formulários largos; `lg` (600px) para conteúdo curto. |
+| `size` | `wide` | `wide` (680px) é o padrão. Use `xl` (800px) só para conteúdo em duas colunas ou formulários largos; `lg` (600px) para conteúdo curto. `xxl` (1100px) só para o editor de cargo, que tem menu lateral próprio. |
 | `finish-label` | `Finalizar` | Nome da ação final (“Salvar alterações”, “Criar orçamento”). |
 | `finish-icon` | `Check` | Ícone da ação final. |
 | `loading` | `false` | Salvando. |
@@ -164,6 +164,9 @@ altere o `step` para a primeira etapa inválida e mostre o erro no campo.
 | Nova conta a receber / despesa / Editar conta | `src/components/financeiro/FinanceiroContaDrawer.vue` | `size="xl"`. Erros nos campos após a primeira tentativa. |
 | Novo/Editar/Remarcar/Reagendar agendamento | `src/components/pages/dashboard/CreateAppointmentModal.vue` | `size="lg"`. Na edição usa `first-step="2"`. |
 | Novo/Editar procedimento | `src/views/pages/procedimentos/ProceduresListView.vue` | `size="xl"`. |
+| Editar cargo / Novo cargo | `src/components/pages/configuracoes/permissions/RoleEditorDrawer.vue` | `size="xxl"`, etapa única com menu lateral próprio; leitura (`hide-finish`) para cargo protegido. |
+| Acessos de um membro | `src/components/pages/configuracoes/permissions/MemberAccessDrawer.vue` | `size="xl"`; leitura (`hide-finish`) quando o ator não pode alterar. Conteúdo sem padding próprio. |
+| Duplicar / Apagar cargo | `src/components/pages/configuracoes/permissions/RolesManager.vue` | `size="sm"`. |
 | Registrar recebimento/pagamento | `src/components/financeiro/FinanceiroBaixaDrawer.vue` | Etapa única, `size="md"`. |
 | Resumo da conta | `src/components/financeiro/FinanceiroResumoDrawer.vue` | Leitura (`hide-finish` quando não há saldo); ação final “Registrar recebimento/pagamento”. |
 | Importar planejamento facial | `src/components/pages/appointments/ImportFacialPlanningDrawer.vue` | Etapa única. Erros de carga na lista e de importação na faixa. |

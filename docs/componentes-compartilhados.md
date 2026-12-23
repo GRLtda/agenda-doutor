@@ -25,9 +25,11 @@ As fundações de bordas, cores, fontes e skeleton ficam no
   Preservação de sessão, critérios de falha, recuperação e testes estão em
   [Autenticação e indisponibilidade](autenticacao.md).
 
-- `StepBars` mostra as etapas de um formulário em página em barras de 4px (props `steps`
-  `[{ label, description, icon }]`, `current`, `disabled`; evento `select` só nas etapas
-  concluídas). `FormAlert` é o aviso dentro de formulário (props `variant`
+- `FeatureBalloon` (balão azul de novidade) e `NewTag` (tag "Novo"): não use direto para anunciar uma função;
+  adicione um item no catálogo descrito em [Avisos de novas funcionalidades](avisos-funcionalidades.md).
+  Abas do `OptionsModalShell` aceitam `isNew` para mostrar a tag.
+
+- `FormAlert` é o aviso dentro de formulário (props `variant`
   `error|info|success|warning`, `title`, `icon`, `borderless` (sem contorno, usado na aba Segurança); slots padrão e `action`).
   `StatusPill` é o selo de status em pílula (`tone` `success|warning|danger|neutral`, `icon` opcional;
   ponto colorido por padrão). A aba Segurança do perfil usa `SecurityOverview` (resumo com escudo e
@@ -152,8 +154,8 @@ As fundações de bordas, cores, fontes e skeleton ficam no
 - <a id="patientnotecard"></a>`PatientNoteCard` (`components/pages/pacientes`): cartão de anotação do
   paciente, o mesmo no histórico de notas (`PatientNotesTab`) e na visão geral do atendimento
   (`AttendanceOverview`). Props: `note` (`_id`, `content` em markdown, `isPinned`, `createdAt`,
-  `author` com `name`/`nickname`), `readonly` (esconde fixar e excluir) e `maxLines` (limita as
-  linhas do texto; 0 mostra tudo). Eventos: `toggle-pin` (recebe a nota) e `delete` (recebe o id).
+  `author` com `name`/`nickname`), `readonly` (esconde fixar, editar e excluir) e `maxLines` (limita as
+  linhas do texto; 0 mostra tudo). Eventos: `toggle-pin` (recebe a nota), `edit` (recebe a nota) e `delete` (recebe o id).
 
 - <a id="apptableselectionbar"></a>`AppTableSelectionBar`: barra "N modelos selecionados · Limpar
   seleção" com botões soltos (`#buttons`) e o menu "Ações ▾" (`#actions`, itens
@@ -168,7 +170,14 @@ As fundações de bordas, cores, fontes e skeleton ficam no
 
 - `AppConfirmDialog`: confirmação de ação destrutiva (`v-model`, `title`,
   `description`, `confirm-label`, `cancel-label`, `variant`, `loading`; evento
-  `confirm`). Escape, clique fora e Cancelar fecham, exceto durante `loading`.
+  `confirm`). Escape, clique fora e Cancelar fecham, exceto durante `loading`. O slot padrão recebe uma
+  escolha que muda o efeito do botão, como "também as próximas".
+
+- `AppTextarea`: texto longo com o visual do `FormInput`, que cresce até 240px (`v-model`, `label`, `placeholder`, `rows`,
+  `maxlength`, `disabled`, `error`).
+
+- `ReceiptPicker` (`components/financeiro`): escolhe e confere o comprovante, PDF ou imagem de até 10 MB (`label`, `loading`;
+  evento `select` com o arquivo). Quem envia é a tela.
 
 - `AppDropdownActions`: botão de ações, apenas um menu aberto entre suas instâncias,
   fechamento por clique externo ou Escape, com retorno de foco no Escape. O painel
@@ -275,7 +284,6 @@ o padrão. Escolher apenas a primeira data não altera o filtro aplicado.
 | Financeiro → A receber e A pagar | Mantém `dueStart`/`dueEnd`, filtros na URL e recarregamento automático. Limpar filtros mantém o comportamento de retornar ao mês atual. |
 | Financeiro → Caixa | Mantém `startDate`/`endDate` e filtros da URL. |
 | Financeiro → Resumo | Atualiza resumo, gráficos e rankings com o intervalo completo. |
-| Dashboard financeiro (`FinanceDashboardView`) | Período personalizado usa um intervalo único; atalhos Hoje/Semana/Mês/Ano e botão Aplicar permanecem. |
 | Atendimentos | Mostra ambas as datas; preserva filtros da URL e recarrega a listagem. O período ocupa a largura do componente, sem espaço reservado adicional antes do seletor Kanban/Lista; ambos os botões exibem seus ícones. Verificar o espaçamento e a troca de visualização em desktop e celular. |
 | Galeria da clínica | Mantém `from`/`to`, volta à primeira página; Limpar período remove as duas datas. |
 | Estoque → Movimentações | Converte datas selecionadas para `dataInicio`/`dataFim` em `YYYY-MM-DD` sem conversão UTC, volta à primeira página e recarrega. Limpar período remove ambas. |

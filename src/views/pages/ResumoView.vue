@@ -1,9 +1,11 @@
 <script setup>
+import { usePermissions } from '@/composables/usePermissions'
 import { onMounted, computed } from 'vue'
 import { useDashboardStore } from '@/stores/dashboard'
 import { useAuthStore } from '@/stores/auth'
 import RetrospectiveBanner from '@/features/retrospective/components/RetrospectiveBanner.vue'
 import { storeToRefs } from 'pinia'
+import { useToast } from 'vue-toastification'
 import { formatDistanceToNow, format } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
 import {
@@ -24,14 +26,23 @@ import {
   ArrowRight // ✨ Ícone para indicar navegação
 } from 'lucide-vue-next'
 
+// Ações aparecem só com a permissão do cargo (docs/permissoes.md).
+const { can } = usePermissions()
+const showKpis = computed(() => can('anamneses.view') || can('atendimentos.view') || can('pacientes.view'))
+
 const dashboardStore = useDashboardStore()
 const authStore = useAuthStore()
 const { summary, isLoading } = storeToRefs(dashboardStore)
 const { user } = storeToRefs(authStore)
 
-onMounted(() => {
-  dashboardStore.fetchDashboardStats()
-})
+// Sem o aviso, uma falha aparecia como um painel zerado.
+const toast = useToast()
+async function loadDashboard() {
+  await dashboardStore.fetchDashboardStats()
+  if (dashboardStore.error) toast.error(dashboardStore.error)
+}
+
+onMounted(loadDashboard)
 
 // --- Computed Properties ---
 const clinicName = computed(() => user.value?.clinic?.name || 'Clínica Médica')
@@ -115,7 +126,7 @@ function getFeedIconColorClass(type) {
 
 // Ação do botão de atualizar
 function handleRefresh() {
-  dashboardStore.fetchDashboardStats()
+  loadDashboard()
 }
 </script>
 
@@ -155,9 +166,9 @@ function handleRefresh() {
     <RetrospectiveBanner />
 
     <!-- Stats Row (Top Grid) -->
-    <div class="top-grid">
+    <div v-if="showKpis" class="top-grid">
       <!-- Anamneses -->
-      <div class="kpi-card" @click="$router.push({ name: 'anamneses-list', query: { status: 'Pendente' } })" style="cursor: pointer">
+      <div v-if="can('anamneses.view')" class="kpi-card" @click="$router.push({ name: 'anamneses-list', query: { status: 'Pendente' } })" style="cursor: pointer">
         <div class="kpi-header">
           <span class="kpi-label">Anamneses Pendentes</span>
           <div class="icon-bg bg-orange-50">
@@ -171,7 +182,7 @@ function handleRefresh() {
       </div>
 
       <!-- Atendimentos -->
-      <div class="kpi-card" @click="$router.push({ name: 'atendimentos' })" style="cursor: pointer">
+      <div v-if="can('atendimentos.view')" class="kpi-card" @click="$router.push({ name: 'atendimentos' })" style="cursor: pointer">
         <div class="kpi-header">
           <span class="kpi-label">Atendimentos Hoje</span>
           <div class="icon-bg bg-blue-50">
@@ -185,7 +196,7 @@ function handleRefresh() {
       </div>
 
       <!-- Pacientes -->
-      <div class="kpi-card" @click="$router.push({ name: 'pacientes' })" style="cursor: pointer">
+      <div v-if="can('pacientes.view')" class="kpi-card" @click="$router.push({ name: 'pacientes' })" style="cursor: pointer">
         <div class="kpi-header">
           <span class="kpi-label">Total Pacientes</span>
           <div class="icon-bg bg-emerald-50">
@@ -199,7 +210,7 @@ function handleRefresh() {
       </div>
 
       <!-- Aniversariantes -->
-      <div class="kpi-card" @click="$router.push({ name: 'aniversariantes' })" style="cursor: pointer">
+      <div v-if="can('pacientes.view')" class="kpi-card" @click="$router.push({ name: 'aniversariantes' })" style="cursor: pointer">
         <div class="kpi-header">
           <span class="kpi-label">Aniversariantes Mês</span>
           <div class="icon-bg bg-pink-50">
@@ -410,14 +421,15 @@ function handleRefresh() {
 /* Grid Layouts */
 .top-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr); /* 4 equal columns */
+  /* Cards ausentes (sem permissão) não deixam buracos: as colunas se redistribuem. */
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: 1.5rem;
   margin-bottom: 2rem;
 }
 
 @media (max-width: 1024px) {
   .top-grid {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
   }
 }
 
@@ -703,7 +715,7 @@ function handleRefresh() {
 /* Responsive */
 @media (max-width: 1024px) {
   .top-grid {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
   }
   
   .lists-grid {
@@ -778,7 +790,7 @@ function handleRefresh() {
   }
   
   .top-grid {
-      grid-template-columns: repeat(2, 1fr); /* 2 columns for better density */
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); /* densidade sem buracos */
       gap: 0.75rem;
   }
   

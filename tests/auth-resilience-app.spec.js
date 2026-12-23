@@ -7,6 +7,8 @@ import { isApiUnavailable } from '@/services/apiAvailability'
 const mocks = vi.hoisted(() => ({ auth: null, route: { path: '/calendario', fullPath: '/calendario?view=week', query: { view: 'week' }, hash: '', meta: { requiresAuth: true } }, replace: vi.fn() }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => mocks.auth }))
 vi.mock('@/stores/seo', () => ({ useSeoStore: () => ({ setThemeColor: vi.fn() }) }))
+// Permissões já conferidas: o foco aqui é a recuperação da identidade (docs/permissoes.md).
+vi.mock('@/stores/permissions', () => ({ usePermissionsStore: () => ({ status: 'ready', load: vi.fn() }) }))
 vi.mock('@/router', () => ({ default: { replace: mocks.replace } }))
 vi.mock('vue-router', () => ({ useRoute: () => mocks.route, RouterView: { template: '<div class="protected-content">Página atual</div>' } }))
 vi.mock('@/components/global/AppToaster.vue', () => ({ default: { template: '<div />' } }))

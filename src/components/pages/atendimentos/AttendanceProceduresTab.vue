@@ -1,5 +1,7 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
+import { usePermissions } from '@/composables/usePermissions'
+import { useMoneyMask } from '@/composables/useMoneyMask'
 import { useRecordsStore } from '@/stores/records'
 import { useBudgetsStore } from '@/stores/budgets'
 import { getProcedureDetails } from '@/api/records'
@@ -22,6 +24,12 @@ const props = defineProps({
   subtitle: { type: String, default: '' },
 })
 
+// Sem financeiro.valores: valores viram "*"; custo, lucro, descontos e totais não existem no DOM.
+const { can } = usePermissions()
+const { canSeeValues } = useMoneyMask()
+const showValues = computed(() => canSeeValues())
+const canEditProcedures = computed(() => !props.disabled && can('prontuarios.edit'))
+const canImportBudget = computed(() => canEditProcedures.value && can('orcamentos.view'))
 const recordsStore = useRecordsStore()
 const budgetsStore = useBudgetsStore()
 const toast = useToast()
@@ -49,21 +57,22 @@ async function loadDetails() {
 }
 watch(detailsKey, loadDetails, { immediate: true })
 
-const rows = computed(() => procedures.value.map((p) => buildProcedureRow(p, details.value[p._id] || null)))
-const stats = computed(() => buildProcedureSummary(rows.value))
-const total = computed(() => brl(rows.value.reduce((s, r) => s + r.finalValue, 0)))
+const rows = computed(() => procedures.value.map((p) => buildProcedureRow(p, details.value[p._id] || null, { showValues: showValues.value })))
+const stats = computed(() => buildProcedureSummary(rows.value, { showValues: showValues.value }))
+const total = computed(() => !showValues.value ? '*' : brl(rows.value.reduce((s, r) => s + r.finalValue, 0)))
 const discountTotal = computed(() => {
+  if (!showValues.value) return '*'
   const d = rows.value.reduce((s, r) => s + r.discountValue, 0)
   return d ? `−${brl(d)}` : brl(0)
 })
 const headerSubtitle = computed(() => (rows.value.length
-  ? `${rows.value.length} neste atendimento · ${total.value}`
+  ? `${rows.value.length} neste atendimento${showValues.value ? ` · ${total.value}` : ''}`
   : 'O que for adicionado aqui entra no checkout e baixa o estoque.'))
 
 // ─── Orçamento aprovado (só com a aba vazia) ──────────────────────────────────
-const approvedBudget = computed(() => pickApprovedBudget(budgetsStore.budgets || []))
+const approvedBudget = computed(() => pickApprovedBudget(budgetsStore.budgets || [], { showValues: showValues.value }))
 watch(() => [props.patientId, rows.value.length === 0], ([patientId, empty]) => {
-  if (patientId && empty && !props.disabled) budgetsStore.fetchBudgetsByPatient(patientId)
+  if (patientId && empty && canImportBudget.value) budgetsStore.fetchBudgetsByPatient(patientId)
 }, { immediate: true })
 
 // ─── Linha aberta e remoção confirmada na própria linha ───────────────────────
@@ -116,7 +125,7 @@ const isAddingProcedure = ref(false)
 const addError = ref(null)
 
 /**
- * Salva o procedimento e a baixa de estoque numa chamada só (POST /records/procedures).
+ * Salva o procedimento e a baixa de estoque numa chamada só (POST /v2/records/procedures).
  * A API desfaz a baixa se o procedimento não for salvo, e o clientRequestId do painel
  * deixa repetir o envio sem duplicar. Erros ficam no rodapé do painel (contrato PROCEDURE_*).
  */
@@ -153,20 +162,20 @@ async function onImported() {
         <h1>Procedimentos</h1>
         <p>{{ headerSubtitle }}</p>
       </div>
-      <div v-if="!disabled" class="pt-actions">
-        <AppButton variant="outline" @click="openImport()"><FileDown :size="16" />Importar orçamento</AppButton>
+      <div v-if="canEditProcedures" class="pt-actions">
+        <AppButton v-if="canImportBudget" variant="outline" @click="openImport()"><FileDown :size="16" />Importar orçamento</AppButton>
         <AppButton variant="primary" @click="openAddProcedure"><Plus :size="16" />Adicionar procedimento</AppButton>
       </div>
     </div>
 
-    <div v-if="!rows.length && approvedBudget && !disabled" class="pt-banner">
+    <div v-if="!rows.length && approvedBudget && canImportBudget" class="pt-banner">
       <Wallet :size="18" class="pt-banner-icon" />
       <span class="pt-banner-text"><strong>{{ approvedBudget.title }}</strong> {{ approvedBudget.text }}</span>
       <AppButton variant="outline" size="sm" @click="openImport(approvedBudget.id)">Importar</AppButton>
     </div>
 
     <template v-if="rows.length">
-      <div class="pt-stats">
+      <div v-if="showValues" class="pt-stats">
         <div v-for="st in stats" :key="st.id" class="pt-stat">
           <span class="pt-stat-label">{{ st.label }}</span>
           <strong class="pt-stat-value" :class="`is-${st.tone}`">{{ st.value }}</strong>
@@ -217,7 +226,7 @@ async function onImported() {
                 <span v-if="p.hasDiscount" class="pt-original">{{ p.original }}</span>
                 <strong>{{ p.final }}</strong>
               </span>
-              <button v-if="!disabled" type="button" class="pt-trash" aria-label="Remover procedimento" @click.stop="askRemove(p.id)"><Trash2 :size="16" /></button>
+              <button v-if="canEditProcedures" type="button" class="pt-trash" aria-label="Remover procedimento" @click.stop="askRemove(p.id)"><Trash2 :size="16" /></button>
               <span v-else></span>
             </div>
             <div v-if="openId === p.id" class="pt-detail">
@@ -233,15 +242,17 @@ async function onImported() {
                 </div>
               </div>
               <div class="pt-money">
-                <div><span>Custo estimado</span><strong>{{ p.cost }}</strong></div>
-                <div><span>Lucro estimado</span><strong class="is-green">{{ p.profit }}</strong></div>
-                <div class="pt-sep"></div>
+                <template v-if="showValues">
+                  <div><span>Custo estimado</span><strong>{{ p.cost }}</strong></div>
+                  <div><span>Lucro estimado</span><strong class="is-green">{{ p.profit }}</strong></div>
+                  <div class="pt-sep"></div>
+                </template>
                 <div><span>Adicionado</span><span class="pt-added">{{ p.addedBy }}</span></div>
               </div>
             </div>
           </template>
         </div>
-        <div class="pt-foot">
+        <div v-if="showValues" class="pt-foot">
           <span class="pt-foot-discount">Descontos <strong>{{ discountTotal }}</strong></span>
           <span class="pt-foot-total"><span>Total</span><strong>{{ total }}</strong></span>
         </div>
@@ -283,21 +294,21 @@ async function onImported() {
             </div>
             <div v-if="openId === p.id" class="pt-card-detail">
               <div v-for="(l, i) in p.lots" :key="i" class="pt-kv"><span>{{ l.product }} · {{ l.lot }}</span><strong>{{ l.qty }}</strong></div>
-              <div class="pt-kv"><span>Lucro estimado</span><strong class="is-green">{{ p.profit }}</strong></div>
-              <AppButton v-if="!disabled" variant="outline" @click="askRemove(p.id)"><Trash2 :size="16" />Remover</AppButton>
+              <div v-if="showValues" class="pt-kv"><span>Lucro estimado</span><strong class="is-green">{{ p.profit }}</strong></div>
+              <AppButton v-if="canEditProcedures" variant="outline" @click="askRemove(p.id)"><Trash2 :size="16" />Remover</AppButton>
             </div>
           </template>
         </div>
-        <div class="pt-card-total"><span>Total</span><strong>{{ total }}</strong></div>
+        <div v-if="showValues" class="pt-card-total"><span>Total</span><strong>{{ total }}</strong></div>
       </div>
     </template>
 
     <div v-else class="pt-empty">
       <span class="pt-empty-icon"><Syringe :size="26" /></span>
       <strong>Nenhum procedimento neste atendimento</strong>
-      <p>Adicione o que foi feito para calcular o valor do checkout e dar baixa no estoque automaticamente.</p>
-      <div v-if="!disabled" class="pt-empty-actions">
-        <AppButton variant="outline" @click="openImport()"><FileDown :size="16" />Importar orçamento</AppButton>
+      <p>{{ canEditProcedures ? 'Adicione o que foi feito para calcular o valor do checkout e dar baixa no estoque automaticamente.' : 'Os procedimentos registrados neste atendimento aparecerão aqui.' }}</p>
+      <div v-if="canEditProcedures" class="pt-empty-actions">
+        <AppButton v-if="canImportBudget" variant="outline" @click="openImport()"><FileDown :size="16" />Importar orçamento</AppButton>
         <AppButton variant="primary" @click="openAddProcedure"><Plus :size="16" />Adicionar procedimento</AppButton>
       </div>
     </div>

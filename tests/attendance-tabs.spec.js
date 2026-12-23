@@ -93,6 +93,7 @@ describe('erro ao remover procedimento', () => {
 
 // ─── Componente: remoção confirmada na linha, sem window.confirm ─────────────
 const removeMock = vi.fn()
+vi.mock('@/stores/permissions', async () => (await import('./helpers/permissions-mock.js')).default)
 vi.mock('@/stores/records', () => ({ useRecordsStore: () => ({ removeProcedureFromRecord: removeMock, addProcedureToRecord: vi.fn(), fetchRecordByAppointmentId: vi.fn() }) }))
 vi.mock('@/stores/budgets', () => ({ useBudgetsStore: () => ({ budgets: [], fetchBudgetsByPatient: vi.fn() }) }))
 vi.mock('@/api/records', () => ({ getProcedureDetails: vi.fn(() => Promise.resolve({ data: { entries: { e1: detail } } })) }))
@@ -133,5 +134,17 @@ describe('aba Procedimentos', () => {
     await flushPromises()
     expect(w.find('.pt-confirm-error').text()).toBe('Não foi possível remover agora.')
     expect(w.find('.pt-confirm .variant-dangerous').text()).toBe('Tentar de novo')
+  })
+})
+
+describe('sem financeiro.valores', () => {
+  it('mascara valores da linha, resumo e orçamento com "*"', () => {
+    const row = buildProcedureRow(entry, detail, { showValues: false })
+    expect([row.unitPrice, row.original, row.final, row.cost, row.profit]).toEqual(['*', '*', '*', '*', '*'])
+    expect(row.hasDiscount).toBe(false)
+    const stats = buildProcedureSummary([row], { showValues: false })
+    expect(stats.every((s) => !/R\$|NaN/.test(s.value))).toBe(true)
+    const budget = pickApprovedBudget([{ _id: 'b', status: 'APPROVED', procedures: [1], totalFinal: 10, createdAt: '2026-11-30T10:00:00' }], { showValues: false })
+    expect(budget.text).not.toMatch(/R\$/)
   })
 })

@@ -1,4 +1,5 @@
 <script setup>
+import { usePermissions } from '@/composables/usePermissions'
 import AppDateRangePicker from '@/components/global/AppDateRangePicker.vue'
 import AppDropdownActions from '@/components/global/AppDropdownActions.vue'
 import { onMounted, onUnmounted, computed, ref, watch } from 'vue'
@@ -11,6 +12,7 @@ import { formatPhone } from '@/directives/phone-mask'
 import CreateAppointmentModal from '@/components/pages/dashboard/CreateAppointmentModal.vue'
 import AppointmentDetailsModal from '@/components/pages/dashboard/AppointmentDetailsModal.vue'
 import { useToast } from 'vue-toastification'
+import { apiMessage } from '@/utils/apiError'
 import { format } from 'date-fns'
 import { useStatusBadge } from '@/composables/useStatusBadge'
 import AppButton from '@/components/global/AppButton.vue'
@@ -18,6 +20,17 @@ import AppSkeleton from '@/components/global/AppSkeleton.vue'
 import AppTableList from '@/components/global/AppTableList.vue'
 import CancelAppointmentSheet from '@/components/pages/dashboard/CancelAppointmentSheet.vue'
 import PatientPhoneDisplay from '@/components/global/PatientPhoneDisplay.vue'
+
+// Ações aparecem só com a permissão do cargo (docs/permissoes.md).
+const { can } = usePermissions()
+// Rodapé do card só existe se sobrar alguma ação permitida (sem faixa vazia no card).
+function hasCardActions(appt) {
+  if (appt.status === 'Cancelado') return false
+  if (appt.status === 'Agendado') return can('atendimentos.edit') || can('atendimentos.cancelar')
+  if (appt.status === 'Confirmado' || appt.status === 'Iniciado') return can('atendimentos.iniciar')
+  if (appt.status === 'Não Compareceu') return can('atendimentos.create')
+  return true
+}
 
 const appointmentsStore = useAppointmentsStore()
 const authStore = useAuthStore()
@@ -281,13 +294,13 @@ async function persistStatusChange(appointment, newStatus, { successMessage = nu
   appointmentsStore.updateLocalStatus(appointment._id, newStatus)
 
   try {
-    const { success } = await appointmentsStore.updateAppointmentStatus(appointment._id, newStatus, { refetch })
+    const { success, error } = await appointmentsStore.updateAppointmentStatus(appointment._id, newStatus, { refetch })
 
     if (success) {
       if (successMessage) toast.success(successMessage)
     } else {
       appointmentsStore.updateLocalStatus(appointment._id, oldStatus)
-      toast.error('Erro ao atualizar status.')
+      toast.error(apiMessage(error, 'Não foi possível atualizar o status. Tente novamente.'))
     }
 
     return success
@@ -347,11 +360,11 @@ async function handleCancelConfirm(reason) {
            showCancelInput.value = false
            apptToCancel.value = null
        } else {
-           throw new Error('Falha ao atualizar')
+           throw result.error
        }
    } catch (error) {
        appointmentsStore.updateLocalStatus(appointment._id, oldStatus)
-       toast.error('Erro ao cancelar agendamento.')
+       toast.error(apiMessage(error, 'Não foi possível cancelar o agendamento. Tente novamente.'))
    } finally {
        setStatusPending(appointment._id, false)
        isCancelling.value = false
@@ -388,8 +401,11 @@ function handleEditAction(eventData) {
   isModalOpen.value = true
 }
 
+// Arrastar muda o status: exige editar ou cancelar; o destino é conferido ao soltar.
+const canDragCards = computed(() => can('atendimentos.edit') || can('atendimentos.cancelar'))
+
 function isFinePointerDragEnabled(event) {
-  return canUseKanbanDrag.value && event.pointerType !== 'touch' && event.button === 0
+  return canUseKanbanDrag.value && canDragCards.value && event.pointerType !== 'touch' && event.button === 0
 }
 
 function getDropStatusFromPoint(x, y) {
@@ -462,6 +478,7 @@ function finishCardDrag(event) {
   }, 80)
 
   if (!shouldDrop) return
+  if (!can(targetStatus === 'Cancelado' ? 'atendimentos.cancelar' : 'atendimentos.edit')) return
 
   if (targetStatus === 'Cancelado') {
     initiateCancel(appointment)
@@ -711,7 +728,7 @@ onUnmounted(() => {
                     :class="{
                       'is-drag-source': isDraggingCard && draggedAppointment?._id === appt._id,
                       'is-status-pending': isStatusPending(appt._id),
-                      'is-draggable': canUseKanbanDrag
+                      'is-draggable': canUseKanbanDrag && canDragCards
                     }"
                     @pointerdown="startCardDrag(appt, $event)"
                     @click="handleCardClick(appt)"
@@ -759,9 +776,10 @@ onUnmounted(() => {
                       </div>
                     </div>
 
-                    <div class="card-footer" v-if="appt.status !== 'Cancelado'">
+                    <div class="card-footer" v-if="hasCardActions(appt)">
                       <template v-if="appt.status === 'Agendado'">
                         <AppButton
+                          v-if="can('atendimentos.edit')"
                           @click.stop="handleStatusChange(appt, 'Confirmado')"
                           variant="secondary"
                           size="sm"
@@ -773,6 +791,7 @@ onUnmounted(() => {
                           <Check :size="16" /> Confirmar
                         </AppButton>
                         <AppButton
+                          v-if="can('atendimentos.cancelar')"
                           @click.stop="initiateCancel(appt)"
                           variant="dangerous"
                           size="sm"
@@ -785,22 +804,22 @@ onUnmounted(() => {
                         </AppButton>
                       </template>
                       <template v-else-if="appt.status === 'Confirmado'">
-                        <AppButton @click.stop="goToAppointmentPage(appt)" variant="primary" size="sm" class="flex-grow" :disabled="isStatusPending(appt._id)">
+                        <AppButton v-if="can('atendimentos.iniciar')" @click.stop="goToAppointmentPage(appt)" variant="primary" size="sm" class="flex-grow" :disabled="isStatusPending(appt._id)">
                           <Play :size="16" /> Iniciar
                         </AppButton>
                       </template>
                       <template v-else-if="appt.status === 'Iniciado'">
-                        <AppButton @click.stop="goToAppointmentPage(appt)" variant="primary" size="sm" class="flex-grow" :disabled="isStatusPending(appt._id)">
+                        <AppButton v-if="can('atendimentos.iniciar')" @click.stop="goToAppointmentPage(appt)" variant="primary" size="sm" class="flex-grow" :disabled="isStatusPending(appt._id)">
                           <Play :size="16" /> Continuar
                         </AppButton>
                       </template>
                       <template v-else-if="appt.status === 'Não Compareceu'">
-                        <AppButton @click.stop="rebookAppointment(appt)" variant="warning" size="sm" class="flex-grow" :disabled="isStatusPending(appt._id)">
+                        <AppButton v-if="can('atendimentos.create')" @click.stop="rebookAppointment(appt)" variant="warning" size="sm" class="flex-grow" :disabled="isStatusPending(appt._id)">
                           <CalendarPlus :size="16" /> Reagendar
                         </AppButton>
                       </template>
                       <template v-else>
-                        <AppButton @click.stop="goToAppointmentPage(appt)" variant="default" size="sm" class="flex-grow" :disabled="isStatusPending(appt._id)">
+                        <AppButton @click.stop="can('atendimentos.iniciar') ? goToAppointmentPage(appt) : openDetailsModal(appt)" variant="default" size="sm" class="flex-grow" :disabled="isStatusPending(appt._id)">
                           Ver Detalhes
                         </AppButton>
                       </template>
@@ -933,7 +952,7 @@ onUnmounted(() => {
                     </div>
                     <AppDropdownActions :disabled="isStatusPending(appt._id)">
                       <template #default="{ close }">
-                        <template v-if="appt.status === 'Agendado'">
+                        <template v-if="appt.status === 'Agendado' && can('atendimentos.edit')">
                           <button
                             @click.stop="close(), handleStatusChange(appt, 'Confirmado')"
                             class="dropdown-item success"
@@ -943,7 +962,7 @@ onUnmounted(() => {
                             Confirmar
                           </button>
                         </template>
-                        <template v-if="appt.status === 'Confirmado' || appt.status === 'Iniciado'">
+                        <template v-if="(appt.status === 'Confirmado' || appt.status === 'Iniciado') && can('atendimentos.iniciar')">
                           <button
                             @click.stop="close(), goToAppointmentPage(appt)"
                             class="dropdown-item primary"

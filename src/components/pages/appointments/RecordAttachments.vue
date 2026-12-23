@@ -12,8 +12,9 @@ import MontageEditor from './MontageEditor.vue'
 import PhotoViewerUpload from './PhotoViewerUpload.vue'
 import MediaViewerModal from '@/views/pages/pacientes/components/MediaViewerModal.vue'
 import GalleryPickerModal from '@/components/pages/patients/GalleryPickerModal.vue'
-import { compressImage, MAX_IMAGE_BYTES as MAX_FILE_SIZE_BYTES, IMAGE_ACCEPT, isSupportedPhoto } from '@/utils/imageUpload'
+import { compressImage, MAX_IMAGE_BYTES as MAX_FILE_SIZE_BYTES, IMAGE_ACCEPT, isSupportedPhoto, tooLargeHeif, HEIF_LIMIT_ERROR } from '@/utils/imageUpload'
 import { getGalleryItem } from '@/api/gallery'
+import { usePermissions } from '@/composables/usePermissions'
 import { applyGalleryDelivery, galleryImageCandidates, recoverGalleryImage, revokeGalleryObjectUrl } from '@/utils/galleryImage'
 
 const props = defineProps({
@@ -35,6 +36,8 @@ const props = defineProps({
   },
 })
 
+const { can } = usePermissions()
+const readOnly = computed(() => props.disabled || !can('prontuarios.anexos'))
 const recordsStore = useRecordsStore()
 const toast = useToast()
 const fileInput = ref(null)
@@ -54,11 +57,11 @@ const showGalleryPicker = ref(false)
 const galleryFolder = ref('')
 const isLinking = ref(false)
 const failedUploads = ref([])
-const canUpload = computed(() => !props.disabled && !isUploading.value && !isLinking.value && !showGalleryPicker.value && !showPhotoViewer.value && !showMontageEditor.value)
+const canUpload = computed(() => !readOnly.value && !isUploading.value && !isLinking.value && !showGalleryPicker.value && !showPhotoViewer.value && !showMontageEditor.value)
 watch(() => props.patientId, () => { galleryFolder.value = ''; failedUploads.value = []; showGalleryPicker.value = false; showPhotoViewer.value = false; pendingFiles.value = [] })
 
 async function attachExisting(uploadIds) {
-  if (props.disabled || isLinking.value || !uploadIds.length) return
+  if (readOnly.value || isLinking.value || !uploadIds.length) return
   isLinking.value = true
   try {
     const result = await recordsStore.attachGalleryPhotos(props.record?._id, uploadIds, { patientId: props.patientId, appointmentId: props.appointmentId })
@@ -226,7 +229,7 @@ function deselectAll() {
 
 // Bulk Actions
 async function handleBulkDelete() {
-  if (props.disabled) return
+  if (readOnly.value) return
   const count = selectedAttachmentIds.value.size
   if (count === 0) return
 
@@ -297,7 +300,7 @@ async function handleBulkDownload() {
 }
 
 function handleBulkMontage() {
-  if (props.disabled || isUploading.value) return
+  if (readOnly.value || isUploading.value) return
   if (selectedAttachmentIds.value.size > 4) {
     toast.warning('Selecione no máximo 4 fotos para a montagem.')
     return
@@ -430,8 +433,12 @@ function triggerFileUpload() {
 }
 function validateFiles(files) {
   uploadValidationError.value = ''
+  if (files.some(tooLargeHeif)) {
+    uploadValidationError.value = HEIF_LIMIT_ERROR
+    return false
+  }
   if (files.some(file => !isSupportedPhoto(file))) {
-    uploadValidationError.value = 'Selecione apenas arquivos de imagem PNG, JPG ou WEBP.'
+    uploadValidationError.value = 'Selecione apenas arquivos de imagem PNG, JPG, WebP, HEIC ou HEIF.'
     return false
   }
   if ((props.record?.attachments?.length || 0) + files.length > MAX_ATTACHMENTS) {
@@ -473,7 +480,7 @@ async function handleFileUpload(event) {
 
 // Processa o upload das fotos vindas do PhotoViewer
 async function handlePhotoViewerUpload(photosWithMetadata) {
-  if (props.disabled || isUploading.value) return
+  if (readOnly.value || isUploading.value) return
   showPhotoViewer.value = false
   pendingFiles.value = []
 
@@ -577,7 +584,7 @@ function handlePhotoViewerClose() {
 }
 
 async function handleDeleteAttachment(uploadId) {
-  if (props.disabled) return
+  if (readOnly.value) return
   if (!window.confirm('Desvincular esta imagem do atendimento? Ela continuará disponível na galeria do paciente.')) {
     return
   }
@@ -615,10 +622,10 @@ async function handleMontageComplete(file) {
         <h2>Fotos e anexos</h2>
         <p>
           {{ originCounts.current }} deste atendimento · {{ originCounts.gallery }} da galeria do paciente · até {{ MAX_ATTACHMENTS }} por atendimento.
-          <span v-if="!disabled"> Arraste imagens para qualquer parte desta área.</span>
+          <span v-if="!readOnly"> Arraste imagens para qualquer parte desta área.</span>
         </p>
       </div>
-      <div v-if="!disabled" ref="addMenuRef" class="add-menu">
+      <div v-if="!readOnly" ref="addMenuRef" class="add-menu">
         <button
           type="button"
           class="add-menu-trigger"
@@ -640,7 +647,7 @@ async function handleMontageComplete(file) {
               <span class="add-menu-icon is-primary"><UploadCloud :size="16" /></span>
               <span class="add-menu-text"><strong>Enviar do computador</strong><small>Escolha arquivos e adicione descrição e tags</small></span>
             </button>
-            <button type="button" role="menuitem" class="add-menu-item" @click="runAddAction('gallery')">
+            <button v-if="can('galeria.view')" type="button" role="menuitem" class="add-menu-item" @click="runAddAction('gallery')">
               <span class="add-menu-icon"><Images :size="16" /></span>
               <span class="add-menu-text"><strong>Escolher da galeria</strong><small>Usar fotos que o paciente já tem</small></span>
             </button>
@@ -725,7 +732,7 @@ async function handleMontageComplete(file) {
             <Columns2 :size="18" />
           </button>
           <button
-            v-if="!disabled"
+            v-if="!readOnly"
             @click="handleBulkMontage"
             class="bulk-btn"
             title="Criar Montagem (Máx 4)"
@@ -733,8 +740,8 @@ async function handleMontageComplete(file) {
           >
             <LayoutGrid :size="18" />
           </button>
-          <div v-if="!disabled" class="bulk-divider"></div>
-          <button v-if="!disabled" @click="handleBulkDelete" class="bulk-btn delete" title="Desvincular selecionadas">
+          <div v-if="!readOnly" class="bulk-divider"></div>
+          <button v-if="!readOnly" @click="handleBulkDelete" class="bulk-btn delete" title="Desvincular selecionadas">
             <Trash2 :size="18" />
           </button>
         </div>
@@ -794,7 +801,7 @@ async function handleMontageComplete(file) {
             <span class="attachment-origin">{{ String(attachment.appointment?._id || attachment.appointment || '') === appointmentId ? 'Deste atendimento' : 'Da galeria do paciente' }}</span>
           </div>
           <button
-            v-if="!disabled"
+            v-if="!readOnly"
             class="delete-button"
             @click.stop="handleDeleteAttachment(attachment._id)"
             title="Desvincular imagem do atendimento"
@@ -812,7 +819,7 @@ async function handleMontageComplete(file) {
       v-if="!record?.attachments?.length && !isUploading && !isCompressing"
       class="attachments-empty-state"
       title="Nenhuma imagem neste atendimento"
-      :text="disabled
+      :text="readOnly
         ? 'Este atendimento ainda não possui fotos ou montagens anexadas.'
         : 'Adicione fotos para registrar a evolução do paciente ou crie uma montagem.'"
     >
@@ -886,7 +893,7 @@ async function handleMontageComplete(file) {
       strip-label="Neste atendimento"
       back-label="Atendimento"
       :patient-id="patientId"
-      :readonly="disabled"
+      :readonly="readOnly"
       :has-previous="viewerIndex > 0"
       :has-next="viewerIndex >= 0 && viewerIndex < viewerFiles.length - 1"
       @previous="stepImageViewer(-1)"

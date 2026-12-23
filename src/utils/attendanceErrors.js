@@ -39,8 +39,12 @@ export function describeRecordSaveError(error, { at } = {}) {
   if (e.code === 'RECORD_LOCKED' || e.code === 'RECORD_NOT_FOUND' || e.code === 'RECORD_CONTENT_REQUIRED') {
     return { state: 'error', retryable: false, title: 'O prontuário não pôde ser salvo', message: e.message }
   }
+  if (e.code === 'OPERATION_BUSY') {
+    return { state: 'error', retryable: true, title: 'As últimas alterações do prontuário não foram salvas', message: `${e.message} Vamos tentar de novo sozinhos.` }
+  }
   if (e.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 429) {
-    return { state: 'error', retryable: false, title: 'O prontuário não pôde ser salvo', message: e.message || 'O servidor recusou as alterações. O texto continua guardado neste navegador; recarregue o atendimento e tente de novo.' }
+    const reason = Object.values(e.fields || {})[0] || e.message
+    return { state: 'error', retryable: false, title: 'O prontuário não pôde ser salvo', message: reason || 'O servidor recusou as alterações. O texto continua guardado neste navegador; recarregue o atendimento e tente de novo.' }
   }
   return { state: 'error', retryable: true, title: 'As últimas alterações do prontuário não foram salvas', message: `A conexão com o servidor falhou${when}. O texto continua guardado neste navegador e vamos tentar salvar de novo sozinhos. Não feche esta aba até aparecer “Salvo”.` }
 }

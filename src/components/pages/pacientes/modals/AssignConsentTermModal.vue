@@ -16,6 +16,7 @@ import StepLinkCard from '@/components/global/StepLinkCard.vue'
 import ConsentSignOverlay from './ConsentSignOverlay.vue'
 import { useConsentTermsStore } from '@/stores/consent-terms'
 import { useCrmStore } from '@/stores/crm'
+import { usePermissions } from '@/composables/usePermissions'
 import { getConsentTermOptions, getConsentTermStatus, previewConsentTerm } from '@/api/consent-terms'
 import { describeConsentApplyError } from '@/utils/attendanceErrors'
 import { parseApiError } from '@/utils/apiError'
@@ -32,6 +33,10 @@ const route = useRoute()
 const router = useRouter()
 const consentTermsStore = useConsentTermsStore()
 const crmStore = useCrmStore()
+const { can } = usePermissions()
+const canSendWhatsapp = computed(() => can('marketing.enviar'))
+const canManageConnection = computed(() => can('marketing.conexao'))
+const canManageTemplates = computed(() => can('configuracoes.modelos'))
 
 // ─── Opções ──────────────────────────────────────────────────────────────────
 const loading = ref(true)
@@ -67,11 +72,12 @@ async function loadOptions() {
   try {
     const [{ data }] = await Promise.all([
       getConsentTermOptions(props.patientId, props.appointmentId),
-      crmStore.getInitialStatus({ showToast: false }).catch(() => {}),
+      canSendWhatsapp.value ? crmStore.getInitialStatus({ showToast: false }).catch(() => {}) : Promise.resolve(),
     ])
     templates.value = data.templates || []
     patient.value = data.patient || { name: '', phone: null }
     procedureNames.value = data.procedureNames || []
+    applyDefaultChannel()
     if (!templates.value.some((t) => t._id === selectedId.value)) {
       const initial = templates.value.find((t) => t._id === props.initialTemplateId)
       selectedId.value = (initial || templates.value.find((t) => t.suggested) || null)?._id || null
@@ -118,28 +124,38 @@ watch(selectedId, () => {
 })
 
 // ─── Canal ───────────────────────────────────────────────────────────────────
-const channel = ref('device')
+// WhatsApp é o padrão: vem marcado sempre que a clínica está conectada e a paciente tem
+// celular. Se não der, cai em "Neste aparelho". Se a pessoa escolher um canal, não mexemos mais.
+const channel = ref(can('marketing.enviar') ? 'whatsapp' : 'device')
+const channelTouched = ref(false)
 const channelError = ref('')
-const whatsappConnected = computed(() => crmStore.status === 'connected')
+const whatsappConnected = computed(() => canSendWhatsapp.value && crmStore.status === 'connected')
 const whatsappBlockReason = computed(() => {
   if (!whatsappConnected.value) return 'off'
   if (!patient.value.phone) return 'no-phone'
   return ''
 })
 const channels = computed(() => [
-  { id: 'device', label: 'Neste aparelho', hint: 'Assina agora, na sua frente', icon: Tablet, disabled: false },
-  {
+  ...(!canSendWhatsapp.value ? [] : [{
     id: 'whatsapp',
     label: 'WhatsApp',
     hint: whatsappBlockReason.value === 'off' ? 'Não conectado' : whatsappBlockReason.value === 'no-phone' ? 'Sem celular no cadastro' : patient.value.phone,
     icon: MessageCircle,
     disabled: !!whatsappBlockReason.value,
-  },
+  }]),
+  { id: 'device', label: 'Neste aparelho', hint: 'Assina agora, na sua frente', icon: Tablet, disabled: false },
   { id: 'link', label: 'Só o link', hint: 'Copie e envie por onde quiser', icon: Link2, disabled: false },
 ])
-watch(whatsappBlockReason, (reason) => { if (reason && channel.value === 'whatsapp') channel.value = 'device' })
+function applyDefaultChannel() {
+  if (channelTouched.value) {
+    if (whatsappBlockReason.value && channel.value === 'whatsapp') channel.value = 'device'
+    return
+  }
+  channel.value = whatsappBlockReason.value || !canSendWhatsapp.value ? 'device' : 'whatsapp'
+}
+watch(whatsappBlockReason, applyDefaultChannel)
 watch(channel, () => { channelError.value = '' })
-function pickChannel(c) { if (!c.disabled) channel.value = c.id }
+function pickChannel(c) { if (!c.disabled) { channel.value = c.id; channelTouched.value = true } }
 
 function goToConsentTermSettings() {
   emit('close')
@@ -336,8 +352,8 @@ onBeforeUnmount(() => {
         <div v-else-if="!hasTemplates" class="at-empty at-in">
           <span class="at-empty-icon" aria-hidden="true"><FileText :size="22" /></span>
           <strong>Nenhum modelo de termo ainda</strong>
-          <p>Crie o primeiro modelo nas configurações. Ele fica disponível para todos os atendimentos da clínica.</p>
-          <AppButton variant="primary" @click="goToConsentTermSettings"><Plus :size="16" />Criar modelo de termo</AppButton>
+          <p>{{ canManageTemplates ? 'Crie o primeiro modelo nas configurações. Ele fica disponível para todos os atendimentos da clínica.' : 'Peça a quem gerencia os modelos da clínica para criar o primeiro.' }}</p>
+          <AppButton v-if="canManageTemplates" variant="primary" @click="goToConsentTermSettings"><Plus :size="16" />Criar modelo de termo</AppButton>
         </div>
 
         <template v-else>
@@ -347,7 +363,7 @@ onBeforeUnmount(() => {
                 <h3>Modelo do termo</h3>
                 <p>Os sugeridos combinam com os procedimentos deste atendimento.</p>
               </div>
-              <AppButton variant="outline" size="sm" @click="goToConsentTermSettings"><Plus :size="14" />Novo modelo</AppButton>
+              <AppButton v-if="canManageTemplates" variant="outline" size="sm" @click="goToConsentTermSettings"><Plus :size="14" />Novo modelo</AppButton>
             </div>
             <AppSearchInput v-model="search" placeholder="Buscar modelo" aria-label="Buscar modelo" />
 
@@ -392,9 +408,9 @@ onBeforeUnmount(() => {
           <section class="at-section">
             <div>
               <h3>Como a paciente vai assinar</h3>
-              <p class="at-muted">Durante a consulta, o mais rápido é assinar neste aparelho.</p>
+              <p class="at-muted">{{ canSendWhatsapp ? 'O mais prático é enviar pelo WhatsApp. Se ela estiver aí com você, pode assinar neste aparelho.' : 'Se ela estiver aí com você, pode assinar neste aparelho. Ou copie o link.' }}</p>
             </div>
-            <div role="radiogroup" aria-label="Forma de assinatura" class="at-channels">
+            <div role="radiogroup" aria-label="Forma de assinatura" class="at-channels" :style="{ '--at-cols': channels.length }">
               <button
                 v-for="c in channels"
                 :key="c.id"
@@ -411,10 +427,10 @@ onBeforeUnmount(() => {
                 <span class="at-channel-hint">{{ c.hint }}</span>
               </button>
             </div>
-            <div v-if="whatsappBlockReason === 'off'" class="at-note">
+            <div v-if="canSendWhatsapp && whatsappBlockReason === 'off'" class="at-note">
               <MessageCircle :size="16" aria-hidden="true" />
               <span>O WhatsApp da clínica não está conectado, então não dá para enviar por lá agora.</span>
-              <AppButton size="sm" variant="outline" @click="goToWhatsappSettings">Conectar WhatsApp</AppButton>
+              <AppButton v-if="canManageConnection" size="sm" variant="outline" @click="goToWhatsappSettings">Conectar WhatsApp</AppButton>
             </div>
             <p v-if="channelError" role="alert" class="at-field-error"><AlertCircle :size="14" />{{ channelError }}</p>
           </section>
@@ -512,7 +528,7 @@ onBeforeUnmount(() => {
 .at-preview-body { padding: 0 16px 16px; color: var(--ds-slate-700); line-height: 1.55; font-size: 13px; display: flex; flex-direction: column; gap: 8px; }
 .at-preview-body p { margin: 0; }
 
-.at-channels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.at-channels { display: grid; grid-template-columns: repeat(var(--at-cols, 3), minmax(0, 1fr)); gap: 8px; }
 .at-channel { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px; border-radius: 12px; text-align: left; font: inherit; cursor: pointer; border: 1px solid var(--ds-border); background: var(--branco); transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease; }
 .at-channel:hover:not(.is-disabled) { border-color: var(--ds-slate-300); }
 .at-channel.is-on { border-color: var(--azul-principal); background: var(--ds-brand-50); box-shadow: inset 0 0 0 1px var(--azul-principal); }

@@ -86,11 +86,8 @@ FormInput e **crescem sozinhas** conforme o texto:
 - Limite de altura de cerca de 240px; depois disso, rola dentro do campo.
 - Ajuste a altura também ao carregar um valor existente (edição).
 
-Ainda não existe um componente compartilhado de textarea. Telas como
-[ProcedureForm](../../src/views/pages/procedimentos/ProcedureForm.vue) e
-[AppointmentDetailsModal](../../src/components/pages/dashboard/AppointmentDetailsModal.vue)
-já fazem o crescimento automático localmente. Algumas telas ainda têm
-`resize: vertical` e ficam fora do padrão até serem ajustadas.
+Use o componente [AppTextarea](../../src/components/global/AppTextarea.vue), que já segue estas regras e mostra o erro
+no campo. Telas antigas com textarea própria devem migrar para ele quando forem alteradas.
 
 ## Select (StyledSelect)
 

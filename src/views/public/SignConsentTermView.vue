@@ -2,8 +2,10 @@
 import { ref, onMounted, computed, nextTick, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useConsentTermsStore } from '@/stores/consent-terms'
+import { parseApiError } from '@/utils/apiError'
 import confetti from 'canvas-confetti'
 import { marked } from 'marked'
+import { sanitizeRecordHtml } from '@/utils/recordHtml'
 import {
   CheckCircle2,
   AlertTriangle,
@@ -57,13 +59,11 @@ watch(signatureMethod, async () => {
 // Computed
 const renderedContent = computed(() => {
   if (!responseData.value?.renderedContent) return ''
-  // Substitui {assinatura} por um placeholder visual
-  const content = responseData.value.renderedContent.replace(
+  // breaks respeita quebras de linha simples. A limpeza vem antes do marcador, que é HTML nosso.
+  return sanitizeRecordHtml(marked.parse(responseData.value.renderedContent, { breaks: true, gfm: true })).replace(
     /\{ ?assinatura ?\}/gi,
-    '<div class="signature-placeholder" id="signature-area">Área de Assinatura</div>'
+    '<div class="signature-placeholder" id="signature-area">Área de Assinatura</div>',
   )
-  // Configura marked para respeitar quebras de linha simples
-  return marked.parse(content, { breaks: true, gfm: true })
 })
 
 const canSubmit = computed(() => {
@@ -72,16 +72,34 @@ const canSubmit = computed(() => {
 
 // -- Lifecycle --
 onMounted(async () => {
-  const { success } = await consentTermsStore.fetchPublicTerm(token)
+  await loadTerm()
+})
+
+// Cada motivo tem seu texto: quem abre o link precisa saber o que houve e o que fazer.
+const PROBLEMS = {
+  signed: { title: 'Termo já assinado', subtitle: 'Sua assinatura já foi registrada. Não é preciso assinar de novo.', hint: 'Para receber uma cópia, peça à clínica.' },
+  expired: { title: 'Link expirado', subtitle: 'O prazo deste link terminou.', hint: 'Peça um novo link à clínica para assinar o termo.' },
+  notFound: { title: 'Termo não encontrado', subtitle: 'Este link não abre nenhum termo.', hint: 'Confira se o link foi copiado inteiro ou peça um novo à clínica.' },
+  connection: { title: 'Não foi possível abrir agora', subtitle: 'O termo não carregou.', hint: 'Confira sua conexão e tente de novo.' },
+}
+const problem = ref('connection')
+function showProblem(status) {
+  problem.value = status === 409 ? 'signed' : status === 410 || status === 403 ? 'expired' : status === 404 ? 'notFound' : 'connection'
+  submissionStatus.value = 'error'
+}
+
+async function loadTerm() {
+  submissionStatus.value = 'pending'
+  const { success, status } = await consentTermsStore.fetchPublicTerm(token)
 
   if (success && consentTermsStore.publicTerm) {
     responseData.value = consentTermsStore.publicTerm
     await nextTick()
     initCanvas()
   } else {
-    submissionStatus.value = 'error'
+    showProblem(status)
   }
-})
+}
 
 // -- Canvas Functions --
 let lastPoint = { x: 0, y: 0 }
@@ -285,7 +303,9 @@ async function handleSubmit() {
 
   const { success, error, message } = await consentTermsStore.submitSignature(token, payload)
   if (!success) {
-    if (error?.response?.data?.field === 'signatureData') signatureError.value = message
+    // Assinado, vencido ou apagado enquanto a tela estava aberta.
+    if ([404, 409, 410].includes(error?.response?.status)) return showProblem(error.response.status)
+    if (parseApiError(error).fields?.signatureData) signatureError.value = message
     else submissionError.value = message
     return
   }
@@ -363,8 +383,8 @@ async function handleSubmit() {
 
         <!-- Conteúdo principal -->
         <div class="status-content">
-          <h2 class="status-title error-title">Link Inválido ou Expirado</h2>
-          <p class="status-subtitle">Não foi possível carregar o termo</p>
+          <h2 class="status-title error-title">{{ PROBLEMS[problem].title }}</h2>
+          <p class="status-subtitle">{{ PROBLEMS[problem].subtitle }}</p>
         </div>
 
         <!-- Box de instrução -->
@@ -373,20 +393,10 @@ async function handleSubmit() {
             <span class="instruction-icon">💡</span>
             <span class="instruction-label">O que fazer agora?</span>
           </div>
-          <ul class="instruction-list">
-            <li>
-              <span class="list-bullet">1</span>
-              <span>Entre em contato com a clínica ou profissional de saúde</span>
-            </li>
-            <li>
-              <span class="list-bullet">2</span>
-              <span>Solicite um novo link para assinar o termo</span>
-            </li>
-            <li>
-              <span class="list-bullet">3</span>
-              <span>Verifique se o link foi copiado corretamente</span>
-            </li>
-          </ul>
+          <p>{{ PROBLEMS[problem].hint }}</p>
+          <button v-if="problem === 'connection'" type="button" class="retry-button" @click="loadTerm">
+            Tentar de novo
+          </button>
         </div>
 
         <!-- Rodapé -->
@@ -1062,6 +1072,17 @@ async function handleSubmit() {
 }
 
 /* --- ✨ TELAS DE STATUS REFINADAS --- */
+.retry-button {
+  margin-top: 12px;
+  padding: 10px 18px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--azul-principal);
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 .status-wrapper {
   display: flex;
   align-items: center;

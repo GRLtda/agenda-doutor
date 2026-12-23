@@ -838,6 +838,11 @@ onMounted(load)
       </div>
     </div>
 
+    <p v-if="analyticsStore.error" class="analytics-error" role="alert">
+      {{ analyticsStore.error }}
+      <button type="button" class="analytics-retry" @click="load">Tentar novamente</button>
+    </p>
+
     <div class="analytics-kpis desktop-grid" :class="{ 'is-loading': analyticsStore.isLoading }">
       <FinanceSummaryCard
         v-for="card in analyticsSummaryCards"
@@ -951,8 +956,8 @@ onMounted(load)
               <tr v-if="!analyticsStore.topClientsPaginated.isLoading && analyticsStore.topClientsPaginated.data.length === 0">
                 <td colspan="3" style="padding: 0; border: 0;">
                   <AppEmptyState
-                    title="Nenhum paciente"
-                    text="Nenhum paciente encontrado."
+                    :title="analyticsStore.topClientsPaginated.error ? 'Não foi possível carregar' : 'Nenhum paciente'"
+                    :text="analyticsStore.topClientsPaginated.error || 'Nenhum paciente encontrado.'"
                     :icon="SearchX"
                   />
                 </td>
@@ -992,8 +997,8 @@ onMounted(load)
               <tr v-if="!analyticsStore.topProceduresPaginated.isLoading && analyticsStore.topProceduresPaginated.data.length === 0">
                 <td colspan="5" style="padding: 0; border: 0;">
                   <AppEmptyState
-                    title="Nenhum procedimento"
-                    text="Nenhum procedimento encontrado."
+                    :title="analyticsStore.topProceduresPaginated.error ? 'Não foi possível carregar' : 'Nenhum procedimento'"
+                    :text="analyticsStore.topProceduresPaginated.error || 'Nenhum procedimento encontrado.'"
                     :icon="SearchX"
                   />
                 </td>
@@ -1007,6 +1012,21 @@ onMounted(load)
 </template>
 
 <style scoped>
+.analytics-error {
+  margin: 0 0 1rem;
+  color: var(--ds-red-600, #dc2626);
+}
+
+.analytics-retry {
+  margin-left: 0.5rem;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .professional-filter {
   width: 100%;
   min-width: 0;

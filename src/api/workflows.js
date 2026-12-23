@@ -75,10 +75,6 @@ export default {
         return apiClient.get(`/v2/workflows/runs/${runId}`)
     },
 
-    getRunLogs(runId) {
-        return apiClient.get(`/workflows/runs/${runId}/logs`)
-    },
-
     cancelRun(runId) {
         return apiClient.post(`/v2/workflows/runs/${runId}/cancel`)
     },

@@ -9,6 +9,7 @@ import StepDrawer from '@/components/global/StepDrawer.vue'
 import AppButton from '@/components/global/AppButton.vue'
 import FormInput from '@/components/global/FormInput.vue'
 import { useAppointmentsStore } from '@/stores/appointments'
+import { apiMessage } from '@/utils/apiError'
 import { useScheduleBlocksStore } from '@/stores/scheduleBlocks'
 import { useToast } from 'vue-toastification'
 
@@ -238,7 +239,7 @@ async function applyResolution(conflict) {
 
     await refreshConflicts()
   } catch (error) {
-    toast.error(error?.response?.data?.message || 'Não foi possível resolver este conflito.')
+    toast.error(apiMessage(error, 'Não foi possível resolver este conflito.'))
   } finally {
     loadingByAppointment.value = {
       ...loadingByAppointment.value,

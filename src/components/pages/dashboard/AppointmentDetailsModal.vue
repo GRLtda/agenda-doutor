@@ -1,10 +1,13 @@
 <script setup>
+import { appointmentTypeLabel, returnLabel } from '@/utils/appointmentReturn'
+import { usePermissions } from '@/composables/usePermissions'
 import { computed, ref, onUnmounted, nextTick, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { listUnits, getUnit, formatUnitAddress } from '@/api/units'
 import { useAppointmentsStore } from '@/stores/appointments'
 import { useAuthStore } from '@/stores/auth'
 import { useToast } from 'vue-toastification'
+import { apiMessage } from '@/utils/apiError'
 import {
   Calendar,
   Phone,
@@ -42,6 +45,9 @@ import AppSkeleton from '@/components/global/AppSkeleton.vue'
 import PatientPhoneDisplay from '@/components/global/PatientPhoneDisplay.vue'
 import CancelAppointmentSheet from '@/components/pages/dashboard/CancelAppointmentSheet.vue'
 
+// Ações aparecem só com a permissão do cargo (docs/permissoes.md).
+const { can } = usePermissions()
+
 const props = defineProps({
   event: { type: Object, default: null },
   loading: { type: Boolean, default: false },
@@ -74,7 +80,7 @@ const executionsHeading = ref(null)
 watch(selectedExecution, () => nextTick(() => executionsHeading.value?.querySelector('button')?.focus()))
 const executionsRevision = ref(0)
 const { data: executionSummary, refresh: refreshExecutions } = useWorkflowPolling(() => appointment.value._id, async () => {
-  if (!appointment.value._id || props.loading || props.error) return null
+  if (!can('workflows.view') || !appointment.value._id || props.loading || props.error) return null
   return (await workflowsApi.getRuns({ appointmentId: appointment.value._id, limit: 1 })).data.data
 })
 watch(() => appointment.value._id, () => { executionsOpen.value = false; selectedExecution.value = null })
@@ -82,7 +88,7 @@ function closeExecutions() {
   if (selectedExecution.value) selectedExecution.value = null
   else executionsOpen.value = false
 }
-const hasExecutions = computed(() => (executionSummary.value?.pagination?.total || 0) > 0)
+const hasExecutions = computed(() => can('workflows.view') && (executionSummary.value?.pagination?.total || 0) > 0)
 function executionChanged() { executionsRevision.value++; refreshExecutions() }
 function toggleExecutions() { executionsOpen.value = !executionsOpen.value }
 const location = ref(null)
@@ -114,9 +120,8 @@ const sortedTimeline = computed(() => {
   return [...timeline].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
 })
 
-const isReturn = computed(() => {
-  return props.event.originalEvent?.isReturn === true
-})
+const typeLabel = computed(() => appointmentTypeLabel(props.event.originalEvent))
+const recommendedReturn = computed(() => returnLabel(props.event.originalEvent))
 
 const reasonDraft = ref('')
 const reasonTextarea = ref(null)
@@ -201,7 +206,7 @@ async function saveReason({ confirmedPastEdit = false } = {}) {
     cancelReasonEdit()
   } catch (error) {
     console.error('Erro ao atualizar motivo/queixa:', error)
-    toast.error(error?.response?.data?.message || 'Erro ao atualizar motivo/queixa.')
+    toast.error(apiMessage(error, 'Não foi possível salvar o motivo/queixa. Tente novamente.'))
   } finally {
     isSavingReason.value = false
   }
@@ -215,13 +220,16 @@ const isConfirmingCancel = ref(false)
 
 // Rodapé no padrão das sidebars: no máximo uma ação principal (à direita) e duas do meio.
 const showFooterActions = computed(() => !props.loading && !props.error && !!props.event)
-const canCancel = computed(() => !['Cancelado', 'Realizado'].includes(appointment.value.status))
+const canCancel = computed(() => can('atendimentos.cancelar') && !['Cancelado', 'Realizado'].includes(appointment.value.status))
+const canDelete = computed(() => can('atendimentos.delete'))
+// Atendimento concluído não é remarcado.
+const canReschedule = computed(() => can('atendimentos.remarcar') && appointment.value.status !== 'Realizado')
 const primaryAction = computed(() => {
   if (!showFooterActions.value) return null
   const status = appointment.value.status
-  if (status === 'Iniciado') return { label: 'Continuar', icon: Play, run: handleContinueService }
-  if (status === 'Confirmado') return { label: 'Iniciar atendimento', icon: Play, run: handleStartService }
-  if (!['Cancelado', 'Realizado', 'Em Atendimento'].includes(status)) return { label: 'Confirmar', icon: Check, run: handleApprove }
+  if (status === 'Iniciado') return !can('atendimentos.iniciar') ? null : { label: 'Continuar', icon: Play, run: handleContinueService }
+  if (status === 'Confirmado') return !can('atendimentos.iniciar') ? null : { label: 'Iniciar atendimento', icon: Play, run: handleStartService }
+  if (!['Cancelado', 'Realizado', 'Em Atendimento'].includes(status) && can('atendimentos.edit')) return { label: 'Confirmar', icon: Check, run: handleApprove }
   return null
 })
 const cancelConfirmTimer = ref(null)
@@ -270,6 +278,7 @@ function formatTimelineDate(dateString) {
 }
 
 function goToPatient() {
+  if (!can('pacientes.view')) return
   if (patient.value && patient.value._id) {
     emit('close')
     router.push(`/pacientes/${patient.value._id}`)
@@ -280,12 +289,12 @@ function goToPatient() {
 
 async function updateStatus(status) {
   const appointmentId = props.event.originalEvent._id
-  const success = await appointmentsStore.updateAppointmentStatus(appointmentId, status)
+  const { success, error } = await appointmentsStore.updateAppointmentStatus(appointmentId, status)
   if (success) {
     toast.success(`Status atualizado para: ${status}`)
     emit('close')
   } else {
-    toast.error('Erro ao atualizar status.')
+    toast.error(apiMessage(error, 'Não foi possível atualizar o status. Tente novamente.'))
   }
 }
 
@@ -324,11 +333,11 @@ async function performCancellation(reasonToCancel) {
         showCancelInput.value = false
         emit('close')
     } else {
-        throw new Error('Falha ao atualizar')
+        throw result.error
     }
   } catch (error) {
     console.error('Erro ao cancelar:', error)
-    toast.error('Erro ao cancelar agendamento.')
+    toast.error(apiMessage(error, 'Não foi possível cancelar o agendamento. Tente novamente.'))
   } finally {
     isCancelling.value = false
   }
@@ -372,7 +381,7 @@ async function confirmDelete() {
     toast.success('Agendamento excluído.')
     emit('close')
   } else {
-    toast.error('Erro ao excluir agendamento.')
+    toast.error(apiMessage(result.error, 'Não foi possível excluir o agendamento. Tente novamente.'))
   }
 }
 
@@ -456,9 +465,10 @@ function handleApprove() {
       </div>
     </template>
 
-    <template v-if="showFooterActions" #footer-middle>
+    <template v-if="showFooterActions && (canCancel || canDelete)" #footer-middle>
       <StepDrawerAction v-if="canCancel" :icon="XCircle" label="Cancelar" aria-label="Cancelar agendamento" @click="handleCancelClick" />
       <StepDrawerAction
+        v-if="canDelete"
         tone="danger"
         :icon="isDeleteConfirming ? Check : Trash2"
         :icon-only="!isDeleteConfirming"
@@ -504,7 +514,7 @@ function handleApprove() {
             <span v-else>{{ patient.name.charAt(0) }}</span>
           </div>
           <div class="patient-info">
-            <h4 @click="goToPatient" class="patient-name">{{ patient.name }}</h4>
+            <h4 :class="['patient-name', { 'patient-name-static': !can('pacientes.view') }]" @click="goToPatient">{{ patient.name }}</h4>
             <div class="contact-row">
                <div class="contact-item">
                   <Phone :size="14" />
@@ -516,7 +526,7 @@ function handleApprove() {
                </div>
             </div>
           </div>
-          <div class="patient-actions">
+          <div v-if="can('pacientes.view')" class="patient-actions">
              <button @click="goToPatient" class="action-btn profile" title="Ver Perfil">
                 <ExternalLink :size="18" />
              </button>
@@ -543,7 +553,7 @@ function handleApprove() {
             <div class="reason-header">
               <h4 class="reason-title">Motivo / Queixa</h4>
               <button
-                v-if="!isEditingReason"
+                v-if="!isEditingReason && can('atendimentos.edit')"
                 type="button"
                 class="reason-edit-btn"
                 title="Editar motivo/queixa"
@@ -633,7 +643,14 @@ function handleApprove() {
                   <span class="label">Tipo</span>
                   <div class="value">
                      <MessageSquare :size="14" class="booking-icon icon-violet" />
-                     <span>{{ isReturn ? 'Retorno' : 'Consulta' }}</span>
+                     <span>{{ typeLabel }}</span>
+                  </div>
+               </div>
+               <div v-if="recommendedReturn" class="booking-item">
+                  <span class="label">Retorno recomendado</span>
+                  <div class="value">
+                     <Calendar :size="14" class="booking-icon icon-blue" />
+                     <span>{{ recommendedReturn }}</span>
                   </div>
                </div>
                <div class="booking-item">
@@ -675,9 +692,9 @@ function handleApprove() {
       </section>
 
       <!-- Ações Rápidas -->
-      <section class="section">
-         <div class="actions-grid">
-            <button @click="$emit('return')" class="action-card-btn">
+      <section v-if="can('atendimentos.create') || canReschedule" class="section">
+         <div class="actions-grid" :class="{ 'actions-grid-single': !(can('atendimentos.create') && canReschedule) }">
+            <button v-if="can('atendimentos.create')" @click="$emit('return')" class="action-card-btn">
                <div class="icon-box">
                   <RotateCw :size="20" />
                </div>
@@ -686,7 +703,7 @@ function handleApprove() {
                   <span class="action-desc">Agendar nova consulta</span>
                </div>
             </button>
-            <button @click="$emit('reschedule')" class="action-card-btn">
+            <button v-if="canReschedule" @click="$emit('reschedule')" class="action-card-btn">
                <div class="icon-box">
                   <CalendarClock :size="20" />
                </div>
@@ -840,6 +857,11 @@ function handleApprove() {
 }
 .patient-name:hover {
   color: var(--ds-indigo-600);
+}
+.patient-name-static,
+.patient-name-static:hover {
+  cursor: default;
+  color: var(--ds-slate-900);
 }
 
 .contact-row {
@@ -1437,6 +1459,10 @@ function handleApprove() {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 1rem;
+}
+
+.actions-grid-single {
+  grid-template-columns: 1fr;
 }
 
 .action-card-btn {

@@ -2,6 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { reactive } from 'vue'
 import EmployeesSettings from '@/views/pages/configuracoes/tabs/EmployeesSettings.vue'
+import { grantAllPermissions } from './helpers/grantAllPermissions'
+import { createPinia, setActivePinia } from 'pinia'
+import { usePermissionsStore } from '@/stores/permissions'
 
 const mocks = vi.hoisted(() => ({
   store: null,
@@ -12,6 +15,8 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/stores/employees', () => ({ useEmployeesStore: () => mocks.store }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => mocks.auth }))
 vi.mock('@/composables/usePlanAccess', () => ({ usePlanAccess: () => ({ currentPlan: { value: 'premium' } }) }))
+vi.mock('@/api/permissions', () => ({ fetchMembers: vi.fn().mockResolvedValue([]), fetchRoles: vi.fn().mockResolvedValue([]), changeMemberRole: vi.fn() }))
+vi.mock('@/api/employees', () => ({ getPlanLimits: vi.fn().mockResolvedValue({ includedDoctors: 3, currentDoctors: 0, pendingInvites: 1, availableSlots: 1 }) }))
 vi.mock('vue-toastification', () => ({ useToast: () => mocks.toast }))
 
 const day = 24 * 60 * 60 * 1000
@@ -29,6 +34,8 @@ function buildStore(overrides = {}) {
       { _id: 'i1', email: 'novo@clinica.test', role: 'medico', createdAt: new Date(Date.now() - 2 * day).toISOString(), tokenExpires: new Date(Date.now() + 5 * day).toISOString(), token: 'tok-1' },
       { _id: 'i2', email: 'velho@clinica.test', role: 'gerente', createdAt: new Date(Date.now() - 10 * day).toISOString(), tokenExpires: new Date(Date.now() - 3 * day).toISOString(), token: 'tok-2' },
     ],
+    declinedInvitations: [],
+    renewInvitation: vi.fn().mockResolvedValue({ success: true, token: 'novo' }),
     fetchEmployees: vi.fn().mockResolvedValue({ success: true }),
     cancelPendingInvitation: vi.fn().mockResolvedValue({ success: true }),
     deactivateEmployee: vi.fn().mockResolvedValue({ success: true }),
@@ -43,7 +50,13 @@ const stubs = {
 }
 
 let wrapper
-async function open() {
+// `grant: false` simula quem não tem nenhuma permissão da equipe.
+async function open({ grant = true } = {}) {
+  if (grant) grantAllPermissions()
+  else {
+    setActivePinia(createPinia())
+    usePermissionsStore().applyFromServer({ permissionsVersion: 'teste', permissions: [], permissionScopes: {}, isOwner: false })
+  }
   wrapper = mount(EmployeesSettings, { attachTo: document.body, global: { stubs } })
   await flushPromises()
   return wrapper
@@ -59,6 +72,15 @@ beforeEach(() => {
 afterEach(() => wrapper?.unmount())
 
 describe('equipe ativa em tabela', () => {
+  it('mostra as vagas de médico do plano e quem conta como médico', async () => {
+    await open()
+    expect(wrapper.text()).toContain('2 de 3 médicos do plano em uso')
+    const rows = wrapper.findAll('tbody tr')
+    expect(rows[0].text()).toContain('Conta como médico')
+    expect(rows[0].text()).toContain('(11) 99999-0000')
+    expect(rows[1].text()).not.toContain('Conta como médico')
+  })
+
   it('mostra a foto de quem tem e a inicial de quem não tem', async () => {
     await open()
     expect(wrapper.find('table').exists()).toBe(true)
@@ -88,8 +110,7 @@ describe('equipe ativa em tabela', () => {
   })
 
   it('esconde convidar e ações de quem não gerencia a equipe', async () => {
-    mocks.auth = { user: { role: 'recepcionista' } }
-    await open()
+    await open({ grant: false })
     expect(document.body.querySelector('#tab-actions').textContent).not.toContain('Convidar')
     expect(wrapper.find('.actions-stub').exists()).toBe(false)
   })
@@ -128,7 +149,7 @@ describe('convites pendentes', () => {
     const rows = wrapper.findAll('tbody tr')
     expect(rows).toHaveLength(2)
     expect(rows[0].text()).toContain('novo@clinica.test')
-    expect(rows[0].text()).toContain('Médico(a)')
+    expect(rows[0].text()).toContain('Profissional de saúde')
     expect(rows[0].text()).toContain('Aguardando aceite')
     expect(rows[1].text()).toContain('Expirado')
     await toggle().trigger('click')
@@ -201,8 +222,7 @@ describe('convites pendentes', () => {
   })
 
   it('esconde as ações de convite de quem não gerencia a equipe', async () => {
-    mocks.auth = { user: { role: 'recepcionista' } }
-    await open()
+    await open({ grant: false })
     await toggle().trigger('click')
     expect(wrapper.find('.actions-stub').exists()).toBe(false)
   })
@@ -240,5 +260,29 @@ describe('demitir e alterar cargo', () => {
     await flushPromises()
     expect(wrapper.findComponent({ name: 'StyledSelect' }).exists()).toBe(false)
     expect(mocks.store.updateEmployeeRole).not.toHaveBeenCalled()
+  })
+})
+
+describe('convite recusado e renovação', () => {
+  const declined = { _id: 'i3', email: 'nao@clinica.test', role: 'gerente', status: 'declined', createdAt: new Date().toISOString() }
+
+  it('mostra a recusa e permite convidar de novo', async () => {
+    mocks.store = buildStore({ declinedInvitations: [declined] })
+    await open()
+    await toggle().trigger('click')
+    const row = wrapper.findAll('tbody tr').find((r) => r.text().includes('nao@clinica.test'))
+    expect(row.text()).toContain('Recusado')
+    expect(row.text()).not.toContain('Cancelar convite')
+    await row.findAll('button').find((b) => b.text() === 'Convidar de novo').trigger('click')
+    await flushPromises()
+    expect(mocks.store.renewInvitation).toHaveBeenCalledWith('i3')
+  })
+
+  it('sem permissão, não há ação de renovar', async () => {
+    mocks.store = buildStore({ declinedInvitations: [declined] })
+    await open({ grant: false })
+    await toggle()?.trigger('click')
+    expect(wrapper.text()).not.toContain('Convidar de novo')
+    expect(wrapper.text()).not.toContain('Gerar novo link')
   })
 })

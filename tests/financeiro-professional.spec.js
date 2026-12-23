@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { shallowMount, flushPromises } from '@vue/test-utils'
 import { reactive } from 'vue'
+vi.mock('@/stores/permissions', async () => (await import('./helpers/permissions-mock.js')).default)
 import Contas from '@/views/pages/financeiro/FinanceiroContasView.vue'
 import Caixa from '@/views/pages/financeiro/FinanceiroCaixaView.vue'
 import Resumo from '@/views/pages/financeiro/FinanceiroResumoView.vue'

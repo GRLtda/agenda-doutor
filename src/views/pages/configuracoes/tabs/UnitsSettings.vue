@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { useAuthStore } from '@/stores/auth'
+import { usePermissionsStore } from '@/stores/permissions'
 import { useToast } from 'vue-toastification'
 import { listUnits, saveUnit, deleteUnit, formatUnitAddress } from '@/api/units'
 import FormInput from '@/components/global/FormInput.vue'
@@ -14,7 +15,8 @@ import { Trash2, Plus, Pencil, Star, Save, MapPin } from 'lucide-vue-next'
 
 const auth = useAuthStore()
 const toast = useToast()
-const canManage = computed(() => ['owner', 'medico', 'gerente'].includes(auth.user?.role))
+const permissionsStore = usePermissionsStore()
+const canManage = computed(() => permissionsStore.can('configuracoes.unidades'))
 const units = ref([])
 const loading = ref(true)
 const cepLoading = ref(false)

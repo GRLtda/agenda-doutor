@@ -44,7 +44,8 @@ export const useRetrospectiveStore = defineStore('retrospective', () => {
    * publicada. Sem requisição extra ao entrar; os stories só são pedidos quando a pessoa clica em "Ver".
    */
   const summary = computed<RetrospectiveSummary | null>(() => {
-    const info = user.value?.role === 'owner' ? user.value?.retrospective : null
+    // A API só manda `retrospective` para quem tem `retrospectiva.view`.
+    const info = user.value?.retrospective ?? null
     return info?.id ? { id: info.id, year: info.year, designKey: info.designKey, viewed: Boolean(info.viewed), clinic: clinic.value } : null
   })
 

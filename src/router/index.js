@@ -1,12 +1,15 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { checkPlanAccess, getRouteFeature } from '@/composables/usePlanAccess'
+import { usePermissionsStore } from '@/stores/permissions'
+import { permissionGuard } from '@/permissions/guard'
 import dashboardRoutes from './dashboard'
 import AuthShell from '../components/auth/AuthShell.vue'
 import LoginView from '../views/pages/autenticacao/LoginView.vue'
 import RegisterView from '../views/pages/autenticacao/RegisterView.vue'
 import ClinicWizardView from '../views/pages/onboarding/ClinicWizardView.vue'
 import OAuthCallbackView from '../views/pages/autenticacao/OAuthCallbackView.vue'
+import InvitationView from '../views/pages/autenticacao/InvitationView.vue'
 import AnswerAnamnesisView from '../views/public/AnswerAnamnesisView.vue'
 import NotFoundView from '../views/NotFoundView.vue'
 
@@ -34,6 +37,13 @@ const routes = [
         meta: { public: true, title: 'Cadastro' },
       },
       {
+        // Quem já tem conta aceita ou recusa o convite aqui (pede login na própria tela).
+        path: '/convite/:token',
+        name: 'invitation',
+        component: InvitationView,
+        meta: { public: true, title: 'Convite' },
+      },
+      {
         path: '/e/:token',
         name: 'register-employee',
         component: RegisterView,
@@ -45,7 +55,7 @@ const routes = [
     path: '/onboarding/clinic',
     name: 'clinic-wizard',
     component: ClinicWizardView,
-    meta: { requiresAuth: true, title: 'Configuração da Clínica' },
+    meta: { requiresAuth: true, anyMember: true, skipPermissionGuard: true, title: 'Configuração da Clínica' },
   },
   {
     path: '/anamnese/:token',
@@ -202,6 +212,13 @@ router.beforeEach(async (to, from, next) => {
           }
           return next({ name: 'resumo-dashboard' })
         }
+      }
+
+      // Permissão do cargo (soma-se ao plano: precisa dos dois). Ver docs/permissoes.md.
+      const decision = await permissionGuard(to, router, usePermissionsStore())
+      if (decision !== true) {
+        if (from.name && from.name !== to.name && typeof decision === 'object' && 'name' in decision && decision.name === from.name) return next(false)
+        return next(decision)
       }
     }
   }

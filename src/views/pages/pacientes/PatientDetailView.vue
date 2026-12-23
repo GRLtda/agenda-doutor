@@ -1,10 +1,15 @@
 <script setup>
+import { usePermissions } from '@/composables/usePermissions'
+import { useMoneyMask } from '@/composables/useMoneyMask'
 import { ref, onMounted, computed, watch } from 'vue'
 import { useRoute, useRouter, onBeforeRouteUpdate } from 'vue-router'
 import { usePatientsStore } from '@/stores/patients'
 import { useAnamnesisStore } from '@/stores/anamnesis'
 import { useAppointmentsStore } from '@/stores/appointments'
+import { apiMessage } from '@/utils/apiError'
 import { useAuthStore } from '@/stores/auth'
+import { usePermissionsStore } from '@/stores/permissions'
+import { allowedPatientTabs } from '@/permissions/routeAccess'
 import { useToast } from 'vue-toastification'
 import { formatPhone } from '@/directives/phone-mask.js'
 import { formatCPF } from '@/directives/cpf-mask.js'
@@ -42,6 +47,7 @@ import {
   Plus,
   RefreshCw
 } from 'lucide-vue-next'
+import DeletedAppointments from '@/components/pages/pacientes/DeletedAppointments.vue'
 import FormInput from '@/components/global/FormInput.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
 import AppButton from '@/components/global/AppButton.vue'
@@ -62,6 +68,10 @@ import PatientBudgetsTab from '@/components/pages/pacientes/PatientBudgetsTab.vu
 import PatientConsentTermsTab from '@/components/pages/pacientes/PatientConsentTermsTab.vue'
 import FacialPlanningHofTab from '@/components/pages/pacientes/FacialPlanningHofTab.vue'
 import PatientMediaGallery from '@/views/pages/pacientes/components/PatientMediaGallery.vue'
+
+// Ações aparecem só com a permissão do cargo (docs/permissoes.md).
+const { can } = usePermissions()
+const { maskMoney, canSeeValues } = useMoneyMask()
 
 const route = useRoute()
 const router = useRouter()
@@ -157,7 +167,8 @@ const genderOptions = [
   { value: 'Outro', label: 'Outro' },
 ]
 
-const patientTabs = [
+// Abas sem permissão nem aparecem (docs/permissoes.md). A URL também é validada no router.
+const allPatientTabs = [
   { value: 'details', label: 'Detalhes', icon: ClipboardList },
   { value: 'anamneses', label: 'Anamneses', icon: FileText },
   { value: 'history', label: 'Histórico', icon: History },
@@ -168,6 +179,8 @@ const patientTabs = [
   { value: 'termos', label: 'Termos', icon: FileSignature },
   { value: 'media', label: 'Galeria', icon: Folder },
 ]
+const permissionsStore = usePermissionsStore()
+const patientTabs = computed(() => allowedPatientTabs(allPatientTabs, permissionsStore))
 
 const referralSourceOptions = [
   { value: 'Facebook', label: 'Facebook' },
@@ -223,7 +236,7 @@ async function reloadAnamneses() {
 // HOOK: Chama a função de carregamento quando o componente é montado
 onMounted(() => {
     loadPatientData(route.params.id)
-    if (route.query.edit === 'true') {
+    if (route.query.edit === 'true' && can('pacientes.edit')) {
         isEditing.value = true
     }
 })
@@ -276,18 +289,24 @@ function cancelEditing() {
   editablePatient.value = JSON.parse(JSON.stringify(patient.value))
 }
 
+// Mensagens da API nos campos do formulário; somem quando a pessoa edita o campo.
+const editableErrorFields = ['name', 'cpf', 'phone', 'email']
+const editErrors = ref({})
+editableErrorFields.forEach((field) => watch(() => editablePatient.value?.[field], () => { delete editErrors.value[field] }))
+
 async function handleSaveChanges() {
   const payload = JSON.parse(JSON.stringify(editablePatient.value))
 
-  // Lógica de salvamento aqui...
-
-  const { success } = await patientsStore.updatePatient(patient.value._id, payload)
+  editErrors.value = {}
+  const { success, error, fieldErrors } = await patientsStore.updatePatient(patient.value._id, payload)
   if (success) {
     toast.success('Paciente atualizado com sucesso!')
     isEditing.value = false
     await patientsStore.fetchPatientById(patient.value._id)
   } else {
-    toast.error('Erro ao atualizar o paciente.')
+    // Erro de campo aparece no próprio input; o resto, em aviso.
+    editErrors.value = Object.fromEntries(Object.entries(fieldErrors || {}).filter(([field]) => editableErrorFields.includes(field)))
+    if (!Object.keys(editErrors.value).length) toast.error(error)
   }
 }
 
@@ -429,6 +448,9 @@ const formatCurrency = (value) => {
     currency: 'BRL',
   }).format(value)
 }
+// Sem financeiro.valores a API remove os campos: mostra "*" (nunca "R$ 0,00"/"R$ NaN").
+const money = (value) => maskMoney(value, (v) => (v == null || Number.isNaN(Number(v)) ? '—' : formatCurrency(Number(v))))
+const historyTotal = (item) => (item.procedures || []).reduce((sum, p) => sum + (Number(p.finalValue) || 0), 0)
 
 async function handleAddProcedure(payload) {
   if (!currentPatientId.value || currentPatientId.value === 'undefined') {
@@ -500,7 +522,7 @@ async function reopenAppointment(appointment) {
       toast.success('Atendimento reaberto!')
     } else {
       appointment.status = previousStatus
-      toast.error('Erro ao reabrir atendimento.')
+      toast.error(apiMessage(result.error, 'Não foi possível reabrir o atendimento. Tente novamente.'))
     }
   } catch (error) {
     appointment.status = previousStatus
@@ -511,17 +533,20 @@ async function reopenAppointment(appointment) {
   }
 }
 
+const deletedVersion = ref(0)
+
 async function deleteAppointment(appointment) {
-  if (!confirm('Tem certeza que deseja excluir este atendimento? Esta ação não pode ser desfeita.')) {
+  if (!confirm('Excluir este atendimento? O prontuário e os pagamentos dele saem junto e voltam se você restaurar.')) {
     return
   }
 
   const result = await appointmentsStore.deleteAppointment(appointment._id)
   if (result.success) {
     toast.success('Atendimento excluído!')
+    deletedVersion.value += 1
     await appointmentsStore.fetchAppointmentsByPatient(patient.value._id)
   } else {
-    toast.error('Erro ao excluir atendimento.')
+    toast.error(apiMessage(result.error, 'Não foi possível excluir o atendimento. Tente novamente.'))
   }
 }
 </script>
@@ -639,11 +664,11 @@ async function deleteAppointment(appointment) {
           </div>
         </div>
         <div class="header-actions">
-          <AppButton @click="isAssignModalOpen = true" variant="secondary">
+          <AppButton v-if="can('anamneses.edit') && can('anamneses.view')" @click="isAssignModalOpen = true" variant="secondary">
             <Clipboard :size="16" />
             Aplicar Anamnese
           </AppButton>
-          <AppButton @click="isEditing ? cancelEditing() : startEditing()" :variant="isEditing ? 'outline' : 'primary'">
+          <AppButton v-if="can('pacientes.edit')" @click="isEditing ? cancelEditing() : startEditing()" :variant="isEditing ? 'outline' : 'primary'">
             <X v-if="isEditing" :size="16" />
             <Edit v-else :size="16" />
             {{ isEditing ? 'Cancelar' : 'Editar' }}
@@ -669,10 +694,10 @@ async function deleteAppointment(appointment) {
         <div class="tab-content unified-card">
           <Transition name="fade" mode="out-in">
             <div :key="activeTab" class="unified-card-content">
-            <div v-if="activeTab === 'media'">
+            <div v-if="activeTab === 'media' && can('galeria.view')">
                 <PatientMediaGallery :patient-id="patient._id" />
             </div>
-            <div v-if="activeTab === 'details'">
+            <div v-if="activeTab === 'details' && can('pacientes.view')">
               <div class="tab-header-block">
                 <PatientTabHeader
                   :icon="ClipboardList"
@@ -687,6 +712,7 @@ async function deleteAppointment(appointment) {
                     <div class="section-content grid-2-cols">
                       <FormInput
                         v-model="editablePatient.name"
+                        :error="editErrors.name"
                         label="Nome Completo"
                         placeholder="Nome do paciente"
                         required
@@ -722,6 +748,7 @@ async function deleteAppointment(appointment) {
 
                       <FormInput
                         v-model="editablePatient.cpf"
+                        :error="editErrors.cpf"
                         label="CPF"
                         placeholder="000.000.000-00"
                         cpf-mask
@@ -730,12 +757,14 @@ async function deleteAppointment(appointment) {
                         <PhoneInputWithDDI
                           v-model="editablePatient.phone"
                           v-model:countryCode="editablePatient.countryCode"
+                          :error="editErrors.phone"
                           label="Telefone"
                           required
                         />
                       </div>
                       <FormInput
                         v-model="editablePatient.email"
+                        :error="editErrors.email"
                         label="E-mail"
                         placeholder="email@exemplo.com"
                         type="email"
@@ -889,7 +918,7 @@ async function deleteAppointment(appointment) {
               </div>
             </div>
 
-            <div v-if="activeTab === 'anamneses'" class="card-section">
+            <div v-if="activeTab === 'anamneses' && can('anamneses.view')" class="card-section">
               <PatientTabHeader
                 :icon="FileText"
                 title="Anamneses"
@@ -917,7 +946,7 @@ async function deleteAppointment(appointment) {
                   >
                     <RefreshCw :size="16" :class="{ spinning: isReloadingAnamneses }" />
                   </AppButton>
-                  <AppButton variant="primary" size="sm" @click="isAssignModalOpen = true">
+                  <AppButton v-if="can('anamneses.edit')" variant="primary" size="sm" @click="isAssignModalOpen = true">
                     <Plus :size="16" />
                     Aplicar Anamnese
                   </AppButton>
@@ -938,7 +967,7 @@ async function deleteAppointment(appointment) {
               />
             </div>
 
-            <div v-if="activeTab === 'history'" class="card-section">
+            <div v-if="activeTab === 'history' && can('prontuarios.view')" class="card-section">
               <div class="history-section">
                 <PatientTabHeader
                   :icon="History"
@@ -963,13 +992,12 @@ async function deleteAppointment(appointment) {
                           <span>{{ formatSimpleDate(item.startTime) }}</span>
                         </div>
                         <div class="card-header-stats">
-                          <span :class="['card-revenue-inline', { 'zero': !item.procedures || item.procedures.length === 0 || item.procedures.reduce((sum, p) => sum + (p.finalValue || 0), 0) === 0 }]">
-                            {{ item.procedures && item.procedures.length > 0
-                              ? formatCurrency(item.procedures.reduce((sum, p) => sum + (p.finalValue || 0), 0))
-                              : 'R$ 0,00'
-                            }}
-                          </span>
-                          <span class="card-divider">•</span>
+                          <template v-if="canSeeValues()">
+                            <span :class="['card-revenue-inline', { 'zero': historyTotal(item) === 0 }]">
+                              {{ item.procedures && item.procedures.length > 0 ? formatCurrency(historyTotal(item)) : 'R$ 0,00' }}
+                            </span>
+                            <span class="card-divider">•</span>
+                          </template>
                           <span class="card-procedures-inline">
                             <Syringe :size="12" />
                             {{ item.procedures?.length || 0 }} proc.
@@ -1004,7 +1032,7 @@ async function deleteAppointment(appointment) {
                       <div class="card-footer-actions">
                         <!-- Botão Continuar para Iniciado -->
                         <router-link
-                          v-if="item.status === 'Iniciado'"
+                          v-if="item.status === 'Iniciado' && can('atendimentos.iniciar')"
                           :to="reopeningAppointmentId === item._id ? '' : `/atendimentos/${item._id}/patient/${patient._id}`"
                           :class="['btn-footer-action', 'primary', { 'disabled': reopeningAppointmentId === item._id }]"
                           @click.stop
@@ -1014,7 +1042,7 @@ async function deleteAppointment(appointment) {
                         </router-link>
                         <!-- Botão Reabrir para Realizado -->
                         <button
-                          v-if="item.status === 'Realizado'"
+                          v-if="item.status === 'Realizado' && can('atendimentos.edit')"
                           @click.stop="reopenAppointment(item)"
                           class="btn-footer-action"
                           title="Reabrir Atendimento"
@@ -1025,7 +1053,7 @@ async function deleteAppointment(appointment) {
                         </button>
                         <!-- Botão Ver Relatório para Realizado -->
                         <router-link
-                          v-if="item.status === 'Realizado'"
+                          v-if="item.status === 'Realizado' && can('atendimentos.iniciar')"
                           :to="`/atendimentos/${item._id}/patient/${patient._id}`"
                           class="btn-footer-action primary"
                           @click.stop
@@ -1035,6 +1063,7 @@ async function deleteAppointment(appointment) {
                         </router-link>
                       </div>
                       <button
+                        v-if="can('atendimentos.delete')"
                         @click.stop="deleteAppointment(item)"
                         class="btn-icon-action delete"
                         title="Excluir Atendimento"
@@ -1051,26 +1080,31 @@ async function deleteAppointment(appointment) {
                   </div>
                   <h4 class="empty-state-title">Nenhum histórico encontrado</h4>
                   <p class="empty-state-text">
-                    Este paciente ainda não possui atendimentos registrados. Que tal agendar o
-                    primeiro?
+                    Este paciente ainda não possui atendimentos registrados.{{ can('atendimentos.create') ? ' Que tal agendar o primeiro?' : '' }}
                   </p>
-                  <AppButton @click="isCreateAppointmentModalOpen = true" variant="secondary">
+                  <AppButton v-if="can('atendimentos.create')" @click="isCreateAppointmentModalOpen = true" variant="secondary">
                     <CalendarPlus :size="16" />
                     Agendar Atendimento
                   </AppButton>
                 </div>
+                <DeletedAppointments
+                  v-if="patient?._id && can('atendimentos.delete')"
+                  :patient-id="patient._id"
+                  :version="deletedVersion"
+                  @restored="appointmentsStore.fetchAppointmentsByPatient(patient._id)"
+                />
               </div>
             </div>
 
-            <div v-if="activeTab === 'procedures'" class="card-section">
+            <div v-if="activeTab === 'procedures' && can('pacientes.view')" class="card-section">
               <div class="procedures-section">
                 <PatientTabHeader
                   :icon="Stethoscope"
                   title="Procedimentos Realizados"
-                  subtitle="Procedimentos registrados para o paciente e seus valores."
+                  subtitle="Procedimentos registrados para o paciente."
                 >
                   <template #actions>
-                    <AppButton variant="primary" @click="isAddProcedureModalOpen = true">
+                    <AppButton v-if="can('prontuarios.edit')" variant="primary" @click="isAddProcedureModalOpen = true">
                       <ClipboardPlus :size="16" />
                       Adicionar Procedimento
                     </AppButton>
@@ -1086,14 +1120,14 @@ async function deleteAppointment(appointment) {
                       <span class="proc-date">{{ formatSimpleDate(proc.assignedAt) }}</span>
                     </div>
                     <div class="procedure-values">
-                      <div v-if="proc.discountPercentage > 0" class="discount-tag">
+                      <div v-if="canSeeValues() && proc.discountPercentage > 0" class="discount-tag">
                         -{{ proc.discountPercentage }}%
                       </div>
                       <div class="price-wrapper">
-                        <span v-if="proc.discountPercentage > 0" class="original-price">
-                          {{ formatCurrency(proc.originalValue) }}
+                        <span v-if="canSeeValues() && proc.discountPercentage > 0" class="original-price">
+                          {{ money(proc.originalValue) }}
                         </span>
-                        <span class="final-price">{{ formatCurrency(proc.finalValue) }}</span>
+                        <span class="final-price">{{ money(proc.finalValue) }}</span>
                       </div>
 
                     </div>
@@ -1106,18 +1140,18 @@ async function deleteAppointment(appointment) {
                   </div>
                   <h4 class="empty-state-title">Nenhum procedimento registrado</h4>
                   <p class="empty-state-text">
-                    Adicione procedimentos ao paciente para manter o histórico financeiro e clínico.
+                    {{ can('prontuarios.edit') ? 'Adicione procedimentos ao paciente para manter o histórico clínico.' : 'Os procedimentos registrados aparecerão aqui.' }}
                   </p>
                 </div>
               </div>
             </div>
-            <div v-if="activeTab === 'notes'" class="card-section">
+            <div v-if="activeTab === 'notes' && can('pacientes.view')" class="card-section">
               <PatientNotesTab :patient-id="patient._id" />
             </div>
-            <div v-if="activeTab === 'budgets'" class="card-section">
+            <div v-if="activeTab === 'budgets' && can('orcamentos.view')" class="card-section">
               <PatientBudgetsTab :patient-id="patient._id" />
             </div>
-            <div v-if="activeTab === 'facial-planning'" class="card-section full-width-section facial-tab">
+            <div v-if="activeTab === 'facial-planning' && can('planejamento_facial.view')" class="card-section full-width-section facial-tab">
               <PatientTabHeader
                 :icon="Syringe"
                 title="Planejamento Facial"
@@ -1127,7 +1161,7 @@ async function deleteAppointment(appointment) {
                 <FacialPlanningHofTab :patient-id="patient._id" :patient-gender="patient.gender" />
               </div>
             </div>
-            <div v-if="activeTab === 'termos'" class="card-section">
+            <div v-if="activeTab === 'termos' && can('termos.view')" class="card-section">
               <PatientConsentTermsTab :patient-id="patient._id" />
             </div>
             </div>

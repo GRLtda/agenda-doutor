@@ -1,11 +1,13 @@
 <script setup>
 // "Adicionar procedimento" em 3 etapas, no mesmo padrão do SideDrawer + Stepper do agendamento:
 // 1. Procedimento, 2. Quantidade e valor (com o consumo de estoque logo abaixo), 3. Resumo.
-// Procedimento e baixa de estoque são salvos juntos pela API (POST /records/procedures,
+// Procedimento e baixa de estoque são salvos juntos pela API (POST /v2/records/procedures,
 // contrato PROCEDURE_*), e o envio leva um clientRequestId para repetir com segurança.
 // Documentação: docs/atendimento.md#adicionar-procedimento
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { useMoneyMask } from '@/composables/useMoneyMask'
+import { formatCatalogPrice } from '@/utils/procedureCatalog'
 import {
   AlertCircle, AlertTriangle, ArrowLeftRight,
   ExternalLink, LoaderCircle, Minus, Package, Plus, RotateCcw, Syringe,
@@ -38,7 +40,9 @@ const clientRequestId = typeof crypto !== 'undefined' && crypto.randomUUID
   ? crypto.randomUUID()
   : `${Date.now()}-${Math.random().toString(36).slice(2)}`
 
-const brl = (value) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value || 0)
+// Sem financeiro.valores: o preço de venda aparece; desconto, totais e resumo financeiro nem existem no DOM.
+const { maskMoney, canSeeValues } = useMoneyMask()
+const brl = (value) => maskMoney(value, (v) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(v) || 0))
 const num = (value) => String(Math.round(value * 100) / 100).replace('.', ',')
 const dateBR = (value) => (value ? new Date(value).toLocaleDateString('pt-BR', { timeZone: 'UTC' }) : '')
 const daysUntil = (value) => Math.max(0, Math.ceil((new Date(value) - Date.now()) / 86400000))
@@ -74,7 +78,7 @@ const decorate = (p) => {
     unit: UNIT[type],
     typeLabel: TYPE_LABEL[type],
     unitPrice: unitPriceOf(p),
-    priceLabel: type === 'FIXED' ? brl(unitPriceOf(p)) : `${brl(unitPriceOf(p))}/${UNIT[type]}`,
+    priceLabel: type === 'FIXED' ? formatCatalogPrice(unitPriceOf(p)) : `${formatCatalogPrice(unitPriceOf(p))}/${UNIT[type]}`,
     added: props.existingProcedureIds.map(String).includes(String(p._id)),
   }
 }
@@ -379,7 +383,7 @@ function openStock() {
               <span class="ap-row-title"><span class="ap-row-name">{{ p.name }}</span><span v-if="p.added" class="ap-pill is-green">Já neste atendimento</span></span>
               <span class="ap-row-meta">{{ [p.category, p.typeLabel].filter(Boolean).join(' · ') }}</span>
             </span>
-            <span class="ap-row-price">{{ p.priceLabel }}</span>
+            <span v-if="p.priceLabel" class="ap-row-price">{{ p.priceLabel }}</span>
           </button>
           <p v-if="filtered.length === 0" class="ap-empty">
             {{ procedures.length ? `Nenhum procedimento com “${search}”.` : 'Nenhum procedimento cadastrado. Cadastre em Procedimentos para lançar aqui.' }}
@@ -423,7 +427,7 @@ function openStock() {
             </div>
           </div>
 
-          <div class="ap-field">
+          <div v-if="canSeeValues()" class="ap-field">
             <span class="ap-label">Desconto</span>
             <div class="ap-discount">
               <div class="ap-seg" role="group" aria-label="Tipo de desconto">
@@ -443,7 +447,7 @@ function openStock() {
           </div>
         </div>
 
-        <div class="ap-summary">
+        <div v-if="canSeeValues()" class="ap-summary">
           <div><span>{{ num(quantity) }} {{ selected.unit }} × {{ brl(selected.unitPrice) }}</span><span>{{ brl(original) }}</span></div>
           <div v-if="discountMoney > 0" class="is-red"><span>Desconto</span><span>−{{ brl(discountMoney) }}</span></div>
           <div class="is-total"><span>Valor final</span><span>{{ brl(finalValue) }}</span></div>
@@ -541,10 +545,12 @@ function openStock() {
           </div>
           <dl class="ap-review-list">
             <div><dt>Quantidade</dt><dd>{{ num(quantity) }} {{ selected.unit }}</dd></div>
-            <div><dt>Valor unitário</dt><dd>{{ brl(selected.unitPrice) }}</dd></div>
-            <div><dt>Subtotal</dt><dd>{{ brl(original) }}</dd></div>
-            <div v-if="discountMoney > 0" class="is-red"><dt>Desconto</dt><dd>−{{ brl(discountMoney) }}</dd></div>
-            <div class="is-total"><dt>Valor final</dt><dd>{{ brl(finalValue) }}</dd></div>
+            <div><dt>Valor unitário</dt><dd>{{ formatCatalogPrice(selected.unitPrice) }}</dd></div>
+            <template v-if="canSeeValues()">
+              <div><dt>Subtotal</dt><dd>{{ brl(original) }}</dd></div>
+              <div v-if="discountMoney > 0" class="is-red"><dt>Desconto</dt><dd>−{{ brl(discountMoney) }}</dd></div>
+              <div class="is-total"><dt>Valor final</dt><dd>{{ brl(finalValue) }}</dd></div>
+            </template>
           </dl>
         </div>
 

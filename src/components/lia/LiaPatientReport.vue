@@ -2,8 +2,10 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { ChevronLeft, ChevronRight, LoaderCircle, Users } from 'lucide-vue-next'
 import { appointmentDetailsPath } from './liaNavigation'
+import { useMoneyMask } from '@/composables/useMoneyMask'
 const props = defineProps({ card: { type: Object, required: true }, conversationId: String, loadPage: Function })
 const emit = defineEmits(['navigate', 'navigate-appointment'])
+const { canSeeValues, MASKED_VALUE } = useMoneyMask()
 const current = ref(props.card), loading = ref(false), error = ref('')
 const total = computed(() => current.value.report.total)
 const page = computed(() => current.value.report.page)
@@ -33,9 +35,10 @@ function navigate(event, id, appointment = false) {
 }
 const appointmentColumn = column => current.value.type === 'appointment_list' && (column.type === 'appointment' || column.key === 'startLabel')
 function format(value, column) {
+  if (column.type === 'currency_cents' && (!canSeeValues() || value === undefined)) return MASKED_VALUE
   if (value === null || value === undefined) return '—'
   if (column.type === 'date') return new Intl.DateTimeFormat('pt-BR', { timeZone: current.value.report.timezone || 'America/Sao_Paulo' }).format(new Date(value))
-  if (column.type === 'currency_cents') return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value / 100)
+  if (column.type === 'currency_cents') return !canSeeValues() || Number.isNaN(Number(value)) ? MASKED_VALUE : new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value / 100)
   return value
 }
 </script>

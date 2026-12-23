@@ -19,9 +19,11 @@ import AppButton from '@/components/global/AppButton.vue'
 import PatientPhoneDisplay from '@/components/global/PatientPhoneDisplay.vue'
 import CopyContact from '@/components/global/CopyContact.vue'
 import { Checkbox } from '@/components/ui/checkbox'
+import { usePermissions } from '@/composables/usePermissions'
 import patientsEmpty from '@/assets/illustrations/patients-empty.svg?raw'
 
 const patientsStore = usePatientsStore()
+const { can } = usePermissions()
 const router = useRouter()
 const toast = useToast()
 const patients = computed(() => patientsStore.allPatients)
@@ -105,10 +107,12 @@ onUnmounted(() => { clearTimeout(debounceTimeout); ++appointmentRequest })
 function handlePageChange(page) { clearTimeout(debounceTimeout); patientsStore.fetchAllPatients(page, pagination.value.limit, filters()) }
 function goToPatient(id) { router.push(`/pacientes/${id}`) }
 async function handleDelete(id) {
-  if (!confirm('Tem certeza que deseja excluir este paciente? Esta ação não pode ser desfeita.')) return
-  const { success } = await patientsStore.deletePatient(id)
-  if (success) toast.success('Paciente excluído com sucesso!')
-  else toast.error(patientsStore.error || 'Não foi possível excluir o paciente.')
+  if (!confirm('Excluir este paciente? Os atendimentos futuros dele serão cancelados. Esta ação não pode ser desfeita.')) return
+  const { success, cancelledAppointments } = await patientsStore.deletePatient(id)
+  if (success) {
+    toast.success('Paciente excluído com sucesso!')
+    if (cancelledAppointments) toast.info(cancelledAppointments === 1 ? '1 atendimento futuro foi cancelado.' : `${cancelledAppointments} atendimentos futuros foram cancelados.`)
+  } else toast.error(patientsStore.error || 'Não foi possível excluir o paciente.')
 }
 const dateFormatter = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'America/Sao_Paulo' })
 const timeFormatter = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' })
@@ -126,7 +130,7 @@ function photoFailed(url) { failedPhotos.value = new Set([...failedPhotos.value,
     <header class="page-header">
       <div><h1 class="title">Pacientes</h1><p class="subtitle">Gerencie todos os pacientes da sua clínica.</p></div>
       <div class="header-actions">
-        <AppButton variant="primary" to="/pacientes/novo" class="add-patient-btn" aria-label="Adicionar paciente" title="Adicionar paciente"><UserPlus :size="18" /><span>Adicionar paciente</span></AppButton>
+        <AppButton v-if="can('pacientes.create')" variant="primary" to="/pacientes/novo" class="add-patient-btn" aria-label="Adicionar paciente" title="Adicionar paciente"><UserPlus :size="18" /><span>Adicionar paciente</span></AppButton>
       </div>
     </header>
     <AppTableList v-model:selected-keys="selectedKeys" :items="patients" selectable :pagination="pagination" @page-change="handlePageChange">

@@ -6,7 +6,7 @@ import { useAuthStore } from '@/stores/auth'
  * Mapa de funcionalidades por plano.
  * - basic: Acesso total às ferramentas (financeiro e workflows inclusos)
  * - premium: Acesso total (diferenciação por limite de médicos)
- * - enterprise: Acesso total
+ * - enterprise e enterprise_plus: Acesso total
  */
 const planFeatures = {
     basic: [
@@ -38,6 +38,7 @@ const planFeatures = {
         'settings',
     ],
     enterprise: ['*'], // Acesso total a todas funcionalidades
+    enterprise_plus: ['*'],
 }
 
 /**
@@ -112,14 +113,14 @@ export function usePlanAccess() {
      * Verifica se o plano é pelo menos premium.
      */
     const isPremiumOrHigher = computed(() => {
-        return currentPlan.value === 'premium' || currentPlan.value === 'enterprise'
+        return currentPlan.value === 'premium' || isEnterprise.value
     })
 
     /**
-     * Verifica se o plano é enterprise.
+     * Verifica se o plano é enterprise (ou Enterprise Plus).
      */
     const isEnterprise = computed(() => {
-        return currentPlan.value === 'enterprise'
+        return ['enterprise', 'enterprise_plus'].includes(currentPlan.value)
     })
 
     return {

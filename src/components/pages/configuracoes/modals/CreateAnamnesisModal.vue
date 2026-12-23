@@ -1,6 +1,7 @@
 <script setup>
 import { ref, onMounted, computed } from 'vue'
 import { useAnamnesisStore } from '@/stores/anamnesis'
+import { apiMessage } from '@/utils/apiError'
 import {
   Plus,
   Trash2,
@@ -42,9 +43,12 @@ const questionTypes = [
   { value: 'text', label: 'Texto Curto' },
   { value: 'long_text', label: 'Texto Longo' },
   { value: 'yes_no', label: 'Sim / Não' },
+  { value: 'yes_no_dontknow', label: 'Sim / Não / Não sei' },
   { value: 'single_choice', label: 'Múltipla Escolha (1 resposta)' },
   { value: 'multiple_choice', label: 'Múltipla Escolha (várias respostas)' },
 ]
+
+const isYesNo = (question) => ['yes_no', 'yes_no_dontknow'].includes(question.questionType)
 
 function generateQId() {
   return 'q_' + Math.random().toString(36).substring(2, 9)
@@ -135,10 +139,7 @@ onMounted(async () => {
     }
   } catch (error) {
     console.error('Erro no onMounted do modal:', error)
-    toast.error(
-      error.response?.data?.message ||
-        'Erro ao preparar o modal de anamnese.'
-    )
+    toast.error(apiMessage(error, 'O modelo não foi aberto. Confira sua conexão e tente de novo.'))
     emit('close')
   } finally {
     // Small delay to ensure smooth transition if fetch is too fast
@@ -178,7 +179,7 @@ function addConditionalQuestionGroup(questionIndex) {
   }
 
   let defaultCondition = ''
-  if (question.questionType === 'yes_no') {
+  if (isYesNo(question)) {
     defaultCondition = 'true'
   } else if (question.questionType === 'single_choice' && question.options.length > 0) {
     defaultCondition = question.options[0]
@@ -250,10 +251,11 @@ function toggleConditionalGroup(questionTempId) {
 }
 
 function getConditionOptions(question) {
-  if (question.questionType === 'yes_no') {
+  if (isYesNo(question)) {
     return [
       { label: 'Sim', value: 'true' },
       { label: 'Não', value: 'false' },
+      ...(question.questionType === 'yes_no_dontknow' ? [{ label: 'Não sei', value: 'Não sei' }] : []),
     ]
   }
   if (question.questionType === 'single_choice') {
@@ -314,22 +316,20 @@ async function handleSubmit() {
   }
 
   try {
-    let response
     if (isEditMode.value) {
-      response = await anamnesisStore.updateTemplate(
+      await anamnesisStore.updateTemplate(
         props.templateIdToEdit,
         payload
       )
-      toast.success(response.message || 'Modelo atualizado com sucesso!')
+      toast.success('Modelo atualizado com sucesso!')
     } else {
-      response = await anamnesisStore.createTemplate(payload)
-      toast.success(response.message || 'Modelo criado com sucesso!')
+      await anamnesisStore.createTemplate(payload)
+      toast.success('Modelo criado com sucesso!')
     }
     emit('close')
   } catch (error) {
     console.error('Erro ao salvar o modelo:', error)
-    submitError.value =
-      error.response?.data?.message || 'O modelo não foi salvo porque a conexão caiu. Suas perguntas continuam aqui; tente de novo.'
+    submitError.value = apiMessage(error, 'O modelo não foi salvo porque a conexão caiu. Suas perguntas continuam aqui; tente de novo.')
   }
 }
 </script>
@@ -457,7 +457,7 @@ async function handleSubmit() {
             <div
               class="conditional-section"
               v-if="
-                question.questionType === 'yes_no'"
+                isYesNo(question)"
             >
               <button
                 class="btn-toggle-conditional"

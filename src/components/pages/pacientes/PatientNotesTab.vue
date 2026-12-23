@@ -1,6 +1,7 @@
 ﻿<script setup>
 import { ref, onMounted, computed, watch } from 'vue'
 import { usePatientNotesStore } from '@/stores/patientNotes'
+import { usePermissions } from '@/composables/usePermissions'
 import { useAuthStore } from '@/stores/auth'
 import { useToast } from 'vue-toastification'
 import { useEditor, EditorContent } from '@tiptap/vue-3'
@@ -14,7 +15,8 @@ import {
   Send,
   Quote,
   Layout,
-  ArrowLeft
+  ArrowLeft,
+  Pencil
 } from 'lucide-vue-next'
 import AppButton from '@/components/global/AppButton.vue'
 import PatientTabHeader from '@/components/pages/pacientes/PatientTabHeader.vue'
@@ -31,6 +33,9 @@ const props = defineProps({
   }
 })
 
+// Criar, fixar e excluir anotações exige pacientes.edit; sem isso a lista é só leitura.
+const { can } = usePermissions()
+const canEditNotes = computed(() => can('pacientes.edit'))
 const notesStore = usePatientNotesStore()
 const authStore = useAuthStore()
 const toast = useToast()
@@ -87,7 +92,24 @@ async function handleLoadMore() {
 
 const sortedNotes = computed(() => notesStore.notes)
 
-async function handleCreateNote() {
+// Edição usa o mesmo editor; o rascunho que estava nele volta ao salvar ou cancelar.
+const editingNote = ref(null)
+let draft = ''
+function startEditing(note) {
+  if (!editingNote.value) draft = editor.value.storage.markdown.getMarkdown()
+  editingNote.value = note
+  editor.value.commands.setContent(note.content)
+  editor.value.commands.focus('end')
+  showEditorMobile.value = true
+}
+function stopEditing() {
+  editingNote.value = null
+  editor.value.commands.setContent(draft)
+  draft = ''
+  showEditorMobile.value = false
+}
+
+async function handleSaveNote() {
   const content = editor.value.storage.markdown.getMarkdown()
 
   if (!content || content.trim() === '') {
@@ -96,14 +118,20 @@ async function handleCreateNote() {
   }
 
   isSubmitting.value = true
-  const { success } = await notesStore.createNote(props.patientId, content)
+  const editing = editingNote.value
+  const { success, error } = editing
+    ? await notesStore.updateNoteContent(editing._id, content)
+    : await notesStore.createNote(props.patientId, content)
 
-  if (success) {
+  if (success && editing) {
+    stopEditing()
+    toast.success('Anotação atualizada.')
+  } else if (success) {
     editor.value.commands.setContent('')
     toast.success('Anotação postada com sucesso!')
     showEditorMobile.value = false // Return to list on mobile
   } else {
-    toast.error('Erro ao postar anotação.')
+    toast.error(error)
   }
   isSubmitting.value = false
 }
@@ -111,18 +139,19 @@ async function handleCreateNote() {
 async function handleDeleteNote(noteId) {
   if (!confirm('Tem certeza que deseja excluir esta anotação?')) return
 
-  const { success } = await notesStore.deleteNote(noteId)
+  const { success, error } = await notesStore.deleteNote(noteId)
   if (success) {
+    if (editingNote.value?._id === noteId) stopEditing()
     toast.success('Anotação excluída.')
   } else {
-    toast.error('Erro ao excluir anotação.')
+    toast.error(error)
   }
 }
 
 async function handleTogglePin(note) {
-  const { success } = await notesStore.togglePin(note._id, note.isPinned)
+  const { success, error } = await notesStore.togglePin(note._id, note.isPinned)
   if (!success) {
-    toast.error('Erro ao alterar destaque da anotação.')
+    toast.error(error)
   }
 }
 
@@ -138,7 +167,7 @@ async function handleTogglePin(note) {
     />
 
     <!-- Main Content Grid -->
-    <div class="notes-grid">
+    <div class="notes-grid" :class="{ 'notes-grid--read-only': !canEditNotes }">
 
       <!-- LEFT COLUMN: EXISTING NOTES FEED -->
       <section class="notes-column list-column" :class="{ 'hidden-mobile': showEditorMobile }">
@@ -148,7 +177,7 @@ async function handleTogglePin(note) {
 
 
           <!-- Mobile Only Add Button -->
-          <button @click="showEditorMobile = true" class="mobile-add-btn ml-auto" :class="{ 'md:hidden': !compactMode }">
+          <button v-if="canEditNotes" @click="showEditorMobile = true" class="mobile-add-btn ml-auto" :class="{ 'md:hidden': !compactMode }">
             <Plus :size="20" />
           </button>
         </div>
@@ -168,7 +197,9 @@ async function handleTogglePin(note) {
             v-for="note in sortedNotes"
             :key="note._id"
             :note="note"
+            :readonly="!canEditNotes"
             @toggle-pin="handleTogglePin"
+            @edit="startEditing"
             @delete="handleDeleteNote"
           />
           <div
@@ -194,15 +225,17 @@ async function handleTogglePin(note) {
       </section>
 
       <!-- RIGHT COLUMN: EDITOR -->
-      <section class="notes-column editor-column" :class="{ 'hidden-mobile': !showEditorMobile }">
+      <section v-if="canEditNotes" class="notes-column editor-column" :class="{ 'hidden-mobile': !showEditorMobile }">
         <div class="column-header">
           <!-- Mobile Only Back Button -->
           <button @click="showEditorMobile = false" class="mobile-back-btn mr-2" :class="{ 'md:hidden': !compactMode }">
             <ArrowLeft :size="20" />
           </button>
-          <h3><Plus class="title-icon" :size="20" /> Nova Anotação</h3>
+          <h3 v-if="editingNote"><Pencil class="title-icon" :size="20" /> Editar Anotação</h3>
+          <h3 v-else><Plus class="title-icon" :size="20" /> Nova Anotação</h3>
+          <AppButton v-if="editingNote" variant="outline" size="sm" class="header-cancel-btn" :disabled="isSubmitting" @click="stopEditing">Cancelar</AppButton>
           <AppButton
-            @click="handleCreateNote"
+            @click="handleSaveNote"
             variant="primary"
             size="sm"
             class="header-save-btn"
@@ -214,7 +247,7 @@ async function handleTogglePin(note) {
         </div>
 
         <div class="editor-container-card">
-          <div class="editor-user-info">
+          <div v-if="!editingNote" class="editor-user-info">
             <div class="user-avatar">{{ authStore.user?.name?.charAt(0) }}</div>
             <span class="user-label">Postando como <strong>{{ authStore.user?.nickname || authStore.user?.name }}</strong></span>
           </div>
@@ -267,6 +300,7 @@ async function handleTogglePin(note) {
 }
 
 @media (min-width: 1024px) {
+  .patient-notes-redesign:not(.is-compact) .notes-grid--read-only { grid-template-columns: minmax(0, 1fr); }
   /* Apply desktop grid layout ONLY if NOT in compact mode */
   .patient-notes-redesign:not(.is-compact) .notes-grid {
     display: grid;

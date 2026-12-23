@@ -10,6 +10,7 @@ import StepSuccess from '@/components/global/StepSuccess.vue'
 import { Copy, CheckCircle2, Share2, Mail, User, Calendar, Clock } from 'lucide-vue-next'
 import StepDrawer from '@/components/global/StepDrawer.vue'
 import StepDrawerAction from '@/components/global/StepDrawerAction.vue'
+import { fetchRoles } from '@/api/permissions'
 
 const emit = defineEmits(['close'])
 const employeesStore = useEmployeesStore()
@@ -18,12 +19,20 @@ const toast = useToast()
 
 const email = ref('')
 const role = ref('recepcionista')
+// Cargos da clínica (inclui personalizados). Sem acesso à lista, usa os modelos.
+const clinicRoles = ref([])
+const roleError = ref('')
 const validationError = ref(null)
 const generatedLink = ref(null)
 const linkCopied = ref(false)
 const canShare = ref(false)
 
 const roleOptions = computed(() => {
+  if (clinicRoles.value.length) {
+    return clinicRoles.value
+      .filter((r) => !r.isProtected && !(currentPlan.value === 'basic' && r.baseRole === 'medico'))
+      .map((r) => ({ value: r._id, label: r.name }))
+  }
   const options = [
     { value: 'recepcionista', label: 'Recepcionista' },
     { value: 'medico', label: 'Médico' },
@@ -37,9 +46,16 @@ const roleOptions = computed(() => {
   return options
 })
 
-onMounted(() => {
+onMounted(async () => {
   if (typeof navigator !== 'undefined' && navigator.share) {
     canShare.value = true
+  }
+  try {
+    clinicRoles.value = await fetchRoles()
+    const recep = clinicRoles.value.find((r) => r.systemKey === 'recepcionista') || clinicRoles.value.find((r) => !r.isProtected)
+    if (recep) role.value = recep._id
+  } catch {
+    clinicRoles.value = []
   }
 })
 
@@ -67,10 +83,11 @@ async function handleInvite() {
     return
   }
 
-  const { success, data, error } = await employeesStore.inviteEmployee({
-    email: email.value,
-    role: role.value,
-  })
+  roleError.value = ''
+  const usingClinicRoles = clinicRoles.value.length > 0
+  const { success, data, error } = await employeesStore.inviteEmployee(
+    usingClinicRoles ? { email: email.value, roleId: role.value } : { email: email.value, role: role.value },
+  )
 
   // Tenta extrair o token de diferentes locais para garantir compatibilidade
   const token = data?.invitation?.token || data?.invitationToken || data?.token
@@ -80,7 +97,9 @@ async function handleInvite() {
     generatedLink.value = `${origin}/e/${token}`
   } else {
     console.error('Erro ao criar convite: ', { success, data, error })
-    validationError.value =
+    // Erro de cargo (ex.: cargo com acesso maior que o seu) vai no campo de cargo.
+    if (/cargo|acesso/i.test(error || '') && !/e-mail/i.test(error || '')) roleError.value = error
+    else validationError.value =
       error || 'O convite não foi criado porque o link de acesso não foi gerado. Tente de novo em instantes.'
   }
 }
@@ -128,7 +147,7 @@ async function shareLink() {
   try {
     await navigator.share({
       title: 'Convite para a Clínica',
-      text: `Olá! Você foi convidado como ${formattedRole.value}. Acesse o link para se cadastrar.`,
+      text: `Olá! Você foi convidado como ${formattedRole.value}. Abra o link para criar sua conta ou, se já tiver uma, entrar e aceitar.`,
       url: generatedLink.value,
     })
   } catch (err) {
@@ -167,14 +186,15 @@ async function shareLink() {
             @update:model-value="validationError = null"
           />
           <div style="margin-top: 1.5rem">
-            <StyledSelect v-model="role" :options="roleOptions" label="Cargo do Funcionário" />
+            <StyledSelect v-model="role" :options="roleOptions" label="Cargo do Funcionário" :error="roleError || false" @update:model-value="roleError = ''" />
+            <p v-if="roleError" class="role-error" role="alert">{{ roleError }}</p>
           </div>
         </div>
 
         <div v-else key="done" class="success-body">
           <StepSuccess
             title="Convite criado com sucesso"
-            text="Envie o link abaixo para a pessoa convidada acessar e concluir o cadastro."
+            text="Também enviamos por e-mail. Se preferir, mande o link: a pessoa cria a conta ou entra com a que já tem."
             label="Convite criado com sucesso"
           />
 
@@ -358,4 +378,9 @@ async function shareLink() {
   }
 }
 
+.role-error {
+  margin: 0.35rem 0 0;
+  color: var(--ds-danger, #b91c1c);
+  font-size: 0.85rem;
+}
 </style>

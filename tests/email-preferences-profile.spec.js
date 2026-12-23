@@ -15,6 +15,7 @@ vi.mock('@/api/emailPreferences', () => ({
   })),
   updateEmailPreferences: vi.fn(),
 }))
+vi.mock('@/stores/permissions', async () => (await import('./helpers/permissions-mock.js')).default)
 vi.mock('vue-toastification', () => ({
   useToast: () => ({ error: vi.fn(), success: vi.fn() }),
 }))

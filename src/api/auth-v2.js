@@ -7,6 +7,11 @@
  * - Rotação automática de refresh tokens
  */
 import apiClient from './index'
+import { trustCredentials } from './twofactor'
+import { COOKIE_SESSION } from '@/services/sessionMode'
+
+// Sessão em cookie: o refresh token vai no cookie HttpOnly, não no corpo.
+const refreshBody = (refreshToken) => (refreshToken === COOKIE_SESSION ? {} : { refresh_token: refreshToken })
 
 /**
  * Login do usuário
@@ -15,7 +20,7 @@ import apiClient from './index'
  * @returns {Promise<{success: boolean, data: {access_token, refresh_token, expires_in, token_type}}>}
  */
 export const loginV2 = (email, password) => {
-    return apiClient.post('/v2/auth/login', { email, password })
+    return apiClient.post('/v2/auth/login', { email, password }, trustCredentials())
 }
 
 /**
@@ -25,7 +30,7 @@ export const loginV2 = (email, password) => {
  * @returns {Promise<{success: boolean, data: {access_token, refresh_token, expires_in, token_type}}>}
  */
 export const refreshV2 = (refreshToken) => {
-    return apiClient.post('/v2/auth/refresh', { refresh_token: refreshToken })
+    return apiClient.post('/v2/auth/refresh', refreshBody(refreshToken))
 }
 
 /**
@@ -34,7 +39,7 @@ export const refreshV2 = (refreshToken) => {
  * @returns {Promise<{success: boolean, data: {message: string}}>}
  */
 export const logoutV2 = (refreshToken) => {
-    return apiClient.post('/v2/auth/logout', { refresh_token: refreshToken })
+    return apiClient.post('/v2/auth/logout', refreshBody(refreshToken))
 }
 
 /**

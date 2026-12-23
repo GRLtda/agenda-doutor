@@ -11,6 +11,7 @@ import api from '@/api/workflows'
 import AppButton from '@/components/global/AppButton.vue'
 import AppSkeleton from '@/components/global/AppSkeleton.vue'
 import { useWorkflowPolling } from '@/composables/useWorkflowPolling'
+import { usePermissions } from '@/composables/usePermissions'
 import dagre from 'dagre'
 import { runStatusLabels as labels, activeRunStatuses, formatRunDate as date } from '@/utils/workflowRuns'
 const props = defineProps({ runId: { type: String, required: true } })
@@ -18,6 +19,7 @@ const emit = defineEmits(['changed', 'view-appointment'])
 const { data, loading, error, refresh } = useWorkflowPolling(() => props.runId, async () => (await api.getRunById(props.runId)).data.data)
 const familyLabels = { trigger: 'Gatilho', action: 'Ação', wait: 'Espera', condition: 'Condição', control: 'Controle' }
 const familyIcons = { trigger: Zap, action: MessageSquare, wait: Clock3, condition: GitBranch, control: RotateCcw }
+const { can } = usePermissions()
 const confirming = ref(false), canceling = ref(false), cancelError = ref('')
 watch(() => props.runId, () => { confirming.value = false; cancelError.value = '' })
 const graph = computed(() => {
@@ -69,7 +71,7 @@ async function cancel() {
         <ol class="execution-timeline"><li v-for="step in data.steps" :key="step._id" :class="step.status"><span class="timeline-marker"><CircleCheck v-if="step.status === 'success'" :size="15" /><AlertCircle v-else-if="step.status === 'failed'" :size="15" /><Clock3 v-else :size="15" /></span><div class="timeline-content"><div class="timeline-title"><strong>{{ step.label || data.graph?.nodes.find(n => n.key === step.nodeKey)?.label || 'Etapa' }}</strong><span class="status-badge" :class="step.status">{{ labels[step.status] }}</span></div><div class="timeline-meta"><span>Tentativa {{ step.attempt }}</span><span>{{ date(step.startedAt || step.createdAt) }}<template v-if="step.finishedAt"> → {{ date(step.finishedAt) }}</template></span></div><div v-if="step.dueAt || step.wait" class="wait-info"><Clock3 :size="13" /><span v-if="step.wait">Espera {{ { duration: 'por duração', event: 'por evento', date: 'por data' }[step.wait.mode] }}</span><span v-if="step.dueAt">até {{ date(step.dueAt) }}</span></div><p v-if="step.error" class="step-error">{{ step.error }}</p></div></li></ol>
         <p v-if="!data.steps.length" class="section-empty">Nenhuma etapa registrada.</p>
       </section>
-      <div v-if="activeRunStatuses.includes(data.run.status)" class="cancel-area">
+      <div v-if="can('workflows.edit') && activeRunStatuses.includes(data.run.status)" class="cancel-area">
         <template v-if="!confirming"><div><strong>Interromper esta execução</strong><p>Impede que as próximas etapas sejam executadas.</p></div><AppButton variant="outline" class="interrupt-button" @click="confirming = true"><Square :size="14" />Interromper execução</AppButton></template>
         <div v-else class="cancel-confirmation" role="group" aria-label="Confirmar interrupção"><strong>Deseja interromper a execução?</strong><p>As próximas etapas não serão executadas. Mensagens já enviadas e ações já iniciadas não serão desfeitas.</p><div class="confirm-actions"><AppButton variant="outline" :disabled="canceling" @click="confirming = false">Voltar</AppButton><AppButton variant="dangerous" :disabled="canceling" @click="cancel">{{ canceling ? 'Interrompendo…' : 'Confirmar interrupção' }}</AppButton></div></div>
       </div>

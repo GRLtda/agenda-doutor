@@ -1,4 +1,5 @@
 <script setup>
+import { usePermissions } from '@/composables/usePermissions'
 // KitsListView.vue — Listagem e gestão de kits de procedimento
 // Tabela: StockTableList (AppTableList). Documentação: docs/estoque.md
 import { ref, computed, onMounted, watch } from 'vue'
@@ -14,8 +15,12 @@ import AppConfirmDialog from '@/components/global/AppConfirmDialog.vue'
 import { Checkbox } from '@/components/ui/checkbox'
 import AppDropdownActions from '@/components/global/AppDropdownActions.vue'
 import StockTableList from '@/components/estoque/StockTableList.vue'
+import AppTextarea from '@/components/global/AppTextarea.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
 import StepDrawer from '@/components/global/StepDrawer.vue'
+
+// Ações aparecem só com a permissão do cargo (docs/permissoes.md).
+const { can } = usePermissions()
 
 const store = useEstoqueStore()
 const procStore = useProceduresStore()
@@ -33,7 +38,7 @@ const pendingIds = ref([])
 const isDeactivating = ref(false)
 
 function novoKit() {
-  return { nome: '', procedimentoId: '', ativo: true, itens: [{ produtoId: '', quantidadePadrao: 1 }] }
+  return { nome: '', descricao: '', procedimentoId: '', ativo: true, itens: [{ produtoId: '', quantidadePadrao: 1 }] }
 }
 
 const procedimentoOptions = computed(() => [
@@ -68,6 +73,7 @@ function abrirNovo() {
 function abrirEditar(kit) {
   kitForm.value = {
     ...kit,
+    descricao: kit.descricao || '',
     itens: kit.itens?.map((i) => ({ 
       produtoId: i.produtoId?._id || i.produtoId, 
       quantidadePadrao: i.quantidadePadrao || i.quantidade 
@@ -184,13 +190,13 @@ function irParaPagina(p) { page.value = p; carregar() }
         </div>
         <p class="subtitle">Receitas de insumos por procedimento — usadas para sugestão FEFO.</p>
       </div>
-      <AppButton variant="primary" @click="abrirNovo"><Plus :size="16" /> Novo Kit</AppButton>
+      <AppButton v-if="can('estoque.edit')" variant="primary" @click="abrirNovo"><Plus :size="16" /> Novo Kit</AppButton>
     </header>
 
     <!-- Lista de kits -->
     <StockTableList
       v-model:selected-keys="selectedKeys"
-      selectable
+      :selectable="can('estoque.edit')"
       :items="store.kits"
       selection-item-singular="kit"
       selection-item-plural="kits"
@@ -198,15 +204,15 @@ function irParaPagina(p) { page.value = p; carregar() }
       :error="listError"
       :empty="store.kits.length === 0"
       empty-title="Nenhum kit cadastrado"
-      empty-text="Crie kits para automatizar o consumo de estoque nos atendimentos."
-      :columns="5"
+      :empty-text="can('estoque.edit') ? 'Crie kits para automatizar o consumo de estoque nos atendimentos.' : 'Nenhum kit foi cadastrado ainda.'"
+      :columns="can('estoque.edit') ? 5 : 3"
       :page="page"
       :meta="store.kitsMeta"
       :limit="20"
       @retry="carregar"
       @page-change="irParaPagina"
     >
-      <template #selection-actions="{ selectedKeys: keys, close }">
+      <template v-if="can('estoque.edit')" #selection-actions="{ selectedKeys: keys, close }">
         <button type="button" class="dropdown-item delete" :disabled="!ativosEntre(keys).length" @click="close(); pedirDesativar(keys)">
           <Trash2 :size="14" />Desativar {{ keys.length === 1 ? 'kit' : 'kits' }}
         </button>
@@ -218,7 +224,7 @@ function irParaPagina(p) { page.value = p; carregar() }
           <caption class="sr-only">Kits de procedimento</caption>
           <thead>
             <tr>
-              <th scope="col" class="selection-cell">
+              <th v-if="can('estoque.edit')" scope="col" class="selection-cell">
                 <Checkbox
                   :model-value="someSelected ? 'indeterminate' : allSelected"
                   aria-label="Selecionar todos os kits"
@@ -228,7 +234,7 @@ function irParaPagina(p) { page.value = p; carregar() }
               <th scope="col">Kit</th>
               <th scope="col">Itens</th>
               <th scope="col">Status</th>
-              <th scope="col" class="actions-header">Ações</th>
+              <th v-if="can('estoque.edit')" scope="col" class="actions-header">Ações</th>
             </tr>
           </thead>
           <tbody>
@@ -242,7 +248,7 @@ function irParaPagina(p) { page.value = p; carregar() }
                 @keydown.enter.self="toggleExpandir(kit._id)"
                 @keydown.space.self.prevent="toggleExpandir(kit._id)"
               >
-                <td class="selection-cell" @click.stop>
+                <td v-if="can('estoque.edit')" class="selection-cell" @click.stop>
                   <Checkbox :model-value="isSelected(kit)" :aria-label="`Selecionar ${kit.nome}`" @update:model-value="selectRow(kit, $event === true)" />
                 </td>
                 <td>
@@ -264,11 +270,11 @@ function irParaPagina(p) { page.value = p; carregar() }
                 <td>
                   <span class="badge" :class="kit.ativo ? 'badge--ativo' : 'badge--inativo'">{{ kit.ativo ? 'Ativo' : 'Inativo' }}</span>
                 </td>
-                <td class="actions-cell" @click.stop>
+                <td v-if="can('estoque.edit')" class="actions-cell" @click.stop>
                   <AppDropdownActions menu-width="180px">
                     <template #default="{ close }">
-                      <button type="button" class="dropdown-item" @click.stop="close(); abrirEditar(kit)"><Pencil :size="14" />Editar</button>
-                      <button v-if="kit.ativo" type="button" class="dropdown-item delete" @click.stop="close(); pedirDesativar([kit._id])"><Trash2 :size="14" />Desativar</button>
+                      <button v-if="can('estoque.edit')" type="button" class="dropdown-item" @click.stop="close(); abrirEditar(kit)"><Pencil :size="14" />Editar</button>
+                      <button v-if="kit.ativo && can('estoque.edit')" type="button" class="dropdown-item delete" @click.stop="close(); pedirDesativar([kit._id])"><Trash2 :size="14" />Desativar</button>
                     </template>
                   </AppDropdownActions>
                 </td>
@@ -331,6 +337,13 @@ function irParaPagina(p) { page.value = p; carregar() }
             :options="procedimentoOptions"
           />
         </div>
+
+        <AppTextarea
+          v-model="kitForm.descricao"
+          label="Descrição"
+          placeholder="Ex: quando usar este kit"
+          :maxlength="500"
+        />
 
         <div class="itens-section">
           <div class="itens-header">

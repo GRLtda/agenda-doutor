@@ -1,8 +1,16 @@
 // stores/procedures.js
 
+import { usePermissionsStore } from '@/stores/permissions'
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import * as proceduresApi from '@/api/procedures'
+import { parseApiError } from '@/utils/apiError'
+
+// Com campo apontado pela API, mostra o motivo do campo; senão a mensagem geral.
+function errorText(err, fallback) {
+  const { fields, message } = parseApiError(err)
+  return Object.values(fields || {})[0] || message || fallback
+}
 
 export const useProceduresStore = defineStore('procedures', () => {
   const procedures = ref([])
@@ -13,15 +21,14 @@ export const useProceduresStore = defineStore('procedures', () => {
    * Busca todos os procedimentos
    */
   async function fetchProcedures() {
+    if (!usePermissionsStore().mayRequest('procedimentos.view', 'atendimentos.create', 'atendimentos.finalizar', 'prontuarios.edit', 'orcamentos.edit')) return { success: true, data: [] }
     isLoading.value = true
     error.value = null
     try {
-      const response = await proceduresApi.getProcedures()
-      const payload = response.data?.data || response.data
-      procedures.value = Array.isArray(payload) ? payload : []
+      procedures.value = await proceduresApi.getProcedures()
       return { success: true, data: procedures.value }
     } catch (err) {
-      error.value = err.response?.data?.message || 'Erro ao carregar procedimentos'
+      error.value = errorText(err, 'Erro ao carregar procedimentos')
       return { success: false, error: error.value }
     } finally {
       isLoading.value = false
@@ -35,11 +42,11 @@ export const useProceduresStore = defineStore('procedures', () => {
     isLoading.value = true
     error.value = null
     try {
-      const response = await proceduresApi.createProcedure(procedureData)
-      procedures.value.push(response.data)
-      return { success: true, data: response.data }
+      const created = await proceduresApi.createProcedure(procedureData)
+      procedures.value.push(created)
+      return { success: true, data: created }
     } catch (err) {
-      error.value = err.response?.data?.message || 'Erro ao criar procedimento'
+      error.value = errorText(err, 'Erro ao criar procedimento')
       return { success: false, error: error.value }
     } finally {
       isLoading.value = false
@@ -53,14 +60,14 @@ export const useProceduresStore = defineStore('procedures', () => {
     isLoading.value = true
     error.value = null
     try {
-      const response = await proceduresApi.updateProcedure(procedureId, procedureData)
+      const updated = await proceduresApi.updateProcedure(procedureId, procedureData)
       const index = procedures.value.findIndex((p) => p._id === procedureId)
       if (index !== -1) {
-        procedures.value[index] = response.data
+        procedures.value[index] = updated
       }
-      return { success: true, data: response.data }
+      return { success: true, data: updated }
     } catch (err) {
-      error.value = err.response?.data?.message || 'Erro ao atualizar procedimento'
+      error.value = errorText(err, 'Erro ao atualizar procedimento')
       return { success: false, error: error.value }
     } finally {
       isLoading.value = false
@@ -78,7 +85,7 @@ export const useProceduresStore = defineStore('procedures', () => {
       procedures.value = procedures.value.filter((p) => p._id !== procedureId)
       return { success: true }
     } catch (err) {
-      error.value = err.response?.data?.message || 'Erro ao excluir procedimento'
+      error.value = errorText(err, 'Erro ao excluir procedimento')
       return { success: false, error: error.value }
     } finally {
       isLoading.value = false

@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue'
 import { ArrowLeft, ChevronRight, X } from 'lucide-vue-next'
+import NewTag from '@/components/global/NewTag.vue'
 
 const props = defineProps({
   tabs: {
@@ -156,6 +157,7 @@ watch(
                       <component :is="tab.icon" :size="18" />
                     </span>
                     <span class="sidebar-item-label">{{ tab.label }}</span>
+                    <NewTag v-if="tab.isNew" class="sidebar-item-tag" />
                   </button>
                 </nav>
               </aside>
@@ -215,7 +217,7 @@ watch(
                       <component :is="tab.icon" :size="18" />
                     </span>
                     <span class="mobile-nav-text">
-                      <span class="mobile-nav-label">{{ tab.label }}</span>
+                      <span class="mobile-nav-label">{{ tab.label }}<NewTag v-if="tab.isNew" /></span>
                       <span class="mobile-nav-description">{{ tab.description }}</span>
                     </span>
                   </span>
@@ -414,6 +416,10 @@ watch(
   color: var(--azul-principal);
 }
 
+.sidebar-item-tag {
+  margin-left: auto;
+}
+
 .options-content {
   min-width: 0;
   min-height: 0;
@@ -597,6 +603,9 @@ watch(
 }
 
 .mobile-nav-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
   font-size: 0.9rem;
   font-weight: 600;
   color: var(--ds-slate-900);
@@ -633,8 +642,15 @@ watch(
 }
 
 .mobile-detail-content {
+  /* Preenche a tela no celular: cada aba rola internamente (mesmo modelo do desktop) */
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
   margin-top: 0.5rem;
-  padding-bottom: 5.5rem;
+  padding-bottom: 1.25rem;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 @keyframes options-overlay-in {

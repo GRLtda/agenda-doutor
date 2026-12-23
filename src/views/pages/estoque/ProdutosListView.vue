@@ -1,4 +1,5 @@
 <script setup>
+import { usePermissions } from '@/composables/usePermissions'
 import StockTableList from '@/components/estoque/StockTableList.vue'
 import AppDropdownActions from '@/components/global/AppDropdownActions.vue'
 // ProdutosListView.vue — Listagem de produtos do catálogo de estoque
@@ -12,6 +13,9 @@ import AppSearchInput from '@/components/global/AppSearchInput.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
 import StepDrawer from '@/components/global/StepDrawer.vue'
 import EstoqueFormProduto from '@/components/estoque/EstoqueFormProduto.vue'
+
+// Ações aparecem só com a permissão do cargo (docs/permissoes.md).
+const { can } = usePermissions()
 
 const store = useEstoqueStore()
 const router = useRouter()
@@ -27,6 +31,7 @@ const showDrawer = ref(false)
 const isSaving = ref(false)
 const submitError = ref('')
 const produtoForm = ref(novoProdutoVazio())
+const formProdutoRef = ref(null)
 
 const categorias = ['Preenchimento', 'Toxina Botulínica', 'Skinbooster', 'Fio', 'Anestésico', 'Material cirúrgico', 'Descartáveis', 'Outros']
 
@@ -74,8 +79,7 @@ function fecharDrawer() {
 async function salvar() {
   if (isSaving.value) return
   submitError.value = ''
-  if (!produtoForm.value.nome?.trim()) { submitError.value = 'Informe o nome do produto.'; return }
-  if (!produtoForm.value.unidadeMedida) { submitError.value = 'Escolha a unidade de medida do produto.'; return }
+  if (formProdutoRef.value && !formProdutoRef.value.validate()) return
   isSaving.value = true
   try {
     const isEdit = !!produtoForm.value._id
@@ -86,6 +90,8 @@ async function salvar() {
     if (result.success) {
       toast.success(isEdit ? 'Produto atualizado!' : 'Produto criado com sucesso!')
       fecharDrawer()
+    } else if (result.fields) {
+      formProdutoRef.value?.setErrors(result.fields)
     } else {
       submitError.value = result.error || 'O produto não foi salvo porque a conexão caiu. Tente de novo.'
     }
@@ -138,12 +144,12 @@ function irParaPagina(p) {
         <h1 class="title">Produtos</h1>
         <p class="subtitle">Catálogo de insumos cadastrados na clínica.</p>
       </div>
-      <AppButton variant="primary" class="new-product" aria-label="Novo produto" @click="abrirNovo">
+      <AppButton v-if="can('estoque.edit')" variant="primary" class="new-product" aria-label="Novo produto" @click="abrirNovo">
         <Plus :size="16" /><span>Novo Produto</span>
       </AppButton>
     </header>
 
-    <StockTableList :loading="store.loadingProdutos" :error="listError" :empty="store.produtos.length === 0" empty-title="Nenhum produto encontrado" :empty-text="temFiltrosAtivos ? 'Tente ajustar os filtros.' : 'Comece cadastrando o primeiro insumo.'" :columns="6" :page="page" :meta="store.produtosMeta" :limit="20" @retry="carregar" @page-change="irParaPagina">
+    <StockTableList :loading="store.loadingProdutos" :error="listError" :empty="store.produtos.length === 0" empty-title="Nenhum produto encontrado" :empty-text="temFiltrosAtivos ? 'Tente ajustar os filtros.' : (can('estoque.edit') ? 'Comece cadastrando o primeiro insumo.' : 'Nenhum insumo cadastrado ainda.')" :columns="6" :page="page" :meta="store.produtosMeta" :limit="20" @retry="carregar" @page-change="irParaPagina">
       <template #filters>
     <div class="filtros-bar ds-toolbar">
       <AppSearchInput
@@ -232,6 +238,7 @@ function irParaPagina(p) {
                         Ver detalhes
                       </button>
                       <button
+                        v-if="can('estoque.edit')"
                         class="dropdown-item"
                         @click.stop="close(), abrirEditar(p)"
                       >
@@ -239,6 +246,7 @@ function irParaPagina(p) {
                         Editar
                       </button>
                       <button
+                        v-if="can('estoque.edit')"
                         class="dropdown-item delete"
                         @click.stop="close(), excluir(p._id)"
                       >
@@ -278,6 +286,7 @@ function irParaPagina(p) {
                       Ver detalhes
                     </button>
                     <button
+                      v-if="can('estoque.edit')"
                       class="dropdown-item"
                       @click.stop="close(), abrirEditar(p)"
                     >
@@ -285,6 +294,7 @@ function irParaPagina(p) {
                       Editar
                     </button>
                     <button
+                      v-if="can('estoque.edit')"
                       class="dropdown-item delete"
                       @click.stop="close(), excluir(p._id)"
                     >
@@ -335,7 +345,7 @@ function irParaPagina(p) {
       @close="fecharDrawer"
     >
 
-      <EstoqueFormProduto v-model="produtoForm" />
+      <EstoqueFormProduto ref="formProdutoRef" v-model="produtoForm" />
 
     </StepDrawer>
   </div>

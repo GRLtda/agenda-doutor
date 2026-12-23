@@ -1,75 +1,49 @@
-// api/patients.js
+// api/patients.js — pacientes na v2 (API: docs/PACIENTES_V2.md)
+// As funções devolvem `{ data }` já sem o envelope. Erros ficam em response.data.error.
 
 import apiClient from './index'
 
+const BASE = '/v2/patients'
+const payload = async (request) => (await request).data.data
+const one = async (request) => ({ data: (await payload(request)).patient })
+// Filtro vazio é o mesmo que não mandar: a v2 recusa '' onde espera um valor.
+const clean = (params) => Object.fromEntries(Object.entries(params).filter(([, value]) => value !== '' && value !== null && value !== undefined))
+
+// Lista no formato que as telas usam: { total, page, pages, limit, data, ... }.
+const list = async (path, params) => {
+  const { patients, pagination, ...rest } = await payload(apiClient.get(path, { params }))
+  return { data: { ...rest, ...pagination, data: patients } }
+}
+
 /**
  * Busca a lista de pacientes com paginação.
- * @param {object} params - Parâmetros de paginação.
- * @param {number} params.page - O número da página.
- * @param {number} params.limit - O número de itens por página.
- * @returns {Promise}
+ * @param {object} params - Ex.: { page, limit, search, professional }.
  */
-export const getPatients = (params = {}) => {
-  // Alteramos aqui para extrair os parâmetros de forma segura
-  return apiClient.get('/patients', {
-    params: {
-      page: params.page || 1,
-      limit: params.limit || 10,
-    },
-  })
-}
+export const getAllPatients = (params = {}) => list(BASE, clean(params))
 
-/**
- * Busca todos os pacientes com paginação.
- * Rota: GET /api/patients
- * @param {object} params - Parâmetros de paginação (ex: { page: 1, limit: 10 }).
- */
-export const getAllPatients = (params) => {
-  return apiClient.get('/patients', { params });
-}
+export const getPatients = (params = {}) => getAllPatients({ page: params.page || 1, limit: params.limit || 10 })
 
-export const createPatient = (patientData) => {
-  return apiClient.post('/patients', patientData)
-}
+export const searchPatients = (query) => getAllPatients({ search: query, limit: 20 })
 
-export const getPatientById = (patientId) => {
-  return apiClient.get(`/patients/${patientId}`);
-};
+// Aniversariantes do mês atual
+export const getBirthdayPatients = () => list(`${BASE}/birthdays`, {})
 
-export const updatePatient = (patientId, patientData) => {
-  return apiClient.put(`/patients/${patientId}`, patientData);
-};
+export const getPatientById = (patientId) => one(apiClient.get(`${BASE}/${patientId}`))
 
-export const deletePatient = (patientId) => {
-  return apiClient.delete(`/patients/${patientId}`);
-};
+export const createPatient = (patientData) => one(apiClient.post(BASE, patientData))
 
-export const searchPatients = (query) => {
-  // Esta função chama a rota GET /patients, mas adiciona o parâmetro 'search'
-  return apiClient.get('/patients', {
-    params: {
-      search: query,
-      limit: 20,
-    },
-  })
-}
+export const updatePatient = (patientId, patientData) => one(apiClient.patch(`${BASE}/${patientId}`, patientData))
 
-// Busca pacientes que fazem aniversário no mês atual
-export const getBirthdayPatients = () => {
-  return apiClient.get('/patients/birthdays/month')
-}
+/** `data.cancelledAppointments` diz quantos atendimentos futuros foram cancelados junto. */
+export const deletePatient = async (patientId) => ({ data: await payload(apiClient.delete(`${BASE}/${patientId}`)) })
 
 export const addProcedureToPatient = (patientId, procedureData) => {
   if (!patientId || patientId === 'undefined') {
     return Promise.reject(new Error('ID do paciente não informado.'))
   }
-  return apiClient.post(`/patients/${patientId}/procedures`, procedureData)
+  return one(apiClient.post(`${BASE}/${patientId}/procedures`, procedureData))
 }
 
-export const deleteProcedureFromPatient = (patientId, procedureId) => {
-  return apiClient.delete(`/patients/${patientId}/procedures/${procedureId}`)
-}
+export const deleteProcedureFromPatient = (patientId, procedureId) => one(apiClient.delete(`${BASE}/${patientId}/procedures/${procedureId}`))
 
-export const checkout = (checkoutData) => {
-  return apiClient.post('/patients/checkout', checkoutData)
-}
+export const checkout = async (checkoutData) => ({ data: await payload(apiClient.post(`${BASE}/checkout`, checkoutData)) })

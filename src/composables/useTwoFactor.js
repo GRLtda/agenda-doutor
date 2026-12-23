@@ -13,7 +13,7 @@ import {
 } from '@/api/twofactor'
 
 // ---------------------------------------------------------------- mensagens
-// Espelha TWO_FACTOR_ERRORS (api-agendadoutor/src/v2/auth/twofactor/twofactor.errors.ts).
+// Espelha TWO_FACTOR_ERRORS (api-agendadoutor/src/v2/acesso/auth/twofactor/twofactor.errors.ts).
 export const TWO_FACTOR_ERROR_MESSAGES = {
   two_factor_disabled: 'A verificação em duas etapas não está disponível no momento. Entre com seu e-mail e senha.',
   two_factor_not_enabled: 'A verificação em duas etapas ainda não está ativa nesta conta.',

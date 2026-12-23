@@ -1,4 +1,5 @@
 <script setup>
+import { usePermissions } from '@/composables/usePermissions'
 import { useRoute, useRouter } from 'vue-router'
 import { computed, onMounted, ref, watch } from 'vue'
 import {
@@ -13,6 +14,9 @@ import AppButton from '@/components/global/AppButton.vue'
 import AppSearchInput from '@/components/global/AppSearchInput.vue'
 import TemplateEditor from '@/components/pages/marketing/TemplateEditor.vue'
 import { useCrmTemplatesStore } from '@/stores/crmTemplates'
+
+// Ações aparecem só com a permissão do cargo (docs/permissoes.md).
+const { can } = usePermissions()
 
 const templatesStore = useCrmTemplatesStore()
 const route = useRoute(), router = useRouter()
@@ -113,12 +117,19 @@ function closeEditor() {
   templatesStore.fetchTemplates()
 }
 
+const inUseMessage = ref('')
+
 function requestDelete(templateId) {
+  inUseMessage.value = ''
   templateIdToDelete.value = templateId
 }
 
 async function handleDelete(templateId) {
-  await templatesStore.deleteTemplate(templateId)
+  const result = await templatesStore.deleteTemplate(templateId, { unlink: !!inUseMessage.value })
+  if (result?.inUse) {
+    inUseMessage.value = result.inUse
+    return
+  }
   templateIdToDelete.value = null
 }
 </script>
@@ -146,7 +157,7 @@ async function handleDelete(templateId) {
           aria-label="Buscar modelo"
         />
 
-        <AppButton variant="primary" size="lg" class="create-template-button" @click="openCreateEditor">
+        <AppButton v-if="can('marketing.edit')" variant="primary" size="lg" class="create-template-button" @click="openCreateEditor">
           <FilePlus2 :size="16" />
           Criar Novo Modelo
         </AppButton>
@@ -166,9 +177,9 @@ async function handleDelete(templateId) {
         v-for="template in templateCards"
         :key="template._id"
         class="template-card"
-        tabindex="0"
-        @click="openEditEditor(template._id)"
-        @keydown.enter="openEditEditor(template._id)"
+        :tabindex="can('marketing.edit') ? 0 : undefined"
+        @click="can('marketing.edit') && openEditEditor(template._id)"
+        @keydown.enter="can('marketing.edit') && openEditEditor(template._id)"
       >
         <div class="card-header">
           <div class="card-heading">
@@ -179,6 +190,7 @@ async function handleDelete(templateId) {
           </div>
 
           <div
+            v-if="can('marketing.edit')"
             v-click-outside="() => (templateIdToDelete = null)"
             class="template-actions"
             @click.stop
@@ -205,7 +217,8 @@ async function handleDelete(templateId) {
             <Transition name="popover">
               <div v-if="templateIdToDelete === template._id" class="delete-confirmation">
                 <strong>Excluir modelo?</strong>
-                <p>O modelo “{{ template.name }}” será removido permanentemente.</p>
+                <p v-if="inUseMessage" role="alert">{{ inUseMessage }}</p>
+                <p v-else>O modelo “{{ template.name }}” será removido permanentemente.</p>
                 <div class="confirmation-actions">
                   <AppButton
                     variant="outline"
@@ -220,7 +233,7 @@ async function handleDelete(templateId) {
                     :loading="isLoading"
                     @click="handleDelete(template._id)"
                   >
-                    Excluir
+                    {{ inUseMessage ? 'Excluir mesmo assim' : 'Excluir' }}
                   </AppButton>
                 </div>
               </div>
@@ -275,8 +288,8 @@ async function handleDelete(templateId) {
     <div v-else class="empty-state">
       <div class="empty-icon"><MessageSquareText :size="24" /></div>
       <h2>Nenhum modelo de mensagem</h2>
-      <p>Crie seu primeiro modelo para agilizar a comunicação com seus pacientes.</p>
-      <AppButton variant="primary" @click="openCreateEditor">
+      <p>{{ can('marketing.edit') ? 'Crie seu primeiro modelo para agilizar a comunicação com seus pacientes.' : 'Ainda não há modelos de mensagem cadastrados.' }}</p>
+      <AppButton v-if="can('marketing.edit')" variant="primary" @click="openCreateEditor">
         <FilePlus2 :size="16" />
         Criar Modelo
       </AppButton>

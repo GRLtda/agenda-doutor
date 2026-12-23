@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 // Importar as duas APIs de convite
 import { getInvitationDetails } from '@/api/employees' // Convite de funcionário
+import { apiMessage } from '@/utils/apiError'
 import { verifyInvitationToken, getSignupCampaign } from '@/api/auth' // Convite de registro e campanha
 import { useToast } from 'vue-toastification'
 import AuthHeader from '@/components/auth/AuthHeader.vue'
@@ -173,6 +174,11 @@ onMounted(async () => {
       const response = await getInvitationDetails(staffInviteToken)
       const inviteData = response.data.data || response.data
 
+      if (inviteData?.hasAccount) {
+        router.replace({ name: 'invitation', params: { token: staffInviteToken } })
+        return
+      }
+
       if (inviteData) {
         email.value = inviteData.email
         emailIsDisabled.value = true
@@ -182,7 +188,7 @@ onMounted(async () => {
       }
     } catch (error) {
       console.error('Erro ao buscar detalhes do convite de staff:', error)
-      toast.error('Seu link de convite é inválido ou já expirou!')
+      toast.error(apiMessage(error, 'Não foi possível abrir o convite. Confira a internet e abra o link de novo.'))
       invitationToken.value = null
       router.push('/register') // Limpa a URL
     }

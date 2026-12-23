@@ -64,11 +64,10 @@ mudar suas dimensões. Nome e e-mail permanecem em uma linha com reticências. O
 direto de editar foi removido; Editar paciente continua no menu de três pontos.
 Adicionar paciente mostra ícone e texto no desktop; no celular, somente ícone
 com rótulo acessível.
-Paginação móvel mostra apenas anterior, página atual/total e próxima, sem resumo
-de resultados ou atalhos para primeira/última página.
-O número da página é editável no indicador anterior, sem botão Ir: confirme com
-Enter ou ao sair do campo. Aceita apenas dígitos; valores acima do total vão à
-última página, zero vai à primeira e campo vazio restaura a página atual.
+Paginação móvel mantém anterior, números tocáveis e próxima (padrão único do
+`AppPagination`, sem resumo de resultados nem atalhos para primeira/última
+página nesta moldura compacta). O campo “Página x de y” não aparece no celular;
+para saltar páginas distantes, usa-se a última página ou os números visíveis.
 O cabeçalho usa fundo cinza suave, tipografia discreta e altura constante de
 44px. O indicador do checkbox não participa do fluxo, evitando salto ao
 selecionar uma linha, todas ou entrar no estado parcial. Paginação usa o
@@ -112,7 +111,7 @@ ausentes não são botões. Cards mobile continuam somente exibindo os contatos,
 sem cópia por toque. O componente também bloqueia cópia até 768px.
 
 Próximo agendamento é um botão com calendário azul, data e horário. Consulta
-`GET /appointments/:id` e abre `AppointmentDetailsModal` (SideDrawer) na lista,
+`GET /v2/appointments/:id` e abre `AppointmentDetailsModal` (SideDrawer) na lista,
 sem redirecionar ao calendário. Abre imediatamente o mesmo drawer e exibe
 skeleton de identidade, motivo e informações enquanto a consulta carrega.
 O skeleton usa apenas o padding natural do corpo do SideDrawer, sem margem
@@ -179,3 +178,11 @@ sem deslocamento em 1440×900 e 390×844. Conferidos primeira/última página,
 limites desabilitados, ausência de nova consulta ao clicar na página atual e
 manutenção da página sem rolagem vertical.
 Essa revisão não substitui o fluxo autenticado com dados reais da clínica.
+
+## Pacientes na API v2
+
+`src/api/patients.js` e `src/api/patientNotes.js` usam `/v2/patients` (contrato em
+`api-agendadoutor/docs/PACIENTES_V2.md`) e devolvem às telas o mesmo formato de antes.
+Os stores mostram o motivo que a API mandou; na edição do cadastro, o erro de nome,
+CPF, telefone ou e-mail aparece no próprio campo. Excluir um paciente cancela
+os atendimentos futuros dele; a confirmação avisa antes e a lista diz quantos foram cancelados.

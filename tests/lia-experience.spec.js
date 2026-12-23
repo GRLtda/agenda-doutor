@@ -11,6 +11,8 @@ import LiaConversationSearch from '@/components/lia/LiaConversationSearch.vue'
 import { buildLiaChart } from '@/components/lia/liaChart'
 
 const mocks = vi.hoisted(() => ({ store: null, auth: null, page: null, transcribe: vi.fn() }))
+// Tela fora do escopo do RBAC: todas as permissões liberadas (docs/permissoes.md).
+vi.mock('@/stores/permissions', async () => (await import('./helpers/permissions-mock.js')).default)
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => mocks.auth }))
 vi.mock('@/stores/lia', () => ({ useLiaStore: () => mocks.store }))
 vi.mock('@/composables/useLiaPageContext', () => ({ useLiaPageContext: () => mocks.page }))
@@ -131,8 +133,11 @@ it('envio em andamento bloqueia duplicação e permite expansão sem perder a pe
   expect(mocks.store.sendMessage).not.toHaveBeenCalled()
 })
 it('sugestão financeira respeita permissões explícitas do usuário', async () => {
-  mocks.auth.user.permissions = ['patients.read']
+  // Sugestão financeira exige lia.relatorios + financeiro.view no cargo (docs/permissoes.md).
+  const { permissionsMock } = await import('./helpers/permissions-mock.js')
+  permissionsMock.deny(['lia.relatorios'])
   const wrapper = chat(); await flushPromises()
+  permissionsMock.reset()
   expect(wrapper.text()).not.toContain('Resultados da clínica'); expect(wrapper.text()).toContain('Movimento da clínica')
 })
 it('sugestões vêm da resposta, preenchem o campo e não abrem outro assunto', async () => {

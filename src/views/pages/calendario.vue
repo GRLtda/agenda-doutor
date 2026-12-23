@@ -1,4 +1,5 @@
 <script setup>
+import { usePermissions } from '@/composables/usePermissions'
 import { useCreateFromQuery } from '@/composables/useCreateFromQuery'
 import { ref, onMounted, computed, onUnmounted, nextTick, watch } from 'vue'
 import { useAppointmentsStore } from '@/stores/appointments'
@@ -32,6 +33,9 @@ import { useToast } from 'vue-toastification'
 import StepDrawer from '@/components/global/StepDrawer.vue'
 import CalendarFilterPanel from '@/components/pages/calendario/CalendarFilterPanel.vue'
 import { getCalendarCellAppointmentData } from '@/utils/calendarCellClick'
+
+// Ações aparecem só com a permissão do cargo (docs/permissoes.md).
+const { can } = usePermissions()
 
 const appointmentsStore = useAppointmentsStore()
 const scheduleBlocksStore = useScheduleBlocksStore()
@@ -131,7 +135,7 @@ function selectDoctor(doc) {
 
 
 const weekAppointments = computed(() => appointmentsStore.appointments)
-const weekBlocks = computed(() => scheduleBlocksStore.blocks)
+const weekBlocks = computed(() => (can('agenda.bloqueios_view') ? scheduleBlocksStore.blocks : []))
 
 const activeDoctorIds = computed(() => {
   const staff = clinicStore.currentClinic?.staff || []
@@ -407,7 +411,7 @@ async function fetchDataForView() {
   try {
     await Promise.allSettled([
       appointmentsStore.fetchAppointmentsByDate(startDate, endDate),
-      scheduleBlocksStore.fetchBlocksByDate(startDate, endDate),
+      can('agenda.bloqueios_view') ? scheduleBlocksStore.fetchBlocksByDate(startDate, endDate) : Promise.resolve(),
     ])
   } finally {
     isCalendarLoading.value = false
@@ -506,6 +510,7 @@ function backToWeekView() {
 
 async function maybeOpenCreateBlockFromQuery() {
   if (route.query.newBlock !== '1') return
+  if (!can('agenda.bloqueios_manage')) return
 
   openCreateBlockDrawer(selectedDate.value)
 
@@ -825,6 +830,8 @@ function getScheduleBlockLabelStyle(blockEvent) {
 }
 
 function handleCellClick(payload) {
+  // Clicar na célula cria agendamento: só para quem pode agendar.
+  if (!can('atendimentos.create')) return
   const appointmentData = getCalendarCellAppointmentData(payload)
   if (!appointmentData) return
   initialAppointmentData.value = appointmentData
@@ -836,6 +843,7 @@ function handleEventClick(event, e) {
   if (e && e.stopPropagation) e.stopPropagation()
 
   if (event?.isScheduleBlock) {
+    if (!can('agenda.bloqueios_manage')) return
     initialBlockData.value = event.originalEvent
     isBlockModalOpen.value = true
     return
@@ -940,7 +948,7 @@ async function handleConflictsResolved() {
     const { success, error } = result
 
     if (!success) {
-      const conflictSummary = error?.response?.data?.conflictSummary
+      const conflictSummary = error?.response?.data?.error?.details?.conflictSummary
       const conflictItems = conflictSummary?.conflicts || []
 
       if (error?.response?.status === 409 && conflictItems.length > 0) {
@@ -1235,17 +1243,17 @@ const getDayNumber = (heading) => {
                 </button>
 
 	                <div class="separator-vertical"></div>
-	                <div class="quick-actions-wrapper" v-click-outside="() => (isQuickActionMenuOpen = false)">
+	                <div v-if="can('atendimentos.create') || can('agenda.bloqueios_manage')" class="quick-actions-wrapper" v-click-outside="() => (isQuickActionMenuOpen = false)">
 	                  <button class="new-appointment-btn" @click.stop="isQuickActionMenuOpen = !isQuickActionMenuOpen" title="Novo">
 	                    <Plus :size="20" />
 	                  </button>
 
 	                  <div v-if="isQuickActionMenuOpen" class="quick-actions-menu">
-	                    <button class="quick-action-item" @click="openCreateAppointmentFromMenu">
+	                    <button v-if="can('atendimentos.create')" class="quick-action-item" @click="openCreateAppointmentFromMenu">
 	                      <CalendarPlus :size="14" />
 	                      Criar agendamento
 	                    </button>
-	                    <button class="quick-action-item" @click="openCreateBlockFromMenu">
+	                    <button v-if="can('agenda.bloqueios_manage')" class="quick-action-item" @click="openCreateBlockFromMenu">
 	                      <CalendarMinus :size="14" />
 	                      Adicionar Bloqueio
 	                    </button>

@@ -1,3 +1,4 @@
+import { usePermissionsStore } from '@/stores/permissions'
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import {
@@ -16,6 +17,8 @@ import {
   downloadAnamnesisPdf as apiDownloadPdf,
 } from '@/api/anamnesis'
 import { useToast } from 'vue-toastification'
+import { apiMessage, parseApiError } from '@/utils/apiError'
+import { readBlobError } from '@/utils/blobError'
 
 export const useAnamnesisStore = defineStore('anamnesis', () => {
   const toast = useToast()
@@ -102,9 +105,7 @@ export const useAnamnesisStore = defineStore('anamnesis', () => {
       templates.value = response.data
     } catch (error) {
       console.error('Erro ao buscar modelos de anamnese:', error)
-      const errorMessage =
-        error.response?.data?.message || error.message || 'Erro desconhecido'
-      toast.error(`Erro ao buscar modelos: ${errorMessage}`)
+      toast.error(apiMessage(error, 'Os modelos de anamnese não foram carregados. Confira sua conexão e tente de novo.'))
       templates.value = []
     } finally {
       isFetchingTemplates.value = false
@@ -134,9 +135,7 @@ export const useAnamnesisStore = defineStore('anamnesis', () => {
       return { success: true }
     } catch (error) {
       console.error('Erro ao excluir modelo:', error)
-      const errorMessage =
-        error.response?.data?.message || error.message || 'Erro desconhecido'
-      toast.error(`Erro ao excluir modelo: ${errorMessage}`)
+      toast.error(apiMessage(error, 'O modelo não foi excluído. Confira sua conexão e tente de novo.'))
       return { success: false, error }
     } finally {
       isLoading.value = false
@@ -150,9 +149,7 @@ export const useAnamnesisStore = defineStore('anamnesis', () => {
       return response.data // Retorna o template específico
     } catch (error) {
       console.error('Erro ao buscar modelo por ID:', error)
-      const errorMessage =
-        error.response?.data?.message || error.message || 'Erro desconhecido'
-      toast.error(`Erro ao carregar modelo: ${errorMessage}`)
+      toast.error(apiMessage(error, 'O modelo não foi carregado. Confira sua conexão e tente de novo.'))
       return null
     } finally {
       isLoading.value = false
@@ -184,16 +181,10 @@ export const useAnamnesisStore = defineStore('anamnesis', () => {
     try {
       const response = await apiGetPublic(token)
       publicTemplate.value = response.data
-      return { success: true }
+      return { success: true, data: response.data }
     } catch (error) {
-      console.error('Erro ao buscar anamnese pública:', error)
-      const errorMessage =
-        error.response?.data?.message ||
-        error.message ||
-        'Token inválido ou expirado'
-      toast.error(`Erro ao carregar formulário: ${errorMessage}`)
       publicTemplate.value = null
-      return { success: false }
+      return { success: false, status: error.response?.status, details: error.response?.data?.error?.details || {} }
     } finally {
       isLoading.value = false
     }
@@ -208,57 +199,31 @@ export const useAnamnesisStore = defineStore('anamnesis', () => {
       toast.success(response.data.message || 'Respostas enviadas com sucesso!')
       return { success: true }
     } catch (error) {
-      console.error('Erro ao enviar respostas da anamnese:', error)
+      const status = error.response?.status
+      if ([404, 409, 410].includes(status)) return { success: false, status }
       // A API devolve o motivo em português; sem ele, não exibimos texto técnico.
-      const errorMessage =
-        error.response?.data?.message ||
-        'Não foi possível enviar suas respostas agora. Suas respostas continuam preenchidas; confira sua conexão e tente novamente.'
-      toast.error(errorMessage)
-      return { success: false, error }
+      // Em erro de servidor (5xx) o texto da API pode ser técnico: usa o padrão.
+      const fallback = 'Não foi possível enviar suas respostas agora. Suas respostas continuam preenchidas; confira sua conexão e tente novamente.'
+      const errorMessage = status && status < 500 ? apiMessage(error, fallback) : fallback
+      // Sem toast: a tela pública mostra o motivo junto ao botão Enviar.
+      return { success: false, error, message: errorMessage }
     } finally {
       isLoading.value = false
     }
   }
 
   // Ação para o MÉDICO atribuir uma anamnese a um paciente
-  async function assignAnamnesisToPatient(patientId, templateId) {
-    isLoading.value = true
-    try {
-      // Garante que o payload é { templateId }
-      const response = await apiAssignAnamnesis(patientId, { templateId })
-      if (response.data) {
-        patientAnamneses.value.unshift(normalizeAnamnesisResponse(response.data)) // Adiciona no início da lista
-      }
-      toast.success(response.data.message || 'Anamnese enviada ao paciente!')
-      return { success: true, data: response.data }
-    } catch (error) {
-      console.error('Erro ao atribuir anamnese:', error)
-      const errorMessage =
-        error.response?.data?.message ||
-        error.message ||
-        'Erro ao enviar para o paciente'
-      toast.error(`Erro: ${errorMessage}`)
-      return { success: false, error }
-    }
-  }
-
   async function assignAnamnesis(patientId, payload) {
     isLoading.value = true
     try {
       const response = await apiAssignAnamnesis(patientId, payload)
 
-      if (response.data && response.data._id) {
-        patientAnamneses.value.unshift(normalizeAnamnesisResponse(response.data))
-      } else if (response.data.anamnesis) {
-        patientAnamneses.value.push(normalizeAnamnesisResponse(response.data.anamnesis))
-      }
+      patientAnamneses.value.unshift(normalizeAnamnesisResponse(response.data))
 
       return { success: true, data: response.data }
     } catch (error) {
       console.error('Erro ao atribuir anamnese:', error)
-      const errorMessage =
-        error.response?.data?.message || error.message || 'Erro desconhecido'
-      toast.error(`Erro ao atribuir anamnese: ${errorMessage}`)
+      // O painel mostra o motivo junto ao botão.
       return { success: false, error }
     } finally {
       isLoading.value = false
@@ -267,27 +232,20 @@ export const useAnamnesisStore = defineStore('anamnesis', () => {
 
   // keepList: recarga manual — mantém a lista na tela enquanto busca e se a busca falhar.
   async function fetchAnamnesisForPatient(patientId, { keepList = false } = {}) {
+    if (!usePermissionsStore().mayRequest('anamneses.view')) {
+      patientAnamneses.value = []
+      return
+    }
     isLoading.value = true
     if (!keepList) patientAnamneses.value = [] // Reseta para um array vazio antes da chamada
     try {
       const response = await apiGetForPatient(patientId)
 
-      if (Array.isArray(response.data)) {
-        patientAnamneses.value = response.data.map(normalizeAnamnesisResponse)
-      } else if (response.data && Array.isArray(response.data.data)) {
-        patientAnamneses.value = response.data.data.map(normalizeAnamnesisResponse)
-      } else {
-        console.warn(
-          'API de anamnese do paciente não retornou um array:',
-          response.data,
-        )
-        patientAnamneses.value = []
-      }
+      patientAnamneses.value = response.data.map(normalizeAnamnesisResponse)
     } catch (error) {
       console.error('Erro ao buscar anamneses do paciente:', error)
       toast.error(
-        error.response?.data?.message ||
-          'Não foi possível carregar as anamneses do paciente agora. Confira sua conexão e tente novamente.',
+        apiMessage(error, 'Não foi possível carregar as anamneses do paciente agora. Confira sua conexão e tente novamente.'),
       )
       if (!keepList) patientAnamneses.value = [] // Garante que seja um array no erro
     } finally {
@@ -318,14 +276,14 @@ export const useAnamnesisStore = defineStore('anamnesis', () => {
         }
       }
 
-      toast.success(response.data.message || 'Respostas atualizadas com sucesso!')
+      toast.success('Respostas atualizadas com sucesso!')
       return { success: true, data: response.data }
     } catch (error) {
       console.error('Erro ao atualizar respostas da anamnese:', error)
-      const errorMessage =
-        error.response?.data?.message || error.message || 'Erro desconhecidu'
-      toast.error(`Erro ao salvar respostas: ${errorMessage}`)
-      return { success: false, error }
+      // O painel mostra o motivo; o `error` é texto para isso.
+      const message = apiMessage(error, 'As respostas não foram salvas. O que você preencheu continua aqui; confira sua conexão e tente de novo.')
+      if (parseApiError(error).code === 'ANAMNESIS_ALREADY_ANSWERED') await fetchAnamnesisForPatient(patientId, { keepList: true })
+      return { success: false, error: message }
     } finally {
       isLoading.value = false
     }
@@ -344,9 +302,7 @@ export const useAnamnesisStore = defineStore('anamnesis', () => {
       return { success: true }
     } catch (error) {
       console.error('Erro ao buscar anamneses pendentes:', error)
-      const errorMessage =
-        error.response?.data?.message || error.message || 'Erro desconhecido'
-      toast.error(`Erro ao buscar anamneses pendentes: ${errorMessage}`)
+      toast.error(apiMessage(error, 'As anamneses pendentes não foram carregadas. Confira sua conexão e tente de novo.'))
       pendingAnamnesesList.value = []
       return { success: false, error }
     } finally {
@@ -367,9 +323,7 @@ export const useAnamnesisStore = defineStore('anamnesis', () => {
       return { success: true }
     } catch (error) {
       console.error('Erro ao buscar todas as anamneses:', error)
-      const errorMessage =
-        error.response?.data?.message || error.message || 'Erro desconhecido'
-      toast.error(`Erro ao buscar anamneses: ${errorMessage}`)
+      toast.error(apiMessage(error, 'As anamneses não foram carregadas. Confira sua conexão e tente de novo.'))
       allAnamnesesList.value = []
       return { success: false, error }
     } finally {
@@ -398,8 +352,7 @@ export const useAnamnesisStore = defineStore('anamnesis', () => {
       return { success: true }
     } catch (error) {
       console.error('[Anamnesis Store] downloadPdf error:', error)
-      const errorMessage =
-        error.response?.data?.message || error.message || 'Erro ao baixar PDF.'
+      const errorMessage = apiMessage(await readBlobError(error), 'O PDF não foi baixado. Confira sua conexão e tente de novo.')
       toast.error(errorMessage)
       return { success: false, error: errorMessage }
     } finally {
@@ -452,7 +405,6 @@ export const useAnamnesisStore = defineStore('anamnesis', () => {
     // Funções de Resposta
     fetchPublicAnamnesis,
     submitPublicAnamnesis,
-    assignAnamnesisToPatient,
     fetchAnamnesisForPatient,
     updateAnamnesisResponse,
     fetchPendingAnamneses,

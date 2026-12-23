@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { CreditCard, Monitor, Shield, User, HardDrive, Link2, Mail } from 'lucide-vue-next'
 import { version } from '../../../../package.json'
 import { useAuthStore } from '@/stores/auth'
+import { usePermissionsStore } from '@/stores/permissions'
 import OptionsModalShell from '@/components/global/OptionsModalShell.vue'
 import ProfileView from '@/views/pages/ProfileView.vue'
 
@@ -11,6 +12,7 @@ const emit = defineEmits(['close'])
 const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
+const permissionsStore = usePermissionsStore()
 
 const activeTab = ref('personal')
 const MOBILE_BREAKPOINT = 1024
@@ -42,12 +44,6 @@ const profileTabs = computed(() => {
       icon: Monitor,
     },
     {
-      value: 'storage',
-      label: 'Armazenamento',
-      description: 'Uso da capacidade compartilhada da clínica.',
-      icon: HardDrive,
-    },
-    {
       value: 'email',
       label: 'E-mails',
       description: 'Escolha os tipos de e-mail que você recebe da plataforma.',
@@ -55,7 +51,17 @@ const profileTabs = computed(() => {
     },
   ]
 
-  if (authStore.user?.role === 'owner') {
+  // Armazenamento é dado da clínica: exige configuracoes.armazenamento (a conta própria fica aberta a todo membro).
+  if (permissionsStore.can('configuracoes.armazenamento')) {
+    tabs.splice(4, 0, {
+      value: 'storage',
+      label: 'Armazenamento',
+      description: 'Uso da capacidade compartilhada da clínica.',
+      icon: HardDrive,
+    })
+  }
+
+  if (permissionsStore.can('assinatura.manage')) {
     tabs.push({
       value: 'subscription',
       label: 'Assinatura',

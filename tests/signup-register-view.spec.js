@@ -22,7 +22,6 @@ const field = (name) => ({
   template: `<label :data-field="label"><input :value="modelValue" @input="$emit('update:modelValue', $event.target.value)" /><span class="err">{{ error }}</span></label>`,
 })
 const stubs = {
-  AuthCard: { template: '<div><slot name="title" /><slot /><slot name="footer" /></div>' },
   FormInput: field('FormInput'),
   PasswordInput: field('PasswordInput'),
   AppButton: { template: '<button type="submit"><slot /></button>' },

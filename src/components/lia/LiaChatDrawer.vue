@@ -16,9 +16,10 @@ import LiaConversationSkeleton from './LiaConversationSkeleton.vue'
 import LiaVoiceInput from './LiaVoiceInput.vue'
 import LiaResponseFeedback from './LiaResponseFeedback.vue'
 import { useAuthStore } from '@/stores/auth'
+import { usePermissionsStore } from '@/stores/permissions'
 import { useLiaStore } from '@/stores/lia'
 import { useLiaPageContext } from '@/composables/useLiaPageContext'
-import { safeProductNavigation } from './liaNavigation'
+import { safeProductNavigation, navigationFilters } from './liaNavigation'
 
 const props = defineProps({ open: Boolean })
 const emit = defineEmits(['close'])
@@ -63,16 +64,15 @@ const greeting = computed(() => {
   const hour = Number(new Intl.DateTimeFormat('pt-BR', { hour: 'numeric', hourCycle: 'h23', timeZone: 'America/Sao_Paulo' }).format(new Date(openedAt.value)))
   return `${hour < 12 ? 'Bom dia' : hour < 18 ? 'Boa tarde' : 'Boa noite'}${firstName.value ? `, ${firstName.value}` : ''}`
 })
-const financialAccess = computed(() => {
-  const user = authStore.user
-  return Array.isArray(user?.permissions) ? user.permissions.includes('*') || user.permissions.includes('financial.read') : ['owner', 'gerente'].includes(user?.role)
-})
+// Sugestões financeiras só para quem pode pedir relatórios financeiros à Lia.
+const permissionsStore = usePermissionsStore()
+const financialAccess = computed(() => permissionsStore.canAll(['lia.relatorios', 'financeiro.view']))
 const suggestions = computed(() => [
-  { title: 'Agenda do dia', description: 'Atendimentos e horários de hoje', prompt: 'Como está minha agenda hoje?', icon: CalendarDays },
-  { title: 'Acompanhar pacientes', description: 'Consulte o histórico de procedimentos', prompt: 'Quero um relatório de pacientes pelo último procedimento realizado. Me ajude a definir o procedimento e o período.', icon: Users },
-  { title: financialAccess.value ? 'Resultados da clínica' : 'Movimento da clínica', description: financialAccess.value ? 'Recebimentos e valores a receber' : 'Atendimentos realizados no mês', prompt: financialAccess.value ? 'Faça um resumo dos recebimentos e do saldo a receber da clínica neste mês, explicando a diferença entre os valores.' : 'Quantos atendimentos foram realizados neste mês na clínica?', icon: financialAccess.value ? Wallet : CalendarDays },
-  { title: 'Horários disponíveis', description: 'Encontre espaço na agenda', prompt: 'Quero encontrar um horário disponível para uma consulta. Quais informações você precisa?', icon: Clock3 },
-])
+  { perm: 'atendimentos.view', title: 'Agenda do dia', description: 'Atendimentos e horários de hoje', prompt: 'Como está minha agenda hoje?', icon: CalendarDays },
+  { perm: 'pacientes.view', title: 'Acompanhar pacientes', description: 'Consulte o histórico de procedimentos', prompt: 'Quero um relatório de pacientes pelo último procedimento realizado. Me ajude a definir o procedimento e o período.', icon: Users },
+  { perm: financialAccess.value ? null : 'atendimentos.view', title: financialAccess.value ? 'Resultados da clínica' : 'Movimento da clínica', description: financialAccess.value ? 'Recebimentos e valores a receber' : 'Atendimentos realizados no mês', prompt: financialAccess.value ? 'Faça um resumo dos recebimentos e do saldo a receber da clínica neste mês, explicando a diferença entre os valores.' : 'Quantos atendimentos foram realizados neste mês na clínica?', icon: financialAccess.value ? Wallet : CalendarDays },
+  { perm: 'atendimentos.view', title: 'Horários disponíveis', description: 'Encontre espaço na agenda', prompt: 'Quero encontrar um horário disponível para uma consulta. Quais informações você precisa?', icon: Clock3 },
+].filter(item => !item.perm || permissionsStore.can(item.perm)))
 const patientOptions = message => (message.metadata?.patientOptions || []).map(patient => ({ value: patient.id, label: `${patient.name}${patient.phone ? ` · ${patient.phone}` : ''}` }))
 const messageConfirmations = message => message.metadata?.confirmations?.length ? message.metadata.confirmations : message.metadata?.confirmation ? [message.metadata.confirmation] : []
 watch(() => liaStore.isSending, (sending, wasSending) => {
@@ -240,7 +240,7 @@ watch(() => [props.open, liaStore.messages.some(message => messageConfirmations(
               <div class="message-label"><LiaAvatar v-if="message.role === 'assistant'" class="message-character" :active="false" /><span>{{ message.role === 'user' ? 'Você' : 'Lia' }}</span><time v-if="messageTime(message.createdAt)">{{ messageTime(message.createdAt) }}</time></div>
               <div class="message-content"><div class="markdown" v-html="renderMarkdown(message.content)"></div></div>
               <nav v-if="message.role === 'assistant' && safeProductNavigation(message.metadata?.navigation).length" class="product-navigation" aria-label="Abrir recurso do sistema">
-                <AppButton v-for="target in safeProductNavigation(message.metadata.navigation)" :key="target.id || target.to" variant="outline" @click="openProductPage(target)">{{ target.label }}<ArrowUpRight :size="14" /></AppButton>
+                <AppButton v-for="target in safeProductNavigation(message.metadata.navigation)" :key="target.id || target.to" variant="outline" @click="openProductPage(target)"><span class="nav-label">{{ target.label }}</span><span v-for="filter in navigationFilters(target)" :key="filter" class="nav-chip">{{ filter }}</span><ArrowUpRight :size="14" /></AppButton>
               </nav>
               <p v-if="message.status === 'failed'" class="message-failed" role="alert">{{ message.error }} <button type="button" :disabled="liaStore.isSending" @click="retryMessage(message)"><RotateCcw :size="12" /> Tentar novamente</button></p>
               <LiaActionConfirmationCard v-for="confirmation in messageConfirmations(message)" :key="confirmation.id" :confirmation="confirmation" :disabled="liaStore.isSending" @confirm="liaStore.confirmAction(message, confirmation)" @cancel="liaStore.cancelAction(message, confirmation)" />

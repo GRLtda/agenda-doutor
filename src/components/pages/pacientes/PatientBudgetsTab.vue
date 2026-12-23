@@ -1,13 +1,17 @@
 <script setup>
 import AppDropdownActions from '@/components/global/AppDropdownActions.vue'
 import { computed, ref, onMounted, watch } from 'vue'
-import { Receipt, Plus, Eye, Send, Trash2, FileDown, Package } from 'lucide-vue-next'
+import { Receipt, Plus, Check, Eye, Pencil, Send, Trash2, FileDown, Package, X } from 'lucide-vue-next'
 import AppButton from '@/components/global/AppButton.vue'
 import PatientTabHeader from '@/components/pages/pacientes/PatientTabHeader.vue'
+import { usePermissions } from '@/composables/usePermissions'
+import { useMoneyMask } from '@/composables/useMoneyMask'
 import { useBudgetsStore } from '@/stores/budgets'
 import { useCrmStore } from '@/stores/crm'
 import { useToast } from 'vue-toastification'
 import BudgetModal from '@/components/modals/BudgetModal.vue'
+import BudgetDetailDrawer from '@/components/pages/orcamentos/BudgetDetailDrawer.vue'
+import { BUDGET_STATUS as statusLabels, isBudgetExpired } from '@/utils/budgets'
 
 const props = defineProps({
   patientId: {
@@ -16,6 +20,8 @@ const props = defineProps({
   },
 })
 
+const { can } = usePermissions()
+const { maskMoney, canSeeValues } = useMoneyMask()
 const budgetsStore = useBudgetsStore()
 const crmStore = useCrmStore()
 const toast = useToast()
@@ -40,19 +46,34 @@ watch(() => props.patientId, (newId) => {
   }
 })
 
-const statusLabels = {
-  DRAFT: { text: 'Rascunho', class: 'status-draft' },
-  SENT: { text: 'Enviado', class: 'status-sent' },
-  APPROVED: { text: 'Aprovado', class: 'status-approved' },
-  REJECTED: { text: 'Rejeitado', class: 'status-rejected' },
-  IMPORTED: { text: 'Importado', class: 'status-imported' },
+const viewing = ref(null) // { budget, reject }
+const deciding = ref(null)
+const canEdit = (budget) => can('orcamentos.edit') && budget.status !== 'IMPORTED'
+
+async function approve(budget) {
+  // Vencido: os detalhes explicam o que falta.
+  if (isBudgetExpired(budget)) {
+    viewing.value = { budget, reject: false }
+    return
+  }
+  deciding.value = budget._id
+  const result = await budgetsStore.updateBudget(budget._id, { status: 'APPROVED' })
+  deciding.value = null
+  if (result.success) toast.success('Orçamento aprovado. Ele já pode ser importado no atendimento.')
+  else toast.error(result.error)
 }
 
+function handleDecided(status) {
+  viewing.value = null
+  toast.success(status === 'APPROVED' ? 'Orçamento aprovado. Ele já pode ser importado no atendimento.' : 'Orçamento marcado como rejeitado.')
+}
+
+// Sem financeiro.valores: "*" no lugar do valor.
 function formatCurrency(value) {
-  return new Intl.NumberFormat('pt-BR', {
+  return maskMoney(value, (v) => new Intl.NumberFormat('pt-BR', {
     style: 'currency',
     currency: 'BRL',
-  }).format(value)
+  }).format(Number(v) || 0))
 }
 
 function formatDate(dateString) {
@@ -91,14 +112,19 @@ async function handleSendWhatsApp(budget) {
   sendingBudgetId.value = null
 
   if (result.success) {
-    toast.success('Orçamento enviado via WhatsApp!')
+    // Quando o PDF não vai, a API avisa que seguiu só o texto.
+    if (result.format === 'text') toast.info(result.message)
+    else toast.success('Orçamento enviado pelo WhatsApp em PDF.')
   } else {
-    toast.error(result.error || 'Erro ao enviar via WhatsApp.')
+    toast.error(result.error)
   }
 }
 
 async function handleDeleteBudget(budget) {
-  if (!confirm(`Tem certeza que deseja excluir o orçamento "${budget.name}"?`)) {
+  const warning = budget.status === 'IMPORTED' || budget.importedToAppointment
+    ? ' Ele já foi importado para um atendimento: o que foi importado continua lá, mas o orçamento some.'
+    : ''
+  if (!confirm(`Tem certeza que deseja excluir o orçamento "${budget.name}"?${warning}`)) {
     return
   }
 
@@ -106,14 +132,14 @@ async function handleDeleteBudget(budget) {
   if (result.success) {
     toast.success('Orçamento excluído.')
   } else {
-    toast.error(result.error || 'Erro ao excluir orçamento.')
+    toast.error(result.error)
   }
 }
 
 async function handleDownloadPdf(budget) {
   const result = await budgetsStore.downloadPdf(budget._id, budget.name)
   if (!result.success) {
-    toast.error(result.error || 'Erro ao baixar PDF.')
+    toast.error(result.error)
   }
 }
 </script>
@@ -127,6 +153,14 @@ async function handleDownloadPdf(budget) {
       @close="showBudgetModal = false"
       @saved="handleBudgetSaved"
     />
+    <BudgetDetailDrawer
+      v-if="viewing"
+      :budget="viewing.budget"
+      :patient-id="patientId"
+      :start-rejecting="viewing.reject"
+      @close="viewing = null"
+      @updated="handleDecided"
+    />
 
     <PatientTabHeader
       :icon="Receipt"
@@ -134,7 +168,7 @@ async function handleDownloadPdf(budget) {
       subtitle="Propostas de valores para o paciente e o andamento de cada uma."
     >
       <template #actions>
-        <AppButton @click="handleCreateBudget" variant="primary" size="sm">
+        <AppButton v-if="can('orcamentos.edit')" @click="handleCreateBudget" variant="primary" size="sm">
           <Plus :size="16" />
           Criar Orçamento
         </AppButton>
@@ -145,6 +179,13 @@ async function handleDownloadPdf(budget) {
       Carregando orçamentos...
     </div>
 
+    <div v-else-if="budgetsStore.loadError" class="load-error" role="alert">
+      <p>{{ budgetsStore.loadError }}</p>
+      <AppButton variant="outline" size="sm" @click="budgetsStore.fetchBudgetsByPatient(patientId)">
+        Tentar novamente
+      </AppButton>
+    </div>
+
     <ul v-else-if="budgetsStore.budgets.length > 0" class="budgets-list">
       <li v-for="budget in budgetsStore.budgets" :key="budget._id" class="budget-item">
         <div class="budget-main">
@@ -152,8 +193,9 @@ async function handleDownloadPdf(budget) {
             <div class="budget-header">
               <span class="budget-name">{{ budget.name }}</span>
               <span :class="['status-badge', statusLabels[budget.status]?.class]">
-                {{ statusLabels[budget.status]?.text || budget.status }}
+                {{ statusLabels[budget.status]?.text || 'Em análise' }}
               </span>
+              <span v-if="isBudgetExpired(budget)" class="status-badge status-expired">Vencido</span>
             </div>
             <div class="budget-meta">
               <span class="meta-item">
@@ -167,7 +209,7 @@ async function handleDownloadPdf(budget) {
           </div>
 
           <div class="budget-values">
-            <div v-if="budget.totalDiscount > 0" class="discount-info">
+            <div v-if="canSeeValues() && budget.totalDiscount > 0" class="discount-info">
               <span class="original-value">{{ formatCurrency(budget.totalOriginal) }}</span>
               <span class="discount-badge">-{{ formatCurrency(budget.totalDiscount) }}</span>
             </div>
@@ -177,22 +219,27 @@ async function handleDownloadPdf(budget) {
 
         <!-- Desktop Actions -->
         <div class="budget-actions desktop-only">
-          <button
-            @click="handleEditBudget(budget)"
-            class="action-btn"
-            title="Visualizar/Editar"
-            :disabled="budget.status === 'IMPORTED'"
-          >
+          <button type="button" class="action-btn" title="Ver detalhes" aria-label="Ver detalhes" @click="viewing = { budget, reject: false }">
             <Eye :size="16" />
           </button>
+          <button v-if="canEdit(budget) && budget.status !== 'APPROVED'" type="button" class="action-btn send-btn" title="Aprovar" aria-label="Aprovar" :disabled="deciding === budget._id" @click="approve(budget)">
+            <Check :size="16" />
+          </button>
+          <button v-if="canEdit(budget) && budget.status !== 'REJECTED'" type="button" class="action-btn" title="Rejeitar" aria-label="Rejeitar" :disabled="deciding === budget._id" @click="viewing = { budget, reject: true }">
+            <X :size="16" />
+          </button>
+          <button v-if="canEdit(budget)" type="button" class="action-btn" title="Editar" aria-label="Editar" @click="handleEditBudget(budget)">
+            <Pencil :size="16" />
+          </button>
           <button
+            v-if="canSeeValues()"
             @click="handleDownloadPdf(budget)"
             class="action-btn"
             title="Baixar PDF"
           >
             <FileDown :size="16" />
           </button>
-          <span class="send-action-tooltip" :class="{ 'is-disabled': !canSendWhatsapp }">
+          <span v-if="can('orcamentos.edit') && can('marketing.enviar')" class="send-action-tooltip" :class="{ 'is-disabled': !canSendWhatsapp }">
             <button
               @click="handleSendWhatsApp(budget)"
               class="action-btn send-btn"
@@ -206,6 +253,7 @@ async function handleDownloadPdf(budget) {
             </span>
           </span>
           <button
+            v-if="can('orcamentos.delete')"
             @click="handleDeleteBudget(budget)"
             class="action-btn delete-btn"
             title="Excluir"
@@ -218,22 +266,27 @@ async function handleDownloadPdf(budget) {
         <!-- Mobile Actions Menu -->
         <div class="mobile-only"><AppDropdownActions menu-width="200px">
           <template #default="{ close }">
-            <button
-              @click="close(), handleEditBudget(budget)"
-              class="dropdown-item"
-              :disabled="budget.status === 'IMPORTED'"
-            >
-              <Eye :size="16" />
-              <span>Visualizar/Editar</span>
+            <button type="button" class="dropdown-item" @click="close(), viewing = { budget, reject: false }">
+              <Eye :size="16" /><span>Ver detalhes</span>
+            </button>
+            <button v-if="canEdit(budget) && budget.status !== 'APPROVED'" type="button" class="dropdown-item" :disabled="deciding === budget._id" @click="close(), approve(budget)">
+              <Check :size="16" /><span>Aprovar</span>
+            </button>
+            <button v-if="canEdit(budget) && budget.status !== 'REJECTED'" type="button" class="dropdown-item" @click="close(), viewing = { budget, reject: true }">
+              <X :size="16" /><span>Rejeitar</span>
+            </button>
+            <button v-if="canEdit(budget)" type="button" class="dropdown-item" @click="close(), handleEditBudget(budget)">
+              <Pencil :size="16" /><span>Editar</span>
             </button>
             <button
+              v-if="canSeeValues()"
               @click="close(), handleDownloadPdf(budget)"
               class="dropdown-item"
             >
               <FileDown :size="16" />
               <span>Baixar PDF</span>
             </button>
-            <span class="dropdown-tooltip-wrapper" :class="{ 'is-disabled': !canSendWhatsapp }">
+            <span v-if="can('orcamentos.edit') && can('marketing.enviar')" class="dropdown-tooltip-wrapper" :class="{ 'is-disabled': !canSendWhatsapp }">
               <button
                 @click="close(), handleSendWhatsApp(budget)"
                 class="dropdown-item"
@@ -247,6 +300,7 @@ async function handleDownloadPdf(budget) {
               </span>
             </span>
             <button
+              v-if="can('orcamentos.delete')"
               @click="close(), handleDeleteBudget(budget)"
               class="dropdown-item delete-item"
               :disabled="budget.status === 'IMPORTED'"
@@ -265,9 +319,9 @@ async function handleDownloadPdf(budget) {
       </div>
       <h4 class="empty-state-title">Nenhum orçamento cadastrado</h4>
       <p class="empty-state-text">
-        Crie orçamentos para o paciente e envie diretamente via WhatsApp.
+        {{ can('orcamentos.edit') ? 'Crie orçamentos para o paciente e envie diretamente via WhatsApp.' : 'Os orçamentos do paciente aparecerão aqui.' }}
       </p>
-      <AppButton @click="handleCreateBudget" variant="primary" size="sm">
+      <AppButton v-if="can('orcamentos.edit')" @click="handleCreateBudget" variant="primary" size="sm">
         <Plus :size="16" />
         Criar Orçamento
       </AppButton>
@@ -280,6 +334,16 @@ async function handleDownloadPdf(budget) {
   display: flex;
   flex-direction: column;
   gap: 1rem;
+}
+
+.load-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 2rem;
+  text-align: center;
+  color: var(--ds-slate-500);
 }
 
 .loading-state {
@@ -368,6 +432,11 @@ async function handleDownloadPdf(budget) {
 }
 
 .status-rejected {
+  background: var(--ds-red-100);
+  color: var(--ds-red-600);
+}
+
+.status-expired {
   background: var(--ds-red-100);
   color: var(--ds-red-600);
 }

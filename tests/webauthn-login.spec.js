@@ -3,7 +3,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 
-// Mantém em sincronia com WEBAUTHN_ERRORS (api-agendadoutor/src/v2/auth/webauthn/webauthn.errors.ts).
+// Mantém em sincronia com WEBAUTHN_ERRORS (api-agendadoutor/src/v2/acesso/auth/webauthn/webauthn.errors.ts).
 const BACKEND_ERROR_CODES = [
   'webauthn_disabled', 'challenge_invalid_or_expired', 'user_cancelled', 'credential_not_found',
   'credential_already_registered', 'verification_failed', 'credential_limit_reached', 'reauth_required',

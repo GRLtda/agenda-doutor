@@ -27,6 +27,8 @@ em ponto.
 - Em **Detalhes** e **Anotações** o cabeçalho fica acima das seções/colunas, que mantêm
   seus próprios títulos. Em **Planejamento Facial** ele fica acima do planejador, que
   preenche o restante da altura do cartão.
+- **Editar anotação:** o lápis do cartão abre o texto no mesmo editor, com Cancelar e Salvar. O rascunho de uma nota
+  nova é guardado e volta ao terminar. O texto é limpo ao mostrar (`sanitizeRecordHtml`) e também na API.
 - As Anotações usadas no atendimento (`compact-mode`) **não** mostram o cabeçalho.
 - O `PatientTabHeader` **não define margem inferior** (a versão inicial tinha 1,5rem, que
   foi removida do componente). Hoje o conteúdo de cada aba começa colado no cabeçalho;
@@ -86,6 +88,11 @@ Ao concluir a consulta, o conteúdo ou o estado de erro existente substitui o sk
 Para verificar, limite a velocidade da rede e abra um paciente; repita ao navegar
 entre pacientes, em desktop e celular, conferindo sucesso e falha da consulta.
 
+A aba Orçamentos usa `/v2/budgets` (`src/api/budgets.js`). Se a lista não carregar,
+a aba mostra o motivo e **Tentar novamente**, em vez de parecer vazia. Falha ao salvar
+fica no rodapé do painel (nome recusado volta para o campo); envio, PDF e exclusão
+avisam com o motivo devolvido pela API.
+
 Na aba Orçamentos, o menu de ações do celular reutiliza `AppDropdownActions`,
 mantendo os bloqueios para importados e para WhatsApp indisponível. Na aba
 Galeria, o filtro de tags reutiliza `StyledMultiSelect` e a navegação entre páginas
@@ -115,3 +122,15 @@ Verificação: em um planejamento editável, selecione um procedimento, entre em
 O sidebar **Novo planejamento facial** abre dentro do contêiner do planejador durante a tela cheia nativa do navegador. Fora dela, abre no `body`. O destino acompanha a entrada e a saída da tela cheia, mantendo o formulário aberto e seu nome digitado. Verifique abrir, cancelar e criar um planejamento em tela cheia; confira também sair com Escape enquanto digita, preservando o formulário e seu conteúdo.
 
 A imagem de fundo do rosto (incluindo o SVG alternativo) não permite seleção nem arraste nativo do navegador. O mapa bloqueia `dragstart`; a navegação permanece restrita a Ctrl + arrastar ou botão do meio com zoom. Verifique arrastar diretamente o rosto com o botão esquerdo comum: não deve aparecer uma cópia arrastável nem deslocar o fundo. Repita em tela cheia e confira os dois gestos de navegação e a edição de pontos.
+
+## Atendimentos excluídos
+
+Excluir um atendimento leva junto o prontuário e os pagamentos, mas nada é apagado de vez.
+A aba Histórico mostra "Atendimentos excluídos" para quem tem `atendimentos.delete`, com o
+botão Restaurar (`GET /v2/appointments/deleted` e `POST /v2/appointments/:id/restore`).
+O motivo de uma restauração recusada aparece no aviso.
+
+## Orçamentos
+
+Enviar por WhatsApp pede `marketing.enviar` além de `orcamentos.edit` (o botão some sem ela).
+Excluir um orçamento já importado é permitido, com aviso na confirmação.

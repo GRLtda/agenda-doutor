@@ -4,6 +4,8 @@ import { reactive } from 'vue'
 
 const mocks = vi.hoisted(() => ({ request: vi.fn(), reset: vi.fn(), fetchUser: vi.fn(), logout: vi.fn(), push: vi.fn(), store: null }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => mocks.store }))
+// Tela fora do escopo do RBAC: todas as permissões liberadas (docs/permissoes.md).
+vi.mock('@/stores/permissions', async () => (await import('./helpers/permissions-mock.js')).default)
 vi.mock('vue-router', () => ({
   useRouter: () => ({ push: mocks.push, currentRoute: { value: { query: {} } } }),
   // O cartão "Chaves de acesso" usa useRoute para voltar depois da confirmação pelo provedor.

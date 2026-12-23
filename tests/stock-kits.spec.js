@@ -8,6 +8,7 @@ vi.mock('@/stores/procedures', () => ({ useProceduresStore: () => mocks.proc }))
 vi.mock('vue-toastification', () => ({ useToast: () => mocks.toast }))
 
 import KitsListView from '@/views/pages/estoque/KitsListView.vue'
+import { grantAllPermissions } from './helpers/grantAllPermissions'
 
 function setup(overrides = {}) {
   mocks.store = reactive({
@@ -24,6 +25,7 @@ function setup(overrides = {}) {
     ...overrides,
   })
   mocks.proc = reactive({ procedures: [{ _id: 'p1', name: 'Preenchimento' }], fetchProcedures: vi.fn().mockResolvedValue({}) })
+  grantAllPermissions()
   return mount(KitsListView, { attachTo: document.body, global: { stubs: { StepDrawer: true, AppDropdownActions: { template: '<div><slot :close="() => {}" /></div>' } } } })
 }
 

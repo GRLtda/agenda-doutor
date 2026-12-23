@@ -3,6 +3,7 @@
  * Contrato e erros: api-clinic/docs/auth/OAUTH_PROVEDORES.md
  */
 import apiClient from './index'
+import { trustCredentials } from './twofactor'
 
 /** Provedores configurados + estado: [{ id, name, status: 'available' | 'degraded' }] */
 export const getOAuthProviders = () => apiClient.get('/v2/auth/oauth/providers')
@@ -14,7 +15,7 @@ export const startOAuth = (provider, body) => apiClient.post(`/v2/auth/oauth/${p
 export const startOAuthLink = (provider, body) => apiClient.post(`/v2/auth/oauth/${provider}/link/start`, body)
 
 /** Troca o código de uso único do callback pelo resultado (sessão ou etapa de cadastro). */
-export const exchangeOAuthCode = (code, binding) => apiClient.post('/v2/auth/oauth/exchange', { code, binding })
+export const exchangeOAuthCode = (code, binding) => apiClient.post('/v2/auth/oauth/exchange', { code, binding }, trustCredentials())
 
 /**
  * Conclui o vínculo (`link`) ou a confirmação de identidade pelo provedor (`reauth`).

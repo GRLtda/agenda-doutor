@@ -3,6 +3,9 @@ import * as Sentry from '@sentry/vue'
 import { useLayoutStore } from '@/stores/layout'
 import { getApiAvailabilityRevision, isApiUnavailable, reportApiFailure, reportApiSuccess } from '@/services/apiAvailability'
 import { isCanceledApiError, isTemporaryApiError } from '@/utils/apiErrors'
+import { handleStalePermission, isStalePermissionError } from '@/permissions/staleAccess'
+import { applyAuthHeader, isCookieAuth } from '@/services/sessionMode'
+import { exposeErrorMessage } from '@/utils/errorBody'
 
 export const isGlobalOffline = isApiUnavailable
 
@@ -61,6 +64,12 @@ apiClient.interceptors.request.use(async (config) => {
     return config
   }
 
+  // Sessão em cookie: o navegador envia os cookies e o header identifica o app.
+  if (isCookieAuth()) {
+    config.withCredentials = true
+    config.headers['X-Auth-Mode'] = 'cookie'
+  }
+
   // 2. Auth V2: Verifica expiração do token antes de cada requisição
   // Não faz refresh para rotas de autenticação (evita loop infinito)
   const isAuthRoute = AUTH_URLS.some((url) => config.url?.includes(url))
@@ -88,7 +97,7 @@ apiClient.interceptors.request.use(async (config) => {
           failedQueue.push({ resolve, reject })
         }).then(() => {
           // authStore já está disponível no closure do interceptor
-          config.headers.Authorization = `Bearer ${authStore.accessToken}`
+          applyAuthHeader(config.headers, authStore.accessToken)
           return config
         })
       }
@@ -96,7 +105,7 @@ apiClient.interceptors.request.use(async (config) => {
 
     // Garante que o header de autorização está atualizado
     if (authStore.accessToken) {
-      config.headers.Authorization = `Bearer ${authStore.accessToken}`
+      applyAuthHeader(config.headers, authStore.accessToken)
     }
   }
 
@@ -107,12 +116,18 @@ apiClient.interceptors.request.use(async (config) => {
 apiClient.interceptors.response.use(
   (response) => {
     reportApiSuccess(response.config?._availabilityRevision)
+    // A API manda a versão das permissões; se mudou, recarrega menu/botões (docs/permissoes.md).
+    const permissionsVersion = response.headers?.['x-permissions-version']
+    if (permissionsVersion) {
+      import('@/stores/permissions').then(({ usePermissionsStore }) => usePermissionsStore().syncVersion(permissionsVersion)).catch(() => {})
+    }
     return response
   },
   async (error) => {
     const originalRequest = error.config
 
     if (isCanceledApiError(error)) return Promise.reject(error)
+    exposeErrorMessage(error)
 
     // Rede, timeout, limite temporário e indisponibilidade do servidor não invalidam sessão.
     if (isTemporaryApiError(error)) {
@@ -157,7 +172,7 @@ apiClient.interceptors.response.use(
           processQueue(null, authStore.accessToken)
 
           // Atualiza o header e reenvia a requisição original
-          originalRequest.headers.Authorization = `Bearer ${authStore.accessToken}`
+          applyAuthHeader(originalRequest.headers, authStore.accessToken)
           return apiClient(originalRequest)
         } catch (refreshError) {
           processQueue(refreshError, null)
@@ -172,12 +187,17 @@ apiClient.interceptors.response.use(
         }).then(async () => {
           const { useAuthStore } = await import('@/stores/auth')
           const authStore = useAuthStore()
-          originalRequest.headers.Authorization = `Bearer ${authStore.accessToken}`
+          applyAuthHeader(originalRequest.headers, authStore.accessToken)
           return apiClient(originalRequest)
         }).catch((err) => {
           return Promise.reject(err)
         })
       }
+    }
+
+    // Acesso alterado com a tela aberta: avisa, recarrega permissões e ajusta a tela.
+    if (isStalePermissionError(error) && !originalRequest?.skipPermissionRefresh) {
+      void handleStalePermission(error)
     }
 
     // Trata erro de assinatura

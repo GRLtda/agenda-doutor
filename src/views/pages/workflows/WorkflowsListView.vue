@@ -1,4 +1,5 @@
 <script setup>
+import { usePermissions } from '@/composables/usePermissions'
 import WorkflowCatalog from '@/components/pages/workflows/WorkflowCatalog.vue'
 import { BookOpen } from 'lucide-vue-next'
 import WorkflowListActions from '@/components/pages/workflows/WorkflowListActions.vue'
@@ -20,6 +21,9 @@ import { Plus, Workflow, Activity, Pause, Play, Trash2, Clock } from 'lucide-vue
 import AppButton from '@/components/global/AppButton.vue'
 import StepDrawer from '@/components/global/StepDrawer.vue'
 import FormInput from '@/components/global/FormInput.vue'
+
+// Ações aparecem só com a permissão do cargo (docs/permissoes.md).
+const { can } = usePermissions()
 
 const workflowsStore = useWorkflowsStore()
 const router = useRouter()
@@ -182,8 +186,8 @@ async function reloadWorkflows() { workflowsStore.error = null; await workflowsS
 
 <template>
   <div class="workflows-list-page"><WorkflowActionDialog v-if="actionDialog" v-bind="actionDialog" @close="actionDialog = null" @complete="finishWorkflowAction" />
-    <header class="page-header"><div><h1 class="title">Workflows</h1><p class="subtitle">Automatize processos e gerencie fluxos de trabalho.</p></div><div class="workflow-header-actions"><AppButton variant="outline" @click="router.push({ name: 'workflow-runs' })"><Activity :size="18" /><span>Ver todas as execuções</span></AppButton><AppButton variant="outline" aria-label="Catálogo de workflows" @click="showCatalog = true"><BookOpen :size="18" /><span>Catálogo de workflows</span></AppButton><AppButton variant="primary" class="add-btn" aria-label="Novo workflow" @click="nameError = ''; openCreateModal()"><Plus :size="18" /><span>Novo workflow</span></AppButton></div></header>
-    <AppTableList v-model:selected-keys="selectedKeys" :items="visibleWorkflows" selectable selection-item-singular="workflow" selection-item-plural="workflows" :pagination="pagination" @page-change="page = $event">
+    <header class="page-header"><div><h1 class="title">Workflows</h1><p class="subtitle">Automatize processos e gerencie fluxos de trabalho.</p></div><div class="workflow-header-actions"><AppButton variant="outline" @click="router.push({ name: 'workflow-runs' })"><Activity :size="18" /><span>Ver todas as execuções</span></AppButton><AppButton v-if="can('workflows.edit')" variant="outline" aria-label="Catálogo de workflows" @click="showCatalog = true"><BookOpen :size="18" /><span>Catálogo de workflows</span></AppButton><AppButton v-if="can('workflows.edit')" variant="primary" class="add-btn" aria-label="Novo workflow" @click="nameError = ''; openCreateModal()"><Plus :size="18" /><span>Novo workflow</span></AppButton></div></header>
+    <AppTableList v-model:selected-keys="selectedKeys" :items="visibleWorkflows" :selectable="can('workflows.edit')" selection-item-singular="workflow" selection-item-plural="workflows" :pagination="pagination" @page-change="page = $event">
       <template #filters>
         <div class="workflow-filters" :class="{ expanded: filtersOpen }">
           <AppSearchInput v-model="search" class="search-field" placeholder="Buscar por nome ou descrição" />
@@ -194,7 +198,7 @@ async function reloadWorkflows() { workflowsStore.error = null; await workflowsS
           </div></div>
         </div>
       </template>
-      <template #selection-actions="{ selectedKeys: keys, close }">
+      <template v-if="can('workflows.edit')" #selection-actions="{ selectedKeys: keys, close }">
         <button type="button" class="dropdown-item" :disabled="actionBusy" @click="close(); runAction('activate', keys)"><Play :size="14" />Ativar</button>
         <button type="button" class="dropdown-item" :disabled="actionBusy" @click="close(); runAction('deactivate', keys)"><Pause :size="14" />Inativar</button>
         <button type="button" class="dropdown-item delete" :disabled="actionBusy" @click="close(); runAction('archive', keys)"><Trash2 :size="14" />Excluir</button>
@@ -204,10 +208,10 @@ async function reloadWorkflows() { workflowsStore.error = null; await workflowsS
         <div v-else-if="workflowsStore.error" class="list-state" role="alert"><p>Não foi possível carregar os workflows.</p><AppButton variant="outline" @click="reloadWorkflows">Tentar novamente</AppButton></div>
         <div v-else-if="!filteredWorkflows.length" class="list-state"><AppEmptyState title="Nenhum workflow encontrado" :text="hasFilters ? 'Ajuste ou limpe os filtros para ver os workflows.' : 'Seus fluxos de automação aparecerão aqui.'"><template #illustration><div class="empty-illustration" aria-hidden="true" v-html="workflowsEmpty"></div></template></AppEmptyState></div>
         <template v-else>
-          <label class="select-page"><Checkbox :disabled="actionBusy" :model-value="someSelected ? 'indeterminate' : allSelected" aria-label="Selecionar workflows desta página" @update:model-value="selectAll($event === true)" />Selecionar página</label>
-          <div class="results-scroll desktop-table"><table><caption class="sr-only">Workflows da clínica</caption><thead><tr><th class="selection-cell"><Checkbox :disabled="actionBusy" :model-value="someSelected ? 'indeterminate' : allSelected" aria-label="Selecionar workflows desta página" @update:model-value="selectAll($event === true)" /></th><th scope="col">Workflow</th><th scope="col">Última execução</th><th scope="col">Status</th><th scope="col" class="actions-cell">Ações</th></tr></thead><tbody>
+          <label v-if="can('workflows.edit')" class="select-page"><Checkbox :disabled="actionBusy" :model-value="someSelected ? 'indeterminate' : allSelected" aria-label="Selecionar workflows desta página" @update:model-value="selectAll($event === true)" />Selecionar página</label>
+          <div class="results-scroll desktop-table"><table><caption class="sr-only">Workflows da clínica</caption><thead><tr><th v-if="can('workflows.edit')" class="selection-cell"><Checkbox :disabled="actionBusy" :model-value="someSelected ? 'indeterminate' : allSelected" aria-label="Selecionar workflows desta página" @update:model-value="selectAll($event === true)" /></th><th scope="col">Workflow</th><th scope="col">Última execução</th><th scope="col">Status</th><th scope="col" class="actions-cell">Ações</th></tr></thead><tbody>
             <tr v-for="workflow in visibleWorkflows" :key="workflow._id" class="workflow-row" :class="{ selected: isSelected(workflow) }" @click="goToWorkflow(workflow._id)">
-              <td class="selection-cell" @click.stop><Checkbox :disabled="actionBusy" :model-value="isSelected(workflow)" :aria-label="`Selecionar ${workflow.name}`" @update:model-value="selectRow(workflow, $event === true)" /></td>
+              <td v-if="can('workflows.edit')" class="selection-cell" @click.stop><Checkbox :disabled="actionBusy" :model-value="isSelected(workflow)" :aria-label="`Selecionar ${workflow.name}`" @update:model-value="selectRow(workflow, $event === true)" /></td>
               <td><div class="workflow-identity"><div class="workflow-icon"><Workflow :size="20" /></div><div class="workflow-info"><router-link :to="`/workflows/${workflow._id}`" class="workflow-name" @click.stop>{{ workflow.name }}</router-link><span class="workflow-desc" :title="workflow.description">{{ workflow.description || 'Sem descrição' }}</span></div></div></td>
               <td><div class="last-execution"><span>{{executionDate(workflow)}}</span><small v-if="workflow.lastExecution">{{executionLabels[workflow.lastExecution.status] || workflow.lastExecution.status}}</small></div></td><td><span class="status-badge" :class="{ active: workflow.isActive }">{{workflow.isActive?'Ativo':workflow.status==='draft'?'Rascunho':'Inativo'}}</span></td>
               <td class="actions-cell"><WorkflowListActions @cancel-runs="runAction('cancel_runs',[workflow._id])" @executions="router.push({ name: 'workflow-runs', query: { definitionId: workflow._id } })" :active="workflow.isActive" :selected="isSelected(workflow)" :disabled="actionBusy" @select="selectRow(workflow,!isSelected(workflow))" @activate="runAction('activate',[workflow._id])" @deactivate="runAction('deactivate',[workflow._id])" @edit="nameError = ''; openEditModal(workflow)" @delete="handleDelete(workflow._id)" /></td>
@@ -215,7 +219,7 @@ async function reloadWorkflows() { workflowsStore.error = null; await workflowsS
           </tbody></table></div>
           <div class="results-scroll mobile-cards">
             <article v-for="workflow in visibleWorkflows" :key="workflow._id" class="workflow-card" :class="{ selected: isSelected(workflow) }">
-              <div class="card-header"><Checkbox :disabled="actionBusy" :model-value="isSelected(workflow)" :aria-label="`Selecionar ${workflow.name}`" @update:model-value="selectRow(workflow, $event === true)" /><div class="workflow-icon"><Workflow :size="20" /></div><div class="workflow-info"><router-link :to="`/workflows/${workflow._id}`" class="workflow-name" :title="workflow.name">{{ workflow.name }}</router-link><span class="workflow-desc" :title="workflow.description">{{ workflow.description || 'Sem descrição' }}</span></div><WorkflowListActions @cancel-runs="runAction('cancel_runs',[workflow._id])" @executions="router.push({ name: 'workflow-runs', query: { definitionId: workflow._id } })" :active="workflow.isActive" :selected="isSelected(workflow)" :disabled="actionBusy" @select="selectRow(workflow,!isSelected(workflow))" @activate="runAction('activate',[workflow._id])" @deactivate="runAction('deactivate',[workflow._id])" @edit="nameError = ''; openEditModal(workflow)" @delete="handleDelete(workflow._id)" /></div>
+              <div class="card-header"><Checkbox v-if="can('workflows.edit')" :disabled="actionBusy" :model-value="isSelected(workflow)" :aria-label="`Selecionar ${workflow.name}`" @update:model-value="selectRow(workflow, $event === true)" /><div class="workflow-icon"><Workflow :size="20" /></div><div class="workflow-info"><router-link :to="`/workflows/${workflow._id}`" class="workflow-name" :title="workflow.name">{{ workflow.name }}</router-link><span class="workflow-desc" :title="workflow.description">{{ workflow.description || 'Sem descrição' }}</span></div><WorkflowListActions @cancel-runs="runAction('cancel_runs',[workflow._id])" @executions="router.push({ name: 'workflow-runs', query: { definitionId: workflow._id } })" :active="workflow.isActive" :selected="isSelected(workflow)" :disabled="actionBusy" @select="selectRow(workflow,!isSelected(workflow))" @activate="runAction('activate',[workflow._id])" @deactivate="runAction('deactivate',[workflow._id])" @edit="nameError = ''; openEditModal(workflow)" @delete="handleDelete(workflow._id)" /></div>
               <div class="card-footer"><span class="status-badge" :class="{ active: workflow.isActive }">{{workflow.isActive?'Ativo':workflow.status==='draft'?'Rascunho':'Inativo'}}</span><span class="mobile-execution"><Clock :size="13" />{{executionDate(workflow)}}<small v-if="workflow.lastExecution"> · {{executionLabels[workflow.lastExecution.status]}}</small></span></div>
             </article>
           </div>

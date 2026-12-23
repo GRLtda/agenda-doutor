@@ -1,10 +1,13 @@
 <script setup>
+import { usePermissions } from '@/composables/usePermissions'
 // Tela do atendimento em andamento. Fica montada no AttendanceHost (DefaultLayout)
 // para poder ser minimizada sem perder o editor, o salvamento e o cronômetro.
 // Documentação: docs/atendimento.md
 import { ref, onMounted, onBeforeUnmount, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { getAttendance, updateAppointment } from '@/api/appointments'
+import { apiMessage } from '@/utils/apiError'
+import { returnDate } from '@/utils/appointmentReturn'
 import AppSkeleton from '@/components/global/AppSkeleton.vue'
 import StepDrawer from '@/components/global/StepDrawer.vue'
 import { useAppointmentsStore } from '@/stores/appointments'
@@ -28,6 +31,9 @@ import Underline from '@tiptap/extension-underline'
 import BubbleMenuExtension from '@tiptap/extension-bubble-menu'
 
 import EditorToolbar from '@/components/shared/EditorToolbar.vue'
+import RecordRefineButton from '@/components/pages/appointments/RecordRefineButton.vue'
+import RecordRefinementReview from '@/components/pages/appointments/RecordRefinementReview.vue'
+import { useLiaStore } from '@/stores/lia'
 import StyledSelect from '@/components/global/StyledSelect.vue'
 import AppButton from '@/components/global/AppButton.vue'
 import RecordAttachments from '@/components/pages/appointments/RecordAttachments.vue'
@@ -63,6 +69,8 @@ import {
 import { useToast } from 'vue-toastification'
 
 import CheckoutModal from '@/components/modals/CheckoutModal.vue'
+import { useBudgetsStore } from '@/stores/budgets'
+import { agreedPayments } from '@/utils/budgets'
 import CreateAppointmentModal from '@/components/pages/dashboard/CreateAppointmentModal.vue'
 import AttendanceConsentTermsTab from '@/components/pages/atendimentos/AttendanceConsentTermsTab.vue'
 import AssignAnamnesisModal from '@/components/pages/pacientes/modals/AssignAnamnesisModal.vue'
@@ -84,6 +92,7 @@ const proceduresStore = useProceduresStore()
 const notesStore = usePatientNotesStore()
 const layoutStore = useLayoutStore()
 const authStore = useAuthStore()
+const budgetsStore = useBudgetsStore()
 const session = useAttendanceSessionStore()
 const toast = useToast()
 
@@ -101,6 +110,11 @@ const isLoadingData = ref(true)
 const loadError = ref(null)
 let isUnmounted = false
 
+// Ações aparecem só com a permissão do cargo (docs/permissoes.md).
+const { can } = usePermissions()
+// Sem prontuarios.edit o prontuário abre só para leitura (sem editor, modelos, IA nem autosave).
+const canEditRecord = computed(() => can('prontuarios.edit'))
+
 const isMobile = ref(false)
 const isKeyboardOpen = ref(false)
 const mobileToolbarStyle = ref({})
@@ -112,14 +126,18 @@ const isOwnSession = computed(() => session.appointmentId === appointmentId)
 
 // ---------- Navegação lateral ----------
 // Lista única, sem rótulos de seção.
-const menuItems = [
-  { id: 'overview', label: 'Visão geral', icon: LayoutDashboard },
-  { id: 'record', label: 'Prontuário', icon: FileText },
-  { id: 'procedures', label: 'Procedimentos', icon: Syringe },
-  { id: 'facial-planning', label: 'Planejamento facial', icon: ScanFace },
-  { id: 'consent-terms', label: 'Termos', icon: FileSignature },
-  { id: 'images', label: 'Fotos e anexos', icon: Image },
-]
+// Abas do atendimento por permissão; sem a permissão a aba nem aparece.
+const menuItems = computed(() => [
+  { id: 'overview', label: 'Visão geral', icon: LayoutDashboard, permission: 'atendimentos.iniciar' },
+  { id: 'record', label: 'Prontuário', icon: FileText, permission: 'prontuarios.view' },
+  { id: 'procedures', label: 'Procedimentos', icon: Syringe, permission: 'atendimentos.finalizar' },
+  { id: 'facial-planning', label: 'Planejamento facial', icon: ScanFace, permission: 'planejamento_facial.view' },
+  { id: 'consent-terms', label: 'Termos', icon: FileSignature, permission: 'termos.view' },
+  { id: 'images', label: 'Fotos e anexos', icon: Image, permission: 'prontuarios.anexos' },
+].filter((item) => can(item.permission)))
+watch(menuItems, (items) => {
+  if (!items.some((item) => item.id === activeTab.value) && items[0]) activeTab.value = items[0].id
+}, { immediate: true })
 const isCollapsed = computed(() => layoutStore.isSidebarCollapsed && !isMobile.value)
 
 function selectTab(id) {
@@ -362,7 +380,7 @@ function scheduleRetry() {
 }
 
 async function autoSave(contentOverride) {
-  if (isViewMode.value || loadError.value || isLoadingData.value) return
+  if (isViewMode.value || !canEditRecord.value || loadError.value || isLoadingData.value) return
   if (savingPromise) {
     saveAgain = true
     return savingPromise
@@ -433,12 +451,78 @@ function handleBeforeUnload(event) {
   event.returnValue = ''
 }
 
+// --- Refinar com IA: a Lia só melhora a escrita; a pessoa decide se aceita ---
+const liaStore = useLiaStore()
+const refineLoading = ref(false)
+const refineAccepting = ref(false)
+const refinement = ref(null)
+const editorHasText = computed(() => (editor.value?.getText().trim().length || 0) >= 15)
+const canRefine = computed(() => Boolean(editor.value) && !isViewMode.value && canEditRecord.value && !isLoadingData.value && !loadError.value && editorHasText.value && !refinement.value)
+
+async function refineWithLia() {
+  if (!canRefine.value || refineLoading.value) return
+  refineLoading.value = true
+  editor.value.setEditable(false)
+  try {
+    // A Lia lê o texto salvo no servidor: salva o que está na tela antes de pedir.
+    clearTimeout(debounceTimeout)
+    await autoSave()
+    const recordId = recordsStore.currentRecord?._id
+    if (saveStatus.value === 'error' || !recordId) {
+      toast.error('Não foi possível salvar o prontuário antes de refinar. Confira sua conexão e tente de novo.')
+      return
+    }
+    const result = await recordsStore.refineRecord(recordId)
+    if (isUnmounted) return
+    if (!result.success) {
+      toast.error(result.error)
+    } else if (!result.data.changed) {
+      toast.info(result.data.message)
+    } else {
+      refinement.value = { recordId, ...result.data }
+    }
+  } finally {
+    refineLoading.value = false
+    if (!isViewMode.value && canEditRecord.value && !isUnmounted) editor.value?.setEditable(true)
+  }
+}
+
+async function acceptRefinement() {
+  if (!refinement.value || refineAccepting.value) return
+  refineAccepting.value = true
+  try {
+    const result = await recordsStore.acceptRefinement(refinement.value.recordId, refinement.value.refinementId)
+    if (isUnmounted) return
+    if (!result.success) {
+      toast.error(result.error)
+      refinement.value = null
+      return
+    }
+    // Troca o texto sem disparar o salvamento automático: o servidor já gravou.
+    isLoadingData.value = true
+    editor.value.commands.setContent(result.data.content)
+    isLoadingData.value = false
+    saveStatus.value = 'saved'
+    lastSaved.value = new Date()
+    refinement.value = null
+    toast.success('Melhoria aplicada. A versão anterior ficou guardada no histórico do prontuário.')
+  } finally {
+    refineAccepting.value = false
+  }
+}
+
+function rejectRefinement() {
+  if (!refinement.value || refineAccepting.value) return
+  void recordsStore.rejectRefinement(refinement.value.recordId, refinement.value.refinementId)
+  refinement.value = null
+}
+
 const editor = useEditor({
   content: '',
   extensions: [StarterKit, Underline, BubbleMenuExtension],
   editorProps: { attributes: { class: 'prose focus:outline-none max-w-none' } },
   onUpdate({ editor: instance }) {
-    if (isViewMode.value || isLoadingData.value || loadError.value) return
+    if (isViewMode.value || !canEditRecord.value || isLoadingData.value || loadError.value) return
     if (saveStatus.value !== 'offline') saveStatus.value = 'saving'
     clearTimeout(draftTimeout)
     draftTimeout = setTimeout(() => writeDraft(instance.getHTML()), 300)
@@ -491,7 +575,7 @@ async function loadAttendance() {
       appointmentsStore.updateLocalStatus(appointmentId, 'Iniciado')
     }
 
-    editor.value.setEditable(!isViewMode.value)
+    editor.value.setEditable(!isViewMode.value && canEditRecord.value)
     const serverContent = currentRecord.value?.content || ''
     editor.value.commands.setContent(serverContent, false)
     if (currentRecord.value) {
@@ -625,6 +709,8 @@ async function saveAndFinish() {
     return
   }
   checkoutError.value = ''
+  // O combinado no orçamento aparece no recebimento. Se a busca falhar, o checkout abre sem a sugestão.
+  if (can('orcamentos.view') && can('financeiro.valores')) await budgetsStore.fetchBudgetsByPatient(patientId)
   showCheckoutModal.value = true
 }
 
@@ -648,13 +734,14 @@ async function leaveAttendance() {
   router.push('/atendimentos')
 }
 
-function openReturnAppointmentModal() {
+function openReturnAppointmentModal(returnInDays = 0) {
   showCheckoutModal.value = false
   returnAppointmentInitialData.value = {
     patient: patient.value?._id || patientId,
     doctor: appointment.value?.doctor?._id || appointment.value?.doctor || null,
     notes: '',
     _mode: 'reschedule',
+    ...(returnInDays > 0 ? { date: returnDate(returnInDays) } : {}),
   }
   showReturnAppointmentModal.value = true
 }
@@ -664,13 +751,14 @@ function closeReturnAppointmentModal() {
   returnAppointmentInitialData.value = null
 }
 
-async function handleCheckoutConfirm(checkoutData) {
+async function handleCheckoutConfirm(checkoutData, { returnInDays = 0 } = {}) {
   isProcessingCheckout.value = true
   checkoutError.value = ''
   try {
     const result = await patientsStore.checkout(checkoutData)
     if (result.success) {
       toast.success('Atendimento finalizado com sucesso!')
+      if (returnInDays > 0) await saveRecommendedReturn(returnInDays)
       showCheckoutModal.value = false
       clearDraft()
       session.close()
@@ -685,13 +773,19 @@ async function handleCheckoutConfirm(checkoutData) {
   }
 }
 
+// O atendimento já foi finalizado: se só isto falhar, avisa e não refaz o checkout.
+async function saveRecommendedReturn(returnInDays) {
+  const { success, error } = await appointmentsStore.updateAppointment(appointmentId, { returnInDays }, { setLoading: false, refetch: false })
+  if (!success) toast.error(`O atendimento foi finalizado, mas o retorno recomendado não foi salvo. ${apiMessage(error, 'Agende o retorno pelo calendário.')}`)
+}
+
 async function reopenAppointment() {
   if (!confirm('Deseja reabrir este atendimento? Isso permitirá alterá-lo novamente.')) return
   try {
     isLoadingData.value = true
     const result = await appointmentsStore.updateAppointmentStatus(appointmentId, 'Iniciado')
     if (!result.success) {
-      toast.error(result.error || 'Não foi possível reabrir o atendimento. Tente novamente.')
+      toast.error(apiMessage(result.error, 'Não foi possível reabrir o atendimento. Tente novamente.'))
       return
     }
     toast.success('Atendimento reaberto!')
@@ -720,6 +814,14 @@ function openPatientProfile() {
 
 <template>
   <div class="att-shell" :class="{ 'is-collapsed': isCollapsed }" :aria-busy="isLoadingData">
+    <RecordRefinementReview
+      v-if="refinement"
+      :original-content="refinement.originalContent"
+      :refined-content="refinement.refinedContent"
+      :accepting="refineAccepting"
+      @accept="acceptRefinement"
+      @reject="rejectRefinement"
+    />
     <CheckoutModal
       v-if="showCheckoutModal"
       :procedures="currentRecord?.procedures || []"
@@ -730,6 +832,7 @@ function openPatientProfile() {
       :appointment-time="appointment ? timeFmt(appointment.startTime) : ''"
       :is-loading="isProcessingCheckout"
       :submit-error="checkoutError"
+      :agreed-payments="agreedPayments(budgetsStore.budgets, appointmentId)"
       @close="showCheckoutModal = false"
       @schedule-return="openReturnAppointmentModal"
       @confirm="handleCheckoutConfirm"
@@ -761,18 +864,20 @@ function openPatientProfile() {
           </div>
         </template>
         <template v-else-if="patient">
-          <button
-            type="button"
+          <component
+            :is="can('pacientes.view') ? 'button' : 'div'"
+            :type="can('pacientes.view') ? 'button' : undefined"
             class="att-pc-row att-pc-patient"
-            :title="isCollapsed ? `${patient.name} · abrir perfil` : 'Abrir perfil em nova aba'"
-            @click="openPatientProfile"
+            :class="{ 'is-static': !can('pacientes.view') }"
+            :title="can('pacientes.view') ? (isCollapsed ? `${patient.name} · abrir perfil` : 'Abrir perfil em nova aba') : patient.name"
+            @click="can('pacientes.view') && openPatientProfile()"
           >
             <span class="att-pc-avatar" aria-hidden="true">{{ patient.name?.charAt(0) }}</span>
             <span v-if="!isCollapsed" class="att-pc-names">
               <strong>{{ patient.name }}</strong>
               <span>{{ patientLine }}</span>
             </span>
-          </button>
+          </component>
           <template v-if="!isCollapsed && appointment">
             <div class="att-pc-divider" aria-hidden="true"></div>
             <dl class="att-pc-appt">
@@ -910,7 +1015,7 @@ function openPatientProfile() {
                   <button type="button" class="att-sheet-btn is-primary" @click="minimizeAttendance">
                     <Minimize2 :size="16" aria-hidden="true" />Minimizar atendimento
                   </button>
-                  <button type="button" class="att-sheet-btn" @click="closeSessionSheet(); openPatientProfile()">
+                  <button v-if="can('pacientes.view')" type="button" class="att-sheet-btn" @click="closeSessionSheet(); openPatientProfile()">
                     <ExternalLink :size="16" aria-hidden="true" />Ver perfil
                   </button>
                 </div>
@@ -929,12 +1034,12 @@ function openPatientProfile() {
               <button v-else-if="saveStatus === 'error'" type="button" class="att-save-retry" @click="retrySaveNow">
                 <RotateCcw :size="14" /><span class="att-hide-sm">Não salvo · tentar de novo</span>
               </button>
-              <AppButton variant="secondary" :loading="isFinishing" :disabled="isFinishing" @click="saveAndFinish">
+              <AppButton v-if="can('atendimentos.finalizar')" variant="secondary" :loading="isFinishing" :disabled="isFinishing" @click="saveAndFinish">
                 <span>Finalizar</span>
                 <ChevronRight :size="16" />
               </AppButton>
             </template>
-            <AppButton v-else variant="default" size="sm" @click="reopenAppointment">
+            <AppButton v-else-if="can('atendimentos.edit')" variant="default" size="sm" @click="reopenAppointment">
               <RotateCcw :size="16" />
               <span>Reabrir</span>
             </AppButton>
@@ -1002,36 +1107,40 @@ function openPatientProfile() {
           @open-notes="showNotesDrawer = true"
         />
 
-        <div v-show="activeTab === 'record' && !isLoadingData && !loadError" class="tab-content">
+        <div v-if="can('prontuarios.view')" v-show="activeTab === 'record' && !isLoadingData && !loadError" class="tab-content">
           <div class="editor-wrapper">
-            <div v-if="editor && !isViewMode" class="editor-top-bar">
+            <div v-if="editor && !isViewMode && canEditRecord" class="editor-top-bar">
               <div class="modelos-dropdown">
                 <StyledSelect :options="recordModels" v-model="selectedModel" @update:modelValue="loadModel" placeholder="Usar modelo" />
               </div>
             </div>
-            <EditorToolbar v-if="!isViewMode" :editor="editor" />
-            <div v-if="isViewMode" class="view-mode-header">
+            <EditorToolbar v-if="!isViewMode && canEditRecord" :editor="editor">
+              <template v-if="liaStore.isAvailable && can('prontuarios.refinar_ia')" #actions>
+                <RecordRefineButton :loading="refineLoading" :disabled="!canRefine" @click="refineWithLia" />
+              </template>
+            </EditorToolbar>
+            <div v-if="isViewMode || !canEditRecord" class="view-mode-header">
               <FileText :size="22" stroke-width="2.5" />
               <h3>Anotações do Atendimento</h3>
             </div>
             <EditorContent v-if="editor" :editor="editor" class="editor-content" @click="focusEditor" />
-            <div v-if="editor && isMobile" class="mobile-editor-toolbar" :style="mobileToolbarStyle">
+            <div v-if="editor && isMobile && !isViewMode && canEditRecord" class="mobile-editor-toolbar" :style="mobileToolbarStyle">
               <EditorToolbar :editor="editor" />
             </div>
           </div>
         </div>
 
         <template v-if="!isLoadingData && !loadError">
-          <div v-if="activeTab === 'facial-planning'" class="tab-content tab-content-padded">
+          <div v-if="activeTab === 'facial-planning' && can('planejamento_facial.view')" class="tab-content tab-content-padded">
             <FacialPlanningHofTab :patient-id="patientId" :patient-gender="patient?.gender" :appointment-id="appointmentId" :record-id="currentRecord?._id" :disabled="isViewMode" />
           </div>
-          <div v-else-if="activeTab === 'procedures'" class="tab-content">
+          <div v-else-if="activeTab === 'procedures' && can('atendimentos.finalizar')" class="tab-content">
             <AttendanceProceduresTab :patient-id="patientId" :appointment-id="appointmentId" :record="currentRecord" :disabled="isViewMode" :subtitle="procedureDrawerSubtitle" />
           </div>
-          <div v-else-if="activeTab === 'consent-terms'" class="tab-content">
+          <div v-else-if="activeTab === 'consent-terms' && can('termos.view')" class="tab-content">
             <AttendanceConsentTermsTab :patient-id="patientId" :appointment-id="appointmentId" :disabled="isViewMode" />
           </div>
-          <div v-else-if="activeTab === 'images'" class="tab-content att-photos">
+          <div v-else-if="activeTab === 'images' && can('prontuarios.anexos')" class="tab-content att-photos">
             <RecordAttachments :record="currentRecord" :patient-id="patientId" :appointment-id="appointmentId" :disabled="isViewMode" />
           </div>
         </template>
@@ -1055,7 +1164,7 @@ function openPatientProfile() {
     />
 
     <StepDrawer
-      v-if="showNotesDrawer"
+      v-if="showNotesDrawer && can('pacientes.view')"
       size="md"
       title="Notas do paciente"
       subtitle="Lembretes que valem para todas as consultas. Fixe as importantes para aparecerem em destaque na visão geral."
@@ -1073,6 +1182,13 @@ function openPatientProfile() {
    raio no container (mesma continuidade do DefaultLayout). ===== */
 .att-shell {
   --att-sidebar-w: 240px;
+  /* AttendanceHost é fixo na viewport e não herda o recuo do body. */
+  --att-safe-top: env(safe-area-inset-top, 0px);
+  --att-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --att-safe-left: env(safe-area-inset-left, 0px);
+  --att-safe-right: env(safe-area-inset-right, 0px);
+  box-sizing: border-box;
+  padding: var(--att-safe-top) var(--att-safe-right) var(--att-safe-bottom) var(--att-safe-left);
   display: flex;
   height: 100dvh;
   background: var(--branco);
@@ -1105,6 +1221,7 @@ function openPatientProfile() {
   border-radius: 10px;
 }
 .att-pc-patient:hover .att-pc-names strong { color: var(--azul-principal); }
+.att-pc-patient.is-static { cursor: default; }
 .att-pc-patient:focus-visible { outline: 2px solid var(--azul-principal); outline-offset: 3px; }
 .att-pc-avatar {
   width: 40px; height: 40px; border-radius: 999px; background: var(--ds-indigo-100); color: var(--ds-brand-700); font-weight: 700; font-size: 16px;
@@ -1510,6 +1627,7 @@ function openPatientProfile() {
   .att-sidebar {
     position: fixed;
     inset: 0 auto 0 0;
+    padding: calc(16px + var(--att-safe-top)) 12px calc(16px + var(--att-safe-bottom)) calc(12px + var(--att-safe-left));
     z-index: 50;
     width: min(85vw, 300px);
     transform: translate3d(-104%, 0, 0);
@@ -1538,7 +1656,16 @@ function openPatientProfile() {
   .att-timer-text span { display: none; }
   .att-timer-chevron { width: 14px; height: 14px; }
   .att-timer-wrap { position: static; }
-  .att-sheet { position: fixed; top: 62px; left: 8px; right: 8px; width: auto; transform-origin: 30% 0; }
+  .att-sheet {
+    position: fixed;
+    top: calc(62px + var(--att-safe-top));
+    left: calc(8px + var(--att-safe-left));
+    right: calc(8px + var(--att-safe-right));
+    max-height: calc(100dvh - 70px - var(--att-safe-top) - var(--att-safe-bottom));
+    overflow-y: auto;
+    width: auto;
+    transform-origin: 30% 0;
+  }
   .att-sheet-clock strong { font-size: 40px; }
   .att-sheet-actions { grid-template-columns: 1fr; }
   .att-sheet-btn { height: 46px; }

@@ -1,25 +1,31 @@
+// Galeria na v2. As funções devolvem o conteúdo já sem o envelope.
 import api from '@/api'
+import { parseApiError } from '@/utils/apiError'
 
-const patientPath = (patientId) => `/gallery/patient/${patientId}`
+const BASE = '/v2/gallery'
+const patientPath = (patientId) => `${BASE}/patient/${patientId}`
+const payload = (request) => request.then((response) => response.data.data)
+// As telas paginam por `totalPages`.
+const paged = ({ page, limit, total, pages }) => ({ page, limit, total, totalPages: pages || 1 })
+
 export const galleryError = (error) =>
+  Object.values(parseApiError(error).fields || {})[0] ||
   error?.response?.data?.message ||
   error?.response?.data?.error?.message ||
   error?.message ||
   'Não foi possível concluir a operação.'
 export const listGalleryFiles = (patientId, params = {}, signal) =>
-  api.get(`${patientPath(patientId)}/files`, { params, signal }).then((response) => response.data)
+  payload(api.get(`${patientPath(patientId)}/files`, { params, signal }))
+    .then(({ files, pagination }) => ({ files, pagination: paged(pagination) }))
 export const listGalleryFolders = (patientId) =>
-  api.get(`${patientPath(patientId)}/custom-folders`).then((response) => response.data.folders)
+  payload(api.get(`${patientPath(patientId)}/custom-folders`)).then((data) => data.folders)
 export const listAppointmentFolders = (patientId) =>
-  api
-    .get(`${patientPath(patientId)}/folders`)
-    .then((response) => response.data.filter((folder) => folder.folderId !== 'all'))
+  payload(api.get(`${patientPath(patientId)}/folders`))
+    .then((data) => data.folders.filter((folder) => folder.folderId !== 'all'))
 export const listGalleryTags = (patientId) =>
-  api.get(`${patientPath(patientId)}/tags`).then((response) => response.data.tags)
+  payload(api.get(`${patientPath(patientId)}/tags`)).then((data) => data.tags)
 export const createGalleryFolder = (patientId, name) =>
-  api
-    .post(`${patientPath(patientId)}/custom-folders`, { name })
-    .then((response) => response.data.folder)
+  payload(api.post(`${patientPath(patientId)}/custom-folders`, { name })).then((data) => data.folder)
 export const renameGalleryFolder = (patientId, folderId, name) =>
   api.patch(`${patientPath(patientId)}/custom-folders/${folderId}`, { name })
 export const deleteGalleryFolder = (patientId, folderId) =>
@@ -27,8 +33,12 @@ export const deleteGalleryFolder = (patientId, folderId) =>
 export const moveGalleryFiles = (patientId, uploadIds, folderId) =>
   api.patch(`${patientPath(patientId)}/files/folder`, { uploadIds, folderId: folderId || null })
 export const getGalleryItem = (uploadId) =>
-  api.get(`/gallery/item/${uploadId}`).then((response) => response.data)
-export const deleteGalleryFile = (uploadId) => api.delete(`/uploads/${uploadId}`)
+  payload(api.get(`${BASE}/item/${uploadId}`)).then((data) => data.item)
+export const listClinicGallery = (params) =>
+  payload(api.get(`${BASE}/clinic`, { params }))
+    .then(({ files, pagination, filters }) => ({ files, pagination: paged(pagination), filters }))
+export const listClinicTags = (params) => payload(api.get(`${BASE}/clinic/tags`, { params })).then((data) => data.tags)
+export const deleteGalleryFile = (uploadId) => api.delete(`/v2/uploads/${uploadId}`)
 
 export function galleryDateRange(from, to) {
   const params = {}
@@ -49,7 +59,7 @@ export function uploadPatientPhoto(patientId, photo, folderId, onUploadProgress)
   body.append('description', photo.description || '')
   body.append('tags', JSON.stringify(photo.tags || []))
   if (folderId) body.append('galleryFolder', folderId)
-  return api.post('/uploads/image', body, {
+  return api.post('/v2/uploads', body, {
     headers: { 'Content-Type': 'multipart/form-data' },
     onUploadProgress,
   })
@@ -57,4 +67,4 @@ export function uploadPatientPhoto(patientId, photo, folderId, onUploadProgress)
 
 // Descrição e tags visíveis de uma foto (a API mantém as tags automáticas).
 export const updateGalleryFileDetails = (patientId, uploadId, details) =>
-  api.patch(`${patientPath(patientId)}/files/${uploadId}`, details).then((response) => response.data)
+  payload(api.patch(`${patientPath(patientId)}/files/${uploadId}`, details)).then((data) => data.file)

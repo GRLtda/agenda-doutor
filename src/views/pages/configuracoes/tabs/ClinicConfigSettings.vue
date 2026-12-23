@@ -3,6 +3,7 @@ import { ref, watch, computed, nextTick } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { useClinicStore } from '@/stores/clinic'
 import { useToast } from 'vue-toastification'
+import { apiMessage } from '@/utils/apiError'
 import { Settings, Save, AlertCircle, ShieldAlert, Clock, PowerOff, Activity } from 'lucide-vue-next'
 import StyledSelect from '@/components/global/StyledSelect.vue'
 import AppButton from '@/components/global/AppButton.vue'
@@ -83,7 +84,7 @@ async function handleUpdate() {
 
   const payload = JSON.parse(JSON.stringify(clinicData.value))
 
-  const { success: updateSuccess } = await clinicStore.updateClinicDetails(payload)
+  const { success: updateSuccess, error } = await clinicStore.updateClinicDetails(payload)
 
   toast.dismiss(savingToast)
 
@@ -92,7 +93,7 @@ async function handleUpdate() {
     clinicData.value = JSON.parse(JSON.stringify(payload))
     originalClinicData.value = JSON.parse(JSON.stringify(payload))
   } else {
-    toast.error('Erro ao salvar as configurações da clínica.')
+    toast.error(apiMessage(error, 'Erro ao salvar as configurações da clínica.'))
   }
 }
 

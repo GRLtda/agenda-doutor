@@ -1,3 +1,4 @@
+import { usePermissionsStore } from '@/stores/permissions'
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import {
@@ -12,6 +13,7 @@ import {
   deleteProcedureFromPatient as apiDeleteProcedureFromPatient, // ✨ Importar a função de deletar procedimento
   checkout as apiCheckout, // ✨ Import checkout
 } from '@/api/patients'
+import { apiMessage, parseApiError } from '@/utils/apiError'
 
 
 export const usePatientsStore = defineStore('patients', () => {
@@ -42,6 +44,7 @@ export const usePatientsStore = defineStore('patients', () => {
    * ✨ 3. NOVA ACTION: Busca a lista paginada de pacientes.
    */
   async function fetchAllPatients(page = 1, limit = 10, filters = listFilters) {
+    if (!usePermissionsStore().mayRequest('pacientes.view')) return { success: true }
     listFilters = { ...filters }
     const requestSeq = ++listRequestSeq
     isLoading.value = true
@@ -66,7 +69,7 @@ export const usePatientsStore = defineStore('patients', () => {
       return { success: true }
     } catch (err) {
       if (requestSeq !== listRequestSeq) return { success: false, stale: true }
-      error.value = 'Erro ao carregar pacientes.'
+      error.value = apiMessage(err, 'Não foi possível carregar os pacientes. Confira a internet e tente de novo.')
       allPatients.value = [] // Em caso de erro, garante que seja um array vazio
       console.error('Falha em fetchAllPatients:', err)
       return { success: false, error: error.value }
@@ -76,6 +79,7 @@ export const usePatientsStore = defineStore('patients', () => {
   }
 
   async function searchPatients(query) {
+    if (!usePermissionsStore().mayRequest('pacientes.view')) return
     const term = String(query || '').trim()
     const requestSeq = ++searchRequestSeq
 
@@ -94,7 +98,7 @@ export const usePatientsStore = defineStore('patients', () => {
       }
     } catch (err) {
       if (requestSeq === searchRequestSeq) {
-        error.value = 'Erro ao buscar pacientes.'
+        error.value = apiMessage(err, 'Não foi possível buscar os pacientes. Tente de novo.')
         searchResults.value = []
       }
       console.error('Falha em searchPatients:', err)
@@ -114,11 +118,9 @@ export const usePatientsStore = defineStore('patients', () => {
       await fetchAllPatients(1, pagination.value.limit)
       return { success: true, data: response.data }
     } catch (err) {
-      const data = err.response?.data
-      // Prefere a mensagem específica do backend (`error`) à genérica (`message`)
-      this.error = data?.error || data?.message || 'Erro ao criar o paciente.'
+      this.error = apiMessage(err, 'Não foi possível cadastrar o paciente. Confira a internet e tente de novo.')
       console.error('Falha em createPatient:', err)
-      return { success: false, error: this.error, fieldErrors: data?.errors || {} }
+      return { success: false, error: this.error, fieldErrors: parseApiError(err).fields || {} }
     } finally {
       this.isLoading = false
     }
@@ -132,7 +134,7 @@ export const usePatientsStore = defineStore('patients', () => {
       selectedPatient.value = response.data
       return { success: true, data: response.data }
     } catch (err) {
-      error.value = 'Paciente não encontrado.'
+      error.value = apiMessage(err, 'Não foi possível abrir o paciente. Confira a internet e tente de novo.')
       console.error('Falha em fetchPatientById:', err)
       return { success: false, error: error.value }
     } finally {
@@ -148,9 +150,9 @@ export const usePatientsStore = defineStore('patients', () => {
       selectedPatient.value = response.data
       return { success: true, data: response.data }
     } catch (err) {
-      error.value = err.response?.data?.message || 'Erro ao atualizar o paciente.'
+      error.value = apiMessage(err, 'Não foi possível salvar o paciente. Confira a internet e tente de novo.')
       console.error('Falha em updatePatient:', err)
-      return { success: false, error: error.value }
+      return { success: false, error: error.value, fieldErrors: parseApiError(err).fields || {} }
     } finally {
       isLoading.value = false
     }
@@ -163,7 +165,7 @@ export const usePatientsStore = defineStore('patients', () => {
     isLoading.value = true
     error.value = null
     try {
-      await apiDeletePatient(patientId)
+      const { data } = await apiDeletePatient(patientId)
       // Remove o paciente da lista local para atualização imediata da UI
       allPatients.value = allPatients.value.filter((p) => p._id !== patientId)
       pagination.value.total-- // Decrementa o total
@@ -173,9 +175,9 @@ export const usePatientsStore = defineStore('patients', () => {
         await fetchAllPatients(pagination.value.page - 1)
       }
 
-      return { success: true }
+      return { success: true, cancelledAppointments: data?.cancelledAppointments || 0 }
     } catch (err) {
-      error.value = err.response?.data?.message || 'Erro ao excluir o paciente.'
+      error.value = apiMessage(err, 'Não foi possível excluir o paciente. Tente novamente.')
       console.error('Falha em deletePatient:', err)
       return { success: false, error: error.value }
     } finally {
@@ -193,7 +195,7 @@ export const usePatientsStore = defineStore('patients', () => {
       birthdayPatients.value = response.data.data || []
       return { success: true }
     } catch (err) {
-      error.value = 'Erro ao carregar aniversariantes.'
+      error.value = apiMessage(err, 'Não foi possível carregar os aniversariantes. Tente de novo.')
       birthdayPatients.value = []
       console.error('Falha em fetchBirthdayPatients:', err)
       return { success: false, error: error.value }
@@ -208,16 +210,12 @@ export const usePatientsStore = defineStore('patients', () => {
     error.value = null
     try {
       const response = await apiAddProcedureToPatient(patientId, procedureData)
-      const updatedPatient = response.data?.patient || response.data
+      const updatedPatient = response.data
       // Atualiza o paciente selecionado com os novos dados retornados
       selectedPatient.value = updatedPatient
-      return { success: true, data: updatedPatient, financial: response.data?.financialAccount || null }
+      return { success: true, data: updatedPatient }
     } catch (err) {
-      error.value =
-        err.response?.data?.error?.message ||
-        err.response?.data?.message ||
-        err.message ||
-        'Erro ao adicionar procedimento.'
+      error.value = apiMessage(err, 'Não foi possível adicionar o procedimento. Tente novamente.')
       console.error('Falha em addProcedureToPatient:', err)
       return { success: false, error: error.value }
     } finally {
@@ -234,7 +232,7 @@ export const usePatientsStore = defineStore('patients', () => {
       const response = await apiCheckout(checkoutData)
       return { success: true, data: response.data }
     } catch (err) {
-      error.value = err.response?.data?.message || 'Erro ao processar checkout.'
+      error.value = apiMessage(err, 'Não foi possível finalizar o atendimento. Tente novamente.')
       console.error('Falha em checkout:', err)
       // cause: erro original para a tela explicar o motivo (offline, servidor, validação).
       return { success: false, error: error.value, cause: err }
@@ -253,7 +251,7 @@ export const usePatientsStore = defineStore('patients', () => {
       selectedPatient.value = response.data
       return { success: true }
     } catch (err) {
-      error.value = err.response?.data?.message || 'Erro ao remover procedimento.'
+      error.value = apiMessage(err, 'Não foi possível remover o procedimento. Tente novamente.')
       console.error('Falha em removeProcedureFromPatient:', err)
       return { success: false, error: error.value }
     } finally {

@@ -6,6 +6,8 @@ import { usePatientsStore } from '@/stores/patients'
 import { useAppointmentsStore } from '@/stores/appointments'
 import { useClinicStore } from '@/stores/clinic'
 import { useAuthStore } from '@/stores/auth'
+import { usePermissionsStore } from '@/stores/permissions'
+import { isHealthProfessional } from '@/permissions/memberCategory'
 import { useToast } from 'vue-toastification'
 // ✨ 1. Importar o LoaderCircle e a nova função da API
 import {
@@ -20,6 +22,7 @@ import {
   LoaderCircle,
 } from 'lucide-vue-next'
 import { checkConflict } from '@/api/appointments'
+import { apiMessage, parseApiError } from '@/utils/apiError'
 import {
   isToday,
   setHours,
@@ -30,6 +33,7 @@ import {
 
 import SearchableSelect from '@/components/global/SearchableSelect.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
+import { appointmentTypeOptions } from '@/utils/appointmentReturn'
 import AppSkeleton from '@/components/global/AppSkeleton.vue'
 import Switch from '@/components/global/Switch.vue'
 import StepDrawer from '@/components/global/StepDrawer.vue'
@@ -48,6 +52,7 @@ const patientsStore = usePatientsStore()
 const appointmentsStore = useAppointmentsStore()
 const clinicStore = useClinicStore()
 const authStore = useAuthStore()
+const permissionsStore = usePermissionsStore()
 const toast = useToast()
 const router = useRouter()
 
@@ -77,24 +82,19 @@ async function focusFirstError() {
   appointmentForm.value?.querySelector('.has-error input, .has-error button, button.has-error, select.has-error, textarea.has-error, .form-error')?.focus()
 }
 async function showSubmitError(error) {
-  const data = error?.response?.data || {}
-  const fields = data.fields || data.error?.details?.fields
+  const { fields, message: apiText } = parseApiError(error)
   errors.value = {}
+  const message = apiText || 'Não foi possível salvar o atendimento. Confira a internet e tente novamente.'
   if (fields) {
-    for (const [key, message] of Object.entries(fields)) {
-      if (['patient', 'doctor', 'unitId', 'notes', 'startTime', 'endTime', 'date'].includes(key)) errors.value[['startTime', 'endTime', 'date'].includes(key) ? 'time' : key] = message
-      else formError.value = data.message || message
+    for (const [key, fieldMessage] of Object.entries(fields)) {
+      if (['patient', 'doctor', 'type', 'unitId', 'notes', 'startTime', 'endTime', 'date'].includes(key)) errors.value[['startTime', 'endTime', 'date'].includes(key) ? 'time' : key] = fieldMessage
+      else formError.value = fieldMessage || message
     }
   } else {
-    const message = data.message || 'Não foi possível salvar o atendimento. Tente novamente.'
-    if (/paciente/i.test(message)) errors.value.patient = message
-    else if (/médico|medico|profissional/i.test(message)) errors.value.doctor = message
-    else if (/horário|horario|intervalo|data|bloqueio/i.test(message)) errors.value.time = message
-    else if (/queixa|motivo|notes/i.test(message)) errors.value.notes = message
-    else formError.value = message
+    formError.value = message
   }
   if (errors.value.doctor && clinicStore.currentClinic?.plan === 'basic') { formError.value = errors.value.doctor; delete errors.value.doctor }
-  if (errors.value.patient || errors.value.doctor) currentStep.value = 1
+  if (errors.value.patient || errors.value.doctor || errors.value.type) currentStep.value = 1
   else if (errors.value.time || errors.value.notes || errors.value.unitId) currentStep.value = 2
   await focusFirstError()
 }
@@ -165,6 +165,7 @@ const appointmentData = ref({
   patient: null,
   doctor: null,
   unitId: '',
+  type: '',
   notes: '',
   date: new Date(),
   startTime: null,
@@ -186,6 +187,11 @@ async function hydrateExistingAppointment() {
   appointmentData.value.doctor = data.doctor?._id || data.doctor || appointmentData.value.doctor
   appointmentData.value.unitId = data.unitId?._id || data.unitId || ''
   appointmentData.value.notes = data.notes || appointmentData.value.notes || ''
+  // Remarcar mantém os lembretes como estavam, a não ser que a pessoa mude.
+  if (props.initialData._mode === 'rebook') {
+    appointmentData.value.sendReminder = !!data.sendReminder
+    appointmentData.value.remindersSent = { ...data.reminderEnabled }
+  }
   existingReady.value = true
   return true
 }
@@ -199,7 +205,9 @@ onMounted(async () => {
 
     if (isEditMode.value) {
       currentStep.value = 2
-      appointmentData.value.date = new Date()
+      // Retorno recomendado no fim do atendimento: abre já no dia sugerido.
+      appointmentData.value.date = isRescheduleMode.value && props.initialData.date ? new Date(props.initialData.date) : new Date()
+      if (isRescheduleMode.value) appointmentData.value.type = 'Retorno'
       appointmentData.value.startTime = null
       appointmentData.value.endTime = null
     }
@@ -217,7 +225,8 @@ onMounted(async () => {
     }
   }
 
-  if (!appointmentData.value.doctor && authStore.user?.role === 'medico') {
+  // Quem só vê a própria agenda (ou é profissional de saúde) agenda para si por padrão.
+  if (!appointmentData.value.doctor && (permissionsStore.scopeOf('agenda.view') === 'own' || isHealthProfessional(authStore.user))) {
     appointmentData.value.doctor = authStore.user._id
   }
   await loadUnits()
@@ -436,7 +445,13 @@ async function findNextFreeTime(conflictingTime) {
     try {
       const startTimeISO = getISOString(appointmentData.value.date, candidate)
       const endTimeISO = getISOString(appointmentData.value.date, candidateEnd)
-      const response = await checkConflict(appointmentData.value.patient, startTimeISO, endTimeISO)
+      const response = await checkConflict(
+        appointmentData.value.patient,
+        startTimeISO,
+        endTimeISO,
+        resolvedDoctorIdForConflict.value,
+        isRebookMode.value ? props.initialData?._id : null,
+      )
 
       if (!response.data?.conflict) {
         return candidate
@@ -532,8 +547,9 @@ async function checkAppointmentConflict() {
       }
     } catch (error) {
       console.error('Erro ao verificar conflito:', error)
-      conflictError.value = 'Erro ao verificar disponibilidade.'
-      errors.value.time = 'Erro ao verificar disponibilidade.'
+      const message = apiMessage(error, 'Não foi possível verificar se o horário está livre. Tente de novo.')
+      conflictError.value = message
+      errors.value.time = message
     } finally {
       isCheckingConflict.value = false
     }
@@ -601,7 +617,7 @@ watch(
 
 // ✨ 7. Função de validação atualizada
 watch(() => ({ ...appointmentData.value }), (value, previous) => {
-  for (const key of ['patient', 'doctor', 'unitId', 'notes']) if (value[key] !== previous[key]) delete errors.value[key]
+  for (const key of ['patient', 'doctor', 'type', 'unitId', 'notes']) if (value[key] !== previous[key]) delete errors.value[key]
   if (value.date !== previous.date || value.startTime !== previous.startTime || value.endTime !== previous.endTime) delete errors.value.time
   formError.value = ''
 })
@@ -703,7 +719,8 @@ async function handleSubmit() {
       startTime: startTime.toISOString(),
       endTime: endTime.toISOString(),
       sendReminder: appointmentData.value.sendReminder,
-      isReturn: isRescheduleMode.value,
+      ...(appointmentData.value.type ? { type: appointmentData.value.type } : {}),
+      isReturn: isRescheduleMode.value || appointmentData.value.type === 'Retorno',
       // 👇 CORREÇÃO: Adicionando o objeto 'reminderEnabled' ao payload
       reminderEnabled: appointmentData.value.remindersSent,
     }
@@ -763,7 +780,7 @@ async function handleSubmit() {
               placeholder="Digite para buscar um paciente"
               :disabled="isEditMode"
             >
-            <template v-if="!isEditMode" #footer>
+            <template v-if="!isEditMode && permissionsStore.can('pacientes.create')" #footer>
               <button
               type="button"
               class="create-patient-action"
@@ -788,6 +805,12 @@ async function handleSubmit() {
               :error="!!errors.doctor"
             />
             <p v-if="errors.doctor" class="error-message">{{ errors.doctor }}</p>
+          </div>
+
+          <div v-if="!isEditMode" class="form-group">
+            <label class="form-label">Tipo do atendimento</label>
+            <StyledSelect v-model="appointmentData.type" :options="appointmentTypeOptions" :error="!!errors.type" />
+            <p v-if="errors.type" class="error-message">{{ errors.type }}</p>
           </div>
 
           <div class="form-group">

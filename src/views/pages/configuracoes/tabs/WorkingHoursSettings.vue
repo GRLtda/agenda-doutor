@@ -8,6 +8,7 @@ import { useClinicStore } from '@/stores/clinic'
 import Switch from '@/components/global/Switch.vue'
 import AppButton from '@/components/global/AppButton.vue'
 import { useToast } from 'vue-toastification'
+import { apiMessage } from '@/utils/apiError'
 
 const authStore = useAuthStore()
 const toast = useToast()
@@ -51,11 +52,11 @@ async function handleUpdateHours() {
     allowAppointmentsOutsideWorkingHours: allowAppointmentsOutsideWorkingHours.value,
   }
 
-  const { success } = await clinicStore.updateClinicDetails(payload)
+  const { success, error } = await clinicStore.updateClinicDetails(payload)
   if (success) {
     toast.success('Horários atualizados com sucesso!')
   } else {
-    toast.error('Erro ao atualizar os horários.')
+    toast.error(apiMessage(error, 'Erro ao atualizar os horários.'))
   }
 }
 </script>

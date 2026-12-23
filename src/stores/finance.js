@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import apiClient from '@/api'
+import { apiMessage } from '@/utils/apiError'
 
 export const useFinanceStore = defineStore('finance', () => {
   const isLoading = ref(false)
@@ -33,10 +34,10 @@ async function fetchDashboardData(period = 'month', startDate = null, endDate = 
   error.value = null
   try {
     const p = period === 'custom' ? 'custom' : period
-    const response = await apiClient.get('/finance/dashboard', {
+    const response = await apiClient.get('/v2/financeiro/analise', {
       params: { period: p, startDate, endDate, professionalId }
     })
-    const data = response.data
+    const data = response.data.data
 
     revenueSummary.value = data.revenueSummary || { totalRevenue: 0 }
     revenueByProcedure.value = data.revenueByProcedure || []
@@ -53,7 +54,14 @@ async function fetchDashboardData(period = 'month', startDate = null, endDate = 
 
   } catch (err) {
     console.error('Error fetching finance data:', err)
-    error.value = 'Erro ao carregar dados financeiros.'
+    error.value = apiMessage(err, 'Não foi possível carregar os indicadores agora. Tente de novo em instantes.')
+    // Não deixa os números do filtro anterior passarem por atuais.
+    revenueSummary.value = { totalRevenue: 0 }
+    revenueByProcedure.value = []
+    dailyRevenue.value = []
+    previousDailyRevenue.value = []
+    kpi.value = { averageTicket: 0, proceduresCount: 0, appointmentsCount: 0 }
+    comparison.value = { current: 0, previous: 0 }
   } finally {
     isLoading.value = false
   }
@@ -68,19 +76,23 @@ const topClientsPaginated = ref({
     pages: 1,
     limit: 5
   },
-  isLoading: false
+  isLoading: false,
+  error: ''
 })
 
 async function fetchTopClients({ period = 'month', startDate = null, endDate = null, page = 1, search = '', professionalId = null } = {}) {
   topClientsPaginated.value.isLoading = true
+  topClientsPaginated.value.error = ''
   try {
-    const response = await apiClient.get('/finance/top-clients', {
+    const response = await apiClient.get('/v2/financeiro/analise/pacientes', {
       params: { period, startDate, endDate, page, search, professionalId }
     })
-    topClientsPaginated.value.data = response.data.data
-    topClientsPaginated.value.pagination = response.data.pagination
+    topClientsPaginated.value.data = response.data.data.patients
+    topClientsPaginated.value.pagination = response.data.data.pagination
   } catch (err) {
     console.error('Error fetching top clients:', err)
+    topClientsPaginated.value.data = []
+    topClientsPaginated.value.error = apiMessage(err, 'Não foi possível carregar os pacientes agora. Tente de novo em instantes.')
   } finally {
     topClientsPaginated.value.isLoading = false
   }
@@ -94,19 +106,23 @@ const topProceduresPaginated = ref({
     pages: 1,
     limit: 5
   },
-  isLoading: false
+  isLoading: false,
+  error: ''
 })
 
 async function fetchTopProcedures({ period = 'month', startDate = null, endDate = null, page = 1, search = '', professionalId = null } = {}) {
   topProceduresPaginated.value.isLoading = true
+  topProceduresPaginated.value.error = ''
   try {
-    const response = await apiClient.get('/finance/top-procedures', {
+    const response = await apiClient.get('/v2/financeiro/analise/procedimentos', {
       params: { period, startDate, endDate, page, search, professionalId }
     })
-    topProceduresPaginated.value.data = response.data.data
-    topProceduresPaginated.value.pagination = response.data.pagination
+    topProceduresPaginated.value.data = response.data.data.procedures
+    topProceduresPaginated.value.pagination = response.data.data.pagination
   } catch (err) {
     console.error('Error fetching top procedures:', err)
+    topProceduresPaginated.value.data = []
+    topProceduresPaginated.value.error = apiMessage(err, 'Não foi possível carregar os procedimentos agora. Tente de novo em instantes.')
   } finally {
     topProceduresPaginated.value.isLoading = false
   }

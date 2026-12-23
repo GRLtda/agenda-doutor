@@ -15,6 +15,7 @@ import {
   ZoomIn,
 } from 'lucide-vue-next'
 import { useToast } from 'vue-toastification'
+import { usePermissions } from '@/composables/usePermissions'
 import AppButton from '@/components/global/AppButton.vue'
 import PatientTabHeader from '@/components/pages/pacientes/PatientTabHeader.vue'
 import AppPagination from '@/components/global/AppPagination.vue'
@@ -50,7 +51,7 @@ import {
   recoverGalleryImage,
   revokeGalleryObjectUrl,
 } from '@/utils/galleryImage'
-import { compressImage, MAX_IMAGE_BYTES, IMAGE_ACCEPT, isSupportedPhoto } from '@/utils/imageUpload'
+import { compressImage, MAX_IMAGE_BYTES, IMAGE_ACCEPT, isSupportedPhoto, tooLargeHeif, HEIF_LIMIT_ERROR } from '@/utils/imageUpload'
 
 const props = defineProps({
   patientId: { type: String, required: true },
@@ -61,6 +62,8 @@ const props = defineProps({
 })
 const emit = defineEmits(['choose', 'cancel'])
 const toast = useToast()
+const { can } = usePermissions()
+const canEdit = computed(() => !props.picker && can('galeria.edit'))
 const files = ref([])
 const folders = ref([])
 const tags = ref([])
@@ -398,12 +401,16 @@ async function confirmRemoval() {
 }
 
 function prepare(list) {
-  if (locked.value || preparing.value || props.picker) return
+  if (locked.value || preparing.value || !canEdit.value) return
   const images = Array.from(list || [])
   error.value = ''
   if (!images.length) return
+  if (images.some(tooLargeHeif)) {
+    error.value = HEIF_LIMIT_ERROR
+    return
+  }
   if (images.length > 100 || images.some((file) => !isSupportedPhoto(file))) {
-    error.value = 'Selecione até 100 fotos PNG, JPG ou WEBP por envio.'
+    error.value = 'Selecione até 100 fotos PNG, JPG, WebP, HEIC ou HEIF por envio.'
     return
   }
   uploadFolder.value = currentFolder.value?._id || ''
@@ -429,7 +436,8 @@ async function upload(photos, destination = uploadFolder.value) {
   try {
     for (const [index, photo] of photos.entries()) {
       try {
-        if (!isSupportedPhoto(photo.file)) throw new Error('Use fotos PNG, JPG ou WEBP.')
+        if (!isSupportedPhoto(photo.file)) throw new Error('Use fotos PNG, JPG, WebP, HEIC ou HEIF.')
+        if (tooLargeHeif(photo.file)) throw new Error(HEIF_LIMIT_ERROR)
         let file = photo.file
         notification.update({
           fileName: file.name,
@@ -535,15 +543,15 @@ async function renewThumbnail(file) {
     :class="{ dragging: dragDepth > 0, picker }"
     :aria-busy="loading || busy"
     @dragenter.prevent="
-      !locked && !picker && $event.dataTransfer?.types?.includes('Files') && dragDepth++
+      !locked && canEdit && $event.dataTransfer?.types?.includes('Files') && dragDepth++
     "
     @dragleave.prevent="dragDepth = Math.max(0, dragDepth - 1)"
     @dragover.prevent
     @drop.prevent.stop="drop"
   >
-    <div v-if="dragDepth > 0 && !picker" class="drop-zone">
+    <div v-if="dragDepth > 0 && canEdit" class="drop-zone">
       <UploadCloud :size="36" /><strong>Solte as fotos para adicionar</strong
-      ><span>PNG, JPG ou WEBP</span>
+      ><span>PNG, JPG, WebP, HEIC ou HEIF</span>
     </div>
     <PatientTabHeader
       v-if="!picker"
@@ -552,10 +560,11 @@ async function renewThumbnail(file) {
       subtitle="Fotos, evolução e documentos em um só lugar."
     >
       <template #actions>
-        <AppButton variant="outline" size="sm" :disabled="locked" @click="openFolderDialog()">
+        <AppButton v-if="canEdit" variant="outline" size="sm" :disabled="locked" @click="openFolderDialog()">
           <FolderPlus :size="16" />Nova pasta
         </AppButton>
         <AppButton
+          v-if="canEdit"
           variant="primary"
           size="sm"
           :disabled="locked || preparing"
@@ -583,7 +592,7 @@ async function renewThumbnail(file) {
       {{ metadataError }}
       <AppButton variant="outline" size="sm" @click="refreshMetadata">Tentar novamente</AppButton>
     </div>
-    <div v-if="failedPhotos.length && !picker" class="feedback" role="alert">
+    <div v-if="failedPhotos.length && canEdit" class="feedback" role="alert">
       <div>
         <strong>{{ failedPhotos.length }} foto(s) não foram enviadas.</strong>
         <p>{{ failedPhotos[0].error }}</p>
@@ -617,11 +626,18 @@ async function renewThumbnail(file) {
     </div>
 
     <div v-if="view === 'folders' && !activeFolder" class="folder-grid">
+      <template v-for="folder in folders" :key="folder._id">
+      <article v-if="!canEdit" class="folder-card">
+        <button class="folder-open" :disabled="locked" @click="navigate('folders', folder._id)">
+          <div class="folder-art"><img :src="folderIcon" alt="" class="folder-icon" /></div>
+          <strong>{{ folder.name }}</strong>
+          <span>{{ folder.fileCount }} {{ folder.fileCount === 1 ? 'arquivo' : 'arquivos' }}</span>
+        </button>
+      </article>
       <AppDropdownActions
-        v-for="folder in folders"
-        :key="folder._id"
+        v-else
         context-menu
-        :disabled="locked || picker"
+        :disabled="locked"
         class="folder-actions"
       >
         <template #trigger>
@@ -667,17 +683,19 @@ async function renewThumbnail(file) {
           </button>
         </template>
       </AppDropdownActions>
+      </template>
       <div v-if="!folders.length" class="empty-gallery">
         <FolderPlus :size="42" />
         <h4>{{ metadataLoading ? 'Carregando pastas…' : 'Organize as fotos em pastas' }}</h4>
         <p>
           {{
             picker
+              || !canEdit
               ? 'Este paciente ainda não tem pastas personalizadas.'
               : 'Crie pastas para tratamentos, antes e depois ou evolução.'
           }}
         </p>
-        <AppButton v-if="!picker" variant="outline" :disabled="locked" @click="openFolderDialog()">
+        <AppButton v-if="canEdit" variant="outline" :disabled="locked" @click="openFolderDialog()">
           Criar primeira pasta
         </AppButton>
       </div>
@@ -709,7 +727,7 @@ async function renewThumbnail(file) {
           clearable
           :disabled="locked"
         /><AppButton
-          v-if="!picker"
+          v-if="canEdit"
           class="select-btn"
           size="lg"
           :variant="selectionMode ? 'default' : 'outline'"
@@ -725,7 +743,7 @@ async function renewThumbnail(file) {
         </AppButton>
       </div>
 
-      <div v-if="selected.size && !picker" class="selection-bar">
+      <div v-if="selected.size && canEdit" class="selection-bar">
         <strong>{{ selected.size }} selecionado(s)</strong>
         <div>
           <AppButton
@@ -783,11 +801,13 @@ async function renewThumbnail(file) {
               ? 'Ajuste os filtros para encontrar outros arquivos.'
               : picker
                 ? 'Adicione fotos ao paciente para selecioná-las aqui.'
-                : 'Adicione fotos para começar a acompanhar a evolução do paciente.'
+                : canEdit
+                  ? 'Adicione fotos para começar a acompanhar a evolução do paciente.'
+                  : 'Este paciente ainda não tem arquivos na galeria.'
           }}
         </p>
         <AppButton
-          v-if="!picker && !search"
+          v-if="canEdit && !search"
           variant="primary"
           :disabled="locked"
           @click="fileInput.click()"
@@ -956,8 +976,8 @@ async function renewThumbnail(file) {
       :files="imageFiles"
       :strip-label="stripLabel"
       :patient-id="patientId"
-      :readonly="locked || picker"
-      :deletable="!picker"
+      :readonly="locked || !canEdit"
+      :deletable="canEdit"
       :has-previous="imageFiles.findIndex((file) => file._id === selectedFile?._id) > 0"
       :has-next="
         imageFiles.findIndex((file) => file._id === selectedFile?._id) < imageFiles.length - 1

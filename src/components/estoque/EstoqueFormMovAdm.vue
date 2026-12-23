@@ -1,6 +1,7 @@
 <script setup>
 // EstoqueFormMovAdm.vue — Formulário de baixa administrativa
 import { ref, watch, computed } from 'vue'
+import AppTextarea from '@/components/global/AppTextarea.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
 
 const props = defineProps({
@@ -57,12 +58,17 @@ function update(field, value) {
   }
 }
 
-defineExpose({ validate })
+// Recusa da API volta para o campo (docs/estoque.md).
+function setErrors(fields = {}) {
+  errors.value = { ...fields }
+}
+
+defineExpose({ validate, setErrors })
 
 const motivos = [
   { value: 'VENCIMENTO', label: 'Vencimento' },
   { value: 'AVARIA',     label: 'Avaria' },
-  { value: 'AJUSTE',     label: 'Ajuste de estoque' },
+  { value: 'AJUSTE_INVENTARIO', label: 'Ajuste de estoque' },
   { value: 'PERDA',      label: 'Perda / Extravio' },
 ]
 
@@ -155,13 +161,13 @@ const opcoesLotes = computed(() =>
 
     <!-- Observação -->
     <div class="field">
-      <label class="label">Observação</label>
-      <textarea
-        class="input textarea"
-        rows="3"
+      <AppTextarea
+        label="Observação"
         placeholder="Ex: Lote vencido em 01/03/2026"
-        :value="form.observacao"
-        @input="update('observacao', $event.target.value)"
+        :maxlength="500"
+        :model-value="form.observacao || ''"
+        :error="errors.observacao || ''"
+        @update:model-value="update('observacao', $event)"
       />
     </div>
 
@@ -225,11 +231,6 @@ const opcoesLotes = computed(() =>
   font-size: 0.75rem;
   font-weight: 500;
   margin-top: -0.2rem;
-}
-
-.textarea {
-  resize: none;
-  font-family: inherit;
 }
 
 .hint {

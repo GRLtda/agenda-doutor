@@ -6,6 +6,7 @@ import {
   forgotPassword as apiForgotPassword,
   resetPassword as apiResetPassword,
 } from '@/api/auth'
+import { parseApiError } from '@/utils/apiError'
 import {
   loginV2,
   refreshV2,
@@ -23,9 +24,13 @@ import { registerFcmToken, markNotificationsAsRead } from '@/api/notifications-v
 import { messaging, getToken, onMessage } from '@/services/firebase'
 import { trackClarityEvent } from '@/services/clarity'
 import { useClinicStore } from './clinic'
+import { usePermissionsStore } from './permissions'
+import { useFeatureNoticesStore } from './featureNotices'
 import { storageUploadError } from '@/api/storage'
 import { isCanceledApiError, isInvalidSessionError } from '@/utils/apiErrors'
+import { groupNotifications } from '@/utils/notifications'
 import { reportApiFailure } from '@/services/apiAvailability'
+import { COOKIE_SESSION, isCookieAuth } from '@/services/sessionMode'
 // router import removed to avoid circular dependency
 
 // Storage keys
@@ -82,9 +87,18 @@ export const useAuthStore = defineStore('auth', () => {
     if (stored) {
       try {
         const parsed = JSON.parse(stored)
+        if (parsed.session === COOKIE_SESSION) {
+          // Modo cookie desligado depois do login: não há token para usar.
+          if (!isCookieAuth()) return localStorage.removeItem(STORAGE_KEY_TOKENS)
+          accessToken.value = COOKIE_SESSION
+          refreshToken.value = COOKIE_SESSION
+          expiresAt.value = parsed.expires_at || 0
+          return
+        }
         accessToken.value = parsed.access_token || null
         refreshToken.value = parsed.refresh_token || null
-        expiresAt.value = parsed.expires_at || 0
+        // Ao ligar o modo cookie, renova logo para tirar os tokens do armazenamento.
+        expiresAt.value = isCookieAuth() && parsed.refresh_token ? 0 : parsed.expires_at || 0
 
         // Configura header de autorização se tiver token válido
         if (accessToken.value) {
@@ -121,6 +135,14 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   function _saveTokens(tokens) {
+    if (tokens.token_type === 'Cookie') {
+      accessToken.value = COOKIE_SESSION
+      refreshToken.value = COOKIE_SESSION
+      expiresAt.value = Date.now() + tokens.expires_in * 1000
+      localStorage.setItem(STORAGE_KEY_TOKENS, JSON.stringify({ session: COOKIE_SESSION, expires_at: expiresAt.value }))
+      delete apiClient.defaults.headers.common['Authorization']
+      return
+    }
     accessToken.value = tokens.access_token
     refreshToken.value = tokens.refresh_token
     expiresAt.value = Date.now() + tokens.expires_in * 1000
@@ -148,6 +170,8 @@ export const useAuthStore = defineStore('auth', () => {
 
   function clearLocalSession() {
     user.value = null
+    usePermissionsStore().reset()
+    useFeatureNoticesStore().reset()
     _clearTokens()
     sessionValidationUnavailable.value = false
     localStorage.removeItem(STORAGE_KEY_USER)
@@ -165,7 +189,9 @@ export const useAuthStore = defineStore('auth', () => {
     user.value = newUser
 
     if (newUser) {
-      localStorage.setItem(STORAGE_KEY_USER, JSON.stringify(newUser))
+      // Token que algumas rotas antigas devolvem junto do perfil não é guardado.
+      const { token: _legacyToken, session: _session, ...profile } = newUser
+      localStorage.setItem(STORAGE_KEY_USER, JSON.stringify(profile))
       Sentry.setUser({
         id: newUser.id,
         email: newUser.email,
@@ -185,7 +211,13 @@ export const useAuthStore = defineStore('auth', () => {
   // --- Funções Firebase Notifications ---
 
   const notifications = computed(() => user.value?.notifications || [])
-  const unreadCount = computed(() => notifications.value.filter(n => !n.isRead).length)
+  // A caixa de entrada agrupa repetições iguais (utils/notifications);
+  // o selo do sino conta GRUPOS não lidos, para casar com o que a lista mostra.
+  const notificationGroups = computed(() => groupNotifications(notifications.value))
+  const unreadCount = computed(() => notificationGroups.value.filter(g => g.isUnread).length)
+  // Cada abertura do sino chamava _registerAndListen de novo, empilhando um
+  // listener onMessage por abertura (mesmo push entrava N vezes na sessão).
+  let pushListenerRegistered = false
 
   async function initPushNotifications() {
     if (!messaging) return
@@ -199,33 +231,37 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  // Sem alert(): permissão negada/bloqueada vira aviso discreto na própria
+  // caixa de entrada (o dropdown lê `Notification.permission` ao abrir).
+  // Retorna true só quando as notificações push ficaram ativas.
   async function requestPushPermission() {
     if (!messaging || !('Notification' in window)) {
-      alert("Navegador não suporta notificações Push ou SDK não carregou.");
-      return;
+      console.warn('[FCM] Notificações push indisponíveis neste navegador.');
+      return false;
     }
     try {
       if (Notification.permission === 'default') {
         const permission = await Notification.requestPermission();
         if (permission === 'granted') {
-          console.log('[FCM] Permissão concedida. Registrando token...');
           await _registerAndListen();
-        } else {
-          alert("Permissão para notificações foi negada.");
+          return true;
         }
+        return false;
       } else if (Notification.permission === 'granted') {
-        console.log('[FCM] Permissão já estava concedida. Registrando token...');
         await _registerAndListen();
-      } else {
-        alert("As notificações estão bloqueadas nas configurações do navegador.");
+        return true;
       }
+      return false;
     } catch (e) {
       console.warn('[FCM] Erro ao pedir permissão (user gesture):', e);
-      alert("Erro ao pedir permissão: " + e.message);
+      return false;
     }
   }
 
   async function _registerAndListen() {
+    // Token + listener se registram uma vez por sessão; aberturas seguintes
+    // do sino não repetem o getToken nem empilham listeners.
+    if (pushListenerRegistered) return;
     console.log('[FCM] Solicitando token ao Firebase... Verificando Service Worker...');
     try {
       const vapidKey = import.meta.env.VITE_FIREBASE_VAPID_KEY;
@@ -260,38 +296,87 @@ export const useAuthStore = defineStore('auth', () => {
         console.log('[FCM] Token salvo no backend:', response.data);
       } else {
         console.warn('[FCM] Nenhum token retornado pelo Firebase.');
-        alert("O Firebase não retornou nenhum Token. Verifique o console.");
       }
 
+      pushListenerRegistered = true
       onMessage(messaging, (payload) => {
-        console.log('[FCM] Nova mensagem foreground: ', payload)
-        if (user.value) {
-          const newNotif = {
-            id: payload.messageId || Date.now().toString(),
-            title: payload.notification?.title || payload.data?.title,
-            message: payload.notification?.body || payload.data?.body,
-            type: payload.data?.type || 'info',
-            isRead: false,
-            time: new Date().toISOString(),
-            data: payload.data
+        if (!user.value) return
+        const current = user.value.notifications || []
+        const newId = payload.messageId || Date.now().toString()
+        // Entrega duplicada do mesmo push não entra duas vezes.
+        if (payload.messageId && current.some(n => n.id === payload.messageId)) return
+
+        const title = payload.notification?.title || payload.data?.title
+        const message = payload.notification?.body || payload.data?.body
+        const type = payload.data?.type || 'info'
+        const dedupeKey = payload.data?.dedupeKey || null
+        const nowIso = new Date().toISOString()
+
+        // Mesmo aviso repetido em primeiro plano: renova o existente (espelha
+        // a coalescência do backend) em vez de empilhar outro na lista.
+        if (dedupeKey) {
+          const existing = current.find(n => !n.isRead && (n.dedupeKey === dedupeKey || n.data?.dedupeKey === dedupeKey))
+          if (existing) {
+            existing.title = title
+            existing.message = message
+            existing.type = type
+            existing.data = payload.data
+            existing.time = nowIso
+            existing.occurredCount = (existing.occurredCount || 1) + 1
+            return
           }
-          user.value.notifications = [newNotif, ...(user.value.notifications || [])]
         }
+
+        const newNotif = {
+          id: newId,
+          title,
+          message,
+          type,
+          isRead: false,
+          time: nowIso,
+          firstTime: nowIso,
+          occurredCount: 1,
+          dedupeKey,
+          data: payload.data
+        }
+        user.value.notifications = [newNotif, ...current]
       })
     } catch (error) {
       console.error('[FCM] Erro ao registrar e ouvir mensagens:', error)
     }
   }
 
-  async function markAllNotificationsAsRead() {
+  // Marca como lidas as notificações dos ids (todas, se `ids` for omitido).
+  // Retorna false em caso de falha — quem chama mostra o erro inline, sem
+  // marcar nada localmente (a lista continua como estava).
+  async function markNotificationsAsReadByIds(ids) {
     try {
-      await markNotificationsAsRead()
-      if (user.value?.notifications) {
-        user.value.notifications.forEach(n => n.isRead = true)
+      // Avisos recebidos por push em primeiro plano têm id do FCM (não é id
+      // do banco): esses só existem localmente. Se o grupo tem algum id do
+      // banco, manda só esses para a API; sem nenhum, marca só no cliente.
+      // (Nunca chama a API sem ids quando `ids` foi informado — sem o corpo
+      // o endpoint marcaria TODAS como lidas, que é outro contrato.)
+      if (!ids?.length) {
+        await markNotificationsAsRead()
+      } else {
+        const serverIds = ids.filter(id => /^[0-9a-f]{24}$/i.test(String(id)))
+        if (serverIds.length) await markNotificationsAsRead(serverIds)
       }
+      if (user.value?.notifications) {
+        const idSet = ids?.length ? new Set(ids) : null
+        user.value.notifications.forEach(n => {
+          if (!idSet || idSet.has(n.id)) n.isRead = true
+        })
+      }
+      return true
     } catch (error) {
       console.error('[FCM] Erro ao marcar como lidas:', error)
+      return false
     }
+  }
+
+  async function markAllNotificationsAsRead() {
+    return markNotificationsAsReadByIds()
   }
 
   // --- Funções Públicas ---
@@ -307,6 +392,8 @@ export const useAuthStore = defineStore('auth', () => {
         // API V2 retorna { success: true, data: user }
         const userData = response.data.data
         setUser(userData)
+        // Permissões efetivas vêm frescas do servidor a cada /me (docs/permissoes.md).
+        usePermissionsStore().applyFromServer(userData)
         sessionValidationUnavailable.value = false
 
         // Initialize Push Notifications once user is fetched
@@ -338,6 +425,12 @@ export const useAuthStore = defineStore('auth', () => {
     return pending
   }
 
+  // Em cookie, quem encerra a sessão anterior é a API ao emitir a nova: um logout
+  // daqui atingiria a sessão que acabou de ser aberta.
+  function endPreviousSession(previous) {
+    if (previous && previous !== COOKIE_SESSION) logoutV2(previous).catch(() => {})
+  }
+
   /**
    * Abre a sessão com tokens já emitidos pela API (login por provedor externo, ex.: Google).
    * Mesmo caminho do login por senha: salva tokens e carrega o perfil completo.
@@ -345,7 +438,7 @@ export const useAuthStore = defineStore('auth', () => {
   async function loginWithTokens(tokens) {
     const previousRefreshToken = refreshToken.value
     clearLocalSession()
-    if (previousRefreshToken) logoutV2(previousRefreshToken).catch(() => {})
+    endPreviousSession(previousRefreshToken)
     _saveTokens(tokens)
     const fullUserData = await fetchUser()
     // Conta nova ainda não tem clínica: /me responde CLINIC_NOT_FOUND e `fullUserData` fica nulo, mas a sessão
@@ -360,7 +453,7 @@ export const useAuthStore = defineStore('auth', () => {
   async function login(credentials) {
     const previousRefreshToken = refreshToken.value
     clearLocalSession()
-    if (previousRefreshToken) logoutV2(previousRefreshToken).catch(() => {})
+    endPreviousSession(previousRefreshToken)
     try {
       const response = await loginV2(credentials.email, credentials.password)
       const { data } = response.data // API V2 retorna { success, data: { access_token, ... } }
@@ -402,6 +495,24 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  // Os cookies são divididos entre as abas: uma renovação por vez.
+  function withTabLock(task) {
+    if (isCookieAuth() && navigator.locks) return navigator.locks.request('ad-auth-refresh', task)
+    return Promise.resolve().then(task)
+  }
+
+  // Outra aba já renovou: aproveita a validade nova em vez de renovar de novo.
+  function adoptNewerCookieSession() {
+    try {
+      const stored = JSON.parse(localStorage.getItem(STORAGE_KEY_TOKENS))
+      if (stored?.session !== COOKIE_SESSION || !(stored.expires_at > expiresAt.value) || stored.expires_at < Date.now() + 60000) return false
+      expiresAt.value = stored.expires_at
+      return true
+    } catch {
+      return false
+    }
+  }
+
   /**
    * Renova os tokens usando refresh_token
    * IMPORTANTE: O refresh_token também é renovado (rotação)
@@ -419,8 +530,9 @@ export const useAuthStore = defineStore('auth', () => {
 
     const generation = sessionGeneration
     const tokenToRefresh = refreshToken.value
-    const pending = Promise.resolve().then(async () => {
+    const pending = withTabLock(async () => {
       try {
+        if (tokenToRefresh === COOKIE_SESSION && adoptNewerCookieSession()) return true
         const response = await refreshV2(tokenToRefresh)
         if (generation !== sessionGeneration) return false
         const { data } = response.data
@@ -455,7 +567,7 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   /**
-   * Registro de novo usuário (ainda usa V1 pois não há V2 para register)
+   * Registro de novo usuário
    */
   async function register(userData) {
     // Limpa sessão local sem redirecionar para evitar salto para /login durante cadastro.
@@ -469,14 +581,12 @@ export const useAuthStore = defineStore('auth', () => {
     try {
       const response = await apiRegister(userData)
       const registerData = response.data.data || response.data
-      const authToken = registerData.token
 
-      // Registro ainda usa V1, então salvamos como token simples temporariamente
-      // O usuário precisará fazer login após para ter tokens V2
-      _saveTokens({
-        access_token: authToken,
-        refresh_token: null, // V1 não tem refresh
-        expires_in: 86400, // 24h default para V1
+      // Em cookie a API já abre a sessão; senão o cadastro devolve um token simples.
+      _saveTokens(registerData.session || {
+        access_token: registerData.token,
+        refresh_token: null, // o cadastro não devolve refresh
+        expires_in: 86400, // 24h
       })
 
       const newUser = await fetchUser()
@@ -491,7 +601,8 @@ export const useAuthStore = defineStore('auth', () => {
         error: {
           code: apiError?.code,
           message: apiError?.message ?? responseData?.message ?? 'Não foi possível concluir o cadastro.',
-          details: apiError?.details,
+          // A tela de cadastro lê os campos como { campo: mensagem }.
+          details: apiError?.details && { ...apiError.details, fields: parseApiError(error).fields || undefined },
           requestId: responseData?.meta?.request_id,
           status: error.response?.status,
         },
@@ -589,7 +700,7 @@ export const useAuthStore = defineStore('auth', () => {
     return false
   }
 
-  // --- Funções de Recuperação de Senha (V1) ---
+  // --- Funções de Recuperação de Senha ---
 
   async function requestPasswordReset(email) {
     try {
@@ -636,7 +747,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   async function updateProfile(data) {
     try {
-      const response = await apiClient.put('/auth/me', data)
+      const response = await apiClient.put('/v2/auth/me', data)
       const responseUser = response.data.data || response.data
 
       const currentUserState = user.value || {}
@@ -677,8 +788,10 @@ export const useAuthStore = defineStore('auth', () => {
     sessionValidationUnavailable,
 
     notifications,
+    notificationGroups,
     unreadCount,
     markAllNotificationsAsRead,
+    markNotificationsAsReadByIds,
     initPushNotifications,
     requestPushPermission,
 

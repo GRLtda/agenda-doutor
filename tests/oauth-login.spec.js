@@ -3,7 +3,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 
-// Mantém em sincronia com OAUTH_ERRORS (api-clinic/src/v2/auth/oauth/oauth.errors.ts).
+// Mantém em sincronia com OAUTH_ERRORS (api-clinic/src/v2/acesso/auth/oauth/oauth.errors.ts).
 const BACKEND_ERROR_CODES = [
   'provider_unavailable', 'provider_timeout', 'provider_not_configured', 'unknown_provider', 'user_cancelled',
   'consent_denied', 'email_not_verified', 'state_invalid_or_expired', 'account_disabled', 'identity_already_linked',
@@ -41,7 +41,6 @@ import OAuthCallbackView from '@/views/pages/autenticacao/OAuthCallbackView.vue'
 
 const stubs = {
   PasswordInput: { props: ['modelValue', 'label', 'error'], template: '<div class="pw" :data-label="label"><input class="pw-input" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" /><span class="pw-error">{{ error }}</span></div>' },
-  AuthCard: { template: '<div><slot name="title" /><slot /></div>' },
   ClinicLogo: true,
   FormInput: { props: ['modelValue', 'error', 'label'], template: '<div class="fi"><span>{{ label }}</span><span class="fi-error">{{ error }}</span></div>' },
   AppButton: { template: '<button type="button" @click="$emit(\'click\')"><slot /></button>' },

@@ -85,7 +85,7 @@ function handleBlur(event) {
         :type="inputType"
         :value="modelValue"
         @input="handleInput"
-        @blur="handleBlur(); capsLockOn = false"
+        @blur="handleBlur($event); capsLockOn = false"
         @keydown="checkCapsLock"
         @keyup="checkCapsLock"
         :placeholder="props.placeholder || (props.showValidation ? 'Crie uma senha forte' : 'Digite sua senha')"

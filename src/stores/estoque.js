@@ -1,6 +1,7 @@
 // stores/estoque.js
 // Store principal do módulo de estoque com Optimistic UI e rollback
 
+import { usePermissionsStore } from '@/stores/permissions'
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import * as estoqueApi from '@/api/estoque'
@@ -84,6 +85,13 @@ export const useEstoqueStore = defineStore('estoque', () => {
             err.message ||
             fallback
         )
+    }
+
+    /** Erros por campo da API ({ campo: mensagem }), ou undefined. */
+    function errosPorCampo(err) {
+        const fields = err.response?.data?.error?.details?.fields
+        if (!Array.isArray(fields) || !fields.length) return undefined
+        return Object.fromEntries(fields.map(({ field, message }) => [field, message]))
     }
 
     /**
@@ -177,7 +185,7 @@ export const useEstoqueStore = defineStore('estoque', () => {
             console.error('[estoque] createProduto:', err)
             produtos.value = produtos.value.filter((p) => p._id !== tempId)
             error.value = extrairMensagemErro(err, 'Erro ao criar produto')
-            return { success: false, error: error.value }
+            return { success: false, error: error.value, fields: errosPorCampo(err) }
         } finally {
             loadingAcao.value = false
         }
@@ -203,7 +211,7 @@ export const useEstoqueStore = defineStore('estoque', () => {
             // Rollback
             if (idx !== -1 && anterior) produtos.value.splice(idx, 1, anterior)
             error.value = extrairMensagemErro(err, 'Erro ao atualizar produto')
-            return { success: false, error: error.value }
+            return { success: false, error: error.value, fields: errosPorCampo(err) }
         } finally {
             loadingAcao.value = false
         }
@@ -325,6 +333,10 @@ export const useEstoqueStore = defineStore('estoque', () => {
     // ─── KITS ─────────────────────────────────────────────────────────────────
 
     async function fetchKits(params = {}) {
+        if (!usePermissionsStore().mayRequest('estoque.view')) {
+            kits.value = []
+            return { success: true }
+        }
         loadingKits.value = true
         error.value = null
         try {
@@ -472,7 +484,7 @@ export const useEstoqueStore = defineStore('estoque', () => {
         } catch (err) {
             console.error('[estoque] registrarBaixaAdministrativa:', err)
             error.value = extrairMensagemErro(err, 'Erro ao registrar baixa administrativa')
-            return { success: false, error: error.value }
+            return { success: false, error: error.value, fields: errosPorCampo(err) }
         } finally {
             loadingAcao.value = false
         }

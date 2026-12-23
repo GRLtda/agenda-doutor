@@ -1,101 +1,57 @@
-import apiClient from './index'
+// Prontuário na v2. As funções devolvem `{ data }` já sem o envelope.
+import api from './index'
 
-/**
- * Cria um novo registro de prontuário.
- * Rota: POST /api/records
- * @param {object} recordData - Dados do prontuário (patientId, content, etc).
- */
-export const createRecord = (recordData) => {
-  return apiClient.post('/records', recordData)
+const BASE = '/v2/records'
+
+const unwrap = async (request, pick = (data) => data) => {
+  const response = await request
+  return { data: pick(response.data.data), status: response.status }
 }
+const record = (request) => unwrap(request, (data) => data.record)
 
-/**
- * Busca um prontuário pelo ID do agendamento.
- * Rota: GET /api/records/appointment/:appointmentId
- * @param {string} appointmentId - O ID do agendamento.
- */
-export const getByAppointmentId = (appointmentId) => {
-  return apiClient.get(`/records/appointment/${appointmentId}`)
-}
+/** Cria o prontuário do atendimento (ou aproveita o que já existe sem texto). */
+export const createRecord = ({ patientId, appointmentId, content }) =>
+  record(api.post(BASE, { patientId, appointmentId: appointmentId || undefined, content }))
 
-/**
- * Atualiza um registro de prontuário existente.
- * Rota: PUT /api/records/:recordId
- * @param {string} recordId - O ID do prontuário a ser atualizado.
- * @param {object} recordData - Os dados a serem atualizados (content, durationInSeconds, etc).
- */
-export const updateRecord = (recordId, recordData) => {
-  return apiClient.put(`/records/${recordId}`, recordData)
-}
+/** `data` é `null` quando o atendimento ainda não tem prontuário. */
+export const getByAppointmentId = (appointmentId) => record(api.get(`${BASE}/appointment/${appointmentId}`))
 
-/**
- * Faz upload de uma imagem e anexa a um prontuário existente.
- * Rota: POST /api/records/:recordId/attachments/image
- * @param {string} recordId - O ID do prontuário.
- * @param {File} file - O arquivo de imagem.
- */
-export const uploadImageAttachment = (recordId, file) => {
-  const formData = new FormData()
-  formData.append('image', file)
+/** Só o texto muda: o prontuário não troca de atendimento. */
+export const updateRecord = (recordId, { content }) => record(api.patch(`${BASE}/${recordId}`, { content }))
 
-  return apiClient.post(`/records/${recordId}/attachments/image`, formData, {
-    headers: {
-      'Content-Type': 'multipart/form-data',
-    },
-  })
-}
+export const uploadImageAttachment = (recordId, formData, { onUploadProgress } = {}) =>
+  unwrap(api.post(`${BASE}/${recordId}/attachments/image`, formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+    onUploadProgress,
+  }))
 
-/**
- * Lista todos os prontuários de um paciente com paginação.
- * Rota: GET /api/records/patient/:patientId
- * @param {string} patientId - O ID do paciente.
- * @param {object} params - Parâmetros de paginação (ex: { page: 1, limit: 10 }).
- */
-export const listRecordsByPatient = (patientId, params) => {
-  return apiClient.get(`/records/patient/${patientId}`, { params })
-}
+/** Anexa fotos que já estão na galeria do paciente. */
+export const attachGalleryFiles = (recordId, uploadIds) => record(api.post(`${BASE}/${recordId}/attachments`, { uploadIds }))
 
-/**
- * Remove um anexo de um prontuário.
- * Rota: DELETE /api/records/:recordId/attachments/:uploadId
- * @param {string} recordId - O ID do prontuário.
- * @param {string} uploadId - O ID do anexo a ser removido.
- */
-export const removeAttachment = (recordId, uploadId) => {
-  return apiClient.delete(`/records/${recordId}/attachments/${uploadId}`)
-}
+export const removeAttachment = (recordId, uploadId) => record(api.delete(`${BASE}/${recordId}/attachments/${uploadId}`))
 
-/**
- * Adiciona um procedimento ao prontuário do atendimento.
- * Rota: POST /api/records/procedures
- * @param {object} procedureData - Dados do procedimento (appointmentId, procedureId, discountPercentage, quantity).
- */
-export const addProcedureToRecord = (procedureData) => {
-  return apiClient.post('/records/procedures', procedureData)
-}
+export const removeAttachmentsBulk = (recordId, uploadIds) =>
+  record(api.post(`${BASE}/${recordId}/attachments/bulk-delete`, { uploadIds }))
 
-/**
- * Remove um procedimento do prontuário.
- * Rota: DELETE /api/records/:recordId/procedures/:procedureId
- * @param {string} recordId - O ID do prontuário.
- * @param {string} procedureId - O ID do procedimento (subdocumento).
- */
-export const removeProcedureFromRecord = (recordId, procedureId) => {
-  return apiClient.delete(`/records/${recordId}/procedures/${procedureId}`)
-}
+/** Resposta em arquivo, sem envelope. */
+export const downloadAttachment = (recordId, uploadId) =>
+  api.get(`${BASE}/${recordId}/attachments/${uploadId}/download`, { responseType: 'blob', timeout: 60000 })
 
-/**
- * Detalhes da aba Procedimentos: lotes baixados, quem adicionou e categoria por item.
- * Rota: GET /records/:recordId/procedures/details
- */
-export const getProcedureDetails = (recordId) => {
-  return apiClient.get(`/records/${recordId}/procedures/details`)
-}
+/** `status` 200 indica que o mesmo envio já estava salvo. */
+export const addProcedureToRecord = (procedureData) => record(api.post(`${BASE}/procedures`, procedureData))
 
-/**
- * Remove anexos em massa (Bulk Delete)
- * Rota: POST /api/records/:recordId/attachments/bulk-delete
- */
-export const removeAttachmentsBulk = (recordId, uploadIds) => {
-  return apiClient.post(`/records/${recordId}/attachments/bulk-delete`, { uploadIds })
-}
+/** `data` é o prontuário atualizado, com `stockReturn` (o que voltou ao estoque). */
+export const removeProcedureFromRecord = (recordId, procedureId) =>
+  unwrap(api.delete(`${BASE}/${recordId}/procedures/${procedureId}`), ({ record: updated, stockReturn }) => ({ ...updated, stockReturn }))
+
+/** Lotes baixados, quem adicionou e categoria de cada procedimento. */
+export const getProcedureDetails = (recordId) => unwrap(api.get(`${BASE}/${recordId}/procedures/details`))
+
+/** Pede à Lia uma sugestão de redação. Nada é gravado no prontuário. */
+export const refineRecord = (recordId) => unwrap(api.post(`${BASE}/${recordId}/refine`, {}, { timeout: 60000 }))
+
+export const acceptRecordRefinement = (recordId, refinementId) =>
+  record(api.post(`${BASE}/${recordId}/refinements/${refinementId}/accept`, {}))
+
+export const rejectRecordRefinement = (recordId, refinementId) =>
+  api.post(`${BASE}/${recordId}/refinements/${refinementId}/reject`, {})

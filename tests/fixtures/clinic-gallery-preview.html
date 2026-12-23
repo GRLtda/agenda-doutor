@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>Prévia local da galeria da clínica</title><style>
+* { box-sizing: border-box; } body { margin: 0; background: #f1f5f9; } .demo-controls { max-width: 1280px; margin: 20px auto; padding: 0 18px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; } .demo-controls button { padding: 9px 12px; border: 1px solid #cbd5e1; background: white; border-radius: 8px; cursor: pointer; font-family: inherit; } .demo-controls p { color: #64748b; font-size: 12px; margin: 0; } .preview-host { max-width: 1280px; margin: 18px auto; padding: 0 18px; } .mobile-preview { display: block; width: 390px; max-width: 100%; height: 820px; margin: auto; border: 1px solid #cbd5e1; border-radius: 16px; background: white; } .embedded .preview-host { margin: 0; padding: 0; } .embedded .demo-controls { display: none; }
+</style></head>
+<body><div id="app"></div><script type="module">
+import { createApp, h, ref } from 'vue'
+import { createPinia } from 'pinia'
+import { createRouter, createMemoryHistory } from 'vue-router'
+import '/src/assets/css/global.css'
+import api from '/src/api/index.js'
+import ClinicGallery from '/src/views/pages/galeria/ClinicGalleryView.vue'
+import AppToaster from '/src/components/global/AppToaster.vue'
+
+const embedded = new URLSearchParams(location.search).has('embedded')
+if (embedded) document.body.classList.add('embedded')
+const oid = number => number.toString(16).padStart(24, '0')
+
+// PNG desenhado no canvas: retratos variados, como fotos reais de celular.
+const art = (label, color, index, tall = false) => {
+  const canvas = document.createElement('canvas')
+  canvas.width = tall ? 480 : 640; canvas.height = tall ? 800 : 480
+  const ctx = canvas.getContext('2d')
+  ctx.fillStyle = color; ctx.fillRect(0, 0, canvas.width, canvas.height)
+  const grad = ctx.createLinearGradient(0, 0, 0, canvas.height)
+  grad.addColorStop(0, 'rgba(255,255,255,.35)'); grad.addColorStop(1, 'rgba(15,23,42,.25)')
+  ctx.fillStyle = grad; ctx.fillRect(0, 0, canvas.width, canvas.height)
+  ctx.fillStyle = 'rgba(255,255,255,.75)'
+  ctx.beginPath(); ctx.arc(canvas.width / 2, canvas.height * 0.38, canvas.width * 0.16, 0, Math.PI * 2); ctx.fill()
+  ctx.beginPath(); ctx.arc(canvas.width / 2, canvas.height * 1.05, canvas.width * 0.34, 0, Math.PI * 2); ctx.fill()
+  ctx.fillStyle = 'rgba(30,41,59,.85)'; ctx.font = '600 26px Arial'
+  ctx.fillText(`${label} · ${index + 1}`, 24, canvas.height - 24)
+  return canvas.toDataURL('image/png')
+}
+
+const pacientes = [
+  { _id: oid(1), name: 'Simone Braga' },
+  { _id: oid(2), name: 'Maurício Cabral' },
+  { _id: oid(3), name: 'Ana Carolina Martins' },
+  { _id: oid(4), name: 'Helena Duarte' },
+]
+const meses = [
+  { ano: 2026, mes: 11, rotulo: 'Dez' },
+  { ano: 2026, mes: 10, rotulo: 'Nov' },
+  { ano: 2026, mes: 9, rotulo: 'Out' },
+]
+const cores = ['#dbeafe', '#fde68a', '#d1fae5', '#e0e7ff', '#fce7f3', '#fed7aa']
+let seq = 0
+const files = meses.flatMap(({ ano, mes, rotulo }) => Array.from({ length: 5 }, (_, i) => {
+  const n = seq++
+  return {
+    _id: oid(100 + n),
+    fileType: 'image',
+    createdAt: new Date(ano, mes, 18 - i * 3).toISOString(),
+    appointment: i % 2 ? { _id: oid(50), type: i % 3 ? 'Retorno' : 'Consulta Normal', startTime: new Date(ano, mes, 18 - i * 3).toISOString() } : null,
+    patient: pacientes[n % pacientes.length],
+    metadata: {
+      originalName: `IMG_2026${1000 + n}.webp`,
+      description: ['Evolução do tratamento', '', 'Registro frontal'][n % 3] || undefined,
+      tags: n % 3 === 0 ? ['frontal', 'antes'] : n % 3 === 1 ? ['depois'] : [],
+    },
+    thumbnailUrl: art(rotulo, cores[n % cores.length], n, n % 4 === 0),
+    originalUrl: art('Prévia fictícia', cores[n % cores.length], n),
+  }
+}))
+// Miniatura quebrada de propósito: deve virar placeholder, nunca o nome do arquivo.
+files[3] = { ...files[3], thumbnailUrl: '/thumb-quebrado.webp', originalUrl: '/thumb-quebrado.webp', signedUrl: '/thumb-quebrado.webp' }
+
+const pinia = createPinia()
+api.interceptors.request.clear(); api.interceptors.response.clear()
+api.defaults.adapter = async config => {
+  const url = config.url, method = config.method, params = config.params || {}
+  let data
+  if (url.endsWith('/gallery/clinic') && method === 'get') {
+    const page = params.page || 1, limit = params.limit || 30
+    data = { data: files.slice((page - 1) * limit, page * limit), pagination: { total: files.length, page, limit, totalPages: Math.ceil(files.length / limit) || 1 }, filters: {} }
+  } else if (url.endsWith('/gallery/clinic/tags') && method === 'get') {
+    data = { tags: ['antes', 'depois', 'frontal', 'lateral'].map(name => ({ name, count: 12 })) }
+  } else if (url.startsWith('/gallery/item/') && method === 'get') {
+    const file = files.find(f => f._id === url.split('/').pop())
+    data = { ...file, signedUrl: file.originalUrl, linkedAppointments: [] }
+  } else throw new Error(`Operação não simulada: ${method} ${url}`)
+  return { data, status: 200, statusText: 'OK', headers: {}, config }
+}
+
+const mode = ref(new URLSearchParams(location.search).get('mode') || 'desktop')
+const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: { template: '<div />' } }, { path: '/pacientes/:id', name: 'detalhes-paciente', component: { template: '<div>Paciente de demonstração</div>' } }] })
+await router.push('/')
+createApp({
+  render: () => h('main', [
+    !embedded && h('div', { class: 'demo-controls' }, [
+      h('button', { onClick: () => (mode.value = 'desktop') }, 'Desktop'),
+      h('button', { onClick: () => (mode.value = 'mobile') }, 'Celular'),
+      h('p', 'Prévia local da galeria da clínica com dados fictícios. Nenhum serviço externo é alterado.'),
+    ]),
+    mode.value === 'mobile'
+      ? h('iframe', { class: 'mobile-preview', src: './clinic-gallery-preview.html?embedded=1', title: 'Prévia em celular de 390 pixels' })
+      : h('div', { class: 'preview-host' }, [h(ClinicGallery)]),
+    h(AppToaster),
+  ]),
+}).use(pinia).use(router).mount('#app')
+</script></body></html>

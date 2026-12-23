@@ -1,12 +1,20 @@
 <script setup>
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Search, Menu, User, Settings, PanelLeftClose, PanelLeftOpen, ChevronDown, ChevronRight, UserPlus, CalendarPlus, CalendarOff, X, Bell, BellOff, CheckCircle, AlertCircle, Info, Share } from 'lucide-vue-next'
-import AppButton from '@/components/global/AppButton.vue'
+import { Search, Menu, User, Settings, PanelLeftClose, PanelLeftOpen, ChevronDown, ChevronRight, UserPlus, CalendarPlus, CalendarOff, X, ArrowUpRight, MessageSquare, RotateCcw, Clock3 } from 'lucide-vue-next'
+import LiaAvatar from '@/components/lia/LiaAvatar.vue'
+import LiaActionConfirmationCard from '@/components/lia/LiaActionConfirmationCard.vue'
+import LiaAnalyticsCard from '@/components/lia/LiaAnalyticsCard.vue'
+import StyledSelect from '@/components/global/StyledSelect.vue'
+import { useLiaPageContext } from '@/composables/useLiaPageContext'
+import { safeProductNavigation, navigationFilters } from '@/components/lia/liaNavigation'
+import { renderLiaMarkdown } from '@/utils/liaMarkdown'
 import UserDropdown from '@/components/global/UserDropdown.vue'
+import NotificationsDropdown from '@/components/layout/NotificationsDropdown.vue'
 import SecurityAlertDot from '@/components/auth/SecurityAlertDot.vue'
 import RetrospectiveShortcut from '@/features/retrospective/components/RetrospectiveShortcut.vue'
 import { useAuthStore } from '@/stores/auth'
+import { usePermissionsStore } from '@/stores/permissions'
 import { useLiaStore } from '@/stores/lia'
 
 import { usePatientsStore } from '@/stores/patients'
@@ -41,53 +49,15 @@ const authStore = useAuthStore()
 const liaStore = useLiaStore()
 
 const isUserDropdownOpen = ref(false)
-const isNotificationsOpen = ref(false)
 
-const isIPhonePwaNoticeVisible = ref(false)
-
-const checkIfIPhonePwa = () => {
-  const isIPhone = /iPhone/.test(navigator.userAgent) && !window.MSStream
-  const isPwa = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone
-
-  if (isIPhone && !isPwa) {
-    isIPhonePwaNoticeVisible.value = true
-  }
-}
-
-const formatTime = (isoString) => {
-  if (!isoString) return ''
-  const date = new Date(isoString)
-  const diffDays = Math.round((date.getTime() - Date.now()) / (1000 * 60 * 60 * 24))
-  const relativeStr = new Intl.RelativeTimeFormat('pt-BR', { numeric: 'auto' }).format(diffDays, 'day')
-  const timeStr = date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
-  const relativeCap = relativeStr.charAt(0).toUpperCase() + relativeStr.slice(1)
-  return `${relativeCap} às ${timeStr}`
-}
-
-const handleNotificationsClick = () => {
-  isNotificationsOpen.value = !isNotificationsOpen.value
-  if (isNotificationsOpen.value) {
-    authStore.requestPushPermission()
-  }
-}
-
-const handleNotificationClick = (notif) => {
-  if (notif.data?.url) {
-    if (notif.data.url.startsWith('http')) {
-      window.open(notif.data.url, '_blank')
-    } else {
-      router.push(notif.data.url)
-    }
-    isNotificationsOpen.value = false
-  }
-}
-
-const allShortcuts = ref([
-  { name: 'Novo paciente', icon: UserPlus, path: '/pacientes/novo' },
-  { name: 'Novo agendamento', icon: CalendarPlus, action: () => emit('open-schedule-modal') },
-  { name: 'Novo bloqueio na agenda', icon: CalendarOff, path: '/calendario?newBlock=1' },
-  { name: 'Configurações', icon: Settings, action: openSettingsModal },
-])
+// Atalhos só aparecem para quem pode usá-los (docs/permissoes.md).
+const permissionsStore = usePermissionsStore()
+const allShortcuts = computed(() => [
+  { name: 'Novo paciente', icon: UserPlus, path: '/pacientes/novo', allowed: permissionsStore.can('pacientes.create') },
+  { name: 'Novo agendamento', icon: CalendarPlus, action: () => emit('open-schedule-modal'), allowed: permissionsStore.can('atendimentos.create') },
+  { name: 'Novo bloqueio na agenda', icon: CalendarOff, path: '/calendario?newBlock=1', allowed: permissionsStore.can('agenda.bloqueios_manage') },
+  { name: 'Configurações', icon: Settings, action: openSettingsModal, allowed: true },
+].filter((shortcut) => shortcut.allowed))
 
 // Estado de seleção com teclado
 const selectedIndex = ref(0)
@@ -106,6 +76,7 @@ const filteredShortcuts = computed(() => {
 
 // Computed para pacientes recentes (mostra últimos 5 mesmo sem busca)
 const recentPatients = computed(() => {
+  if (!permissionsStore.can('pacientes.view')) return []
   const patients = patientsStore.patients || []
   if (!searchQuery.value) {
     return patients.slice(0, 5)
@@ -118,8 +89,40 @@ const recentPatients = computed(() => {
   ).slice(0, 5)
 })
 
+// Pergunta feita à Lia pela busca: idle | thinking | result | error.
+// A conversa é criada e gravada pelo liaStore, então já fica no histórico da Lia.
+const liaPhase = ref('idle')
+const liaAnswerId = ref(null)
+const liaAnswerFallback = ref(null)
+const liaAsked = ref('')
+const liaError = ref('')
+const pageContext = useLiaPageContext()
+let liaRequestId = 0
+
+// Lê a mensagem do store para que confirmações e cartões acompanhem as atualizações.
+const liaAnswer = computed(() => (liaAnswerId.value && liaStore.messages?.find(item => item.id === liaAnswerId.value)) || liaAnswerFallback.value)
+const confirmationsOf = message => message?.metadata?.confirmations?.length ? message.metadata.confirmations : message?.metadata?.confirmation ? [message.metadata.confirmation] : []
+const liaConfirmations = computed(() => confirmationsOf(liaAnswer.value))
+const liaPatientOptions = computed(() => {
+  const options = liaAnswer.value?.metadata?.patientOptions
+  return Array.isArray(options) && options.length > 1 ? options.map(patient => ({ value: patient.id, label: `${patient.name}${patient.phone ? ` · ${patient.phone}` : ''}` })) : []
+})
+const liaTimes = computed(() => liaAnswer.value?.metadata?.availabilityAlternatives?.times || [])
+const liaFollowups = computed(() => Array.isArray(liaAnswer.value?.metadata?.suggestions) ? liaAnswer.value.metadata.suggestions.slice(0, 2) : [])
+// Com uma decisão pendente (confirmar, escolher paciente ou horário), Enter não navega sozinho.
+const liaNeedsDecision = computed(() => liaConfirmations.value.some(card => card.status === 'pending') || liaPatientOptions.value.length > 0 || liaTimes.value.length > 0)
+const alternativeLabel = value => typeof value === 'string' ? value : `${value.date.split('-').reverse().join('/')} às ${value.time}`
+
+const liaTargets = computed(() =>
+  safeProductNavigation(liaAnswer.value?.metadata?.navigation).map(target => ({ ...target, filters: navigationFilters(target) }))
+)
+const showAura = computed(() => liaPhase.value !== 'idle' || (liaStore.isAvailable && searchQuery.value.trim().length > 0))
+const liaAvatarState = computed(() => ({ thinking: 'thinking', result: 'success', error: 'error' })[liaPhase.value] || 'attentive')
+
 // Lista combinada para navegação
 const allItems = computed(() => {
+  if (liaPhase.value === 'result') return [...liaTargets.value.map(data => ({ type: 'target', data })), { type: 'conversation' }]
+  if (liaPhase.value !== 'idle') return []
   const items = []
   filteredShortcuts.value.forEach((s, i) => items.push({ type: 'shortcut', data: s, index: i }))
   recentPatients.value.forEach((p, i) => items.push({ type: 'patient', data: p, index: filteredShortcuts.value.length + i }))
@@ -133,6 +136,19 @@ const hasNoResults = computed(() => searchQuery.value && !showPatients.value && 
 // Reset selection quando busca muda
 watch(searchQuery, () => {
   selectedIndex.value = 0
+  // Editar a pergunta depois de uma resposta volta para a lista normal.
+  if (liaPhase.value === 'result' || liaPhase.value === 'error') {
+    liaPhase.value = 'idle'
+    liaAnswerId.value = null
+    liaAnswerFallback.value = null
+  }
+})
+
+// Confirmações em processamento são atualizadas pelo servidor; confere a cada 5 s como o chat.
+watch(() => [liaPhase.value, liaConfirmations.value.some(card => card.status === 'processing')], ([phase, processing], _previous, onCleanup) => {
+  if (phase !== 'result' || !processing) return
+  const timer = setInterval(() => { if (!liaStore.isSending) void liaStore.loadMessages?.()?.catch?.(() => {}) }, 5000)
+  onCleanup(() => clearInterval(timer))
 })
 
 function executeShortcut(shortcut) {
@@ -150,25 +166,133 @@ function goToPatient(patient) {
 }
 
 function closeCommandPalette() {
+  // Se a Lia ainda estiver respondendo, ela continua em segundo plano e avisa pelo botão da Lia.
+  liaRequestId++
+  liaPhase.value = 'idle'
+  liaAnswerId.value = null
+  liaAnswerFallback.value = null
+  liaError.value = ''
   isSearchFocused.value = false
   searchQuery.value = ''
   selectedIndex.value = 0
 }
 
 function handleSearchSubmit() {
+  if (liaPhase.value === 'thinking') return
+  if (liaPhase.value === 'error') return retryLia()
   const item = allItems.value[selectedIndex.value]
   if (item) {
     if (item.type === 'shortcut') {
       executeShortcut(item.data)
     } else if (item.type === 'lia') {
       askLia()
+    } else if (item.type === 'target') {
+      openLiaTarget(item.data)
+    } else if (item.type === 'conversation') {
+      openLiaConversation()
     } else {
       goToPatient(item.data)
     }
   }
 }
+
+let lastLiaSend = null
+
+// Envia à Lia pelo store (a conversa é gravada no histórico). `fresh` abre uma conversa nova;
+// seleção de paciente, horários e sugestões continuam a conversa atual.
+async function sendToLia(prompt, { options = {}, fresh = false } = {}) {
+  if (!prompt || !liaStore.isAvailable || liaPhase.value === 'thinking' || liaStore.isSending) return
+  lastLiaSend = { prompt, options, fresh }
+  const requestId = ++liaRequestId
+  if (fresh) liaStore.startNewConversation()
+  liaAsked.value = prompt
+  liaPhase.value = 'thinking'
+  liaAnswerId.value = null
+  liaAnswerFallback.value = null
+  liaError.value = ''
+  selectedIndex.value = 0
+  try {
+    const message = await liaStore.sendMessage(prompt, { ...options, ...(pageContext.value ? { pageContext: pageContext.value } : {}) })
+    if (requestId !== liaRequestId || !isSearchFocused.value) return
+    if (!message) {
+      liaPhase.value = 'idle'
+      return
+    }
+    // A resposta já está na tela: o aviso "Resposta pronta" do botão da Lia seria repetido.
+    liaStore.backgroundNotice = null
+    liaAnswerId.value = message.id
+    liaAnswerFallback.value = message
+    liaPhase.value = 'result'
+    selectedIndex.value = liaNeedsDecision.value ? -1 : 0
+  } catch {
+    if (requestId !== liaRequestId || !isSearchFocused.value) return
+    liaError.value = liaStore.error || 'Não consegui responder agora porque a conexão com a Lia falhou. Tente de novo em instantes.'
+    liaPhase.value = 'error'
+  }
+}
+
 function askLia() {
-  if (liaStore.openWithPrompt(searchQuery.value)) closeCommandPalette()
+  return sendToLia(searchQuery.value.trim().slice(0, 4000), { fresh: true })
+}
+
+function retryLia() {
+  return lastLiaSend ? sendToLia(lastLiaSend.prompt, lastLiaSend) : askLia()
+}
+
+function chooseLiaPatient(message, patientId) {
+  if (!patientId || liaStore.isSending || message.selectedPatientId) return
+  const patient = message.metadata?.patientOptions?.find(item => item.id === patientId)
+  if (!patient) return
+  message.selectedPatientId = patientId
+  return sendToLia(`Quero o paciente ${patient.name}.`, { options: { selectedPatientId: patientId } })
+}
+
+function chooseLiaTime(message, value) {
+  const alternatives = message.metadata?.availabilityAlternatives
+  const time = typeof value === 'string' ? value : value.time
+  const date = typeof value === 'string' ? alternatives?.date : value.date
+  if (!date || !time) return
+  return sendToLia(`Pode ser em ${date} às ${time}.`, {
+    options: {
+      ...(alternatives.patientId ? { selectedPatientId: alternatives.patientId } : {}),
+      selectedAlternative: { date, time, professionalId: alternatives.professionalId, durationMinutes: alternatives.durationMinutes },
+    },
+  })
+}
+
+function askLiaFollowup(suggestion) {
+  return sendToLia(String(suggestion.prompt || '').slice(0, 4000))
+}
+
+async function updateLiaAction(operation, message, confirmation) {
+  await operation(message, confirmation)
+  // O resultado já aparece no cartão; o aviso "Resposta pronta" do botão da Lia seria repetido.
+  if (isSearchFocused.value) liaStore.backgroundNotice = null
+}
+const confirmLiaAction = (message, confirmation) => updateLiaAction(liaStore.confirmAction, message, confirmation)
+const cancelLiaAction = (message, confirmation) => updateLiaAction(liaStore.cancelAction, message, confirmation)
+
+function openLiaPatient(id) {
+  if (!/^[a-f0-9]{24}$/i.test(id)) return
+  closeCommandPalette()
+  router.push({ name: 'detalhes-paciente', params: { id } })
+}
+
+function openLiaAppointment(id) {
+  if (!/^[a-f0-9]{24}$/i.test(id)) return
+  closeCommandPalette()
+  const query = route.name === 'atendimentos' ? route.query : {}
+  router.push({ name: 'atendimentos', query: { ...query, appointment: id } })
+}
+
+function openLiaTarget(target) {
+  closeCommandPalette()
+  router.push(target.to)
+}
+
+function openLiaConversation() {
+  closeCommandPalette()
+  liaStore.isOpen = true
 }
 
 function handleKeyNavigation(e) {
@@ -203,7 +327,6 @@ function handleGlobalKeydown(e) {
 
 onMounted(() => {
   window.addEventListener('keydown', handleGlobalKeydown)
-  checkIfIPhonePwa()
 })
 
 onUnmounted(() => {
@@ -215,7 +338,7 @@ onUnmounted(() => {
 <template>
   <header class="top-bar">
     <div class="top-bar-left">
-      <button @click="$emit('toggle-sidebar')" class="hamburger-button">
+      <button @click="$emit('toggle-sidebar')" class="hamburger-button" data-notice-anchor="mobile-menu">
         <Menu :size="24" />
       </button>
       <button @click="$emit('toggle-collapse')" class="collapse-button">
@@ -236,25 +359,128 @@ onUnmounted(() => {
     <Teleport to="body">
       <Transition name="modal">
         <div v-if="isSearchFocused" class="command-overlay" @click.self="closeCommandPalette">
-          <div class="command-palette">
+          <div class="command-palette-wrap" :class="{ 'is-aura': showAura, 'is-thinking': liaPhase === 'thinking' }">
+           <span class="aura-halo" aria-hidden="true"></span>
+           <span class="aura-ring" aria-hidden="true"></span>
+           <div class="command-palette">
             <!-- Search Header inside palette -->
             <div class="palette-header">
-              <Search :size="18" class="palette-search-icon" />
+              <LiaAvatar v-if="liaPhase !== 'idle'" class="palette-lia-icon" :state="liaAvatarState" />
+              <Search v-else :size="18" class="palette-search-icon" />
               <input
                 ref="searchInputRef"
                 type="text"
                 :placeholder="liaStore.isAvailable ? 'Pesquise ou pergunte à Lia' : 'Pesquise pacientes e atalhos'"
                 v-model="searchQuery"
+                :readonly="liaPhase === 'thinking'"
                 @keydown.enter.prevent="handleSearchSubmit"
                 class="palette-search-input"
                 autofocus
               />
-              <button class="close-btn" @click="closeCommandPalette">
+              <button class="close-btn" @click="closeCommandPalette" aria-label="Fechar">
                 <X :size="18" />
               </button>
             </div>
 
-            <div class="palette-content">
+            <!-- A Lia está pensando -->
+            <div v-if="liaPhase === 'thinking'" class="lia-think" role="status" aria-live="polite">
+              <LiaAvatar class="lia-think-avatar" state="thinking" />
+              <div class="lia-think-body">
+                <div class="lia-think-title">Lia está pensando…</div>
+                <div class="lia-think-question">“{{ liaAsked }}”</div>
+                <div v-if="liaStore.streamStatus?.label" class="lia-think-status">{{ liaStore.streamStatus.label }}</div>
+                <div class="lia-think-line" style="width: 92%"></div>
+                <div class="lia-think-line" style="width: 68%"></div>
+              </div>
+            </div>
+
+            <!-- Resposta da Lia, com atalhos já filtrados -->
+            <div v-else-if="liaPhase === 'result' && liaAnswer" class="palette-content is-result">
+              <div class="lia-answer">
+                <div class="lia-answer-label">Lia respondeu</div>
+                <div class="lia-answer-text" v-html="renderLiaMarkdown(liaAnswer.content)"></div>
+              </div>
+
+              <!-- Mesmos cartões do chat: confirmar ações, relatórios, escolha de paciente e horários -->
+              <div v-if="liaConfirmations.length || liaAnswer.metadata?.analyticsCards?.length || liaPatientOptions.length || liaTimes.length" class="lia-extras">
+                <LiaActionConfirmationCard
+                  v-for="confirmation in liaConfirmations"
+                  :key="confirmation.id"
+                  :confirmation="confirmation"
+                  :disabled="liaStore.isSending"
+                  @confirm="confirmLiaAction(liaAnswer, confirmation)"
+                  @cancel="cancelLiaAction(liaAnswer, confirmation)"
+                />
+                <LiaAnalyticsCard
+                  v-for="(card, index) in liaAnswer.metadata?.analyticsCards || []"
+                  :key="`analytics-${index}`"
+                  :card="card"
+                  :conversation-id="liaStore.activeConversationId"
+                  :load-page="liaStore.loadReportPage"
+                  @navigate="openLiaPatient"
+                  @navigate-appointment="openLiaAppointment"
+                />
+                <div v-if="liaPatientOptions.length" class="lia-picker" :class="{ 'is-selected': liaStore.isSending || !!liaAnswer.selectedPatientId }">
+                  <StyledSelect
+                    :model-value="liaAnswer.selectedPatientId || ''"
+                    :options="liaPatientOptions"
+                    label="Quem é o paciente?"
+                    required
+                    placeholder="Selecione um paciente"
+                    @update:model-value="chooseLiaPatient(liaAnswer, $event)"
+                  />
+                </div>
+                <section v-if="liaTimes.length" class="lia-times">
+                  <h3><Clock3 :size="14" /> Horários disponíveis</h3>
+                  <div>
+                    <button
+                      v-for="time in liaTimes"
+                      :key="typeof time === 'string' ? time : time.startAt"
+                      type="button"
+                      :disabled="liaStore.isSending"
+                      @click="chooseLiaTime(liaAnswer, time)"
+                    >{{ alternativeLabel(time) }}</button>
+                  </div>
+                </section>
+              </div>
+
+              <div v-if="liaFollowups.length" class="lia-followups" aria-label="Sugestões para continuar">
+                <button v-for="suggestion in liaFollowups" :key="suggestion.prompt" type="button" :disabled="liaStore.isSending" @click="askLiaFollowup(suggestion)">{{ suggestion.label }}</button>
+              </div>
+              <div v-if="liaTargets.length" class="palette-section">
+                <div class="section-label">Ir para</div>
+                <ul class="palette-list">
+                  <li v-for="(target, idx) in liaTargets" :key="target.id || target.to">
+                    <button type="button" class="palette-item lia-search-action" :class="{ 'is-selected': selectedIndex === idx }" @click="openLiaTarget(target)">
+                      <span class="item-left">
+                        <ArrowUpRight :size="18" class="item-icon" />
+                        <span class="item-text">
+                          <span class="item-label">{{ target.label }}</span>
+                          <span v-if="target.filters.length" class="filter-chips">
+                            <span v-for="filter in target.filters" :key="filter" class="filter-chip">{{ filter }}</span>
+                          </span>
+                        </span>
+                      </span>
+                      <ChevronRight :size="16" class="item-arrow" />
+                    </button>
+                  </li>
+                </ul>
+              </div>
+              <div class="palette-section">
+                <button type="button" class="palette-item lia-search-action" :class="{ 'is-selected': selectedIndex === liaTargets.length }" @click="openLiaConversation">
+                  <span class="item-left"><MessageSquare :size="18" class="item-icon" /><span class="item-label">Continuar na conversa com a Lia</span></span>
+                  <ChevronRight :size="16" class="item-arrow" />
+                </button>
+              </div>
+            </div>
+
+            <!-- Falha ao falar com a Lia -->
+            <div v-else-if="liaPhase === 'error'" class="lia-error" role="alert">
+              <div class="lia-error-text">{{ liaError }}</div>
+              <button type="button" class="lia-retry" @click="retryLia"><RotateCcw :size="14" /> Tentar novamente</button>
+            </div>
+
+            <div v-else class="palette-content">
               <!-- Actions Section -->
               <div v-if="showShortcuts" class="palette-section">
                 <div class="section-label">Ações</div>
@@ -299,7 +525,7 @@ onUnmounted(() => {
               <!-- No Results -->
               <div v-if="liaStore.isAvailable" class="palette-section">
                 <button type="button" class="palette-item lia-search-action" :class="{ 'is-selected': selectedIndex === allItems.length - 1 }" :disabled="liaStore.isSending" @click="askLia">
-                  <span class="item-left"><Search :size="18" class="item-icon" /><span class="item-label">Buscar com a Lia</span></span>
+                  <span class="item-left"><LiaAvatar class="item-lia" state="attentive" :active="false" /><span class="item-label">Buscar com a Lia</span><span v-if="searchQuery.trim()" class="item-sub">“{{ searchQuery.trim().slice(0, 34) }}{{ searchQuery.trim().length > 34 ? '…' : '' }}”</span></span>
                   <ChevronRight :size="16" class="item-arrow" />
                 </button>
               </div>
@@ -310,14 +536,21 @@ onUnmounted(() => {
 
             <!-- Footer Hint -->
             <div class="palette-footer">
-              <span><kbd class="kbd-small">↑</kbd></span>
-              <span><kbd class="kbd-small">↓</kbd></span>
-              <span class="footer-text">Navegue</span>
-              <span><kbd class="kbd-small">ENTER</kbd></span>
-              <span class="footer-text">Abrir</span>
-              <span><kbd class="kbd-small">ESC</kbd></span>
-              <span class="footer-text">Fechar</span>
+              <template v-if="liaPhase === 'thinking'">
+                <span><kbd class="kbd-small">ESC</kbd></span>
+                <span class="footer-text">Fechar (a Lia continua respondendo)</span>
+              </template>
+              <template v-else>
+                <span><kbd class="kbd-small">↑</kbd></span>
+                <span><kbd class="kbd-small">↓</kbd></span>
+                <span class="footer-text">Navegue</span>
+                <span><kbd class="kbd-small">ENTER</kbd></span>
+                <span class="footer-text">{{ liaPhase === 'error' ? 'Tentar novamente' : 'Abrir' }}</span>
+                <span><kbd class="kbd-small">ESC</kbd></span>
+                <span class="footer-text">Fechar</span>
+              </template>
             </div>
+           </div>
           </div>
         </div>
       </Transition>
@@ -330,90 +563,8 @@ onUnmounted(() => {
       <!-- Atalho da Retrospectiva (depois de "Agora não" no banner) -->
       <RetrospectiveShortcut />
 
-      <!-- Notification Button -->
-      <div
-        class="notification-container"
-        v-click-outside="() => isNotificationsOpen = false"
-      >
-        <button
-          class="notification-btn"
-          @click="handleNotificationsClick"
-          :class="{ 'is-active': isNotificationsOpen }"
-        >
-          <Bell :size="20" />
-          <span v-if="authStore.unreadCount > 0" class="notification-badge">{{ authStore.unreadCount }}</span>
-        </button>
-
-        <Transition name="fade">
-          <div v-if="isNotificationsOpen" class="notifications-dropdown">
-            <div class="notifications-header">
-              <h3>Notificações</h3>
-              <button
-                v-if="authStore.unreadCount > 0"
-                class="mark-read-btn"
-                @click="authStore.markAllNotificationsAsRead"
-              >
-                <CheckCircle :size="14" />
-                Marcar todas como lidas
-              </button>
-            </div>
-
-            <!-- iOS PWA Installation Notice -->
-            <div v-if="isIPhonePwaNoticeVisible" class="pwa-install-notice">
-              <div class="pwa-notice-content">
-                <div class="pwa-notice-header">
-                  <div class="pwa-icon">
-                    <img src="/logo_brand.svg" alt="App Icon" />
-                  </div>
-                  <div class="pwa-text">
-                    <span class="pwa-title">Instale em seu iPhone</span>
-                    <span class="pwa-desc">Tenha uma experiência nativa e acesse mais rápido.</span>
-                  </div>
-                  <button class="pwa-close" @click="isIPhonePwaNoticeVisible = false">
-                    <X :size="14" />
-                  </button>
-                </div>
-                <div class="pwa-steps">
-                  <span>Toque em <Share :size="14" style="display:inline; vertical-align:middle; margin: 0 2px;" /> e depois em <strong>"Adicionar à Tela de Início"</strong></span>
-                </div>
-              </div>
-            </div>
-
-            <div v-if="authStore.notifications.length > 0" class="notifications-list">
-              <div
-                v-for="notif in authStore.notifications"
-                :key="notif.id"
-                class="notification-item"
-                :class="[{ 'is-unread': !notif.isRead, 'is-clickable': !!notif.data?.url }, notif.type || 'info']"
-                @click="handleNotificationClick(notif)"
-              >
-                <div v-if="!notif.isRead" class="unread-dot"></div>
-
-                <div class="notif-logo">
-                  <img :src="notif.data?.icon || '/logo_brand.svg'" alt="Ícone Notificação" />
-                </div>
-
-                <div class="notif-content">
-                  <div class="notif-header">
-                    <span class="notif-title">{{ notif.title }}</span>
-                    <span class="notif-time">{{ formatTime(notif.time) }}</span>
-                  </div>
-                  <div class="notif-message">{{ notif.message }}</div>
-                </div>
-              </div>
-            </div>
-
-            <div v-else class="notifications-empty">
-              <div class="empty-icon-wrapper">
-                <BellOff :size="24" />
-              </div>
-              <div class="empty-title">Sem notificações</div>
-              <div class="empty-desc">Você não tem novas notificações por enquanto.</div>
-            </div>
-
-          </div>
-        </Transition>
-      </div>
+      <!-- Sino de notificações (componente próprio; ver docs/notificacoes.md) -->
+      <NotificationsDropdown />
 
       <div class="separator"></div>
 
@@ -544,9 +695,157 @@ onUnmounted(() => {
   padding-top: 15vh;
 }
 
-.command-palette {
+/* Aurora azul: só aparece quando a Lia entra na conversa (sugestão "Buscar com a Lia", pensando e resposta) */
+.command-palette-wrap {
+  position: relative;
+  isolation: isolate;
   width: 100%;
   max-width: 640px;
+}
+
+.aura-ring,
+.aura-halo {
+  position: absolute;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(90deg, #0057ff, #38bdf8, #8fbaff, #0057ff, #38bdf8, #8fbaff, #0057ff);
+  background-size: 200% 100%;
+  animation: aura-slide 5s linear infinite;
+  transition: opacity 0.45s ease;
+}
+
+.aura-ring {
+  inset: -2px;
+  border-radius: calc(1rem + 2px);
+}
+
+.aura-halo {
+  inset: 6px -22px -14px -22px;
+  border-radius: 1.5rem;
+  filter: blur(26px);
+}
+
+.command-palette-wrap.is-aura .aura-ring { opacity: 1; }
+.command-palette-wrap.is-aura .aura-halo { opacity: 0.55; }
+.command-palette-wrap.is-thinking .aura-ring,
+.command-palette-wrap.is-thinking .aura-halo { animation-duration: 1.3s; }
+.command-palette-wrap.is-thinking .aura-halo { opacity: 0.95; }
+
+@keyframes aura-slide {
+  from { background-position: 0% 0; }
+  to { background-position: 100% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aura-ring,
+  .aura-halo { animation: none; }
+}
+
+.palette-lia-icon { width: 28px; flex-shrink: 0; }
+.item-lia { width: 26px; flex-shrink: 0; margin: -4px 0; }
+.item-sub { font-size: 0.8125rem; color: #6b7280; }
+
+.lia-think {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  padding: 1.75rem 1.5rem;
+}
+.lia-think-avatar { width: 88px; flex-shrink: 0; }
+.lia-think-body { flex: 1; min-width: 0; }
+.lia-think-title { font-size: 1rem; font-weight: 600; color: #1e293b; }
+.lia-think-question { margin-top: 2px; font-size: 0.875rem; color: #475569; overflow-wrap: anywhere; }
+.lia-think-status { margin-top: 4px; font-size: 0.8125rem; color: #6b7280; }
+.lia-think-line {
+  height: 9px;
+  margin-top: 10px;
+  border-radius: 5px;
+  background: linear-gradient(90deg, #eef1f6 25%, #dbe6ff 50%, #eef1f6 75%);
+  background-size: 200% 100%;
+  animation: lia-shimmer 1.4s linear infinite;
+}
+@keyframes lia-shimmer {
+  from { background-position: -200% 0; }
+  to { background-position: 200% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lia-think-line { animation: none; }
+}
+
+.palette-content.is-result { max-height: min(560px, 70vh); }
+
+/* Cartões da Lia reaproveitados do chat precisam das mesmas variáveis do painel da Lia */
+.lia-extras {
+  --lia-surface: var(--card, #fff);
+  --lia-bg: var(--background, #fff);
+  --lia-text: var(--foreground, #1c2738);
+  --lia-muted: var(--muted-foreground, #737c8d);
+  --lia-line: var(--border, #e7eaf0);
+  --lia-soft: var(--muted, #f5f6f9);
+  --lia-blue: var(--azul-principal, #0057ff);
+  --lia-tint: color-mix(in srgb, var(--lia-blue) 7%, var(--lia-surface));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0 1.5rem 1rem;
+  color: var(--lia-text);
+}
+.lia-picker.is-selected :deep(.select-button) { pointer-events: none; opacity: 0.7; }
+.lia-times h3 { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; color: var(--lia-muted); font-size: 0.75rem; font-weight: 550; }
+.lia-times > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.lia-times button {
+  padding: 8px 12px; border: 1px solid var(--lia-line); border-radius: 10px;
+  color: var(--lia-blue); background: var(--lia-surface); font: inherit; font-size: 0.8125rem;
+}
+.lia-times button:hover:not(:disabled) { background: var(--lia-tint); }
+.lia-times button:disabled { opacity: 0.5; cursor: default; }
+.lia-followups { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 1.5rem 1rem; }
+.lia-followups button {
+  padding: 6px 12px; border: 1px solid #e5e7eb; border-radius: 999px; background: #fff;
+  color: #475569; font: inherit; font-size: 0.8125rem; cursor: pointer;
+}
+.lia-followups button:hover:not(:disabled) { background: #f1f5f9; }
+.lia-followups button:disabled { opacity: 0.5; cursor: default; }
+
+.lia-answer { padding: 1.25rem 1.5rem 1rem; border-top: 1px solid #f1f5f9; }
+.lia-answer-label { font-size: 0.75rem; font-weight: 500; color: #6b7280; }
+.lia-answer-text { margin-top: 6px; font-size: 0.9375rem; line-height: 1.6; color: #1e293b; overflow-wrap: anywhere; }
+.lia-answer-text :deep(p) { margin: 0 0 0.5rem; }
+.lia-answer-text :deep(p:last-child) { margin-bottom: 0; }
+.lia-answer-text :deep(strong) { font-weight: 600; color: #0f172a; }
+.lia-answer-text :deep(ul),
+.lia-answer-text :deep(ol) { margin: 0 0 0.5rem; padding-left: 1.25rem; }
+
+.item-text { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
+.filter-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  white-space: nowrap;
+  padding: 0 0.5rem;
+  border-radius: 999px;
+  background: #e8f0ff;
+  color: #0b4fd6;
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.lia-error { padding: 1.5rem; display: flex; flex-direction: column; align-items: flex-start; gap: 0.75rem; border-top: 1px solid #f1f5f9; }
+.lia-error-text { font-size: 0.9375rem; color: #1e293b; line-height: 1.5; }
+.lia-retry {
+  display: inline-flex; align-items: center; gap: 0.375rem;
+  height: 32px; padding: 0 0.75rem;
+  border: 1px solid #e5e7eb; border-radius: 0.5rem; background: #fff;
+  color: #1e293b; font: inherit; font-size: 0.8125rem; font-weight: 500; cursor: pointer;
+}
+.lia-retry:hover { background: #f1f5f9; }
+
+.command-palette {
+  position: relative;
+  z-index: 1;
+  width: 100%;
   background-color: var(--branco);
   border: 1px solid rgba(0, 0, 0, 0.1);
   border-radius: 1rem;
@@ -907,388 +1206,4 @@ onUnmounted(() => {
   }
 }
 
-/* Animação do Dropdown */
-.fade-enter-active,
-.fade-leave-active {
-  transition: opacity 0.2s ease, transform 0.2s ease;
-}
-.fade-enter-from,
-.fade-leave-to {
-  opacity: 0;
-  transform: translateY(-5px);
-}
-
-
-
-
-
-
-/* --- Notifications System --- */
-.notification-container {
-  position: relative;
-}
-
-.notification-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 38px; /* Levemente menor e mais minimalista */
-  height: 38px;
-  border-radius: 0.6rem;
-  background-color: var(--branco);
-  border: 1px solid var(--ds-slate-200);
-  color: var(--ds-slate-500);
-  cursor: pointer;
-  transition: all 0.2s ease;
-  position: relative;
-}
-
-.notification-btn:hover,
-.notification-btn.is-active {
-  background-color: var(--ds-slate-100);
-  border-color: var(--ds-slate-200);
-}
-
-.notification-badge {
-  position: absolute;
-  top: -4px;
-  right: -4px;
-  background-color: var(--ds-red-500);
-  color: white;
-  min-width: 18px;
-  height: 18px;
-  border-radius: 9px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.65rem;
-  font-weight: bold;
-  border: 2px solid white;
-  padding: 0 4px;
-  line-height: normal;
-}
-
-.notifications-dropdown {
-  position: absolute;
-  top: calc(100% + 14px);
-  right: 0px;
-  width: 360px;
-  max-width: 90vw; /* Ajuste responsivo */
-  background-color: white;
-  border: 1px solid var(--ds-slate-200);
-  border-radius: 1rem;
-  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
-  z-index: 1000;
-  overflow: hidden;
-  transform-origin: top right;
-}
-
-.notifications-header {
-  padding: 1.25rem 1rem 0.75rem;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px; /* Força espaço entre e evita estourar bordas */
-}
-
-.notifications-header h3 {
-  font-size: 1rem;
-  font-weight: 600;
-  color: var(--ds-slate-800);
-  margin: 0;
-}
-
-.mark-read-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px; /* Substitui margin-right do icone e previne quebra bizarra */
-  background: none;
-  border: none;
-  color: var(--ds-blue-500);
-  font-size: 0.8125rem;
-  font-weight: 500;
-  cursor: pointer;
-  padding: 4px 8px;
-  border-radius: 6px;
-  transition: all 0.2s ease;
-  white-space: nowrap; /* Impede pular linha */
-}
-
-.mark-read-btn:hover {
-  background-color: var(--ds-brand-75);
-  color: var(--azul-principal);
-}
-
-.notifications-list {
-  max-height: 350px;
-  overflow-y: auto;
-  padding: 0;
-}
-
-.notification-item {
-  position: relative;
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 1rem 1rem 1rem 1.5rem;
-  border-bottom: 1px solid var(--ds-slate-100);
-  transition: background-color 0.2s ease;
-  cursor: default;
-}
-
-.notification-item:hover {
-  background-color: var(--ds-slate-50);
-}
-
-.notification-item.is-clickable {
-  cursor: pointer;
-}
-
-.notification-item:last-child {
-  border-bottom: none;
-}
-
-.notification-item.is-unread {
-  background-color: var(--ds-slate-50);
-}
-
-.notification-item.is-unread:hover {
-  background-color: var(--ds-indigo-50);
-}
-
-/* Tipos de Notificação Visual */
-.notification-item::before {
-    content: '';
-    position: absolute;
-    left: 0;
-    top: 0;
-    bottom: 0;
-    width: 3px;
-    background-color: transparent;
-    transition: background-color 0.2s ease;
-}
-.notification-item.info::before {
-    background-color: var(--ds-blue-500);
-}
-.notification-item.success::before {
-    background-color: var(--ds-emerald-500);
-}
-.notification-item.warning::before {
-    background-color: var(--ds-amber-500);
-}
-.notification-item.error::before {
-    background-color: var(--ds-red-500);
-}
-
-.unread-dot {
-  position: absolute;
-  left: 8px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 8px;
-  height: 8px;
-  background-color: var(--ds-blue-500);
-  border-radius: 50%;
-}
-
-.notif-logo {
-  flex-shrink: 0;
-  width: 36px;
-  height: 36px;
-  background-color: white;
-  border-radius: 50%;
-  border: 1px solid var(--ds-slate-200);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 6px;
-}
-
-.notif-logo img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-
-.notif-content {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.notif-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 8px;
-}
-
-.notif-title {
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--ds-slate-900);
-  line-height: 1.2;
-}
-
-.notif-time {
-  font-size: 0.7rem;
-  font-weight: 500;
-  color: var(--ds-slate-500);
-  white-space: nowrap;
-}
-
-.notif-message {
-  font-size: 0.8125rem;
-  color: var(--ds-slate-600);
-  line-height: 1.4;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-/* Empty State */
-.notifications-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 3rem 1.5rem;
-  text-align: center;
-  color: var(--ds-slate-400);
-}
-
-.empty-icon-wrapper {
-  width: 48px;
-  height: 48px;
-  background-color: var(--ds-slate-100);
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: 1rem;
-  color: var(--ds-slate-400);
-}
-
-.empty-title {
-  font-size: 0.9375rem;
-  font-weight: 600;
-  color: var(--ds-slate-700);
-  margin-bottom: 0.25rem;
-}
-
-.empty-desc {
-  font-size: 0.8125rem;
-  color: var(--ds-slate-500);
-  max-width: 200px;
-  line-height: 1.4;
-}
-
-.notifications-footer {
-  padding: 0.75rem;
-  background-color: var(--ds-slate-50);
-  text-align: center;
-  border-top: 1px solid var(--ds-slate-100);
-}
-
-.notifications-footer button {
-  background: none;
-  border: none;
-  color: var(--ds-slate-600);
-  font-size: 0.8125rem;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-/* --- iOS PWA Notice --- */
-.pwa-install-notice {
-  padding: 0 1rem 0.75rem;
-}
-
-.pwa-notice-content {
-  background: linear-gradient(135deg, var(--ds-slate-100) 0%, var(--ds-sky-100) 100%);
-  border: 1px solid var(--ds-sky-200);
-  border-radius: 0.75rem;
-  padding: 0.75rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  position: relative;
-}
-
-.pwa-notice-header {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.75rem;
-  padding-right: 1.5rem;
-}
-
-.pwa-icon {
-  width: 32px;
-  height: 32px;
-  background-color: white;
-  border-radius: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 4px;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
-}
-
-.pwa-icon img {
-  width: 100%;
-  height: 100%;
-}
-
-.pwa-text {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-}
-
-.pwa-title {
-  font-size: 0.8125rem;
-  font-weight: 700;
-  color: var(--ds-sky-700);
-}
-
-.pwa-desc {
-  font-size: 0.75rem;
-  color: var(--ds-sky-800);
-  line-height: 1.2;
-}
-
-.pwa-close {
-  position: absolute;
-  top: 0.5rem;
-  right: 0.5rem;
-  background: none;
-  border: none;
-  color: var(--ds-sky-500);
-  cursor: pointer;
-  padding: 4px;
-  border-radius: 4px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.pwa-close:hover {
-  background-color: rgba(14, 165, 233, 0.1);
-}
-
-.pwa-steps {
-  font-size: 0.75rem;
-  color: var(--ds-sky-900);
-  background-color: rgba(255, 255, 255, 0.5);
-  padding: 0.5rem;
-  border-radius: 0.5rem;
-  text-align: center;
-}
-
-.pwa-steps strong {
-  font-weight: 700;
-}
 </style>

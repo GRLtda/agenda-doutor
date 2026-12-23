@@ -6,6 +6,8 @@ import AppointmentsView from '@/views/pages/atendimentos/AppointmentsView.vue'
 import AppointmentDetailsModal from '@/components/pages/dashboard/AppointmentDetailsModal.vue'
 
 const mocks = vi.hoisted(() => ({ get: vi.fn(), store: null }))
+// Tela fora do escopo do RBAC: todas as permissões liberadas (docs/permissoes.md).
+vi.mock('@/stores/permissions', async () => (await import('./helpers/permissions-mock.js')).default)
 vi.mock('@/api/appointments', () => ({ getAppointmentById: mocks.get }))
 vi.mock('@/stores/appointments', () => ({ useAppointmentsStore: () => mocks.store }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ user: { role: 'medico' } }) }))

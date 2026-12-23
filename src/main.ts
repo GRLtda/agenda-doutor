@@ -7,6 +7,7 @@ import { phoneMask } from './directives/phone-mask'
 import { cpfMask } from './directives/cpf-mask'
 import { cnpjMask } from './directives/cnpj-mask'
 import { cepMask } from './directives/cep-mask'
+import { vCan } from './directives/can'
 import { autoAnimatePlugin } from '@formkit/auto-animate/vue'
 import App from './App.vue'
 import router from './router'
@@ -47,6 +48,8 @@ app.directive('phone-mask', phoneMask)
 app.directive('cpf-mask', cpfMask)
 app.directive('cnpj-mask', cnpjMask)
 app.directive('cep-mask', cepMask)
+// Remove do DOM o que o membro não pode (docs/permissoes.md).
+app.directive('can', vCan)
 
 app.use(autoAnimatePlugin)
 app.use(createPinia())

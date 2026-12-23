@@ -1,5 +1,6 @@
 import { computed } from 'vue'
 import { useClinicStore } from '@/stores/clinic'
+import { isHealthProfessional } from '@/permissions/memberCategory'
 
 export function useFinanceiroProfessionals() {
   const clinicStore = useClinicStore()
@@ -7,7 +8,7 @@ export function useFinanceiroProfessionals() {
     const clinic = clinicStore.currentClinic
     const users = [clinic?.owner, ...(clinic?.staff || [])]
     return users.filter((user, index) =>
-      user?._id && ['owner', 'medico'].includes(user.role) &&
+      user?._id && isHealthProfessional(user) &&
       users.findIndex((item) => item?._id === user._id) === index
     )
   })

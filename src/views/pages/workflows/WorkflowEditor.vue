@@ -1,10 +1,12 @@
 <script setup>
+import { procedureLabel } from '@/utils/procedureCatalog'
 import { ref, onMounted, onUnmounted, computed, watch, markRaw, nextTick, provide, readonly } from 'vue'
 import { useRoute, useRouter, onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 import { VueFlow, useVueFlow } from '@vue-flow/core'
 import { Background } from '@vue-flow/background'
 import { Controls } from '@vue-flow/controls'
 import { useWorkflowsStore } from '@/stores/workflows'
+import { usePermissions } from '@/composables/usePermissions'
 import { useProceduresStore } from '@/stores/procedures'
 import { useCrmTemplatesStore } from '@/stores/crmTemplates'
 import WorkflowNode from './WorkflowNode.vue'
@@ -28,6 +30,9 @@ import '@vue-flow/controls/dist/style.css'
 const route = useRoute()
 const router = useRouter()
 const workflowsStore = useWorkflowsStore()
+// Sem workflows.edit o fluxo abre só para leitura e simulação (a API barra qualquer escrita).
+const { can } = usePermissions()
+const canEdit = computed(() => can('workflows.edit'))
 const proceduresStore = useProceduresStore()
 const templatesStore = useCrmTemplatesStore()
 const toast = useToast()
@@ -104,7 +109,7 @@ const procedureOptions = computed(() => {
   const procedures = Array.isArray(proceduresStore.procedures) ? proceduresStore.procedures : []
   return procedures.map(procedure => ({
     value: procedure._id,
-    label: procedure.name
+    label: procedureLabel(procedure)
   }))
 })
 
@@ -460,6 +465,7 @@ let saveTimer
 let saveFlight = null
 let saveRequested = false
 function scheduleSave() {
+  if (!canEdit.value) return
   clearTimeout(saveTimer)
   saveTimer = setTimeout(() => { saveCanvasGraph().catch(() => {}) }, 700)
 }
@@ -672,12 +678,12 @@ onUnmounted(() => { disposed = true; stopSimulation(); clearTimeout(fitTimer); c
   <div class="workflow-editor-page">
     <header class="editor-header">
       <div class="header-left"><button class="header-icon-btn" aria-label="Voltar para workflows" @click="goBack"><ArrowLeft :size="18" /></button><div class="header-heading"><span class="workflow-name">{{ workflowsStore.currentWorkflow?.name || 'Carregando workflow…' }}</span><span class="workflow-status-badge" :class="{ active: workflowsStore.currentWorkflow?.isActive }">{{ workflowsStore.currentWorkflow?.isActive ? 'Publicado' : workflowsStore.currentWorkflow?.status === 'inactive' ? 'Inativo' : 'Rascunho' }}</span></div></div>
-      <div class="header-right"><AppButton variant="outline" aria-label="Desfazer última alteração" :disabled="!undoHistory.length || isLoading" @click="undoChange"><Undo2 :size="16" /><span>Desfazer</span></AppButton><span class="save-state" :class="{ error: saveError }" role="status"><Check v-if="!isLoading && !saveError && !isSaving && !graphDirty && !draftDirty" :size="14" />{{ saveState }}</span><AppButton variant="outline" aria-label="Salvar rascunho" :disabled="isSaving || isLoading" @click="handleSave"><Save :size="16" /><span>Salvar</span></AppButton><AppButton variant="primary" aria-label="Publicar fluxo" :disabled="isSaving || isLoading || !workflowsStore.currentWorkflow" @click="handleToggleStatus"><Play :size="15" /><span>{{ workflowsStore.currentWorkflow?.isActive ? 'Publicar versão' : 'Publicar' }}</span></AppButton></div>
+      <div v-if="canEdit" class="header-right"><AppButton variant="outline" aria-label="Desfazer última alteração" :disabled="!undoHistory.length || isLoading" @click="undoChange"><Undo2 :size="16" /><span>Desfazer</span></AppButton><span class="save-state" :class="{ error: saveError }" role="status"><Check v-if="!isLoading && !saveError && !isSaving && !graphDirty && !draftDirty" :size="14" />{{ saveState }}</span><AppButton variant="outline" aria-label="Salvar rascunho" :disabled="isSaving || isLoading" @click="handleSave"><Save :size="16" /><span>Salvar</span></AppButton><AppButton variant="primary" aria-label="Publicar fluxo" :disabled="isSaving || isLoading || !workflowsStore.currentWorkflow" @click="handleToggleStatus"><Play :size="15" /><span>{{ workflowsStore.currentWorkflow?.isActive ? 'Publicar versão' : 'Publicar' }}</span></AppButton></div>
     </header>
     <div class="editor-layout">
-      <div v-if="saveError && !isDrawerOpen" class="save-failure" role="alert">{{ saveError }} <button @click="handleSave">Tentar novamente</button></div>
-      <button class="palette-toggle" :aria-expanded="paletteOpen" @click="paletteOpen = !paletteOpen; if (!paletteOpen) pendingSource = null"><Plus :size="16" />Adicionar etapa</button>
-      <aside v-if="paletteOpen" class="nodes-sidebar" aria-label="Etapas disponíveis">
+      <div v-if="canEdit && saveError && !isDrawerOpen" class="save-failure" role="alert">{{ saveError }} <button @click="handleSave">Tentar novamente</button></div>
+      <button v-if="canEdit" class="palette-toggle" :aria-expanded="paletteOpen" @click="paletteOpen = !paletteOpen; if (!paletteOpen) pendingSource = null"><Plus :size="16" />Adicionar etapa</button>
+      <aside v-if="canEdit && paletteOpen" class="nodes-sidebar" aria-label="Etapas disponíveis">
         <div class="sidebar-header"><div><h3>{{ pendingSource ? 'Escolha a próxima etapa' : 'Adicionar etapa' }}</h3><p>{{ pendingSource ? (pendingSource.edgeId ? 'A etapa será inserida entre as duas existentes.' : 'A nova etapa será conectada automaticamente.') : 'Clique para adicionar ou arraste para o fluxo.' }}</p></div><button class="header-icon-btn" aria-label="Recolher etapas" @click="paletteOpen = false; pendingSource = null"><X :size="16" /></button></div>
         <div class="palette-search"><Search :size="15" /><input v-model="paletteSearch" aria-label="Buscar etapa" placeholder="Buscar etapa" /></div>
         <div class="nodes-list"><button v-for="step in filteredSteps" :key="step.subtype" class="node-item" :disabled="isLoading" draggable="true" @dragstart="onDragStart($event, step.type, step.subtype)" @click="addStepFromMenu(step)"><div class="node-item-icon" :class="`icon-${step.type}`"><component :is="stepIcons[step.type]" :size="17" /></div><div class="node-item-content"><span class="node-item-label">{{ step.title }}</span><span class="node-item-desc">{{ step.description }}</span></div><Plus :size="14" class="step-add-icon" /></button><p v-if="!filteredSteps.length" class="palette-no-results">Nenhuma etapa encontrada.</p></div>
@@ -695,7 +701,7 @@ onUnmounted(() => { disposed = true; stopSimulation(); clearTimeout(fitTimer); c
           :default-viewport="{ zoom: 1 }"
           :min-zoom="0.2"
           :max-zoom="4"
-          :nodes-draggable="true" :nodes-connectable="true" :delete-key-code="null" :is-valid-connection="validConnection"
+          :nodes-draggable="canEdit" :nodes-connectable="canEdit" :delete-key-code="null" :is-valid-connection="validConnection"
           fit-view-on-init
           class="vue-flow-basic"
           @nodes-change="persistCanvasRemoval"
@@ -708,12 +714,12 @@ onUnmounted(() => { disposed = true; stopSimulation(); clearTimeout(fitTimer); c
     </div>
 
     <div v-if="contextMenu" class="canvas-context-menu" :style="{ left: contextMenu.x + 'px', top: contextMenu.y + 'px' }" role="menu" aria-label="Opções do fluxo" @contextmenu.prevent>
-      <template v-if="contextMenu.edgeId"><button role="menuitem" @click="disconnectContextEdge"><Unplug :size="16" />Desconectar ligação</button><button role="menuitem" class="edge-delete-action" @click="deleteContextTarget"><Trash2 :size="16" />Excluir etapa de destino</button></template>
-      <button v-if="contextMenu.nodeId" role="menuitem" @click="copyContextNode"><Copy :size="16" />Copiar etapa</button>
-      <button v-if="contextMenu.nodeId" role="menuitem" class="edge-delete-action" @click="deleteContextNode"><Trash2 :size="16" />Excluir etapa</button>
-      <button role="menuitem" @click="organizeFlow"><Network :size="16" />Reorganizar etapas</button>
+      <template v-if="canEdit && contextMenu.edgeId"><button role="menuitem" @click="disconnectContextEdge"><Unplug :size="16" />Desconectar ligação</button><button role="menuitem" class="edge-delete-action" @click="deleteContextTarget"><Trash2 :size="16" />Excluir etapa de destino</button></template>
+      <button v-if="canEdit && contextMenu.nodeId" role="menuitem" @click="copyContextNode"><Copy :size="16" />Copiar etapa</button>
+      <button v-if="canEdit && contextMenu.nodeId" role="menuitem" class="edge-delete-action" @click="deleteContextNode"><Trash2 :size="16" />Excluir etapa</button>
+      <button v-if="canEdit" role="menuitem" @click="organizeFlow"><Network :size="16" />Reorganizar etapas</button>
       <button role="menuitem" @click="runSimulation"><Play :size="16" />Simular fluxo</button>
-      <button v-if="!contextMenu.nodeId && !contextMenu.edgeId" role="menuitem" @click="paletteOpen = true; contextMenu = null"><Plus :size="16" />Adicionar etapa</button>
+      <button v-if="canEdit && !contextMenu.nodeId && !contextMenu.edgeId" role="menuitem" @click="paletteOpen = true; contextMenu = null"><Plus :size="16" />Adicionar etapa</button>
     </div>
     <section v-if="simulation" class="simulation-panel" aria-label="Simulação do fluxo">
       <div class="simulation-heading"><span class="simulation-heading-icon"><Play :size="20" /></span><div><span class="inspector-eyebrow">Revisão da jornada</span><h2>Simulação do fluxo</h2></div><button class="header-icon-btn" aria-label="Fechar simulação" @click="closeSimulation"><X :size="18" /></button></div>
@@ -730,7 +736,7 @@ onUnmounted(() => { disposed = true; stopSimulation(); clearTimeout(fitTimer); c
     <!-- Side Drawer for Node Editing -->
     <aside v-if="isDrawerOpen" :class="`inspector-${selectedNode?.type || 'action'}`" class="node-inspector" aria-label="Configurar etapa">
       <div class="inspector-heading"><div class="drawer-header"><div class="inspector-title-group"><span class="inspector-step-icon"><component :is="stepIcons[selectedNode?.type] || SlidersHorizontal" :size="20" /></span><div><span class="inspector-eyebrow">Configurar etapa</span><h2>{{ selectedNode ? stepTitle(selectedNode.subtype) : 'Detalhes' }}</h2></div></div><button class="header-icon-btn" aria-label="Fechar configuração" @click="closeDrawer()"><X :size="18" /></button></div></div>
-      <div v-if="selectedNode" class="node-edit-form"><p v-if="nodeError || saveError" class="node-error" role="alert">{{ nodeError || saveError }}</p>
+      <div v-if="selectedNode" class="node-edit-form" :inert="!canEdit"><p v-if="nodeError || saveError" class="node-error" role="alert">{{ nodeError || saveError }}</p>
 
         <!-- Node Description Section -->
         <div class="node-description-card" v-if="selectedNode.subtype === 'send_message'">
@@ -1181,7 +1187,7 @@ onUnmounted(() => { disposed = true; stopSimulation(); clearTimeout(fitTimer); c
               <StyledSelect
                 v-else-if="field.type === 'procedure-select'"
                 v-model="selectedNode.config[field.key]"
-                :options="iconOptions(proceduresStore.procedures.map((proc) => ({ value: proc._id, label: proc.name })))"
+                :options="iconOptions(proceduresStore.procedures.map((proc) => ({ value: proc._id, label: procedureLabel(proc) })))"
                 placeholder="Selecione um procedimento"
               />
 
@@ -1205,10 +1211,10 @@ onUnmounted(() => { disposed = true; stopSimulation(); clearTimeout(fitTimer); c
 
       <div class="inspector-footer">
         <div class="drawer-footer">
-          <button class="btn-delete" @click="deleteSelectedNode">
+          <button v-if="canEdit" class="btn-delete" @click="deleteSelectedNode">
             <Trash2 :size="16" /> Excluir etapa
           </button>
-          <span class="autosave-caption" role="status"><Check :size="14" />{{ saveError ? 'Falha ao salvar' : isSaving ? 'Salvando…' : graphDirty ? 'Salvamento automático' : 'Alterações salvas' }}</span>
+          <span v-if="canEdit" class="autosave-caption" role="status"><Check :size="14" />{{ saveError ? 'Falha ao salvar' : isSaving ? 'Salvando…' : graphDirty ? 'Salvamento automático' : 'Alterações salvas' }}</span>
         </div>
       </div>
     </aside>

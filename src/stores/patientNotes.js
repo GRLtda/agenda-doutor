@@ -6,6 +6,7 @@ import {
     updateNote as apiUpdateNote,
     deleteNote as apiDeleteNote
 } from '@/api/patientNotes'
+import { apiMessage } from '@/utils/apiError'
 
 export const usePatientNotesStore = defineStore('patientNotes', () => {
     const notes = ref([])
@@ -53,7 +54,7 @@ export const usePatientNotesStore = defineStore('patientNotes', () => {
             sortNotes()
             return { success: true }
         } catch (err) {
-            error.value = 'Erro ao carregar anotações.'
+            error.value = apiMessage(err, 'Não foi possível carregar as anotações. Tente de novo.')
             console.error('Falha em fetchNotes:', err)
             return { success: false, error: error.value }
         } finally {
@@ -76,7 +77,7 @@ export const usePatientNotesStore = defineStore('patientNotes', () => {
             sortNotes()
             return { success: true, data: response.data }
         } catch (err) {
-            error.value = 'Erro ao criar anotação.'
+            error.value = apiMessage(err, 'Não foi possível salvar a anotação. O texto continua no campo.')
             console.error('Falha em createNote:', err)
             return { success: false, error: error.value }
         } finally {
@@ -95,7 +96,7 @@ export const usePatientNotesStore = defineStore('patientNotes', () => {
             return { success: true }
         } catch (err) {
             console.error('Falha em togglePin:', err)
-            return { success: false }
+            return { success: false, error: apiMessage(err, 'Não foi possível destacar a anotação. Tente novamente.') }
         }
     }
 
@@ -109,7 +110,7 @@ export const usePatientNotesStore = defineStore('patientNotes', () => {
             return { success: true }
         } catch (err) {
             console.error('Falha em updateNoteContent:', err)
-            return { success: false }
+            return { success: false, error: apiMessage(err, 'Não foi possível salvar a anotação. Tente novamente.') }
         }
     }
 
@@ -120,7 +121,7 @@ export const usePatientNotesStore = defineStore('patientNotes', () => {
             return { success: true }
         } catch (err) {
             console.error('Falha em deleteNote:', err)
-            return { success: false }
+            return { success: false, error: apiMessage(err, 'Não foi possível excluir a anotação. Tente novamente.') }
         }
     }
 

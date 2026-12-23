@@ -12,10 +12,12 @@ import LiaChatDrawer from '@/components/lia/LiaChatDrawer.vue'
 import LiaLauncher from '@/components/lia/LiaLauncher.vue'
 import RetrospectiveOverlay from '@/features/retrospective/components/RetrospectiveOverlay.vue'
 import AttendanceHost from '@/components/pages/atendimentos/session/AttendanceHost.vue'
+import FeatureNoticeHost from '@/features/feature-notices/FeatureNoticeHost.vue'
 import { useAttendanceSessionStore } from '@/stores/attendanceSession'
 import { useRetrospectiveOpener } from '@/features/retrospective/composables/useRetrospectiveOpener'
 import { useLayoutStore } from '@/stores/layout'
 import { useAuthStore } from '@/stores/auth'
+import { usePermissionsStore } from '@/stores/permissions'
 import { useClinicStore } from '@/stores/clinic'
 import { useLiaStore } from '@/stores/lia'
 import { useToast } from 'vue-toastification'
@@ -46,7 +48,9 @@ const paymentBannerStorageKey = computed(() => {
 })
 
 const hasActivePaymentError = computed(() => Boolean(clinicStore.subscriptionStatus?.paymentError))
-const isOwner = computed(() => authStore.user?.role === 'owner')
+// Aviso de pagamento e status da assinatura: só para quem gerencia a assinatura.
+const permissionsStore = usePermissionsStore()
+const isOwner = computed(() => permissionsStore.can('assinatura.manage'))
 const isDismissed = computed(() => dismissedUntil.value > Date.now())
 const shouldShowPaymentErrorBanner = computed(
   () => isOwner.value && hasActivePaymentError.value && !isDismissed.value
@@ -197,10 +201,11 @@ watch(
     <SubscriptionModal />
     <SettingsView v-if="isSettingsModalOpen" @close="closeSettingsModal" />
     <ProfileModal v-if="isProfileModalOpen" @close="closeProfileModal" />
-    <LiaChatDrawer v-if="liaStore.isAvailable" :open="liaStore.isOpen" @close="liaStore.isOpen = false" />
+    <LiaChatDrawer v-if="liaStore.isAvailable && permissionsStore.can('lia.use')" :open="liaStore.isOpen" @close="liaStore.isOpen = false" />
     <LiaLauncher />
     <RetrospectiveOverlay :open="retrospective.isOpen.value" @close="retrospective.close" />
     <AttendanceHost />
+    <FeatureNoticeHost :paused="isMobileSidebarOpen || isSettingsModalOpen || isProfileModalOpen || isAppointmentModalOpen" />
 
     <Transition name="sidebar-overlay-fade">
       <div

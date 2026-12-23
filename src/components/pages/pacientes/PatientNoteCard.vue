@@ -3,7 +3,8 @@
 // e na visão geral do atendimento (AttendanceOverview). Documentação: docs/componentes-compartilhados.md
 import { computed } from 'vue'
 import { Marked } from 'marked'
-import { Calendar, Pin, PinOff, Trash2 } from 'lucide-vue-next'
+import { Calendar, Pencil, Pin, PinOff, Trash2 } from 'lucide-vue-next'
+import { sanitizeRecordHtml } from '@/utils/recordHtml'
 
 const marked = new Marked()
 
@@ -15,7 +16,7 @@ const props = defineProps({
   // Limita a quantidade de linhas do texto (0 = mostra tudo).
   maxLines: { type: Number, default: 0 },
 })
-defineEmits(['toggle-pin', 'delete'])
+defineEmits(['toggle-pin', 'edit', 'delete'])
 
 const authorName = computed(() => props.note.author?.nickname || props.note.author?.name || 'Equipe')
 const initial = computed(() => (props.note.author?.name || props.note.author?.nickname || 'E').charAt(0))
@@ -28,14 +29,14 @@ const dateLabel = computed(() => new Date(props.note.createdAt).toLocaleDateStri
   minute: '2-digit',
 }))
 
-// Tiptap salva markdown limpo; o marked renderiza igual em todas as telas.
+// O marked renderiza igual em todas as telas; o HTML sempre passa pela limpeza antes do v-html.
 const html = computed(() => {
   if (!props.note.content) return ''
   try {
-    return marked.parse(props.note.content)
+    return sanitizeRecordHtml(marked.parse(props.note.content))
   } catch (err) {
     console.error('Marked parsing error:', err)
-    return props.note.content
+    return sanitizeRecordHtml(props.note.content)
   }
 })
 </script>
@@ -63,6 +64,9 @@ const html = computed(() => {
         >
           <PinOff v-if="note.isPinned" :size="18" />
           <Pin v-else :size="18" />
+        </button>
+        <button type="button" class="action-btn" title="Editar" aria-label="Editar nota" @click="$emit('edit', note)">
+          <Pencil :size="18" />
         </button>
         <button type="button" class="action-btn delete" title="Excluir" aria-label="Excluir nota" @click="$emit('delete', note._id)">
           <Trash2 :size="18" />

@@ -64,7 +64,7 @@ export async function streamAdapter(config) {
 }
 
 export async function sendLiaMessageStream(conversationId, message, options = {}, { onEvent, signal } = {}) {
-  const response = await apiClient.post(`/lia/conversations/${conversationId}/messages`, { message, ...options }, {
+  const response = await apiClient.post(`/v2/lia/conversations/${conversationId}/messages`, { message, ...options }, {
     adapter: streamAdapter, responseType: 'stream', headers: { Accept: 'text/event-stream' }, timeout: 100000, signal,
   })
   if (!(response.headers['content-type'] || '').includes('text/event-stream')) {

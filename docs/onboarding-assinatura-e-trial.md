@@ -57,7 +57,7 @@ A landing page do evento (`agendadoutor.com/evento/<código>`) leva para
   ([detalhes](../../api-clinic/docs/TESTES_FLUXO_CADASTRO_CHECKOUT.md)).
 - `RegisterView` lê `?campanha=`, guarda o código em `sessionStorage`
   (`signupCampaignCode`, para sobreviver a um recarregamento), consulta
-  `GET /api/auth/signup-campaigns/:code` e, se a campanha for válida, mostra a
+  `GET /v2/auth/signup-campaigns/:code` e, se a campanha for válida, mostra a
   faixa "30 dias grátis · {nome da feira}". O código vai no cadastro como
   `campaignCode`, só quando não há convite. Campanha inválida ou expirada é
   ignorada sem mensagem e o cadastro segue normal.

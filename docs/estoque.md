@@ -155,3 +155,9 @@ oferece estados com dados, vazio, carregamento e erro, além de um iframe de
 velocímetro, títulos longos, foco pelo teclado, filtro 30/60/90, erro e nova
 tentativa. No aplicativo autenticado, confira as contagens retornadas e os
 destinos dos links com as permissões da sessão.
+
+## Baixa administrativa e descrição
+
+Motivos da baixa (`EstoqueFormMovAdm`): Vencimento, Avaria, Ajuste de estoque (`AJUSTE_INVENTARIO`) e Perda / Extravio
+(`PERDA`), iguais aos da API. Erro de motivo ou quantidade aparece no campo. Produto e kit têm **Descrição**, opcional.
+Teste: `tests/stock-forms.spec.js`, em `npm run test:stock`.

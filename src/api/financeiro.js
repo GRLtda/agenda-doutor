@@ -20,8 +20,21 @@ export const updateConta = (id, data) => {
   return apiClient.patch(`/v2/financeiro/contas/${id}`, data)
 }
 
-export const deleteConta = (id) => {
-  return apiClient.delete(`/v2/financeiro/contas/${id}`)
+/** `scope`: 'ONE' (só esta) ou 'FUTURE' (esta e as próximas, encerra a repetição). */
+export const deleteConta = (id, scope = 'ONE') => {
+  return apiClient.delete(`/v2/financeiro/contas/${id}`, { params: { scope } })
+}
+
+export const uploadComprovante = (settlementId, file) => {
+  const body = new FormData()
+  body.append('file', file)
+  return apiClient.post(`/v2/financeiro/baixas/${settlementId}/comprovante`, body, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  })
+}
+
+export const getComprovante = (settlementId) => {
+  return apiClient.get(`/v2/financeiro/baixas/${settlementId}/comprovante`)
 }
 
 export const getBaixas = (accountId, params = {}) => {

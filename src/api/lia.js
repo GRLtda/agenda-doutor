@@ -1,41 +1,47 @@
 import apiClient from './index'
 import { sendLiaMessageStream } from './liaStream'
 
-export const getLiaAccess = () => apiClient.get('/lia/access')
+// A v2 responde `{ success, data, meta }`; a store e os componentes recebem só o `data`.
+const unwrap = async (request) => {
+  const response = await request
+  return { ...response, data: response.data?.data ?? response.data }
+}
 
-export const createLiaConversation = () => apiClient.post('/lia/conversations')
+export const getLiaAccess = () => unwrap(apiClient.get('/v2/lia/access'))
+
+export const createLiaConversation = () => unwrap(apiClient.post('/v2/lia/conversations'))
 
 export const listLiaConversations = ({ limit = 30, cursor, search } = {}, { signal } = {}) =>
-  apiClient.get('/lia/conversations', { params: { limit, ...(cursor ? { cursor } : {}), ...(search !== undefined ? { search } : {}) }, ...(signal ? { signal } : {}) })
+  unwrap(apiClient.get('/v2/lia/conversations', { params: { limit, ...(cursor ? { cursor } : {}), ...(search !== undefined ? { search } : {}) }, ...(signal ? { signal } : {}) }))
 
 export const updateLiaConversation = (conversationId, changes) =>
-  apiClient.patch(`/lia/conversations/${conversationId}`, changes)
+  unwrap(apiClient.patch(`/v2/lia/conversations/${conversationId}`, changes))
 
 export const getLiaConversation = (conversationId) =>
-  apiClient.get(`/lia/conversations/${conversationId}`)
+  unwrap(apiClient.get(`/v2/lia/conversations/${conversationId}`))
 
 export const getLiaMessages = (conversationId, params = {}) =>
-  apiClient.get(`/lia/conversations/${conversationId}/messages`, { params })
+  unwrap(apiClient.get(`/v2/lia/conversations/${conversationId}/messages`, { params }))
 
 export const getLiaReportPage = (conversationId, reportId, page, signal) =>
-  apiClient.get(`/lia/conversations/${conversationId}/reports/${reportId}`, { params: { page }, signal })
+  unwrap(apiClient.get(`/v2/lia/conversations/${conversationId}/reports/${reportId}`, { params: { page }, signal }))
 
 export const transcribeLiaAudio = (audio, signal) => {
   const form = new FormData(); form.append('audio', audio, 'mensagem.wav')
-  return apiClient.post('/lia/transcriptions', form, { signal, headers: { 'Content-Type': undefined }, timeout: 35000 })
+  return unwrap(apiClient.post('/v2/lia/transcriptions', form, { signal, headers: { 'Content-Type': undefined }, timeout: 35000 }))
 }
 
 export const sendLiaMessage = (conversationId, message, options = {}, transport = {}) =>
   sendLiaMessageStream(conversationId, message, options, transport)
 
 export const submitLiaFeedback = (conversationId, messageId, feedback) =>
-  apiClient.post(`/lia/conversations/${conversationId}/messages/${messageId}/feedback`, feedback)
+  unwrap(apiClient.post(`/v2/lia/conversations/${conversationId}/messages/${messageId}/feedback`, feedback))
 
 export const confirmLiaAction = (conversationId, actionId) =>
-  apiClient.post(`/lia/conversations/${conversationId}/actions/${actionId}/confirm`)
+  unwrap(apiClient.post(`/v2/lia/conversations/${conversationId}/actions/${actionId}/confirm`))
 
 export const cancelLiaAction = (conversationId, actionId) =>
-  apiClient.post(`/lia/conversations/${conversationId}/actions/${actionId}/cancel`)
+  unwrap(apiClient.post(`/v2/lia/conversations/${conversationId}/actions/${actionId}/cancel`))
 
 export const deleteLiaConversation = (conversationId) =>
-  apiClient.delete(`/lia/conversations/${conversationId}`)
+  unwrap(apiClient.delete(`/v2/lia/conversations/${conversationId}`))

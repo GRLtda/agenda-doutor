@@ -5,6 +5,7 @@ import { mount } from '@vue/test-utils'
 import { readFileSync } from 'node:fs'
 import PatientRecordsTable from '@/components/pages/pacientes/PatientRecordsTable.vue'
 import PatientAnamnesesTable from '@/components/pages/pacientes/PatientAnamnesesTable.vue'
+import { grantAllPermissions } from './helpers/grantAllPermissions'
 
 vi.mock('@/services/firebase', () => ({ default: {}, auth: {} }))
 
@@ -14,11 +15,13 @@ const stubs = { AppDropdownActions: { template: '<div class="menu"><slot :close=
 const answered = [{ _id: 'a1', updatedAt: '2026-11-10T12:00:00Z', template: { name: 'Anamnese geral' } }]
 const pending = [{ _id: 'a2', patientAccessToken: 'tok', patientAccessTokenExpires: '2026-12-20T12:00:00Z', template: { name: 'Retorno' } }]
 const expired = [{ _id: 'a3', patientAccessTokenExpires: '2026-08-01T12:00:00Z', template: { name: 'Antiga' } }]
-const mountAnamneses = (props = {}) =>
-  mount(PatientAnamnesesTable, {
+const mountAnamneses = (props = {}) => {
+  grantAllPermissions()
+  return mount(PatientAnamnesesTable, {
     props: { answered, pending, expired, getName: (item) => item.template.name, ...props },
     global: { stubs },
   })
+}
 
 describe('PatientRecordsTable', () => {
   const columns = [{ key: 'name', label: 'Nome' }, { key: 'status', label: 'Situação', hideOnMobile: true }]

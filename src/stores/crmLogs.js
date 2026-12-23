@@ -3,6 +3,7 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { getLogFiltersOptions, listMessageLogs } from '@/api/crm'
 import { useToast } from 'vue-toastification'
+import { apiMessage } from '@/utils/apiError'
 
 // Mapeamento para nomes amigáveis de status
 const logStatusDescriptions = {
@@ -50,7 +51,7 @@ export const useCrmLogsStore = defineStore('crmLogs', () => {
       return { success: true }
     } catch (err) {
       console.error('Erro ao buscar opções de filtro de logs:', err)
-      toast.error('Não foi possível carregar as opções de filtro.')
+      toast.error(apiMessage(err, 'Não foi possível carregar as opções de filtro.'))
       return { success: false }
     }
   }
@@ -74,7 +75,7 @@ export const useCrmLogsStore = defineStore('crmLogs', () => {
       }
       return { success: true }
     } catch (err) {
-      error.value = 'Erro ao carregar histórico de mensagens.'
+      error.value = apiMessage(err, 'Não foi possível carregar o histórico agora. Tente de novo em instantes.')
       console.error(err)
       toast.error(error.value)
       logs.value = []

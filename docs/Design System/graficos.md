@@ -32,5 +32,4 @@ como já é feito com `--azul-principal` no estoque ([Cores](cores.md)).
 Card com rótulo (`--ds-font-xs`/13px, peso 600, `--ds-text-muted`), ícone em
 bloco de 32px, valor `--ds-font-kpi` peso 500 com `tabular-nums` e uma linha de
 variação ("+3 em relação a ontem"). A variação positiva usa `#047857` e é
-escrita em texto, não só em cor. Valores podem usar
-[AnimatedNumber](../../src/components/global/AnimatedNumber.vue) ao carregar.
+escrita em texto, não só em cor.

@@ -7,6 +7,7 @@ import {
   importFacialPlanningToAppointment,
   listImportableFacialPlannings,
 } from '@/api/facial-plannings'
+import { apiMessage } from '@/utils/apiError'
 
 const props = defineProps({
   patientId: { type: String, required: true },
@@ -38,9 +39,10 @@ async function loadPlannings() {
     const response = await listImportableFacialPlannings(props.patientId)
     plannings.value = response.data || []
   } catch (error) {
-    loadError.value =
-      error.response?.data?.message ||
-      'Não foi possível carregar os planejamentos em rascunho. Feche o painel e abra de novo em instantes.'
+    loadError.value = apiMessage(
+      error,
+      'Não foi possível carregar os planejamentos em rascunho. Feche o painel e abra de novo em instantes.',
+    )
   } finally {
     isLoading.value = false
   }
@@ -59,9 +61,10 @@ async function importPlanning() {
     emit('imported', response.data)
     toast.success('Planejamento importado para o atendimento.')
   } catch (error) {
-    submitError.value =
-      error.response?.data?.message ||
-      'O planejamento não foi vinculado ao atendimento. Confira sua conexão e tente de novo.'
+    submitError.value = apiMessage(
+      error,
+      'O planejamento não foi vinculado ao atendimento. Confira sua conexão e tente de novo.',
+    )
   } finally {
     isImporting.value = false
   }

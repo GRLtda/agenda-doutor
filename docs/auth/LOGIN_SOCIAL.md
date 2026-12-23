@@ -52,6 +52,7 @@ Evento: `go-security`.
 
 ### `OAuthCallbackView`
 Estados: `loading` → `error` | `complete` | redireciona.
+- Conta criada pelo Google que tenta entrar com senha vê o motivo e o caminho para entrar com o Google ou criar uma senha.
 - Se o login com Google exigir 2FA, a etapa apresenta o código em seis casas centralizadas e o checkbox compartilhado de confiança do dispositivo; a escolha é enviada na confirmação. O fluxo completo está em [TWO_FACTOR.md](TWO_FACTOR.md).
 - **Vínculo/confirmação (`?oauth=link|reauth`):** chama `POST /oauth/link/exchange` (usuário logado + binding), guarda o resultado em `sessionStorage.oauth_result` e volta ao `return`. A troca pública não conclui esses fluxos.
 - **Carregando:** spinner + "Estamos concluindo seu acesso".
@@ -59,7 +60,7 @@ Estados: `loading` → `error` | `complete` | redireciona.
 - **Complete seu cadastro:** cartão somente leitura com a **foto do Google** (se a imagem falhar, mostra a inicial), selo do Google, nome e e-mail; telefone (máscara), **senha opcional** e checkbox dos termos no mesmo estilo do `RegisterView`; erros **no próprio campo**; "Continuar" e "Usar outra conta".
   - Texto de apoio curto (o e-mail aparece só no cartão da conta, para não quebrar linha).
   - **Senha opcional**: botão de largura total "Definir uma senha agora"; ao abrir vira um painel (Senha, Confirmar senha, "Não definir agora") com transição suave.
-  - O layout (`AuthCard`) é fixo na altura da tela: a imagem não rola e só o formulário tem scroll; a roda do mouse sobre a imagem também rola o formulário (no mobile a página rola normalmente).
+  - O layout (`AuthShell`) é fixo na altura da tela: a imagem não rola e só o formulário tem scroll; a roda do mouse sobre a imagem também rola o formulário (no mobile a página rola normalmente).
   - **Senha opcional:** recolhida por padrão, só um link pequeno e cinza "Definir uma senha agora · opcional". Ao abrir mostra "Senha" (`PasswordInput` com força e requisitos ao digitar, como no cadastro) e "Confirmar senha", mais "Não definir senha agora". Só é enviada se a pessoa digitou algo (`password` + `password_confirmation`); sem senha a conta fica sem senha e aparece o alerta no perfil. Senha curta/longa, confirmação diferente e erros vindos da API aparecem no próprio campo.
   - **Foto:** `profile.picture` vem do `exchange` apenas se for URL confiável do provedor; depois do cadastro o `/me` devolve a foto como `profilePhotoUrl` (a importação para o storage acontece no backend, veja o guia do backend).
 - Limpa `code` e demais parâmetros da barra de endereço, ignora `return` que não seja caminho interno e **nunca fica em branco** (sem parâmetros → "a tentativa expirou").

@@ -10,9 +10,20 @@ import {
   removeAttachmentsBulk as apiRemoveAttachmentsBulk,
   addProcedureToRecord as apiAddProcedureToRecord,
   removeProcedureFromRecord as apiRemoveProcedureFromRecord,
+  refineRecord as apiRefineRecord,
+  acceptRecordRefinement as apiAcceptRecordRefinement,
+  rejectRecordRefinement as apiRejectRecordRefinement,
+  attachGalleryFiles as apiAttachGalleryFiles,
+  downloadAttachment as apiDownloadAttachment,
 } from '@/api/records'
-import apiClient from '@/api'
 import { galleryError } from '@/api/gallery'
+
+// No download a resposta é pedida como arquivo, então o erro também chega assim.
+async function blobErrorMessage(err) {
+  const data = err.response?.data
+  if (!(data instanceof Blob)) return data?.message
+  try { return JSON.parse(await data.text()).message } catch { return null }
+}
 
 export const useRecordsStore = defineStore('records', () => {
   const currentRecord = ref(null)
@@ -70,6 +81,30 @@ export const useRecordsStore = defineStore('records', () => {
     }
   }
 
+  // Refinamento por IA: a sugestão só vira prontuário depois de aceita.
+  async function refineRecord(recordId) {
+    try {
+      const response = await apiRefineRecord(recordId)
+      return { success: true, data: response.data }
+    } catch (err) {
+      return { success: false, error: err.response?.data?.message || 'Não foi possível refinar agora. Seu prontuário não foi alterado.' }
+    }
+  }
+
+  async function acceptRefinement(recordId, refinementId) {
+    try {
+      const response = await apiAcceptRecordRefinement(recordId, refinementId)
+      currentRecord.value = response.data
+      return { success: true, data: response.data }
+    } catch (err) {
+      return { success: false, error: err.response?.data?.message || 'Não foi possível aplicar a melhoria. Seu prontuário continua como estava.' }
+    }
+  }
+
+  async function rejectRefinement(recordId, refinementId) {
+    try { await apiRejectRecordRefinement(recordId, refinementId) } catch { /* A sugestão expira sozinha. */ }
+  }
+
   async function uploadAttachmentImage(recordId, file, draftData, options = {}) {
     let currentRecordId = recordId
     if (!currentRecordId) {
@@ -103,10 +138,7 @@ export const useRecordsStore = defineStore('records', () => {
     if (options.galleryFolder) formData.append('galleryFolder', options.galleryFolder)
 
     try {
-      const response = await apiClient.post(`/records/${currentRecordId}/attachments/image`, formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-        onUploadProgress: options.onUploadProgress,
-      })
+      const response = await apiUploadImageAttachment(currentRecordId, formData, { onUploadProgress: options.onUploadProgress })
       if (!currentRecord.value || currentRecord.value._id === currentRecordId) currentRecord.value = response.data.record
       return { success: true, data: response.data }
     } catch (err) {
@@ -123,7 +155,7 @@ export const useRecordsStore = defineStore('records', () => {
       id = result.data._id
     }
     try {
-      const { data } = await apiClient.post(`/records/${id}/attachments`, { uploadIds })
+      const { data } = await apiAttachGalleryFiles(id, uploadIds)
       if (!currentRecord.value || currentRecord.value._id === id) currentRecord.value = data
       return { success: true, data }
     } catch (cause) { return { success: false, error: galleryError(cause) } }
@@ -217,11 +249,7 @@ export const useRecordsStore = defineStore('records', () => {
     }
 
     try {
-      const downloadUrl = `/records/${currentRecord.value._id}/attachments/${uploadId}/download`
-      const response = await apiClient.get(downloadUrl, {
-        responseType: 'blob',
-        timeout: 60000,
-      })
+      const response = await apiDownloadAttachment(currentRecord.value._id, uploadId)
 
       let filename = `imagem-${uploadId}.jpg`
       const contentDisposition = response.headers['content-disposition']
@@ -237,7 +265,7 @@ export const useRecordsStore = defineStore('records', () => {
 
       return { success: true, blob: response.data, filename }
     } catch (err) {
-      const errorMessage = err.response?.data?.message || 'Erro ao baixar o anexo.'
+      const errorMessage = (await blobErrorMessage(err)) || 'Não foi possível baixar o anexo. Tente de novo.'
       return { success: false, error: errorMessage }
     }
   }
@@ -249,6 +277,9 @@ export const useRecordsStore = defineStore('records', () => {
     createRecord,
     fetchRecordByAppointmentId,
     updateRecord,
+    refineRecord,
+    acceptRefinement,
+    rejectRefinement,
     uploadAttachmentImage,
     attachGalleryPhotos,
     deleteAttachment,

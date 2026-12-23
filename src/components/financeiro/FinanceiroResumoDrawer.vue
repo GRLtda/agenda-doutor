@@ -11,6 +11,7 @@ import {
   Clock3,
   CreditCard,
   FileText,
+  Paperclip,
   ReceiptText,
   RotateCcw,
   StickyNote,
@@ -18,11 +19,13 @@ import {
   User,
   Wallet,
 } from 'lucide-vue-next'
+import ReceiptPicker from '@/components/financeiro/ReceiptPicker.vue'
 import StepDrawer from '@/components/global/StepDrawer.vue'
 import AppButton from '@/components/global/AppButton.vue'
 import AppSkeleton from '@/components/global/AppSkeleton.vue'
 import FinanceiroStatusBadge from '@/components/financeiro/FinanceiroStatusBadge.vue'
 import { useFinanceiroStore } from '@/stores/financeiro'
+import { usePermissions } from '@/composables/usePermissions'
 import { formatFinancialDate as formatFinancialDateDisplay, localDateForApi } from '@/utils/financialDate'
 
 const props = defineProps({
@@ -40,6 +43,7 @@ const emit = defineEmits(['close', 'baixa'])
 
 const toast = useToast()
 const financeiroStore = useFinanceiroStore()
+const { can } = usePermissions()
 
 const loadingEstornoId = ref(null)
 
@@ -172,6 +176,34 @@ async function confirmarEstorno(baixa) {
   await recarregar()
 }
 
+const sendingReceiptId = ref(null)
+const receiptOf = (baixa) => baixa.attachments?.[0]?.name || ''
+
+async function anexarComprovante(baixa, file) {
+  sendingReceiptId.value = baixa._id
+  const result = await financeiroStore.enviarComprovante(baixa._id, file)
+  sendingReceiptId.value = null
+  if (!result.success) {
+    toast.error(result.error)
+    return
+  }
+  toast.success('Comprovante anexado.')
+  await recarregar()
+}
+
+async function verComprovante(baixa) {
+  // A aba abre no clique: depois da resposta o navegador bloquearia.
+  const tab = window.open('', '_blank')
+  if (tab) tab.opener = null
+  const result = await financeiroStore.abrirComprovante(baixa._id)
+  if (result.success && tab) {
+    tab.location.href = result.data.signedUrl
+    return
+  }
+  tab?.close()
+  toast.error(result.error || 'O navegador bloqueou a nova aba. Libere pop-ups para ver o comprovante.')
+}
+
 onMounted(() => {
   recarregar()
 })
@@ -183,7 +215,7 @@ onMounted(() => {
     title="Resumo da conta"
     :subtitle="isReceivable ? 'Detalhes do recebimento e histórico de baixas.' : 'Detalhes do pagamento e histórico de baixas.'"
     cancel-label="Fechar"
-    :hide-finish="!canRegisterBaixa"
+    :hide-finish="!canRegisterBaixa || !can('financeiro.baixar')"
     :finish-label="registerVerb"
     :finish-icon="ArrowDownCircle"
     @finish="$emit('baixa', contaWithEffectiveBalance)"
@@ -324,8 +356,19 @@ onMounted(() => {
                   <span v-if="baixa.type === 'REVERSAL'" class="meta-tag meta-tag--reversal">Estorno</span>
                 </div>
                 <p v-if="baixa.notes" class="timeline-notes">{{ baixa.notes }}</p>
+                <div v-if="baixa.type !== 'REVERSAL'" class="timeline-receipt">
+                  <button v-if="receiptOf(baixa)" type="button" class="timeline-link" @click.stop="verComprovante(baixa)">
+                    <Paperclip :size="13" /> {{ receiptOf(baixa) }}
+                  </button>
+                  <ReceiptPicker
+                    v-if="can('financeiro.baixar')"
+                    :label="receiptOf(baixa) ? 'Trocar comprovante' : 'Anexar comprovante'"
+                    :loading="sendingReceiptId === baixa._id"
+                    @select="anexarComprovante(baixa, $event)"
+                  />
+                </div>
                 <button
-                  v-if="baixa.type !== 'REVERSAL'"
+                  v-if="baixa.type !== 'REVERSAL' && can('financeiro.estornar')"
                   type="button"
                   class="timeline-action"
                   :disabled="loadingEstornoId === baixa._id"
@@ -350,6 +393,9 @@ onMounted(() => {
 </template>
 
 <style scoped>
+.timeline-receipt { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0.5rem 0; }
+.timeline-link { display: inline-flex; align-items: center; gap: 0.25rem; min-height: 32px; border: 0; padding: 0; background: none; color: var(--azul-principal); font-size: 0.8125rem; overflow-wrap: anywhere; text-align: left; cursor: pointer; }
+.timeline-link:hover { text-decoration: underline; }
 
 .resumo-body {
   display: flex;

@@ -1,4 +1,7 @@
 <script setup>
+import { usePermissions } from '@/composables/usePermissions'
+import { useMoneyMask } from '@/composables/useMoneyMask'
+import { formatCatalogPrice, hasSameName, procedureLabel } from '@/utils/procedureCatalog'
 import AppDropdownActions from '@/components/global/AppDropdownActions.vue'
 import { ref, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
@@ -12,6 +15,19 @@ import StepDrawer from '@/components/global/StepDrawer.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
 import CurrencyInput from '@/components/global/CurrencyInput.vue'
 
+// Ações aparecem só com a permissão do cargo (docs/permissoes.md).
+const { can } = usePermissions()
+const { canSeeValues } = useMoneyMask()
+const canEdit = computed(() => can('procedimentos.edit'))
+const canDelete = computed(() => can('procedimentos.delete'))
+const hasRowActions = computed(() => canEdit.value || canDelete.value)
+// Preço de venda aparece na lista para todos; custo, comissão e edição de valores não.
+const showPrice = computed(() => canSeeValues())
+// Kits são do Estoque: sem acesso a ele, nem a coluna nem o atalho existem.
+const canSeeKits = computed(() => can('estoque.view'))
+const tableCols = computed(() => 3 + (canSeeKits.value ? 1 : 0) + (hasRowActions.value ? 1 : 0))
+const listPrice = (procedure) => formatCatalogPrice(procedure.baseValue || procedure.pricePerUnit)
+
 const proceduresStore = useProceduresStore()
 const estoqueStore = useEstoqueStore()
 const router = useRouter()
@@ -23,13 +39,18 @@ const showFormModal = ref(false)
 const isSaving = ref(false)
 const currentStep = ref(1)
 
-useCreateFromQuery(() => { if (!showFormModal.value) handleNew() })
+const duplicatedName = computed(() => hasSameName(procedures.value, selectedProcedure.value))
 
-const formSteps = [
+useCreateFromQuery(() => { if (!showFormModal.value && can('procedimentos.edit')) handleNew() })
+
+// Sem `financeiro.valores` a etapa de preço não existe (a API também não devolve os valores).
+const formSteps = computed(() => [
   { label: 'Dados', description: 'Identificação' },
-  { label: 'Preço', description: 'Cobrança' },
+  ...(showPrice.value ? [{ label: 'Preço', description: 'Cobrança' }] : []),
   { label: 'Revisão', description: 'Confirmar' },
-]
+])
+const priceStep = computed(() => (showPrice.value ? 2 : 0))
+const reviewStep = computed(() => formSteps.value.length)
 
 const pricingOptions = [
   { value: 'FIXED', label: 'Preço Fixo' },
@@ -113,12 +134,14 @@ function goToKits() {
 }
 
 function handleEdit(procedure) {
+  if (!canEdit.value) return
   selectedProcedure.value = hydrateProcedureForm(procedure)
   currentStep.value = 1
   showFormModal.value = true
 }
 
 function handleNew() {
+  if (!canEdit.value) return
   selectedProcedure.value = {
     name: '',
     description: '',
@@ -139,6 +162,7 @@ function handleNew() {
 }
 
 async function handleDelete(procedureId) {
+  if (!canDelete.value) return
   if (confirm('Tem certeza que deseja excluir este procedimento? Esta ação não pode ser desfeita.')) {
     const { success } = await proceduresStore.deleteProcedure(procedureId)
     if (success) {
@@ -162,7 +186,7 @@ function validateStep(step) {
     return false
   }
 
-  if (step === 2 && selectedProcedure.value.baseValue <= 0) {
+  if (step === priceStep.value && selectedProcedure.value.baseValue <= 0) {
     toast.error('O valor deve ser maior que zero.')
     return false
   }
@@ -181,12 +205,14 @@ async function handleSave() {
   // Allow 0 if it's intentional, but usually price > 0. The previous form checked > 0.
   // Let's keep the check but maybe allow 0 if it's a free procedure? 
   // The previous code: if (formData.value.price <= 0) return
-  if (selectedProcedure.value.baseValue <= 0) {
+  if (showPrice.value && selectedProcedure.value.baseValue <= 0) {
     toast.error('O valor deve ser maior que zero.')
     return
   }
 
   isSaving.value = true
+  // Antes de salvar: depois, o próprio item novo já está na lista.
+  const sameName = duplicatedName.value
 
   try {
     const procedureData = { ...selectedProcedure.value }
@@ -196,6 +222,10 @@ async function handleSave() {
     procedureData.professionalCommissionValue = procedureData.professionalCommissionType === 'FIXED'
       ? Math.round(Number(procedureData.professionalCommissionFixedValue || 0) * 100)
       : Number(procedureData.professionalCommissionValue || 0)
+    if (!showPrice.value) {
+      // Sem a permissão a tela nunca viu esses valores: não os devolve (evita zerar o que existe).
+      for (const k of ['baseValue', 'defaultCostCents', 'costPerUnitCents', 'professionalCommissionType', 'professionalCommissionValue', 'costType', 'pricingType']) delete procedureData[k]
+    }
     delete procedureData.defaultCostValue
     delete procedureData.costPerUnitValue
     delete procedureData.professionalCommissionFixedValue
@@ -213,6 +243,10 @@ async function handleSave() {
       }
     }
 
+    if (result.success && sameName) {
+      toast.warning('Já existe um procedimento com esse nome. Use a categoria para diferenciar.')
+    }
+
     if (!result.success) {
       toast.error(proceduresStore.error || 'Erro ao salvar procedimento.')
     } else {
@@ -224,6 +258,7 @@ async function handleSave() {
 }
 
 const formatCurrency = (value) => {
+  if (value === undefined || value === null || value === '' || Number.isNaN(Number(value))) return '*'
   return new Intl.NumberFormat('pt-BR', {
     style: 'currency',
     currency: 'BRL',
@@ -252,7 +287,7 @@ const getPricingTypeInfo = (type) => {
         <p class="subtitle">Gerencie os procedimentos e seus valores.</p>
       </div>
       <div class="header-actions">
-        <AppButton variant="primary" @click="handleNew" class="add-procedure-btn">
+        <AppButton v-if="canEdit" variant="primary" @click="handleNew" class="add-procedure-btn">
           <Plus :size="16" />
           Adicionar Procedimento
         </AppButton>
@@ -270,7 +305,7 @@ const getPricingTypeInfo = (type) => {
                   <span>Nome do Procedimento</span>
                 </div>
               </th>
-              <th class="col-kit">
+              <th v-if="canSeeKits" class="col-kit">
                 <div class="th-content">
                   <Package :size="14" />
                   <span>Kit de Produtos</span>
@@ -288,7 +323,7 @@ const getPricingTypeInfo = (type) => {
                   <span>Tipo</span>
                 </div>
               </th>
-              <th class="actions-header">
+              <th v-if="hasRowActions" class="actions-header">
                 <div class="th-content">
                   <SlidersHorizontal :size="14" />
                   <span>Ações</span>
@@ -303,22 +338,22 @@ const getPricingTypeInfo = (type) => {
                 <td><div class="skeleton skeleton-text" style="width: 40%"></div></td>
                 <td><div class="skeleton skeleton-text" style="width: 30%"></div></td>
                 <td><div class="skeleton skeleton-text" style="width: 40%"></div></td>
-                <td class="actions-cell"><div class="skeleton skeleton-button"></div></td>
+                <td v-if="hasRowActions" class="actions-cell"><div class="skeleton skeleton-button"></div></td>
               </tr>
             </template>
 
             <template v-else-if="!proceduresStore.isLoading && procedures.length === 0">
               <tr>
-                <td colspan="4" class="state-cell">
+                <td :colspan="tableCols" class="state-cell">
                   <div class="empty-state-content">
                     <div class="empty-state-icon-bg">
                       <Stethoscope :size="24" />
                     </div>
                     <h3 class="empty-state-title">Nenhum procedimento cadastrado</h3>
                     <p class="empty-state-text">
-                      Comece adicionando um procedimento para gerenciar os valores.
+                      {{ canEdit ? 'Comece adicionando um procedimento para gerenciar os valores.' : 'Nenhum procedimento foi cadastrado ainda.' }}
                     </p>
-                    <button @click="handleNew" class="btn-primary-sm">
+                    <button v-if="canEdit" @click="handleNew" class="btn-primary-sm">
                       <Plus :size="16" />
                       <span>Adicionar Procedimento</span>
                     </button>
@@ -331,11 +366,11 @@ const getPricingTypeInfo = (type) => {
               <tr v-for="procedure in procedures" :key="procedure._id" class="procedure-row">
                 <td class="procedure-name">
                   <div class="name-wrapper">
-                    <span class="name">{{ procedure.name }}</span>
+                    <span class="name">{{ procedure.name }}<span v-if="procedure.category" class="category-tag">{{ procedure.category }}</span></span>
                     <span v-if="procedure.description" class="description">{{ procedure.description }}</span>
                   </div>
                 </td>
-                <td class="procedure-kit">
+                <td v-if="canSeeKits" class="procedure-kit">
                   <div v-if="getKitForProcedure(procedure._id)" class="kit-link" @click="goToKits">
                     <Package :size="14" />
                     <span class="kit-name">{{ getKitForProcedure(procedure._id).nome }}</span>
@@ -345,7 +380,7 @@ const getPricingTypeInfo = (type) => {
                     <span>Vincular Kit</span>
                   </button>
                 </td>
-                <td class="procedure-value">{{ formatCurrency(procedure.baseValue) }}</td>
+                <td class="procedure-value">{{ listPrice(procedure) }}</td>
                 <td class="procedure-type">
                   <span 
                     class="pricing-tag" 
@@ -354,10 +389,11 @@ const getPricingTypeInfo = (type) => {
                     {{ getPricingTypeInfo(procedure.pricingType).label }}
                   </span>
                 </td>
-                <td class="actions-cell" @click.stop>
+                <td v-if="hasRowActions" class="actions-cell" @click.stop>
                   <AppDropdownActions>
                     <template #default="{ close }">
                       <button
+                        v-if="canEdit"
                         @click.stop="close(), handleEdit(procedure)"
                         class="dropdown-item"
                       >
@@ -365,6 +401,7 @@ const getPricingTypeInfo = (type) => {
                         Editar
                       </button>
                       <button
+                        v-if="canDelete"
                         @click.stop="close(), handleDelete(procedure._id)"
                         class="dropdown-item delete"
                       >
@@ -401,28 +438,29 @@ const getPricingTypeInfo = (type) => {
                 <Stethoscope :size="20" />
               </div>
               <div class="procedure-details-mobile">
-                <span class="procedure-name">{{ procedure.name }}</span>
-                <span class="procedure-value">{{ formatCurrency(procedure.baseValue) }}</span>
+                <span class="procedure-name">{{ procedureLabel(procedure) }}</span>
+                <span class="procedure-value">{{ listPrice(procedure) }}</span>
                 <span 
                   class="pricing-tag mobile-tag" 
                   :class="getPricingTypeInfo(procedure.pricingType).class"
                 >
                   {{ getPricingTypeInfo(procedure.pricingType).label }}
                 </span>
-                <div v-if="getKitForProcedure(procedure._id)" class="kit-link mobile-kit-link" @click="goToKits">
+                <div v-if="canSeeKits && getKitForProcedure(procedure._id)" class="kit-link mobile-kit-link" @click="goToKits">
                   <Package :size="12" />
                   <span class="kit-name">{{ getKitForProcedure(procedure._id).nome }}</span>
                 </div>
-                <button v-else class="btn-outline-sm mobile-kit-btn" @click="goToKits">
+                <button v-else-if="canSeeKits" class="btn-outline-sm mobile-kit-btn" @click="goToKits">
                   <Plus :size="12" />
                   <span>Sem Kit</span>
                 </button>
               </div>
             </div>
 
-            <AppDropdownActions>
+            <AppDropdownActions v-if="hasRowActions">
               <template #default="{ close }">
                 <button
+                  v-if="canEdit"
                   @click.stop="close(), handleEdit(procedure)"
                   class="dropdown-item"
                 >
@@ -430,6 +468,7 @@ const getPricingTypeInfo = (type) => {
                   Editar
                 </button>
                 <button
+                  v-if="canDelete"
                   @click.stop="close(), handleDelete(procedure._id)"
                   class="dropdown-item delete"
                 >
@@ -448,8 +487,8 @@ const getPricingTypeInfo = (type) => {
               <Stethoscope :size="24" />
             </div>
             <h3 class="empty-state-title">Nenhum procedimento cadastrado</h3>
-            <p class="empty-state-text">Comece adicionando um procedimento para gerenciar os valores.</p>
-            <button @click="handleNew" class="btn-primary-sm">
+            <p class="empty-state-text">{{ canEdit ? 'Comece adicionando um procedimento para gerenciar os valores.' : 'Nenhum procedimento foi cadastrado ainda.' }}</p>
+            <button v-if="canEdit" @click="handleNew" class="btn-primary-sm">
               <Plus :size="16" />
               <span>Adicionar Procedimento</span>
             </button>
@@ -495,6 +534,9 @@ const getPricingTypeInfo = (type) => {
                 required
                 autofocus
               />
+              <small v-if="duplicatedName" class="procedure-create-warning" role="status">
+                Já existe um procedimento com esse nome. Você pode salvar assim; a categoria ajuda a diferenciar.
+              </small>
             </div>
 
             <div class="procedure-create-field">
@@ -527,7 +569,7 @@ const getPricingTypeInfo = (type) => {
           </div>
         </section>
 
-        <section v-show="currentStep === 2" class="procedure-create-step">
+        <section v-if="showPrice" v-show="currentStep === priceStep" class="procedure-create-step">
           <div class="procedure-create-card">
             <div class="procedure-create-card-header">
               <div>
@@ -629,7 +671,7 @@ const getPricingTypeInfo = (type) => {
           </div>
         </section>
 
-        <section v-show="currentStep === 3" class="procedure-create-step">
+        <section v-show="currentStep === reviewStep" class="procedure-create-step">
           <div class="procedure-create-review">
             <div class="procedure-create-review-main">
               <span>Procedimento</span>
@@ -637,7 +679,7 @@ const getPricingTypeInfo = (type) => {
               <p>{{ selectedProcedure.description || 'Sem descrição informada.' }}</p>
             </div>
 
-            <div class="procedure-create-review-grid">
+            <div v-if="showPrice" class="procedure-create-review-grid">
               <div>
                 <span>Tipo de cobrança</span>
                 <strong>{{ getPricingTypeInfo(selectedProcedure.pricingType).label }}</strong>
@@ -1087,6 +1129,18 @@ th.actions-header .th-content {
 
 .procedure-create-field label span {
   color: var(--ds-red-600);
+}
+
+.procedure-create-warning {
+  color: var(--ds-warning-text);
+  font-size: 0.75rem;
+}
+
+.category-tag {
+  margin-left: 0.5rem;
+  font-weight: 400;
+  font-size: 0.8125rem;
+  color: var(--cinza-texto);
 }
 
 .procedure-create-help {

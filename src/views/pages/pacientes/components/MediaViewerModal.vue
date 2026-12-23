@@ -113,7 +113,7 @@
               <button v-if="!compare" type="button" aria-label="Tela cheia" @click="fullscreen"><Maximize2 :size="16" /></button>
             </div>
 
-            <div v-if="strip.length > 1" class="mv-strip">
+            <div v-if="strip.length > 1" ref="stripEl" class="mv-strip">
               <span class="mv-strip-label">{{ choosingBefore ? 'Escolha a foto de antes' : stripLabel }}</span>
               <button
                 v-for="item in strip"
@@ -158,7 +158,7 @@
               </div>
             </section>
 
-            <section v-if="patientId" class="mv-sec">
+            <section v-if="canMove" class="mv-sec">
               <span class="mv-label">Pasta</span>
               <GalleryFolderPicker ref="folderPicker" :model-value="folderId" :patient-id="patientId" :hint="moving ? 'Movendo…' : 'Toque para mover'" :label="moving ? 'Movendo…' : 'Mover para'" :disabled="moving" @update:model-value="move" />
             </section>
@@ -183,7 +183,7 @@
               <span class="mv-label">Paciente</span>
               <span class="mv-row-text"><User :size="14" />{{ file.patient.name }}</span>
             </section>
-            <section v-if="origin || detail?.linkedAppointments?.length || file.linkedAppointments?.length" class="mv-sec">
+            <section v-if="can('atendimentos.iniciar') && (origin || detail?.linkedAppointments?.length || file.linkedAppointments?.length)" class="mv-sec">
               <span class="mv-label">Atendimento</span>
               <button v-if="origin" type="button" class="mv-appt appointment-link" :disabled="!originId" @click="goToAppointment(originId)">
                 <span class="mv-appt-icon"><Stethoscope :size="16" /></span>
@@ -207,7 +207,7 @@
         <nav class="mv-nav" aria-label="Ações da foto">
           <button type="button" :class="{ 'is-on': sheetOpen }" @click="sheetOpen = !sheetOpen"><Info :size="20" /><span>Detalhes</span></button>
           <button type="button" :disabled="!canCompare" :class="{ 'is-on': compare }" @click="toggleCompare"><Columns2 :size="20" /><span>Comparar</span></button>
-          <button type="button" :disabled="!patientId || moving" @click="openMove"><Folder :size="20" /><span>Mover</span></button>
+          <button v-if="canMove" type="button" :disabled="moving" @click="openMove"><Folder :size="20" /><span>Mover</span></button>
           <button type="button" :disabled="downloading" @click="download"><Download :size="20" /><span>Baixar</span></button>
         </nav>
       </div>
@@ -219,6 +219,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { getGalleryItem, galleryError, moveGalleryFiles, updateGalleryFileDetails } from '@/api/gallery';
 import { useRouter } from 'vue-router';
+import { usePermissions } from '@/composables/usePermissions';
 import { useToast } from 'vue-toastification';
 import { visibleGalleryTags } from '@/utils/galleryTags';
 import { ANGLE_TAGS, MOMENT_TAGS, angleTagOf, compareSuggestions, daysBetween, formatBytes, normalizeCustomTag, tagLabel } from '@/utils/galleryPhoto';
@@ -272,6 +273,7 @@ const dragging = ref(false);
 let start = { x: 0, y: 0 };
 let swipeStart = null;
 const stage = ref(null);
+const stripEl = ref(null);
 const photoStyle = computed(() => ({
   transform: `translate(${offset.value.x}px, ${offset.value.y}px) scale(${zoom.value}) rotate(${rotation.value}deg)`,
   cursor: zoom.value > 1 ? (dragging.value ? 'grabbing' : 'grab') : 'default',
@@ -342,7 +344,9 @@ function fullscreen() { stage.value?.requestFullscreen?.().catch(() => {}); }
 const detail = ref(null);
 const localMeta = ref(null);
 const localFolder = ref(undefined);
-const editable = computed(() => !!props.patientId && !props.readonly);
+const { can } = usePermissions();
+const canMove = computed(() => !!props.patientId && can('galeria.edit'));
+const editable = computed(() => !!props.patientId && !props.readonly && can('galeria.edit'));
 const meta = computed(() => localMeta.value || detail.value?.metadata || props.file?.metadata || {});
 const description = computed(() => meta.value.description || '');
 const tags = computed(() => visibleGalleryTags(meta.value.tags));
@@ -585,6 +589,7 @@ watch(() => [props.show, props.file?._id], ([visible], [wasVisible] = []) => {
   moreOpen.value = false;
   setZoom(1);
   rotation.value = 0;
+  offset.value = { x: 0, y: 0 }; // foto atual sempre centralizada no palco
   if (!visible || !wasVisible) { compare.value = false; sheetOpen.value = false; }
   if (compare.value && beforeFile.value?._id === props.file?._id) compare.value = false;
   const first = props.file ? galleryImageCandidates(props.file, 'full')[0] || '' : '';
@@ -592,6 +597,20 @@ watch(() => [props.show, props.file?._id], ([visible], [wasVisible] = []) => {
   imageError.value = props.file && !first ? UNAVAILABLE : '';
   isLoading.value = Boolean(props.show && props.file && first);
   if (visible) loadDetail();
+  // A miniatura da foto atual fica centralizada na tira (ao abrir ou deslizar
+  // para a vizinha, a tira rola junto em vez de deixar a atual fora da vista;
+  // nas pontas, vale o limite da rolagem). Rolagem manual calculada sobre a
+  // própria tira — `scrollIntoView` também rola os ancestrais e nem sempre
+  // centra de fato.
+  if (visible) nextTick(() => {
+    const strip = stripEl.value;
+    const active = strip?.querySelector('.mv-thumb.is-active');
+    if (!strip || !active) return;
+    const stripRect = strip.getBoundingClientRect();
+    const activeRect = active.getBoundingClientRect();
+    const left = strip.scrollLeft + (activeRect.left - stripRect.left) - (strip.clientWidth - activeRect.width) / 2;
+    strip.scrollTo({ left: Math.max(left, 0), behavior: 'auto' });
+  });
 }, { immediate: true });
 
 function onImageLoad() { isLoading.value = false; }
@@ -754,7 +773,7 @@ function formatAppointment(appointment) {
 .mv-mini.is-primary { border: none; background: var(--azul-principal); color: var(--branco); font-weight: 600; }
 .mv-mini:disabled { opacity: 0.6; cursor: default; }
 
-.mv-strip { flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding: 12px 20px 14px; border-top: 1px solid var(--ds-border-subtle); background: var(--branco); overflow-x: auto; }
+.mv-strip { flex-shrink: 0; display: flex; align-items: center; justify-content: safe center; gap: 8px; padding: 12px 20px 14px; border-top: 1px solid var(--ds-border-subtle); background: var(--branco); overflow-x: auto; }
 .mv-strip-label { font-size: 12px; font-weight: 600; color: var(--ds-slate-500); margin-right: 4px; white-space: nowrap; }
 .mv-thumb { position: relative; width: 56px; height: 56px; flex-shrink: 0; padding: 0; border-radius: 10px; overflow: hidden; cursor: pointer; background: var(--ds-slate-100); border: 2px solid transparent; opacity: 0.85; transition: border-color 150ms ease, opacity 150ms ease; }
 .mv-thumb:hover { border-color: var(--ds-brand-200); opacity: 1; }
@@ -831,10 +850,14 @@ function formatAppointment(appointment) {
   .mv-compare .mv-spacer, .mv-slide-head .mv-spacer { display: block; }
   .mv-stage { padding: 16px 16px 28px; }
   .mv-photo { border-radius: 12px; }
-  .mv-arrow, .mv-strip, .mv-tools { display: none; }
-  .mv-dots { display: flex; justify-content: center; gap: 5px; padding: 0 0 12px; }
-  .mv-dots span { width: 6px; height: 6px; border-radius: 6px; background: var(--ds-slate-300); transition: width 150ms ease; }
-  .mv-dots span.is-on { width: 16px; background: var(--azul-principal); }
+  .mv-arrow, .mv-tools { display: none; }
+  /* Tira de miniaturas também no celular (como nas referências de galeria):
+     deslizar/tocar muda a foto e as vizinhas ficam visíveis embaixo,
+     substituindo as bolinhas de posição. */
+  .mv-strip { padding: 10px 12px; }
+  .mv-strip-label { display: none; }
+  .mv-thumb { width: 48px; height: 48px; }
+  .mv-dots { display: none; }
   .mv-compare { padding: 12px; }
   .mv-slide-head { gap: 6px; }
   .mv-slide-head strong { font-size: 13px; }
@@ -843,8 +866,12 @@ function formatAppointment(appointment) {
   .mv-slide-range { height: 28px; }
   .mv-cmp-note { min-height: 0; padding-right: 0; justify-content: center; }
   .mv-panel {
-    position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; width: auto; max-height: 78%; border-left: none;
-    border-radius: 20px 20px 0 0; padding: 8px 16px calc(20px + env(safe-area-inset-bottom)); gap: 16px;
+    /* Acima da barra inferior (54px do botão + 12px de padding + borda, com
+       safe-area): com bottom:0 a folha ficava atrás da barra e a última
+       seção (Arquivo) era cortada. */
+    position: fixed; left: 0; right: 0; bottom: calc(67px + env(safe-area-inset-bottom)); z-index: 10; width: auto; border-left: none;
+    max-height: min(78%, calc(100% - 56px - 67px - env(safe-area-inset-bottom)));
+    border-radius: 20px 20px 0 0; padding: 8px 16px 20px; gap: 16px;
     box-shadow: 0 -10px 30px rgba(15, 23, 42, 0.18); transform: translateY(105%); transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1); visibility: hidden;
   }
   .mv-panel.is-sheet-open { transform: none; visibility: visible; }
@@ -854,7 +881,7 @@ function formatAppointment(appointment) {
   .mv-desc { font-size: 15px; }
   .mv-tag { height: 30px; padding: 0 12px; }
   .mv-desc-form textarea { font-size: 16px; }
-  .mv-nav { display: grid; grid-template-columns: repeat(4, 1fr); flex-shrink: 0; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); background: var(--branco); border-top: 1px solid var(--ds-border-subtle); position: relative; z-index: 11; }
+  .mv-nav { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); flex-shrink: 0; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); background: var(--branco); border-top: 1px solid var(--ds-border-subtle); position: relative; z-index: 11; }
   .mv-nav button { height: 54px; border: none; border-radius: 12px; background: none; color: var(--ds-slate-700); font-size: 12px; font-weight: 500; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer; }
   .mv-nav button.is-on { background: var(--ds-indigo-50); color: var(--ds-brand-700); font-weight: 600; }
   .mv-nav button:disabled { opacity: 0.4; cursor: default; }

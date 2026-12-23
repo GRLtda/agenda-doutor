@@ -1,12 +1,36 @@
 # Instrucoes para agentes
 
+## Permissões (cargos e acessos)
+
+Antes de criar ou alterar rota, tela, botão, aba, item de menu ou ferramenta da Lia, leia
+[api-clinic/docs/PERMISSOES.md](../api-clinic/docs/PERMISSOES.md) (catálogo, alcance, middleware, erros,
+auditoria e migração) e [docs/permissoes.md](docs/permissoes.md) (store, `v-can`, guard, menu e tela de gestão).
+
+Regras obrigatórias:
+
+- **Toda rota nova da API declara permissão** (`requirePermission`, `requireAnyPermission`) ou entra,
+  com motivo, na allowlist de rotas públicas/"qualquer membro". O teste
+  `tests/permissions.routes-coverage.test.ts` falha se não declarar.
+- **Toda rota nova do CRM declara `meta.permission`** (ou `permissionsAny`/`anyMember`). O teste
+  `tests/permissions-router.spec.ts` falha se não declarar.
+- **Todo botão, aba, card ou item de menu novo** que leva a uma ação protegida usa `can(...)`/`v-can`
+  para **não existir no DOM** sem permissão. `disabled`/`v-show`/CSS não valem.
+- Nunca decida acesso por `user.role` (é só a categoria profissional). Use o catálogo.
+- Esconder na tela nunca substitui barrar na API. Dados com alcance (`own`/`unit`) são filtrados na consulta.
+- Permissão nova: catálogo da API + espelho em `crm-clinica/src/permissions/catalog.ts` + cargos modelo + docs.
+- Rode `npm run test:permissions` na API e no CRM.
+
+## Onde fica cada módulo da API v2
+
+Consulte [Estrutura da v2](../api-clinic/docs/ESTRUTURA_V2.md) para achar a pasta de cada recurso em `api-clinic/src/v2`.
+
 ## Tutoriais e Central de Ajuda
 
 Antes de alterar a biblioteca, catálogo de aulas, links YouTube, player ou progresso,
 leia [docs/tutoriais.md](docs/tutoriais.md). Aulas ficam em `/ajuda`, dentro das
 guardas existentes. Use o player nativo e as URLs temporárias da API; não crie
 iframe ou assinatura de chave arbitrária. Para envio em lote e infraestrutura,
-leia [API — tutoriais](../api-agendadoutor/docs/TUTORIALS.md).
+leia [API — tutoriais](../api-clinic/docs/TUTORIALS.md).
 Atualize a documentação e rode `npm run test:tutorials` e `npm run build`.
 
 ## Migração V1 → V2 (multiagente)
@@ -35,7 +59,7 @@ e nas seções de migração dos módulos já migrados (pacientes, prontuário).
 ## E-mail e recuperação de senha
 
 Consulte [Recuperação por e-mail](docs/recuperacao-senha.md),
-[serviço Resend da API](../api-agendadoutor/docs/EMAIL.md) e
+[serviço Resend da API](../api-clinic/docs/EMAIL.md) e
 [Preferências de e-mail](docs/preferencias-email.md) (aba E-mails do perfil).
 Login e Perfil → Segurança enviam e-mail + código na redefinição. Nunca exponha
 a chave do Resend em variáveis VITE nem volte a buscar códigos globalmente sem
@@ -56,7 +80,7 @@ Antes de alterar login social, vinculo de contas, senha de contas criadas por pr
 
 Antes de alterar login por chave de acesso, criacao/renomeacao/remocao de chaves, confirmacao de
 identidade por biometria (reauth) ou o cartao "Chaves de acesso" do perfil, leia
-[WEBAUTHN_PASSKEYS.md](../api-agendadoutor/docs/auth/WEBAUTHN_PASSKEYS.md) (backend, seguranca,
+[WEBAUTHN_PASSKEYS.md](../api-clinic/docs/auth/WEBAUTHN_PASSKEYS.md) (backend, seguranca,
 variaveis, erros, auditoria) e [docs/auth/PASSKEYS.md](docs/auth/PASSKEYS.md) (frontend). Rode
 `npm run test:webauthn` no CRM e na API.
 
@@ -64,7 +88,7 @@ variaveis, erros, auditoria) e [docs/auth/PASSKEYS.md](docs/auth/PASSKEYS.md) (f
 
 Antes de alterar o 2FA por aplicativo autenticador, dispositivos confiáveis, recuperação de conta
 ou o painel de reforço de identidade (StepUpPanel), leia
-[TWO_FACTOR.md](../api-agendadoutor/docs/auth/TWO_FACTOR.md) (backend: política adaptativa,
+[TWO_FACTOR.md](../api-clinic/docs/auth/TWO_FACTOR.md) (backend: política adaptativa,
 níveis de reforço, janela de recuperação, variáveis, auditoria) e
 [docs/auth/TWO_FACTOR.md](docs/auth/TWO_FACTOR.md) (frontend). Rode `npm run test:twofactor` no
 CRM e na API.
@@ -91,7 +115,7 @@ Regras obrigatorias:
 
 ## Manutencao da Lia
 
-Antes de alterar qualquer parte da Lia, leia [api-clinic/docs/lia/README.md](../api-clinic/docs/lia/README.md). Ele e o ponto de entrada para a arquitetura, fluxos, ferramentas, seguranca, frontend, testes e limitacoes conhecidas.
+Antes de alterar qualquer parte da Lia, leia [api-clinic/docs/LIA.md](../api-clinic/docs/LIA.md). Ele e o ponto de entrada para a arquitetura, fluxos, ferramentas, seguranca, frontend, testes e limitacoes conhecidas.
 
 Regras obrigatorias ao trabalhar na Lia:
 
@@ -101,7 +125,7 @@ Regras obrigatorias ao trabalhar na Lia:
 - Toda escrita com efeito de negocio deve gerar uma `LiaAction` e exigir confirmacao visual antes de executar.
 - Criacao, remarcacao e cancelamento de atendimento devem continuar idempotentes, auditaveis e revalidar permissoes e disponibilidade na confirmacao.
 - Nunca exponha IDs internos no texto apresentado ao usuario.
-- Atualize `api-clinic/docs/lia/` na mesma mudanca sempre que alterar comportamento, ferramenta, permissao, estado, prompt, rota, modelo de dados ou componente da Lia.
+- Atualize `api-clinic/docs/LIA.md` (e [Permissões](../api-clinic/docs/PERMISSOES.md#lia) quando mexer em permissão) na mesma mudanca sempre que alterar comportamento, ferramenta, permissao, estado, prompt, rota, modelo de dados ou componente da Lia.
 - Execute `npm run test:lia` em `api-clinic` depois de qualquer mudanca na Lia.
 
 ## Regra de tratamento de erros em formularios
@@ -232,6 +256,18 @@ Consulte [api-clinic/docs/CADASTRO_CLINICAS.md](../api-clinic/docs/CADASTRO_CLIN
 
 Consulte [api-clinic/docs/CADASTRO_PACIENTES.md](../api-clinic/docs/CADASTRO_PACIENTES.md) para a relação de erros de validação e exibição por campo.
 
+## Refinar prontuário com IA
+
+Antes de alterar o botão Refinar com IA, a revisão da sugestão ou a API de refinamento, leia
+[Refinar prontuário](docs/refinar-prontuario.md) e [Refinamento de prontuário (API, travas e LGPD)](../api-clinic/docs/REFINAMENTO_PRONTUARIO.md).
+A IA só pode melhorar a redação: nunca remova as travas que preservam números, doses, datas e negações,
+nunca grave a sugestão antes do aceite e nunca coloque texto clínico em logs ou auditoria.
+
+## Orçamentos
+
+Consulte [docs/orcamentos.md](docs/orcamentos.md) (formas de pagamento com valor, aprovação, vencimento, importação) e a
+[API](../api-clinic/docs/ORCAMENTOS_V2.md). Rode `npm run test:attendance` e, na API, `npm run test:budgets-v2`.
+
 ## Detalhes do paciente
 
 Cabeçalho das abas (ícone, título e subtítulo), Galeria e demais regras da tela em
@@ -250,7 +286,7 @@ Consulte [API e trial](../api-clinic/docs/ASSINATURA_E_TRIAL.md) e [Interface da
 
 ## Atendimento em andamento
 
-Consulte [docs/atendimento.md](docs/atendimento.md) (layout, visão geral, minimizar, salvamento, contrato de erros, checkout e fotos) e o contrato da API em `api-agendadoutor/docs/ATENDIMENTO_CONTRATO.md`. Rode `npm run test:attendance` e `npm run test:uploads`.
+Consulte [docs/atendimento.md](docs/atendimento.md) (layout, visão geral, minimizar, salvamento, contrato de erros, checkout e fotos) e o contrato da API em `api-clinic/docs/ATENDIMENTO_CONTRATO.md`. Rode `npm run test:attendance` e `npm run test:uploads`.
 
 ## Onboarding (criação da clínica e planos)
 
@@ -262,7 +298,21 @@ Consulte [docs/equipe.md](docs/equipe.md) para a tabela da equipe ativa, convite
 
 ## Avisos de novas funcionalidades
 
-Consulte [docs/avisos-funcionalidades.md](docs/avisos-funcionalidades.md) para campanhas, expiração e dispensa dos balões da clínica.
+O balão azul de novidade e a tag "Novo" são componentes prontos. Leia
+[docs/avisos-funcionalidades.md](docs/avisos-funcionalidades.md) (como criar, público, prazo e dispensa) e
+[Avisos (API)](../api-clinic/docs/AVISOS_NOVIDADES.md).
+
+- **Ao entregar uma função nova que muda o que a pessoa vê ou faz, pergunte se o produto quer o balão de aviso**
+  (se o pedido já disser, siga o pedido). Ajuste pequeno ou correção não ganha balão.
+- Quando for ter aviso, adicione um item em `src/features/feature-notices/catalog.ts`. **Nunca** crie outro balão,
+  outra tag "Novo" nem guarde "já vi" em `localStorage`.
+- O ícone representa a função (ex.: escudo com check para permissões), o público é uma permissão do catálogo
+  (nunca `user.role`) e todo aviso acaba em **no máximo um mês** depois da publicação.
+- Rode `npm run test:feature-notices` no CRM e na API.
+
+## Notificações (caixa de entrada do sino)
+
+Consulte [docs/notificacoes.md](docs/notificacoes.md) (dropdown da TopBar, agrupamento de repetições, marcar como lida, permissão de push) e o contrato da API em [api-clinic/docs/NOTIFICATIONS.md](../api-clinic/docs/NOTIFICATIONS.md) (coalescência de 24h, `POST /read` por ids). Rode `npm run test:notifications` no CRM e na API.
 
 ## Monitoramento de workflows
 

@@ -14,7 +14,7 @@ const props = defineProps({
   size: {
     type: String,
     default: 'md',
-    validator: (value) => ['sm', 'md', 'lg', 'wide', 'xl'].includes(value)
+    validator: (value) => ['sm', 'md', 'lg', 'wide', 'xl', 'xxl'].includes(value)
   }
 })
 
@@ -243,6 +243,7 @@ function handleOverlayPointerUp(event) {
 .close-btn-outside.size-lg { right: 632px; }
 .close-btn-outside.size-wide { right: 712px; }
 .close-btn-outside.size-xl { right: 832px; }
+.close-btn-outside.size-xxl { right: 1132px; }
 
 .drawer-content {
   width: 100%;
@@ -264,6 +265,7 @@ function handleOverlayPointerUp(event) {
 .drawer-content.size-lg { max-width: 600px; }
 .drawer-content.size-wide { max-width: 680px; }
 .drawer-content.size-xl { max-width: 800px; }
+.drawer-content.size-xxl { max-width: 1100px; }
 
 @keyframes slide-in {
   from { transform: translateX(100%); }

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+vi.mock('@/stores/permissions', async () => (await import('./helpers/permissions-mock.js')).default)
 import { mount, flushPromises } from '@vue/test-utils'
 import RecordAttachments from '@/components/pages/appointments/RecordAttachments.vue'
 
