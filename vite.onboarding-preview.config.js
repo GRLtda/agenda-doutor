@@ -11,6 +11,7 @@ export default defineConfig({
     { find: /^@\/stores\/clinic$/, replacement: at('./tests/onboarding-preview/clinic.js') },
     { find: /^@\/api\/external$/, replacement: at('./tests/onboarding-preview/ext.js') },
     { find: /^@\/api\/subscriptions\/subscriptions.service$/, replacement: at('./tests/onboarding-preview/sub.js') },
+    { find: /^@\/api\/employees$/, replacement: at('./tests/onboarding-preview/employees.js') },
     { find: '@', replacement: at('./src') },
   ] },
   server: { host: '127.0.0.1', port: 5190, strictPort: true, fs: { allow: [at('./')] } },

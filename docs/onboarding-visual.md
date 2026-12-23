@@ -18,7 +18,9 @@ as mesmas chamadas (`createClinic`, `updateClinicDetails`, `uploadLogo`,
 | 5 Retorno | `PaymentSuccess.vue` | Confirmando (etapas) e "tudo certo" com primeiros passos: **WhatsApp em destaque**, paciente, calendário e procedimentos. |
 
 `OnboardingShell.vue` (etapas 1 a 3) tem o formulário à esquerda e, a partir de 900 px, a
-prévia ao vivo da clínica sobre duas fotos que se alternam. `OnboardingStepper.vue` é o
+prévia ao vivo da clínica sobre duas fotos que se alternam. Não há logo acima das etapas: a marca
+aparece só em branco, sobre a foto. A [tela de convite](equipe.md#convite-para-quem-já-tem-conta) usa a
+mesma casca sem `steps` (conteúdo no topo), com `hero` (foto com a marca no topo do celular) e o slot `aside`. `OnboardingStepper.vue` é o
 indicador de etapas (o `Stepper.vue` genérico continua usado por outras telas).
 
 ## Foto da clínica
@@ -89,6 +91,7 @@ Estilos compartilhados em `src/assets/css/onboarding.css` (prefixo `ob-`).
   `signup-payment-success`).
 - `npm run dev:onboarding-preview` abre `http://127.0.0.1:5190/?v=1|2|3|plans|success|pending`
   com stores simulados; `&fail=500|401|429|409|offline` simula falhas do checkout/horários; `&rs=canceled|declined` mostra os retornos do checkout.
+  `?v=invite` abre a tela de convite (parâmetros em [Equipe](equipe.md#convite-para-quem-já-tem-conta)).
 
 ## Riscos do fluxo
 

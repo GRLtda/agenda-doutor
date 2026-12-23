@@ -38,19 +38,19 @@ const routes = [
         meta: { public: true, title: 'Cadastro' },
       },
       {
-        // Quem já tem conta aceita ou recusa o convite aqui (pede login na própria tela).
-        path: '/convite/:token',
-        name: 'invitation',
-        component: InvitationView,
-        meta: { public: true, title: 'Convite' },
-      },
-      {
         path: '/e/:token',
         name: 'register-employee',
         component: RegisterView,
         meta: { public: true, title: 'Cadastro' },
       },
     ],
+  },
+  {
+    // Quem já tem conta aceita ou recusa o convite aqui (pede login na própria tela). Usa a casca do onboarding.
+    path: '/convite/:token',
+    name: 'invitation',
+    component: InvitationView,
+    meta: { public: true, title: 'Convite' },
   },
   {
     path: '/onboarding/clinic',

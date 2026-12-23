@@ -92,9 +92,23 @@ alterar cargo, demitir e a visão de um usuário sem permissão de gerenciar.
 
 ## Convite para quem já tem conta
 
-O link de convite (`/e/:token`) leva quem já tem conta para `/convite/:token`. A tela pede o
-login com o e-mail convidado, mostra a clínica e o cargo e oferece "Sair da clínica atual e
-aceitar" ou "Recusar convite". Contrato em `api-agendadoutor/docs/EQUIPE_V2.md`.
+O link de convite (`/e/:token`) leva quem já tem conta para `/convite/:token` (`InvitationView.vue`),
+que usa o visual do onboarding (`OnboardingShell`, sem etapas e sem logo acima do título).
+Contrato em [Equipe e convites na v2](../../api-clinic/docs/EQUIPE_V2.md#convite-para-quem-já-tem-conta).
+
+1. **Convite:** foto da clínica atual e da que convidou, cargo, prazo para responder, **Aceitar convite** e **Recusar convite**.
+   Sem login, pede para entrar; com outra conta, oferece trocar de conta.
+2. **Confirmação (só para quem já está em uma clínica):** mostra os atendimentos que ficam, a perda de acesso e o
+   aviso à clínica. O botão conta **10 segundos** ("Confirmar em 10s") antes de liberar **Confirmar troca**.
+   Voltar ao convite reinicia a contagem. A espera é só da tela, para dar tempo de ler. Quem não tem clínica aceita direto.
+3. **Resultado:** "Tudo pronto!" (**Ir para o painel** recarrega o app, porque clínica, cargo e permissões mudaram) ou "Convite recusado".
+
+A foto é o logo cadastrado pela clínica (`ClinicAvatar.vue`); sem logo, ou se ele não abrir, aparece o ícone de prédio.
+Quando não dá para aceitar (dono de clínica, sem vaga), a tela mostra o motivo da API e só permite recusar.
+Falhas aparecem em `OnboardingNotice`, sem sair da etapa.
+
+Prévia: `npm run dev:onboarding-preview` e `http://127.0.0.1:5190/?v=invite`, com `&foto=0` (sem logo), `&clinica=0`
+(sem clínica atual), `&bloqueado=1`, `&erro=1` (aceitar falha) e `&login=0`.
 
 ## Quem já saiu
 
