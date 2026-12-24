@@ -83,7 +83,7 @@ describe('telas do funil', () => {
     await editor.findAll('button').find(b => b.text() === 'Ligar funil').trigger('click')
     await flushPromises()
     expect(api.setFunnelEnabled).toHaveBeenCalledWith(true)
-    expect(editor.findAll('.funnel__column')).toHaveLength(5)
+    expect(editor.findAll('.kanban-column')).toHaveLength(5)
   })
 
   it('arrastar muda de coluna na hora; se a API recusar, volta e avisa', async () => {
@@ -94,14 +94,14 @@ describe('telas do funil', () => {
     let reject
     api.moveCard.mockReturnValue(new Promise((_, no) => { reject = no }))
     await w.find('.funnel-card').trigger('dragstart')
-    await w.findAll('.funnel__column')[3].trigger('drop')
-    expect(w.findAll('.funnel__column')[3].text()).toContain('José Lima')
+    await w.findAll('.kanban-column')[3].trigger('drop')
+    expect(w.findAll('.kanban-column')[3].text()).toContain('José Lima')
     expect(api.moveCard).toHaveBeenCalledWith('f1', 'deciding')
     api.getBoard.mockRejectedValue({ response: { status: 503, data: {} } }) // nem a recarga funciona
     reject({ response: { status: 409, data: { message: 'Este cartão mudou.' } } })
     await flushPromises()
     expect(toast.error).toHaveBeenCalledWith('Este cartão mudou.')
-    expect(w.findAll('.funnel__column')[1].text()).toContain('José Lima')
+    expect(w.findAll('.kanban-column')[1].text()).toContain('José Lima')
   })
 
   it('só leitura: cartão não arrasta e não há Adicionar', async () => {
@@ -134,7 +134,8 @@ describe('telas do funil', () => {
     expect(second.text()).toContain('Remarcar')
     await second.findAll('button').find(b => b.text() === 'Remarcar').trigger('click')
     expect(replace).not.toHaveBeenCalled()
-    await w.findAll('.funnel__filters button').find(b => b.text().includes('Remarcar')).trigger('click')
+    w.findComponent({ name: 'StyledSelect' }).vm.$emit('update:modelValue', 'rebook')
+    await flushPromises()
     expect(w.findAll('.funnel-card')).toHaveLength(1)
     expect(w.text()).toContain('Rita Alves')
   })

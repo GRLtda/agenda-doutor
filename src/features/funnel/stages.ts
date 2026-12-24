@@ -1,15 +1,18 @@
-// Cor e ícone de cada etapa, no mesmo desenho do quadro de Atendimentos.
+// Cor e ícone de cada etapa: as mesmas cores das colunas de Atendimentos.
 import type { Component } from 'vue'
-import { CalendarCheck, CircleCheck, MessageCircle, Scale, Sparkles } from 'lucide-vue-next'
+import { CalendarDays, Check, FileText, MessageCircle, UserPlus } from 'lucide-vue-next'
 import type { FunnelStage } from './funnel'
 
-const LOOK: Record<FunnelStage, { icon: Component; color: string; bg: string }> = {
-  new: { icon: Sparkles, color: '--azul-principal', bg: '--ds-brand-75' },
-  talking: { icon: MessageCircle, color: '--ds-violet-600', bg: '--ds-violet-100' },
-  scheduled: { icon: CalendarCheck, color: '--ds-sky-700', bg: '--ds-sky-100' },
-  deciding: { icon: Scale, color: '--ds-amber-700', bg: '--ds-amber-100' },
-  won: { icon: CircleCheck, color: '--ds-emerald-700', bg: '--ds-emerald-100' },
+const LOOK: Record<FunnelStage, { icon: Component; color: string }> = {
+  new: { icon: UserPlus, color: '--ds-blue-500' },
+  talking: { icon: MessageCircle, color: '--ds-violet-600' },
+  scheduled: { icon: CalendarDays, color: '--ds-green-500' },
+  deciding: { icon: FileText, color: '--ds-amber-500' },
+  won: { icon: Check, color: '--ds-emerald-500' },
 }
 export const stageIcon = (stage: FunnelStage): Component => LOOK[stage].icon
-/** Variáveis `--stage` e `--stage-bg` para o elemento e os filhos. */
-export const stageVars = (stage: FunnelStage): Record<string, string> => ({ '--stage': `var(${LOOK[stage].color})`, '--stage-bg': `var(${LOOK[stage].bg})` })
+/** Variáveis `--column-color` e `--column-bg` para o elemento e os filhos. */
+export const stageVars = (stage: FunnelStage): Record<string, string> => ({
+  '--column-color': `var(${LOOK[stage].color})`,
+  '--column-bg': `color-mix(in srgb, var(${LOOK[stage].color}) 8%, var(--ds-surface))`,
+})

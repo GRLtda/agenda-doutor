@@ -9,9 +9,10 @@ import ChatWidget from '@/features/chat/components/ChatWidget.vue'
       <strong>Prévia do chat</strong>
       <RouterLink to="/marketing/chat">Marketing → Chat</RouterLink>
       <RouterLink to="/marketing/funil">Marketing → Funil</RouterLink>
+      <RouterLink to="/atendimentos">Atendimentos</RouterLink>
       <RouterLink to="/outra">Outra tela (balão)</RouterLink>
     </nav>
-    <main class="preview__main"><RouterView /></main>
+    <main class="preview__main" :class="{ 'is-padded': $route.meta.padded }"><RouterView /></main>
     <div class="lia-launcher-area"><button type="button">Fale com a Lia</button></div>
     <ChatWidget />
     <AppToaster />
@@ -24,5 +25,7 @@ import ChatWidget from '@/features/chat/components/ChatWidget.vue'
 .preview { display: flex; flex-direction: column; height: 100dvh; background: var(--ds-surface-subtle); }
 .preview__nav { display: flex; gap: 1rem; align-items: center; padding: 0.5rem 1rem; border-bottom: 1px solid var(--ds-border); background: var(--ds-surface); font-size: 0.875rem; }
 .preview__nav a { color: var(--azul-principal); }
+.preview__main.is-padded { padding: 1.5rem; }
+@media (max-width: 1024px) { .preview__main.is-padded { padding: 1.5rem 1rem; } }
 .preview__main { flex: 1; min-height: 0; overflow: auto; }
 </style>

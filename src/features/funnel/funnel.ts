@@ -44,6 +44,9 @@ const PARKED_DAYS = 2
 const currency = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
 export const money = (cents: number | null): string => (cents === null ? '' : currency.format(cents / 100))
 
+/** `+55 (81) 90000-0000`, como em Atendimentos. */
+export const phoneText = (card: FunnelCard): string => (!card.phoneFormatted ? 'Sem telefone' : card.phone?.startsWith('55') && !card.phoneFormatted.startsWith('+') ? `+55 ${card.phoneFormatted}` : card.phoneFormatted)
+
 export function elapsed(since: string, now = Date.now()): string {
   const ms = Math.max(0, now - new Date(since).getTime())
   if (ms < HOUR) return `${Math.max(1, Math.floor(ms / MINUTE))} min`

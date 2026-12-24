@@ -203,7 +203,7 @@ const dashboardRoutes = [
         path: 'marketing/funil',
         name: 'marketing-funil',
         component: () => import('../views/pages/marketing/pages/FunnelView.vue'),
-        meta: { permission: 'funil.view', title: 'Funil', layout: { noPadding: true } },
+        meta: { permission: 'funil.view', title: 'Funil' },
       },
       {
         path: 'marketing/logs',
