@@ -9,7 +9,7 @@ const EMOJIS = ['😀', '😊', '😉', '😍', '🥰', '😘', '🙂', '🤗', 
 // e legenda, gravação de voz (clique ou segurar; arrastar para a esquerda cancela) e estados bloqueados.
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import {
-  FileText, Image as ImageIcon, Lock, Mic, Paperclip, Send, Smile, Sticker, Trash2, X, Zap, CornerUpLeft, ListChecks,
+  FileText, Image as ImageIcon, Lock, Mic, Plus, Send, Smile, Sticker, Trash2, X, Zap, CornerUpLeft, ListChecks,
 } from 'lucide-vue-next'
 import AppTextarea from '@/components/global/AppTextarea.vue'
 import AppButton from '@/components/global/AppButton.vue'
@@ -25,6 +25,8 @@ const props = defineProps({
   replyTo: { type: Object, default: null },
   quickReplies: { type: Array, default: () => [] },
   compact: { type: Boolean, default: false },
+  // Botões e listas só no modo equipe: o WhatsApp Web comum não tem e nem todo aparelho os mostra.
+  teamMode: { type: Boolean, default: false },
 })
 const phone = useMedia('(max-width: 768px)')
 const small = computed(() => props.compact || phone.value)
@@ -384,13 +386,13 @@ defineExpose({ focus: () => field.value?.focus(), setAttachment })
       <div v-else class="chat-composer__bar">
         <div class="chat-composer__tools">
           <div class="chat-composer__menu-wrap">
-            <button type="button" class="chat-composer__icon" aria-label="Anexar arquivo" :aria-expanded="attachOpen" @click="attachOpen = !attachOpen; emojiOpen = false"><Paperclip :size="20" aria-hidden="true" /></button>
+            <button type="button" class="chat-composer__icon" aria-label="Anexar arquivo" :aria-expanded="attachOpen" @click="attachOpen = !attachOpen; emojiOpen = false"><Plus :size="24" aria-hidden="true" /></button>
             <transition name="ds-menu">
               <div v-if="attachOpen" class="chat-composer__popover chat-composer__menu" role="menu" style="--ds-menu-shift: 8px">
                 <button type="button" role="menuitem" @click="chooseFile('media')"><ImageIcon :size="16" aria-hidden="true" /> Foto ou vídeo</button>
                 <button type="button" role="menuitem" @click="chooseFile('document')"><FileText :size="16" aria-hidden="true" /> Documento</button>
                 <button type="button" role="menuitem" @click="chooseFile('sticker')"><Sticker :size="16" aria-hidden="true" /> Figurinha</button>
-                <button type="button" role="menuitem" @click="attachOpen = false; emit('open-interactive')"><ListChecks :size="16" aria-hidden="true" /> Botões e listas</button>
+                <button v-if="teamMode" type="button" role="menuitem" @click="attachOpen = false; emit('open-interactive')"><ListChecks :size="16" aria-hidden="true" /> Botões e listas</button>
               </div>
             </transition>
           </div>
@@ -411,7 +413,7 @@ defineExpose({ focus: () => field.value?.focus(), setAttachment })
             bare
             :rows="1" :max-rows="6"
             :maxlength="4096"
-            :placeholder="attachment ? 'Use a legenda acima ou envie' : small ? 'Escreva uma mensagem' : 'Escreva uma mensagem. Digite / para respostas rápidas'"
+            :placeholder="attachment ? 'Use a legenda acima ou envie' : 'Digite uma mensagem'"
             aria-label="Mensagem"
             :disabled="!!attachment"
             :input-attrs="{ autocapitalize: 'sentences', enterkeyhint: 'send', 'aria-autocomplete': 'list', 'aria-expanded': quickOpen ? 'true' : 'false' }"
@@ -439,7 +441,7 @@ defineExpose({ focus: () => field.value?.focus(), setAttachment })
 </template>
 
 <style scoped>
-.chat-composer { position: relative; padding: var(--ds-space-3) var(--ds-space-4); border-top: 1px solid var(--ds-border); background: var(--ds-surface); }
+.chat-composer { position: relative; padding: var(--ds-space-2) var(--ds-space-4); background: var(--ds-chat-bar); }
 .chat-composer.is-compact { padding: var(--ds-space-2) var(--ds-space-3); }
 .chat-composer__bar { display: flex; align-items: flex-end; gap: var(--ds-space-2); }
 .chat-composer__tools { display: flex; align-items: center; gap: 2px; padding-bottom: 2px; }
@@ -447,9 +449,9 @@ defineExpose({ focus: () => field.value?.focus(), setAttachment })
   flex: 1;
   min-width: 0;
   padding: 0 var(--ds-space-3);
-  border: 1px solid var(--ds-border-control);
-  border-radius: var(--ds-radius-lg);
-  background: var(--ds-control-bg);
+  border: 1px solid transparent;
+  border-radius: 22px;
+  background: var(--ds-surface);
   transition: border-color var(--ds-duration-base) ease, box-shadow var(--ds-duration-base) ease;
 }
 .chat-composer__field:focus-within { border-color: var(--ds-border-focus); box-shadow: var(--ds-ring); }
@@ -466,7 +468,7 @@ defineExpose({ focus: () => field.value?.focus(), setAttachment })
   color: var(--ds-text-muted);
   cursor: pointer;
 }
-.chat-composer__icon:hover { background: var(--ds-surface-subtle); color: var(--ds-text); }
+.chat-composer__icon:hover { background: var(--ds-surface); color: var(--ds-text); }
 .chat-composer__icon:focus-visible, .chat-composer__send:focus-visible { outline: 2px solid var(--ds-border-focus); outline-offset: 2px; }
 .chat-composer__icon.is-danger { color: var(--ds-text-danger); }
 .chat-composer__send {
@@ -478,14 +480,15 @@ defineExpose({ focus: () => field.value?.focus(), setAttachment })
   height: 44px;
   border: 0;
   border-radius: var(--ds-radius-full);
-  background: var(--azul-principal);
+  background: var(--ds-chat-accent);
   color: var(--branco);
   cursor: pointer;
   touch-action: none;
   transition: transform var(--ds-duration-fast) var(--ds-ease);
 }
 .chat-composer__send:active { transform: scale(0.94); }
-.chat-composer__send.is-mic { background: var(--ds-surface-brand); color: var(--azul-principal); }
+.chat-composer__send.is-mic { background: transparent; color: var(--ds-text-muted); }
+.chat-composer__send.is-mic:hover { background: var(--ds-surface); color: var(--ds-text); }
 .chat-composer__menu-wrap { position: relative; }
 .chat-composer__popover {
   position: absolute;
@@ -516,12 +519,12 @@ defineExpose({ focus: () => field.value?.focus(), setAttachment })
   gap: var(--ds-space-3);
   margin-bottom: var(--ds-space-2);
   padding: var(--ds-space-2) var(--ds-space-3);
-  border-left: 3px solid var(--azul-principal);
+  border-left: 3px solid var(--ds-chat-accent);
   border-radius: var(--ds-radius-sm);
-  background: var(--ds-surface-subtle);
+  background: var(--ds-surface);
 }
 .chat-composer__reply-body { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: var(--ds-font-sm); }
-.chat-composer__reply-body strong { font-size: var(--ds-font-xs); color: var(--azul-principal); }
+.chat-composer__reply-body strong { font-size: var(--ds-font-xs); color: var(--ds-chat-accent-text); }
 .chat-composer__reply-body span { color: var(--ds-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-composer__attach { align-items: flex-start; border-left-color: var(--ds-border-control-hover); }
 .chat-composer__attach.has-error { border-left-color: var(--ds-border-danger); background: var(--ds-danger-bg); }

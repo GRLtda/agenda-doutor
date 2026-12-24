@@ -194,10 +194,13 @@ export function compareConversations(a, b) {
 }
 
 /** A conversa entra na lista atual? (usado nos eventos em tempo real). */
-export function matchesFilters(conversation, filters, meId) {
+export function matchesFilters(conversation, filters, meId, { teamMode = true } = {}) {
   if (!conversation) return false
   const status = filters.status || 'active'
-  if (status === 'active' && !['open', 'pending'].includes(conversation.status)) return false
+  // Sem o modo equipe ninguém finaliza: só as arquivadas saem da lista principal (igual à API).
+  const active = teamMode ? ['open', 'pending'] : ['open', 'pending', 'resolved']
+  if (status === 'active' && !active.includes(conversation.status)) return false
+  if (filters.unread && !conversation.unreadCount) return false
   if (!['active', 'all'].includes(status) && conversation.status !== status) return false
   const assignee = conversation.assignedTo?.id || null
   if (filters.assigned === 'me' && assignee !== meId) return false

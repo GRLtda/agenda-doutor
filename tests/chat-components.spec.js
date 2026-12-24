@@ -18,8 +18,18 @@ describe('ChatConversationItem', () => {
     contact: { name: 'Maria Souza', tags: [{ id: '1', name: 'Lead', colorKey: 'blue' }, { id: '2', name: 'VIP', colorKey: 'pink' }, { id: '3', name: 'Retorno', colorKey: 'green' }] },
   }
 
-  it('mostra badge 99+, no máximo 2 tags e "Sem responsável"', () => {
-    const w = mount(ChatConversationItem, { props: { conversation } })
+  it('modo simples: como no WhatsApp, sem responsável, com o paciente e as tags discretas', () => {
+    const patient = { id: 'p1', name: 'Maria Souza' }
+    const w = mount(ChatConversationItem, { props: { conversation: { ...conversation, contact: { ...conversation.contact, patient } } } })
+    expect(w.text()).not.toContain('Sem responsável')
+    expect(w.find('.chat-item__patient').exists()).toBe(true)
+    expect(w.findAll('.chat-item__dots i')).toHaveLength(3)
+    expect(w.attributes('aria-label')).toContain('Paciente')
+    expect(w.attributes('aria-label')).not.toContain('responsável')
+  })
+
+  it('modo equipe: badge 99+, no máximo 2 tags e "Sem responsável"', () => {
+    const w = mount(ChatConversationItem, { props: { conversation, teamMode: true } })
     expect(w.find('.chat-item__badge').text()).toBe('99+')
     expect(w.findAll('.chat-tag')).toHaveLength(2)
     expect(w.find('.chat-item__more').text()).toBe('+1')
@@ -49,6 +59,14 @@ describe('ChatMessage', () => {
     const w = mount(ChatMessage, { props: { message } })
     expect(w.find('.chat-msg__text b').exists()).toBe(false)
     expect(w.find('.chat-msg__text a').attributes('href')).toBe('https://exemplo.com')
+  })
+})
+
+describe('ChatMessage: quem enviou', () => {
+  const base = { id: 'm9', direction: 'outbound', source: 'crm', type: 'text', text: 'Oi', status: 'read', sentAt: new Date().toISOString(), sentBy: { id: 'u1', name: 'Ana' } }
+  it('mostra o nome só quando foi outra pessoa da equipe', () => {
+    expect(mount(ChatMessage, { props: { message: base, first: true, meId: 'u1' } }).find('.chat-msg__source').exists()).toBe(false)
+    expect(mount(ChatMessage, { props: { message: base, first: true, meId: 'u2' } }).find('.chat-msg__source').text()).toBe('Ana')
   })
 })
 

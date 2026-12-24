@@ -3,6 +3,9 @@ import { createPinia } from 'pinia'
 import { createRouter, createWebHashHistory } from 'vue-router'
 import '@/assets/css/global.css'
 import { useAuthStore } from '@/stores/auth'
+import { usePermissionsStore } from '@/stores/permissions'
+import { useClinicStore } from '@/stores/clinic'
+import apiClient from '@/api'
 import { clickOutside } from '@/directives/click-outside'
 import Preview from './Preview.vue'
 
@@ -26,4 +29,10 @@ app.directive('click-outside', clickOutside)
 const auth = useAuthStore()
 auth.user = { id: 'me', _id: 'me', name: 'Ana Souza', role: 'owner', clinic: { plan: 'premium' } }
 auth.accessToken = 'preview'
+auth.isTokenExpiringSoon = () => false // sessão falsa nunca vence
+// Perfil dono: libera Agendar e Cadastrar paciente na prévia.
+usePermissionsStore().applyFromServer({ isOwner: true, permissions: ['atendimentos.create', 'pacientes.create', 'pacientes.view'] })
+// Nada sai do PC: toda chamada fora do chat (ex.: tela de agendamento) recebe uma resposta vazia.
+apiClient.defaults.adapter = async config => ({ data: { data: [] }, status: 200, statusText: 'OK', headers: {}, config })
+useClinicStore().currentClinic = { _id: 'cl1', name: 'Clínica da prévia', staff: [{ _id: 'u3', name: 'Dr. Carlos Mendes', role: 'medico' }], workingHours: [] }
 app.mount('#app')

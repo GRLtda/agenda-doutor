@@ -20,10 +20,27 @@
 - No celular (até 768px): lista em tela cheia → conversa em tela cheia com voltar →
   dados do cliente em `BottomSheet`; o balão abre o painel em tela cheia.
 - Entre 769px e 1279px o painel do cliente abre por cima da conversa; a partir de
-  1280px ele vira a terceira coluna. A preferência aberto/fechado fica em
+  1280px ele vira a terceira coluna. Começa fechado e abre ao clicar no nome. A preferência aberto/fechado fica em
   `localStorage` (`chat:panel-open`).
 - Na tela cheia do chat, o botão da Lia sobe para não cobrir o botão de enviar
   (classe `chat-page-open` no `body`).
+
+## Modo simples e modo equipe
+
+A API devolve `teamMode` em `GET /summary` (`CHAT_TEAM_MODE`, desligado por padrão) e a store expõe `chat.teamMode`.
+
+| | Simples (padrão) | Equipe |
+|---|---|---|
+| Ideia | WhatsApp Web dentro do Agenda: caixa única, qualquer pessoa com `chat.send` responde | Cada conversa tem um responsável |
+| Filtros da lista | Chips Todas, Não lidas, Arquivadas e tags | Abas Minhas / Sem responsável / Todas e selects de status e tag |
+| Item da lista | Nome, selo de paciente, hora, prévia, tags em pontos, não lidas | O mesmo, com linha de tags e responsável |
+| Cabeçalho | Agendar ou Vincular paciente, menu e dados do cliente | Mais Assumir, Transferir, Finalizar/Reabrir |
+| Responder | Nunca trava nem assume | Assume; conversa de outra pessoa fica bloqueada |
+| Avisos | De todas as conversas não silenciadas | Pula as que estão com outra pessoa |
+| Anexar → Botões e listas | Oculto | Disponível |
+
+Conversas finalizadas no modo equipe continuam em "Todas" no modo simples. O que está abaixo
+sobre responsável, assumir e transferir vale só para o modo equipe.
 
 ## Arquivos
 
@@ -120,8 +137,10 @@ atendendo" na hora; o botão **Assumir** continua no cabeçalho.
 
 ## Cabeçalho da conversa
 
-Foto, nome, celular e responsável; chip "Paciente" com link quando vinculado.
-Ações: **Assumir**, **Transferir**, **Finalizar**/**Reabrir** e menu (Liberar, Fixar,
+Foto, nome e celular (ou "digitando…"). Com paciente vinculado: **Agendar**, que abre o
+agendamento já com ele escolhido (exige `atendimentos.create`), e **Abrir ficha do paciente**
+no menu. Sem vínculo: **Vincular paciente**. No balão, tudo isso fica no menu.
+No modo equipe, também: **Assumir**, **Transferir**, **Finalizar**/**Reabrir** e menu (Liberar, Fixar,
 Silenciar, Arquivar). Abaixo de 1100px e no balão as ações vão para o menu.
 Quando a posse muda durante uma ação (`CHAT_ASSIGNED_TO_OTHER`,
 `CHAT_ASSIGNMENT_CONFLICT`), aparece o toast com o motivo e a conversa é buscada de novo.
@@ -132,7 +151,7 @@ finalizada/arquivada.
 
 - Agrupadas por dia (rótulo fixo no topo ao rolar: Hoje, Ontem, "12 de dezembro").
   Sequências do mesmo lado/autor em até 5 min ficam juntas; a primeira mostra a
-  origem das enviadas: nome de quem enviou, "Pelo celular" ou "Automática".
+  origem das enviadas, dentro do balão: nome de quem enviou (só se foi outra pessoa), "Pelo celular" ou "Automática".
 - Status com ícone e texto para leitor de tela: relógio (Na fila), ✓ (Enviada),
   ✓✓ (Entregue), ✓✓ azul (Lida), alerta (Não enviada).
 - Tipos: texto com links (renderizados como texto, nunca HTML), foto e vídeo (miniatura,
@@ -170,7 +189,7 @@ Papel de parede estilo WhatsApp, repetido sem fim: [`chat-doodle.svg`](../src/as
 [`ChatContactPanel`](../src/features/chat/components/ChatContactPanel.vue): foto,
 nome editável (`displayName`, erro no campo), celular com copiar, "Ver no WhatsApp".
 Paciente vinculado: nome, idade, próximo e último atendimento, total, **Abrir
-paciente** e **Agendar** (abre a agenda), **Desvincular**. Sem vínculo: **Vincular a
+ficha** e **Agendar** (abre o agendamento com o paciente escolhido), **Desvincular**. Sem vínculo: **Vincular a
 um paciente** (lateral com busca) e **Cadastrar paciente**, que abre
 `/pacientes/novo` com nome e celular pré-preenchidos via `history.state`
 (`patientPrefill`), para o celular não ir para a URL. Tags com remover e
@@ -191,13 +210,13 @@ Escritas no contato exigem `chat.assign`.
 | [Respostas rápidas](../src/features/chat/components/ChatQuickRepliesDrawer.vue) | 1 | Busca; atalho normalizado (minúsculas, sem espaços); título e texto |
 | [Vincular paciente](../src/features/chat/components/ChatLinkPatientDrawer.vue) | 1 | Busca de pacientes (`GET /patients?search`) |
 
-Tags e respostas rápidas ficam no menu ⋯ ao lado do título "Chat".
+Tags e respostas rápidas ficam no menu ⋯ ao lado do título "Conversas".
 
 ## Componentes
 
 | Componente | Uso |
 |---|---|
-| `ChatConversationList` | Busca, abas Minhas/Sem responsável/Todas com contadores do resumo, filtros de status e tag, lista com ↑/↓/Home/End, fixadas separadas por linha, estados vazio/erro/skeleton. `compact` no balão |
+| `ChatConversationList` | Busca, chips de filtro (abas e selects no modo equipe), lista com ↑/↓/Home/End, fixadas separadas por linha, estados vazio/erro/skeleton. `compact` no balão |
 | `ChatConversationItem` | Foto, nome, hora relativa, prévia com ícone do tipo, status da última enviada, badge, tags (2 + "+N"; 1 no compacto), fixada, silenciada, responsável |
 | `ChatConversation` | Cabeçalho, avisos, mensagens, barra de digitação e visualizador de mídia |
 | `ChatMessageList`, `ChatMessage`, `ChatAudioPlayer` | Mensagens |
@@ -243,7 +262,7 @@ contraste em [Cores → Chat e tags](Design%20System/cores.md#chat-e-tags).
 ## Cores do chat
 
 Balões, fundo, hora/status, "lido" e o fundo escuro sobre fotos usam os tokens
-`--ds-chat-*` (enviado em `--ds-brand-75`, recebido em `--ds-surface`); detalhes em
+`--ds-chat-*` (cores do WhatsApp: fundo bege, enviado verde, recebido branco); detalhes em
 [Cores → Chat e tags](Design%20System/cores.md#chat-e-tags).
 
 ## Acessibilidade

@@ -56,6 +56,9 @@ describe('chatFormat', () => {
     expect(matchesFilters(c, { assigned: 'unassigned', status: 'active' }, 'u1')).toBe(false)
     expect(matchesFilters({ ...c, status: 'resolved' }, { assigned: 'all', status: 'active' }, 'u1')).toBe(false)
     expect(matchesFilters(c, { assigned: 'all', status: 'all', tagId: 't2' }, 'u1')).toBe(false)
+    expect(matchesFilters({ ...c, unreadCount: 0 }, { assigned: 'all', status: 'active', unread: true }, 'u1')).toBe(false)
+    expect(matchesFilters({ ...c, status: 'resolved' }, { assigned: 'all', status: 'active' }, 'u1', { teamMode: false })).toBe(true)
+    expect(matchesFilters({ ...c, status: 'archived' }, { assigned: 'all', status: 'active' }, 'u1', { teamMode: false })).toBe(false)
   })
 
   it('descreve prévia, status e origem com texto (não só ícone)', () => {

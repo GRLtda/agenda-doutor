@@ -31,6 +31,11 @@ const conv = (id, extra = {}) => ({
 })
 
 let chat
+// Modo equipe: responsável por conversa e aba "Minhas".
+function teamInbox() {
+  chat.summary = { teamMode: true }
+  chat.filters = { ...chat.filters, assigned: 'me' }
+}
 beforeEach(() => {
   setActivePinia(createPinia())
   const auth = useAuthStore()
@@ -55,6 +60,7 @@ describe('chat store', () => {
   })
 
   it('carrega a lista com os filtros e pagina sem duplicar', async () => {
+    teamInbox()
     api.listConversations
       .mockResolvedValueOnce({ data: { data: [conv('a'), conv('b')], nextCursor: 'n1' } })
       .mockResolvedValueOnce({ data: { data: [conv('b'), conv('c')], nextCursor: null } })
@@ -104,6 +110,7 @@ describe('chat store', () => {
   })
 
   it('tira da lista a conversa que saiu do filtro e mantém a aberta', async () => {
+    teamInbox()
     api.listConversations.mockResolvedValueOnce({ data: { data: [conv('a'), conv('b')], nextCursor: null } })
     await chat.loadConversations()
     chat.handleEvent('chat:conversation.updated', { conversation: conv('a', { assignedTo: { id: 'other', name: 'Bia' } }) })
@@ -143,6 +150,7 @@ describe('chat store', () => {
   })
 
   it('não avisa quando a conversa está aberta e visível, silenciada ou é de outra pessoa', async () => {
+    teamInbox()
     api.getConversation
       .mockResolvedValueOnce({ data: conv('b', { muted: true }) })
       .mockResolvedValueOnce({ data: conv('c', { assignedTo: { id: 'u9', name: 'Bia' } }) })
@@ -154,7 +162,27 @@ describe('chat store', () => {
     expect(notify.playChatSound).not.toHaveBeenCalled()
   })
 
+  it('caixa compartilhada (padrão): lista tudo, avisa de todas e responder não assume', async () => {
+    api.listConversations.mockResolvedValue({ data: { data: [conv('a', { assignedTo: null }), conv('b', { assignedTo: { id: 'u9', name: 'Bia' } })], nextCursor: null } })
+    await chat.loadConversations()
+    expect(api.listConversations.mock.calls[0][0].assigned).not.toBe('me')
+    expect(chat.conversations.map(c => c.id).sort()).toEqual(['a', 'b'])
+    chat.handleEvent('chat:message.created', { conversationId: 'b', message: { id: 'm8', direction: 'inbound', type: 'text', text: 'oi', sentAt: new Date().toISOString() } })
+    await new Promise(r => setTimeout(r, 20))
+    expect(chat.incoming).toHaveLength(1)
+    api.sendTextMessage.mockResolvedValue({ data: { id: 'm9', conversationId: 'a', direction: 'outbound', type: 'text', text: 'Olá', status: 'queued', sentAt: new Date().toISOString() } })
+    await chat.sendText('a', { text: 'Olá' })
+    expect(chat.conversations.find(c => c.id === 'a').assignedTo).toBeNull()
+  })
+
+  it('filtro "Não lidas" vai para a API', async () => {
+    api.listConversations.mockResolvedValue({ data: { data: [], nextCursor: null } })
+    await chat.setFilters({ unread: true })
+    expect(api.listConversations.mock.calls.at(-1)[0].unread).toBe('true')
+  })
+
   it('mostra na hora uma aba já vista e atualiza em seguida, sem esqueleto', async () => {
+    teamInbox()
     api.listConversations.mockResolvedValue({ data: { data: [conv('a')], nextCursor: null } })
     await chat.loadConversations()
     await chat.setFilters({ assigned: 'unassigned' })

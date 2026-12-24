@@ -13,6 +13,7 @@ const props = defineProps({
   thread: { type: Object, required: true },
   typingName: { type: String, default: '' },
   canReply: { type: Boolean, default: true },
+  meId: { type: String, default: null },
 })
 const emit = defineEmits(['load-older', 'reload', 'reply', 'retry', 'open-media', 'at-bottom'])
 
@@ -180,6 +181,7 @@ defineExpose({ scrollToBottom })
               :first="first"
               :fresh="fresh.has(key)"
               :can-reply="canReply"
+              :me-id="meId"
               @reply="emit('reply', $event)"
               @retry="emit('retry', $event)"
               @open-media="emit('open-media', $event)"
@@ -220,9 +222,9 @@ defineExpose({ scrollToBottom })
 }
 .chat-messages__scroll { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; overflow-anchor: none; }
 .chat-messages__scroll:focus-visible { outline: 2px solid var(--ds-border-focus); outline-offset: -2px; }
-.chat-messages__inner { display: flex; min-width: 0; flex-direction: column; padding: var(--ds-space-4) var(--ds-space-5) var(--ds-space-3); min-height: 100%; justify-content: flex-end; }
+.chat-messages__inner { display: flex; min-width: 0; flex-direction: column; padding: var(--ds-space-4) clamp(var(--ds-space-5), 6%, 72px) var(--ds-space-3); min-height: 100%; justify-content: flex-end; }
 .chat-messages__day-label { position: sticky; top: var(--ds-space-2); z-index: 2; display: flex; justify-content: center; margin: var(--ds-space-3) 0 var(--ds-space-1); pointer-events: none; }
-.chat-messages__day-label span { padding: 3px var(--ds-space-3); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-full); background: var(--ds-surface); font-size: var(--ds-font-xs); font-weight: 600; color: var(--ds-text-secondary); box-shadow: var(--ds-shadow-xs); }
+.chat-messages__day-label span { padding: 5px var(--ds-space-3); border-radius: var(--ds-radius-sm); background: var(--ds-surface); font-size: var(--ds-font-xs); font-weight: 600; color: var(--ds-text-secondary); box-shadow: var(--ds-shadow-xs); }
 .chat-messages__older, .chat-messages__start { margin: var(--ds-space-2) 0; text-align: center; font-size: var(--ds-font-xs); color: var(--ds-text-muted); }
 .chat-messages__skeleton { display: flex; flex-direction: column; gap: var(--ds-space-3); }
 .chat-messages__sk { display: flex; }

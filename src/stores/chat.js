@@ -36,6 +36,8 @@ export const useChatStore = defineStore('chat', () => {
   const denied = ref(false) // perfil sem chat.read (403) ou chat desligado (404)
   const permissions = computed(() => new Set(summary.value?.permissions || []))
   const can = perm => permissions.value.has(perm)
+  // Modo equipe (responsável, assumir, transferir, finalizar). Desligado: caixa compartilhada, como no WhatsApp Web.
+  const teamMode = computed(() => summary.value?.teamMode === true)
   const whatsappConnected = computed(() => summary.value?.whatsapp?.connected !== false)
   const realtimeState = ref('idle') // idle | connected | reconnecting | offline
 
@@ -43,7 +45,8 @@ export const useChatStore = defineStore('chat', () => {
   // Mapa por id + ordem. shallowRef: trocamos objetos inteiros, sem reatividade profunda em 30–100 itens.
   const byId = shallowRef(new Map())
   const order = ref([])
-  const filters = ref({ assigned: 'me', status: 'active', tagId: '', search: '' })
+  const filters = ref({ assigned: 'all', status: 'active', tagId: '', search: '', unread: false })
+  const inFilter = conversation => matchesFilters(conversation, filters.value, meId.value, { teamMode: teamMode.value })
   const list = ref({ loading: false, loadingMore: false, error: '', nextCursor: null, loaded: false })
   let listRequest = 0
   let listAbort = null
@@ -171,6 +174,7 @@ export const useChatStore = defineStore('chat', () => {
     const params = { limit: PAGE_SIZE, assigned: f.assigned }
     if (f.status && f.status !== 'active') params.status = f.status
     if (f.tagId) params.tagId = f.tagId
+    if (f.unread) params.unread = 'true'
     if (f.search.trim()) params.search = f.search.trim()
     if (cursor) params.cursor = cursor
     return params
@@ -179,7 +183,7 @@ export const useChatStore = defineStore('chat', () => {
   // Cache por aba/filtro (stale-while-revalidate): ao voltar para uma aba já vista, a lista aparece na hora
   // e é atualizada em seguida pela rede. Busca por texto nunca é guardada. LRU com limite e validade.
   const listCache = new Map() // chave -> { items, nextCursor, at }
-  const cacheKey = f => `${f.assigned}|${f.status}|${f.tagId}`
+  const cacheKey = f => `${f.assigned}|${f.status}|${f.tagId}|${f.unread ? 1 : ''}`
   const cacheable = f => !f.search.trim()
   function rememberList() {
     const f = filters.value
@@ -209,7 +213,7 @@ export const useChatStore = defineStore('chat', () => {
   function warmOtherTabs() {
     clearTimeout(warmTimer)
     const base = { ...filters.value }
-    if (!cacheable(base) || base.status !== 'active' || base.tagId) return
+    if (!cacheable(base) || base.status !== 'active' || base.tagId || base.unread || !teamMode.value) return
     const pending = ['me', 'unassigned', 'all'].filter(a => a !== base.assigned && !listCache.has(cacheKey({ ...base, assigned: a })))
     const next = () => {
       const assigned = pending.shift()
@@ -311,7 +315,7 @@ export const useChatStore = defineStore('chat', () => {
     // A conversa que ficou na lista só por estar aberta sai dela quando outra é aberta ou ao fechar.
     if (previous && previous !== id) {
       const old = byId.value.get(previous)
-      if (old && !matchesFilters(old, filters.value, meId.value)) remove(previous)
+      if (old && !inFilter(old)) remove(previous)
     }
     if (!id) return
     const conversation = byId.value.get(id)
@@ -435,7 +439,7 @@ export const useChatStore = defineStore('chat', () => {
   function onConversationUpdated(conversation) {
     if (!conversation?.id) return
     refreshSummarySoon()
-    const visible = matchesFilters(conversation, filters.value, meId.value)
+    const visible = inFilter(conversation)
     const searching = !!filters.value.search.trim()
     if (conversation.id === activeId.value) {
       // A aberta continua na lista mesmo saindo do filtro, para não sumir debaixo do usuário.
@@ -516,7 +520,7 @@ export const useChatStore = defineStore('chat', () => {
     const conversation = await conversationInfo(id)
     if (conversation?.muted) return
     // Conversa de outra pessoa da equipe não incomoda quem não está nela.
-    if (conversation?.assignedTo && conversation.assignedTo.id !== meId.value) return
+    if (teamMode.value && conversation?.assignedTo && conversation.assignedTo.id !== meId.value) return
     if (soundOn.value) playChatSound()
     const info = previewInfo({ type: message.type, preview: message.text || '' })
     const key = `${id}:${message.id}`
@@ -675,7 +679,7 @@ export const useChatStore = defineStore('chat', () => {
   // Enviar numa conversa sem responsável já a assume na API: reflete na hora.
   function claimIfUnassigned(id) {
     const c = byId.value.get(id)
-    if (c && !c.assignedTo && can('chat.assign')) patchConversation(id, { assignedTo: me() })
+    if (teamMode.value && c && !c.assignedTo && can('chat.assign')) patchConversation(id, { assignedTo: me() })
   }
 
   // --- Ações da conversa ---
@@ -830,7 +834,7 @@ export const useChatStore = defineStore('chat', () => {
 
   return {
     // estado
-    summary, enabled, denied, initialized, permissions, whatsappConnected, realtimeState, filters, list, conversations,
+    summary, enabled, denied, initialized, permissions, teamMode, whatsappConnected, realtimeState, filters, list, conversations,
     activeId, active, threads, contacts, notes, typing, incoming, soundOn, tags, quickReplies, unreadBadge, meId,
     // leitura
     can, thread,

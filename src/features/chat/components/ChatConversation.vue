@@ -11,8 +11,11 @@ import ChatComposer from './ChatComposer.vue'
 import { useChatStore } from '@/stores/chat'
 import { chatErrorCode, chatErrorMessage, contactName } from '../chatFormat'
 import { mediaUrl } from '../chatMedia'
+import { usePermissions } from '@/composables/usePermissions'
 
 const ChatInteractiveDrawer = defineAsyncComponent(() => import('./ChatInteractiveDrawer.vue'))
+const ChatLinkPatientDrawer = defineAsyncComponent(() => import('./ChatLinkPatientDrawer.vue'))
+const CreateAppointmentModal = defineAsyncComponent(() => import('@/components/pages/dashboard/CreateAppointmentModal.vue'))
 const ChatTransferDrawer = defineAsyncComponent(() => import('./ChatTransferDrawer.vue'))
 
 const props = defineProps({
@@ -33,6 +36,18 @@ const replyTo = ref(null)
 const busy = ref('')
 const transferOpen = ref(false)
 const interactiveOpen = ref(false)
+// Atalhos do paciente: agendar já com ele escolhido e vincular o contato a um cadastro.
+const { can: canCrm } = usePermissions()
+const scheduling = ref(null)
+const linking = ref(false)
+function schedule() {
+  const patient = conversation.value?.contact?.patient
+  if (patient) scheduling.value = { patient: { _id: patient.id, name: patient.name || contactName(conversation.value.contact) } }
+}
+function onScheduled() {
+  const contactId = conversation.value?.contact?.id
+  if (contactId) chat.loadContact(contactId, { force: true })
+}
 watch(() => props.conversationId, () => { replyTo.value = null; transferOpen.value = false })
 
 const assignee = computed(() => conversation.value?.assignedTo || null)
@@ -42,10 +57,10 @@ const lock = computed(() => {
   if (!chat.can('chat.send')) return { kind: 'readonly' }
   if (c.contact?.blocked) return { kind: 'blocked' }
   if (!chat.whatsappConnected) return { kind: 'disconnected' }
-  if (assignee.value && assignee.value.id !== chat.meId) return { kind: 'other', name: assignee.value.name }
+  if (chat.teamMode && assignee.value && assignee.value.id !== chat.meId) return { kind: 'other', name: assignee.value.name }
   return null
 })
-const closed = computed(() => ['resolved', 'archived'].includes(conversation.value?.status))
+const closed = computed(() => (chat.teamMode ? ['resolved', 'archived'] : ['archived']).includes(conversation.value?.status))
 
 function fail(error, fallback) {
   const message = chatErrorMessage(error, fallback)
@@ -75,6 +90,7 @@ async function runAction(action) {
 async function setFlags(patch) {
   try {
     await chat.updateFlags(props.conversationId, patch)
+    if (patch.status === 'open') toast.success('Conversa desarquivada.')
     if (patch.status === 'archived') toast.success('Conversa arquivada. Ela volta sozinha se o contato escrever de novo.')
   } catch (error) {
     fail(error, 'Não conseguimos salvar essa alteração. Tente de novo.')
@@ -128,7 +144,7 @@ async function openMedia(message) {
     if (viewer.value.message === message) viewer.value = { ...viewer.value, loading: false, error: error.friendly }
   }
 }
-defineExpose({ openMedia })
+defineExpose({ openMedia, schedule })
 const viewerTitle = computed(() => {
   const m = viewer.value.message
   if (!m) return 'Arquivo'
@@ -147,6 +163,11 @@ const viewerTitle = computed(() => {
       :compact="compact"
       :panel-open="panelOpen"
       :show-panel-toggle="showPanelToggle"
+      :team-mode="chat.teamMode"
+      :typing-name="typingName"
+      :can-schedule="canCrm('atendimentos.create')"
+      @schedule="schedule"
+      @link-patient="linking = true"
       @back="emit('back')"
       @action="runAction"
       @transfer="transferOpen = true"
@@ -174,6 +195,7 @@ const viewerTitle = computed(() => {
       :thread="thread"
       :typing-name="typingName"
       :can-reply="!lock"
+      :me-id="chat.meId"
       @load-older="loadOlder"
       @reload="chat.loadThread(conversationId)"
       @reply="m => (replyTo = m)"
@@ -190,6 +212,7 @@ const viewerTitle = computed(() => {
       :reply-to="replyTo"
       :quick-replies="chat.quickReplies"
       :compact="compact"
+      :team-mode="chat.teamMode"
       @send-text="sendText"
       @send-media="sendMedia"
       @open-interactive="interactiveOpen = true"
@@ -210,6 +233,9 @@ const viewerTitle = computed(() => {
     </GalleryDialog>
 
     <ChatInteractiveDrawer v-if="interactiveOpen" :conversation="conversation" @close="interactiveOpen = false" />
+
+    <ChatLinkPatientDrawer v-if="linking" :contact="conversation.contact" @close="linking = false" />
+    <CreateAppointmentModal v-if="scheduling" :initial-data="scheduling" @close="scheduling = null" @saved="onScheduled" />
 
     <ChatTransferDrawer
       v-if="transferOpen"

@@ -142,13 +142,18 @@
 
   /* Chat do WhatsApp (docs/chat-whatsapp.md). Balões sóbrios: o enviado num tom
      claro da marca, o recebido em superfície neutra; não imita o app. */
-  --ds-chat-bg: var(--ds-surface-subtle);      /* fundo da área de mensagens */
+  /* Cores do chat: as do WhatsApp, para a equipe reconhecer a tela na hora. */
+  --ds-chat-bg: #efeae2;                       /* fundo da área de mensagens */
   --ds-chat-in-bg: var(--ds-surface);          /* balão recebido */
-  --ds-chat-in-border: var(--ds-border);
-  --ds-chat-out-bg: var(--ds-brand-75);        /* balão enviado */
-  --ds-chat-out-border: var(--ds-brand-100);
-  --ds-chat-read: var(--azul-principal);       /* ✓✓ lido; sempre com texto para leitor de tela */
-  --ds-chat-meta: var(--ds-slate-600);         /* hora, status e origem; text-muted não passa AA sobre brand-75 */
+  --ds-chat-in-border: transparent;
+  --ds-chat-out-bg: #d9fdd3;                   /* balão enviado */
+  --ds-chat-out-border: transparent;
+  --ds-chat-accent: #15803d;                   /* não lidas, enviar e filtro ligado; branco sobre ele passa AA */
+  --ds-chat-accent-bg: #d9fdd3;                /* filtro ligado */
+  --ds-chat-accent-text: #14532d;
+  --ds-chat-bar: #f0f2f5;                      /* cabeçalho, busca e barra de digitação */
+  --ds-chat-read: #0277bd;                     /* ✓✓ lido; sempre com texto para leitor de tela */
+  --ds-chat-meta: #54656f;                     /* hora, status e origem sobre os dois balões */
   --ds-chat-scrim: rgb(15 23 42 / 0.55);       /* fundo de hora, duração e play sobre fotos e vídeos */
   --ds-chat-doodle: rgb(15 23 42 / 0.055);     /* ícones do papel de parede da conversa (estilo WhatsApp) */
 
@@ -200,9 +205,15 @@
   --ds-danger-text: #fca5a5;
   --ds-danger-bg: rgba(239, 68, 68, 0.12);
   --ds-danger-border: rgba(239, 68, 68, 0.35);
-  --ds-chat-out-bg: rgba(0, 87, 255, 0.16);
-  --ds-chat-out-border: rgba(0, 87, 255, 0.35);
-  --ds-chat-read: #60a5fa;
-  --ds-chat-meta: #94a3b8;
+  --ds-chat-bg: #0b141a;
+  --ds-chat-in-bg: #202c33;
+  --ds-chat-out-bg: #005c4b;
+  --ds-chat-out-border: transparent;
+  --ds-chat-accent: #15803d;
+  --ds-chat-accent-bg: #0a332c;
+  --ds-chat-accent-text: #a7f3d0;
+  --ds-chat-bar: #1a2530;
+  --ds-chat-read: #67d1ff;
+  --ds-chat-meta: #c3d0d6;
   --ds-chat-doodle: rgb(255 255 255 / 0.04);
 }

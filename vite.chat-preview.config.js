@@ -8,7 +8,7 @@ const at = path => fileURLToPath(new URL(path, import.meta.url))
 // e a store reais e uma API + tempo real simulados em memória (tests/chat-preview/). Sem login nem banco.
 // Uso: npm run dev:chat-preview -> http://127.0.0.1:5190/
 //   ?papel=recepcionista  perfil sem transferir/gerenciar   ?wa=off  WhatsApp desconectado
-//   ?erro=1  envio falha com o motivo da API                 ?vazio=1 nenhuma conversa
+//   ?erro=1  envio falha com o motivo da API                 ?vazio=1 nenhuma conversa   ?equipe=1 modo equipe
 //   ?papel=dono#/marketing/chat/depuracao  tela de depuração (?erro-debug=1 simula falha da API)
 export default defineConfig({
   root: at('./tests/chat-preview/'),

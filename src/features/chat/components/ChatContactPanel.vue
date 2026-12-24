@@ -17,6 +17,7 @@ import Switch from '@/components/global/Switch.vue'
 import ChatAvatar from './ChatAvatar.vue'
 import ChatTagChip from './ChatTagChip.vue'
 import { useChatStore } from '@/stores/chat'
+import { usePermissions } from '@/composables/usePermissions'
 import { chatErrorMessage, chatFieldErrors, contactName, relativeTime, tagStyle } from '../chatFormat'
 
 const ChatLinkPatientDrawer = defineAsyncComponent(() => import('./ChatLinkPatientDrawer.vue'))
@@ -25,7 +26,8 @@ const props = defineProps({
   conversation: { type: Object, required: true },
   showClose: { type: Boolean, default: true },
 })
-const emit = defineEmits(['close', 'open-media', 'manage-tags'])
+const emit = defineEmits(['close', 'open-media', 'manage-tags', 'schedule'])
+const { can: canCrm } = usePermissions()
 const chat = useChatStore()
 const toast = useToast()
 const router = useRouter()
@@ -231,8 +233,8 @@ watch(editingName, v => { if (v) nextTick(() => nameInput.value?.inputRef?.focus
           <div><dt>Atendimentos</dt><dd>{{ summary.appointmentsCount || 0 }}</dd></div>
         </dl>
         <div class="chat-panel__row-actions">
-          <AppButton size="sm" variant="outline" :to="`/pacientes/${summary.id}`">Abrir paciente</AppButton>
-          <AppButton size="sm" variant="primary" to="/calendario"><CalendarPlus :size="14" aria-hidden="true" /> Agendar</AppButton>
+          <AppButton size="sm" variant="outline" :to="`/pacientes/${summary.id}`">Abrir ficha</AppButton>
+          <AppButton v-if="canCrm('atendimentos.create')" size="sm" variant="primary" @click="emit('schedule')"><CalendarPlus :size="14" aria-hidden="true" /> Agendar</AppButton>
         </div>
         <button v-if="canEdit" type="button" class="chat-panel__link is-muted" :disabled="unlinking" @click="unlink"><Unlink :size="13" aria-hidden="true" /> Desvincular paciente</button>
       </div>
@@ -240,7 +242,7 @@ watch(editingName, v => { if (v) nextTick(() => nameInput.value?.inputRef?.focus
         <p>Este contato ainda não está ligado a um paciente.</p>
         <div v-if="canEdit" class="chat-panel__row-actions">
           <AppButton size="sm" variant="outline" @click="linkOpen = true"><Link2 :size="14" aria-hidden="true" /> Vincular a um paciente</AppButton>
-          <AppButton size="sm" variant="ghost" @click="createPatient"><UserPlus :size="14" aria-hidden="true" /> Cadastrar paciente</AppButton>
+          <AppButton v-if="canCrm('pacientes.create')" size="sm" variant="ghost" @click="createPatient"><UserPlus :size="14" aria-hidden="true" /> Cadastrar paciente</AppButton>
         </div>
       </div>
     </section>

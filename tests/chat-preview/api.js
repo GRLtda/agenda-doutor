@@ -9,6 +9,7 @@ const ROLE = params.get('papel') || 'gerente'
 const WA = params.get('wa') !== 'off'
 const FAIL = params.get('erro') === '1'
 const EMPTY = params.get('vazio') === '1'
+const TEAM = params.get('equipe') === '1' // modo equipe: responsável, assumir, transferir
 const ME = { id: 'me', name: 'Ana Souza' }
 const BIA = { id: 'u2', name: 'Bia Lima' }
 const min = 60 * 1000
@@ -117,6 +118,7 @@ function summary() {
     mineUnread: 0,
     unassigned: list.filter(c => !c.assignedTo && ['open', 'pending'].includes(c.status)).length,
     whatsapp: { connected: WA, status: WA ? 'connected' : 'disconnected' },
+    teamMode: TEAM,
     permissions: ROLE === 'recepcionista'
       ? ['chat.read', 'chat.send', 'chat.assign', 'chat.media_download']
       : ['chat.read', 'chat.send', 'chat.assign', 'chat.media_download', 'chat.transfer', 'chat.tags_manage', 'chat.quick_replies_manage', ...(ROLE === 'dono' ? ['chat.debug'] : [])],
@@ -133,6 +135,7 @@ export function listConversations(p = {}) {
     const st = p.status || 'active'
     if (st === 'active' && !['open', 'pending'].includes(c.status)) return false
     if (!['active', 'all'].includes(st) && c.status !== st) return false
+    if (p.unread && !c.unreadCount) return false
     if (p.assigned === 'me' && c.assignedTo?.id !== 'me') return false
     if (p.assigned === 'unassigned' && c.assignedTo) return false
     if (p.tagId && !c.contact.tags.some(t => t.id === p.tagId)) return false
@@ -167,10 +170,10 @@ function progress(cid, msg) {
 export function sendTextMessage(id, { text, clientMessageId, replyToId }) {
   if (FAIL) return fail(409, 'CHAT_WHATSAPP_DISCONNECTED', 'O WhatsApp da clínica está desconectado. Conecte de novo em Marketing → Conexão.')
   const c = byId(id)
-  if (c.assignedTo && c.assignedTo.id !== 'me') return fail(409, 'CHAT_ASSIGNED_TO_OTHER', `Esta conversa está com ${c.assignedTo.name}. Peça a transferência para responder.`)
+  if (TEAM && c.assignedTo && c.assignedTo.id !== 'me') return fail(409, 'CHAT_ASSIGNED_TO_OTHER', `Esta conversa está com ${c.assignedTo.name}. Peça a transferência para responder.`)
   const reply = replyToId ? messages[id].find(m => m.id === replyToId) : null
   const msg = addMessage(id, { direction: 'outbound', source: 'crm', type: 'text', text, status: 'queued', sentAt: new Date().toISOString(), sentBy: ME, clientMessageId, replyTo: reply ? { id: reply.id, type: reply.type, preview: reply.text, direction: reply.direction } : null })
-  if (!c.assignedTo) c.assignedTo = ME
+  if (TEAM && !c.assignedTo) c.assignedTo = ME
   c.status = 'open'
   updated(c)
   progress(id, msg)
@@ -184,7 +187,7 @@ export function sendInteractiveMessage(id, payload) {
     options: payload.options.map(o => ({ label: o.label, description: o.description || null, kind: o.kind || 'reply', url: o.url || null, phone: o.phone || null, action: o.action?.type || 'none' })),
   }
   const msg = addMessage(id, { direction: 'outbound', source: 'crm', type: 'interactive', text: payload.body, interactive, status: 'queued', sentAt: new Date().toISOString(), sentBy: ME, clientMessageId: payload.clientMessageId })
-  if (!c.assignedTo) c.assignedTo = ME
+  if (TEAM && !c.assignedTo) c.assignedTo = ME
   updated(c)
   progress(id, msg)
   return wait({ data: clone(msg) }, 250)

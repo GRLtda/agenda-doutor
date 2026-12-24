@@ -1,10 +1,10 @@
 <script setup>
 // Item da lista de conversas. Recebe o DTO pronto; nada é buscado aqui (lista leve, sem watchers).
 import { computed } from 'vue'
-import { BellOff, Pin } from 'lucide-vue-next'
+import { BellOff, Pin, UserRoundCheck } from 'lucide-vue-next'
 import ChatAvatar from './ChatAvatar.vue'
 import ChatTagChip from './ChatTagChip.vue'
-import { contactName, previewInfo, relativeTime, statusInfo } from '../chatFormat'
+import { contactName, previewInfo, relativeTime, statusInfo, tagStyle } from '../chatFormat'
 import { chatIcon } from '../chatIcons'
 
 const props = defineProps({
@@ -14,6 +14,8 @@ const props = defineProps({
   typingName: { type: String, default: '' },
   compact: { type: Boolean, default: false },
   meId: { type: String, default: null },
+  // Mostra quem está atendendo. Sem ele a lista fica como a do WhatsApp: nome, hora, prévia e não lidas.
+  teamMode: { type: Boolean, default: false },
 })
 defineEmits(['select'])
 
@@ -38,7 +40,9 @@ const label = computed(() => {
   if (unread.value) parts.push(`${unread.value} ${unread.value === 1 ? 'mensagem não lida' : 'mensagens não lidas'}`)
   if (props.typingName) parts.push(`${props.typingName} está digitando`)
   else parts.push(preview.value.text)
-  parts.push(assigneeLabel.value)
+  if (c.value.contact?.patient) parts.push('Paciente')
+  if (!props.teamMode && tags.value.length) parts.push(`Tags: ${tags.value.map(t => t.name).join(', ')}`)
+  if (props.teamMode) parts.push(assigneeLabel.value)
   return parts.join(', ')
 })
 </script>
@@ -53,12 +57,12 @@ const label = computed(() => {
     :data-id="c.id"
     @click="$emit('select', c.id)"
   >
-    <ChatAvatar :name="name" :photo-url="c.contact?.photoUrl" :size="compact ? 40 : 44" />
+    <ChatAvatar :name="name" :photo-url="c.contact?.photoUrl" :size="compact ? 44 : 49" />
     <span class="chat-item__body">
       <span class="chat-item__row">
         <span class="chat-item__name">{{ name }}</span>
-        <Pin v-if="c.pinned" :size="13" class="chat-item__flag" aria-hidden="true" />
-        <BellOff v-if="c.muted" :size="13" class="chat-item__flag" aria-hidden="true" />
+        <span v-if="c.contact?.patient" class="chat-item__patient" title="Paciente da clínica"><UserRoundCheck :size="14" aria-hidden="true" /></span>
+        <span class="chat-item__space" />
         <span class="chat-item__time">{{ relativeTime(c.lastMessageAt) }}</span>
       </span>
       <span class="chat-item__row">
@@ -68,9 +72,14 @@ const label = computed(() => {
           <component :is="previewIcon" v-if="previewIcon" :size="14" class="chat-item__type" aria-hidden="true" />
           <span class="chat-item__text">{{ preview.text }}</span>
         </span>
+        <span v-if="!teamMode && tags.length" class="chat-item__dots" :title="tags.map(t => t.name).join(', ')" aria-hidden="true">
+          <i v-for="tag in tags.slice(0, 3)" :key="tag.id" :style="{ background: tagStyle(tag.colorKey).color }" />
+        </span>
+        <BellOff v-if="c.muted" :size="15" class="chat-item__flag" aria-hidden="true" />
+        <Pin v-if="c.pinned" :size="15" class="chat-item__flag" aria-hidden="true" />
         <span v-if="unread" class="chat-item__badge" aria-hidden="true">{{ unread > 99 ? '99+' : unread }}</span>
       </span>
-      <span v-if="!compact || tags.length" class="chat-item__row chat-item__meta">
+      <span v-if="teamMode && (!compact || tags.length)" class="chat-item__row chat-item__meta">
         <span class="chat-item__tags">
           <ChatTagChip v-for="tag in visibleTags" :key="tag.id" :tag="tag" small />
           <span v-if="hiddenTags > 0" class="chat-item__more">+{{ hiddenTags }}</span>
@@ -87,6 +96,7 @@ const label = computed(() => {
 <style scoped>
 .chat-item {
   display: flex;
+  align-items: center;
   gap: var(--ds-space-3);
   width: 100%;
   min-height: 72px;
@@ -104,23 +114,26 @@ const label = computed(() => {
 }
 .chat-item:hover { background: var(--ds-surface-subtle); }
 .chat-item.is-focused, .chat-item:focus-visible { outline: 2px solid var(--ds-border-focus); outline-offset: -2px; }
-.chat-item.is-active { background: var(--ds-surface-brand); }
+.chat-item.is-active { background: var(--ds-chat-bar); }
 .chat-item.is-compact { min-height: 64px; padding: var(--ds-space-2) var(--ds-space-3); }
 .chat-item__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .chat-item__row { display: flex; align-items: center; gap: var(--ds-space-1); min-width: 0; }
 .chat-item__name {
-  flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--ds-font-base);
-  font-weight: 600;
+  font-size: var(--ds-font-md);
+  font-weight: 500;
 }
 .is-unread .chat-item__name { font-weight: 700; }
+.chat-item__space { flex: 1; }
+.chat-item__patient { flex-shrink: 0; display: inline-flex; color: var(--ds-chat-accent-text); }
+.chat-item__dots { flex-shrink: 0; display: inline-flex; gap: 3px; }
+.chat-item__dots i { width: 8px; height: 8px; border-radius: 50%; }
 .chat-item__flag { flex-shrink: 0; color: var(--ds-text-subtle); }
 .chat-item__time { flex-shrink: 0; margin-left: var(--ds-space-1); font-size: var(--ds-font-xs); color: var(--ds-text-muted); }
-.is-unread .chat-item__time { color: var(--azul-principal); font-weight: 600; }
+.is-unread .chat-item__time { color: var(--ds-chat-accent-text); font-weight: 600; }
 .chat-item__preview {
   flex: 1;
   min-width: 0;
@@ -131,7 +144,7 @@ const label = computed(() => {
   color: var(--ds-text-muted);
 }
 .is-unread .chat-item__preview { color: var(--ds-text-secondary); }
-.chat-item__preview.is-typing { color: var(--azul-principal); font-style: italic; }
+.chat-item__preview.is-typing { color: var(--ds-chat-accent-text); }
 .chat-item__text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-item__type { flex-shrink: 0; }
 .chat-item__status { flex-shrink: 0; color: var(--ds-chat-meta); }
@@ -143,7 +156,7 @@ const label = computed(() => {
   height: 20px;
   padding: 0 6px;
   border-radius: var(--ds-radius-full);
-  background: var(--azul-principal);
+  background: var(--ds-chat-accent);
   color: var(--branco);
   font-size: 11px;
   font-weight: 700;

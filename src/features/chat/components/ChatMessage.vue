@@ -13,6 +13,8 @@ const props = defineProps({
   // Primeira de uma sequência do mesmo lado: mostra o rótulo de origem.
   first: { type: Boolean, default: true },
   canReply: { type: Boolean, default: true },
+  // Quem está usando: o nome de quem enviou só aparece quando foi outra pessoa da equipe.
+  meId: { type: String, default: null },
   // Chegou agora (enviada ou recebida com a conversa aberta): entra com animação de balão.
   fresh: { type: Boolean, default: false },
 })
@@ -28,7 +30,8 @@ const mediaState = computed(() => {
 })
 const status = computed(() => (out.value ? statusInfo(m.value.status) : null))
 const statusIcon = computed(() => (status.value ? chatIcon(status.value.icon) : null))
-const source = computed(() => (props.first ? sourceLabel(m.value) : ''))
+const mine = computed(() => !!props.meId && m.value.source === 'crm' && m.value.sentBy?.id === props.meId)
+const source = computed(() => (props.first && !mine.value ? sourceLabel(m.value) : ''))
 const segments = computed(() => linkify(m.value.text))
 const isSticker = computed(() => type.value === 'sticker')
 const isVisual = computed(() => ['image', 'video'].includes(type.value))
@@ -76,8 +79,8 @@ const srStatus = computed(() => {
   <div v-if="isSystem" class="chat-msg-system" :data-id="m.id" role="status"><span>{{ m.text }}</span></div>
   <div v-else class="chat-msg" :class="[out ? 'is-out' : 'is-in', { 'is-first': first, 'is-failed': failed, 'is-sticker': isSticker, 'is-fresh': fresh }]" :data-id="m.id">
     <div class="chat-msg__wrap">
-      <span v-if="source" class="chat-msg__source">{{ source }}</span>
       <div class="chat-msg__bubble" :class="{ 'is-visual': isVisual && !m.text, 'is-bare': isSticker }">
+        <span v-if="source" class="chat-msg__source">{{ source }}</span>
         <!-- Resposta citada -->
         <button v-if="m.replyTo" type="button" class="chat-msg__quote" :class="{ 'is-out': m.replyTo.direction === 'outbound' }" @click="emit('jump', m.replyTo.id)">
           <span class="chat-msg__quote-who">{{ m.replyTo.direction === 'outbound' ? 'Clínica' : 'Contato' }}</span>
@@ -180,7 +183,7 @@ const srStatus = computed(() => {
 .chat-msg { min-width: 0; display: flex; align-items: center; gap: var(--ds-space-1); padding: 1px 0; }
 .chat-msg.is-first { padding-top: var(--ds-space-2); }
 .chat-msg.is-out { flex-direction: row-reverse; }
-.chat-msg__wrap { display: flex; flex-direction: column; max-width: min(72%, 520px); min-width: 0; }
+.chat-msg__wrap { display: flex; flex-direction: column; max-width: min(68%, 560px); min-width: 0; }
 .is-out .chat-msg__wrap { align-items: flex-end; }
 .chat-msg-system { display: flex; justify-content: center; padding: var(--ds-space-2) 0; }
 .chat-msg-system span { max-width: 80%; padding: 4px var(--ds-space-3); border-radius: var(--ds-radius-pill, 999px); background: var(--ds-surface-subtle); color: var(--ds-text-muted); font-size: var(--ds-font-xs); text-align: center; overflow-wrap: anywhere; }
@@ -191,19 +194,20 @@ const srStatus = computed(() => {
 .chat-msg__option small { flex-basis: 100%; font-weight: 400; color: var(--ds-text-muted); overflow-wrap: anywhere; }
 .chat-msg__option.is-row { justify-content: flex-start; text-align: left; font-weight: 500; color: var(--ds-text); }
 .chat-msg__option.is-list { color: var(--azul-principal); }
-.chat-msg__source { margin: 0 var(--ds-space-2) 2px; font-size: 11px; font-weight: 600; color: var(--ds-chat-meta); }
+.chat-msg__source { display: block; margin-bottom: 1px; font-size: var(--ds-font-xs); font-weight: 600; color: var(--ds-chat-accent-text); }
+.is-visual .chat-msg__source, .is-bare .chat-msg__source { padding: 2px 6px 4px; }
 .chat-msg__bubble {
   position: relative;
   min-width: 72px;
   max-width: 100%;
-  padding: var(--ds-space-2) var(--ds-space-3) 6px;
+  padding: 6px 9px 6px;
   border: 1px solid var(--ds-chat-in-border);
-  border-radius: var(--ds-radius-lg);
+  border-radius: var(--ds-radius-sm);
   background: var(--ds-chat-in-bg);
   color: var(--ds-text);
-  box-shadow: var(--ds-shadow-xs);
+  box-shadow: 0 1px 1px rgb(11 20 26 / 0.13);
 }
-.is-in.is-first .chat-msg__bubble { border-top-left-radius: var(--ds-radius-xs); }
+.is-in.is-first .chat-msg__bubble { border-top-left-radius: 0; }
 /* Rabinho do balão na primeira mensagem de cada sequência, como no WhatsApp. */
 .chat-msg.is-first:not(.is-sticker) .chat-msg__bubble:not(.is-bare)::before {
   content: '';
@@ -220,7 +224,7 @@ const srStatus = computed(() => {
 @keyframes chat-bubble-out { 0% { opacity: 0; transform: translate(14px, 18px) scale(0.6); } 60% { opacity: 1; transform: translate(0, -2px) scale(1.03); } 100% { opacity: 1; transform: none; } }
 @keyframes chat-bubble-in { 0% { opacity: 0; transform: translate(-14px, 10px) scale(0.7); } 60% { opacity: 1; transform: translate(0, -2px) scale(1.03); } 100% { opacity: 1; transform: none; } }
 .is-out .chat-msg__bubble { border-color: var(--ds-chat-out-border); background: var(--ds-chat-out-bg); }
-.is-out.is-first .chat-msg__bubble { border-top-right-radius: var(--ds-radius-xs); }
+.is-out.is-first .chat-msg__bubble { border-top-right-radius: 0; }
 .is-failed .chat-msg__bubble { border-color: var(--ds-danger-border); }
 .chat-msg__bubble.is-visual { padding: 4px; }
 .chat-msg__bubble.is-bare { padding: 0; border: 0; background: transparent; box-shadow: none; }
@@ -228,6 +232,10 @@ const srStatus = computed(() => {
 .chat-msg__text.is-muted { color: var(--ds-text-muted); font-style: italic; }
 .chat-msg__text a { color: var(--azul-principal); text-decoration: underline; }
 .chat-msg__visual + .chat-msg__text, .chat-msg__doc + .chat-msg__text, .chat-msg__audio + .chat-msg__text { margin-top: var(--ds-space-2); }
+/* Hora e ✓ na mesma linha do fim do texto quando cabem, como no WhatsApp. */
+.chat-msg__text + .chat-msg__meta { float: right; margin: -15px 0 0 var(--ds-space-3); position: relative; top: 2px; }
+.chat-msg__text:has(+ .chat-msg__meta)::after { content: ''; display: inline-block; width: 62px; height: 1px; }
+.is-in .chat-msg__text:has(+ .chat-msg__meta)::after { width: 44px; }
 .chat-msg__meta { display: flex; align-items: center; justify-content: flex-end; gap: 3px; margin-top: 2px; font-size: 11px; color: var(--ds-chat-meta); font-variant-numeric: tabular-nums; }
 .chat-msg__meta.is-overlay {
   position: absolute;
@@ -250,12 +258,12 @@ const srStatus = computed(() => {
   border: 0;
   border-left: 3px solid var(--ds-border-control-hover);
   border-radius: var(--ds-radius-xs);
-  background: var(--ds-surface-muted);
+  background: rgb(11 20 26 / 0.06);
   text-align: left;
   font: inherit;
   cursor: pointer;
 }
-.chat-msg__quote.is-out { border-left-color: var(--azul-principal); }
+.chat-msg__quote.is-out { border-left-color: var(--ds-chat-accent); }
 .chat-msg__quote-who { font-size: 11px; font-weight: 700; color: var(--ds-text-secondary); }
 .chat-msg__quote-text { font-size: var(--ds-font-sm); color: var(--ds-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-msg__visual {
