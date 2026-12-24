@@ -1,10 +1,13 @@
 // Componentes do chat: item da lista, balão com falha e barra de digitação (bloqueio, Enter, "/").
 // Documentação: docs/chat-whatsapp.md
-import { describe, expect, it, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
 import ChatConversationItem from '@/features/chat/components/ChatConversationItem.vue'
 import ChatMessage from '@/features/chat/components/ChatMessage.vue'
 import ChatComposer from '@/features/chat/components/ChatComposer.vue'
+import ChatMediaViewer from '@/features/chat/components/ChatMediaViewer.vue'
+import { clearMediaCache } from '@/features/chat/chatMedia'
+import { getMessageMediaUrl } from '@/api/chat'
 
 vi.mock('@/api/chat', () => ({ getMessageMediaUrl: vi.fn() }))
 
@@ -119,7 +122,7 @@ describe('ChatMessage: o que só existe no celular', () => {
   it('arquivo de conversa antiga é buscado só quando a pessoa pede', async () => {
     const { getMessageMediaUrl } = await import('@/api/chat')
     getMessageMediaUrl.mockRejectedValue({ response: { status: 409, data: { code: 'CHAT_MEDIA_LOADING', message: 'Buscando' } } })
-    const w = mount(ChatMessage, { props: { message: { ...base, type: 'image', media: { status: 'remote', sizeBytes: 2048 } } } })
+    const w = mount(ChatMessage, { props: { message: { ...base, type: 'document', media: { status: 'remote', sizeBytes: 2048 } } } })
     expect(getMessageMediaUrl).not.toHaveBeenCalled()
     await w.find('.chat-msg__phone.is-button').trigger('click')
     await new Promise(r => setTimeout(r))
@@ -146,5 +149,93 @@ describe('estilos globais', () => {
   it('o balão do chat não está no layout', () => {
     const files = import.meta.glob('../src/layouts/DefaultLayout.vue', { query: '?raw', import: 'default', eager: true })
     expect(Object.values(files)[0]).not.toContain('ChatWidget')
+  })
+})
+
+describe('ChatMessage: mídia que ainda está no WhatsApp', () => {
+  const base = { id: 'mr1', direction: 'inbound', source: 'contact', status: 'received', text: null, sentAt: new Date().toISOString() }
+  const loadingError = { response: { data: { code: 'CHAT_MEDIA_LOADING', message: 'Buscando' } } }
+  let show
+  beforeEach(() => {
+    clearMediaCache()
+    getMessageMediaUrl.mockReset()
+    vi.stubGlobal('IntersectionObserver', class { constructor(cb) { show = () => cb([{ isIntersecting: true }]) } observe() {} disconnect() {} })
+  })
+  afterEach(() => vi.unstubAllGlobals())
+  const remote = over => ({ props: { message: { ...base, media: { status: 'remote', sizeBytes: 2048 }, ...over } } })
+
+  it('foto e figurinha carregam sozinhas quando aparecem na tela, uma vez só', async () => {
+    getMessageMediaUrl.mockRejectedValue(loadingError)
+    const w = mount(ChatMessage, remote({ type: 'sticker' }))
+    expect(getMessageMediaUrl).not.toHaveBeenCalled()
+    show(); await flushPromises(); show(); await flushPromises()
+    expect(getMessageMediaUrl).toHaveBeenCalledTimes(1)
+    expect(w.find('.chat-msg__loading.is-sticker').exists()).toBe(true)
+    expect(w.text()).not.toContain('Carregar figurinha')
+  })
+
+  it('vídeo espera o toque; sem permissão ou sem internet a foto volta a ter o botão', async () => {
+    show = null
+    mount(ChatMessage, remote({ type: 'video' }))
+    expect(show).toBe(null)
+    getMessageMediaUrl.mockRejectedValue(new Error('rede'))
+    const w = mount(ChatMessage, remote({ id: 'mr2', type: 'image' }))
+    show(); await flushPromises()
+    expect(w.text()).toContain('Carregar foto')
+    expect(w.find('.chat-msg__error').exists()).toBe(true)
+  })
+
+  it('mostra a prévia borrada na hora e abre a galeria', async () => {
+    const w = mount(ChatMessage, remote({ type: 'image', media: { status: 'pending', previewUrl: 'data:image/jpeg;base64,/9j/AA' } }))
+    expect(w.find('.chat-msg__visual img.is-blur').attributes('src')).toContain('/9j/')
+    await w.find('.chat-msg__visual').trigger('click')
+    expect(w.emitted('open-media')).toHaveLength(1)
+  })
+})
+
+describe('ChatMediaViewer', () => {
+  const item = (id, over = {}) => ({ id, type: 'image', direction: 'inbound', text: null, sentAt: '2026-12-24T03:00:00Z', media: { status: 'stored', thumbnailUrl: `t-${id}` }, ...over })
+  const open = props => mount(ChatMediaViewer, { props: { items: ['a', 'b', 'c', 'd', 'e'].map(id => item(id)), startId: 'c', contactName: 'Maria', ...props }, global: { stubs: { teleport: true } } })
+  beforeEach(() => {
+    clearMediaCache()
+    getMessageMediaUrl.mockReset()
+    getMessageMediaUrl.mockImplementation(async id => ({ data: { url: `o-${id}`, expiresAt: new Date(Date.now() + 300000).toISOString() } }))
+  })
+
+  it('abre na foto tocada e baixa só ela e as vizinhas', async () => {
+    const w = open()
+    await flushPromises()
+    expect(w.text()).toContain('3 de 5')
+    expect(w.text()).toContain('Foto de Maria')
+    expect(getMessageMediaUrl.mock.calls.map(c => c[0]).sort()).toEqual(['b', 'c', 'd'])
+    expect(w.findAll('.chat-viewer__slide')[2].find('img').attributes('src')).toBe('o-c')
+  })
+
+  it('anda por seta, teclado e miniatura, e para nas pontas', async () => {
+    const w = open()
+    await w.find('dialog').trigger('keydown', { key: 'ArrowRight' })
+    expect(w.text()).toContain('4 de 5')
+    await w.findAll('.chat-viewer__thumb')[4].trigger('click')
+    expect(w.text()).toContain('5 de 5')
+    expect(w.find('.is-next').exists()).toBe(false)
+    await w.find('dialog').trigger('keydown', { key: 'ArrowRight' })
+    expect(w.text()).toContain('5 de 5')
+  })
+
+  it('perto do começo pede as mais antigas e continua na mesma foto quando elas entram', async () => {
+    const w = open({ startId: 'a', hasOlder: true })
+    expect(w.emitted('older')).toBeTruthy()
+    await w.setProps({ items: ['y', 'z', 'a', 'b'].map(id => item(id)) })
+    expect(w.text()).toContain('3 de 4')
+  })
+
+  it('mídia ainda no WhatsApp: pede, espera e mostra quando chega', async () => {
+    getMessageMediaUrl.mockRejectedValueOnce({ response: { data: { code: 'CHAT_MEDIA_LOADING' } } })
+    const w = open({ items: [item('r', { media: { status: 'remote' } })], startId: 'r' })
+    await flushPromises()
+    expect(w.find('.chat-viewer__spin').exists()).toBe(true)
+    await w.setProps({ items: [item('r')] })
+    await flushPromises()
+    expect(w.find('.chat-viewer__slide img').attributes('src')).toBe('o-r')
   })
 })

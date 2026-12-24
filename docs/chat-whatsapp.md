@@ -335,3 +335,9 @@ uma consulta. Botões de link e ligação não executam ação.
 - O botão da Lia some com o chat aberto (`body.chat-page-open` e `body.chat-widget-open`).
 - `waiting`: "Aguardando mensagem". O conteúdo entra sozinho no mesmo balão quando o celular da clínica responde.
 - Topo da conversa: `askPhone` pede 50 mensagens ao celular da clínica (`messages/older`); chegam em tempo real e a posição de leitura é mantida. `thread.phone`: `idle`, `asking`, `empty` (25 s sem resposta).
+
+## Mídia e galeria
+
+- Prévia borrada (`media.previewUrl`): vem junto com a mensagem do WhatsApp e aparece na hora, enquanto o arquivo baixa.
+- Conversa antiga (`media.status: 'remote'`): foto (até 10 MB) e figurinha são pedidas sozinhas quando chegam perto da tela (`requestRemote`, no máximo 4 por vez). Vídeo, áudio e documento esperam o toque.
+- `ChatMediaViewer`: todas as fotos e vídeos já carregados da conversa. Arrastar, setas do teclado ou miniaturas. Baixa só o original da vez e das vizinhas; perto do começo pede as mensagens mais antigas e continua na mesma foto.

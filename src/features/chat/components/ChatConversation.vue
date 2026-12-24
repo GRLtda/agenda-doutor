@@ -4,18 +4,17 @@
 import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { useToast } from 'vue-toastification'
 import { WifiOff, Loader2, CheckCircle2 } from 'lucide-vue-next'
-import GalleryDialog from '@/components/global/GalleryDialog.vue'
 import ChatConversationHeader from './ChatConversationHeader.vue'
 import ChatMessageList from './ChatMessageList.vue'
 import ChatComposer from './ChatComposer.vue'
 import { useChatStore } from '@/stores/chat'
-import { chatErrorCode, chatErrorMessage, contactName, plainText } from '../chatFormat'
-import { mediaUrl } from '../chatMedia'
+import { chatErrorCode, chatErrorMessage, contactName } from '../chatFormat'
 import { usePermissions } from '@/composables/usePermissions'
 
 const ChatInteractiveDrawer = defineAsyncComponent(() => import('./ChatInteractiveDrawer.vue'))
 const ChatLinkPatientDrawer = defineAsyncComponent(() => import('./ChatLinkPatientDrawer.vue'))
 const CreateAppointmentModal = defineAsyncComponent(() => import('@/components/pages/dashboard/CreateAppointmentModal.vue'))
+const ChatMediaViewer = defineAsyncComponent(() => import('./ChatMediaViewer.vue'))
 const ChatTransferDrawer = defineAsyncComponent(() => import('./ChatTransferDrawer.vue'))
 
 const props = defineProps({
@@ -33,6 +32,7 @@ const conversation = computed(() => chat.conversations.find(c => c.id === props.
 const thread = computed(() => chat.thread(props.conversationId))
 const typingName = computed(() => chat.typing[props.conversationId]?.name || '')
 const replyTo = ref(null)
+const viewerId = ref(null) // foto ou vídeo aberto na galeria
 const busy = ref('')
 const transferOpen = ref(false)
 const interactiveOpen = ref(false)
@@ -48,7 +48,7 @@ function onScheduled() {
   const contactId = conversation.value?.contact?.id
   if (contactId) chat.loadContact(contactId, { force: true })
 }
-watch(() => props.conversationId, () => { replyTo.value = null; transferOpen.value = false })
+watch(() => props.conversationId, () => { replyTo.value = null; transferOpen.value = false; viewerId.value = null })
 
 const assignee = computed(() => conversation.value?.assignedTo || null)
 const lock = computed(() => {
@@ -132,24 +132,10 @@ function onAtBottom(value) {
   if (value) chat.markRead(props.conversationId)
 }
 
-// --- Foto e vídeo em tela cheia ---
-const viewer = ref({ open: false, message: null, url: '', loading: false, error: '' })
-async function openMedia(message) {
-  viewer.value = { open: true, message, url: message._preview || '', loading: !message._preview, error: '' }
-  if (message._preview) return
-  try {
-    const { url } = await mediaUrl(message.id)
-    if (viewer.value.message === message) viewer.value = { ...viewer.value, url, loading: false }
-  } catch (error) {
-    if (viewer.value.message === message) viewer.value = { ...viewer.value, loading: false, error: error.friendly }
-  }
-}
+// --- Galeria de fotos e vídeos da conversa ---
+const gallery = computed(() => thread.value.items.filter(m => ['image', 'video'].includes(m.type) && !m.viewOnce && (m._preview || (m.media && !['failed', 'skipped'].includes(m.media.status)))))
+function openMedia(message) { viewerId.value = message.id }
 defineExpose({ openMedia, schedule })
-const viewerTitle = computed(() => {
-  const m = viewer.value.message
-  if (!m) return 'Arquivo'
-  return `${m.type === 'video' ? 'Vídeo' : 'Foto'} de ${m.direction === 'outbound' ? 'clínica' : contactName(conversation.value?.contact)}`
-})
 </script>
 
 <template>
@@ -223,15 +209,15 @@ const viewerTitle = computed(() => {
       @need-quick-replies="chat.loadQuickReplies().catch(() => {})"
     />
 
-    <GalleryDialog :open="viewer.open" :title="viewerTitle" wide @close="viewer.open = false">
-      <div class="chat-conv__viewer">
-        <p v-if="viewer.loading" class="chat-conv__viewer-msg">Abrindo…</p>
-        <p v-else-if="viewer.error" class="chat-conv__viewer-msg" role="alert">{{ viewer.error }}</p>
-        <video v-else-if="viewer.message?.type === 'video'" :src="viewer.url" controls autoplay playsinline />
-        <img v-else :src="viewer.url" :alt="viewer.message?.text || viewerTitle" />
-        <p v-if="viewer.message?.text" class="chat-conv__caption">{{ plainText(viewer.message.text) }}</p>
-      </div>
-    </GalleryDialog>
+    <ChatMediaViewer
+      v-if="viewerId && gallery.some(m => m.id === viewerId)"
+      :items="gallery"
+      :start-id="viewerId"
+      :contact-name="contactName(conversation.contact)"
+      :has-older="!!thread.nextBefore"
+      @older="chat.loadOlder(conversationId)"
+      @close="viewerId = null"
+    />
 
     <ChatInteractiveDrawer v-if="interactiveOpen" :conversation="conversation" @close="interactiveOpen = false" />
 
@@ -254,9 +240,5 @@ const viewerTitle = computed(() => {
 .chat-conv__banner a { margin-left: auto; color: inherit; font-weight: 700; white-space: nowrap; }
 .chat-conv__spin { animation: chat-conv-spin 1s linear infinite; }
 @keyframes chat-conv-spin { to { transform: rotate(360deg); } }
-.chat-conv__viewer { display: flex; flex-direction: column; align-items: center; gap: var(--ds-space-3); }
-.chat-conv__viewer img, .chat-conv__viewer video { max-width: 100%; max-height: 72vh; border-radius: var(--ds-radius-md); background: var(--ds-surface-muted); }
-.chat-conv__viewer-msg { padding: var(--ds-space-8); color: var(--ds-text-muted); }
-.chat-conv__caption { margin: 0; color: var(--ds-text-secondary); white-space: pre-wrap; }
 @media (prefers-reduced-motion: reduce) { .chat-conv__spin { animation: none; } }
 </style>

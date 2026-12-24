@@ -1,7 +1,7 @@
 // URLs assinadas de mídia do chat. Ficam só em memória, com validade curta, e são pedidas
 // de novo quando vencem (a API devolve URLs de ~15 min). Nunca salvar em localStorage/estado persistido.
 import { getMessageMediaUrl } from '@/api/chat'
-import { chatErrorMessage } from './chatFormat'
+import { chatErrorCode, chatErrorMessage } from './chatFormat'
 
 const cache = new Map() // key -> { url, expiresAt, promise }
 const MARGIN_MS = 60 * 1000
@@ -33,6 +33,31 @@ export async function mediaUrl(messageId, variant = 'original') {
   return promise
 }
 
+// Mídia de conversa antiga ainda no WhatsApp: pede para o servidor buscar. O arquivo chega pelo tempo real.
+// No máximo 4 pedidos por vez, para uma conversa cheia de fotos não travar o resto.
+const asked = new Map() // messageId -> promise
+const waiting = []
+let running = 0
+function nextRemote() {
+  while (running < 4 && waiting.length) {
+    running += 1
+    waiting.shift()().finally(() => { running -= 1; nextRemote() })
+  }
+}
+export function requestRemote(messageId) {
+  if (asked.has(messageId)) return asked.get(messageId)
+  const promise = new Promise((resolve, reject) => {
+    waiting.push(() => mediaUrl(messageId).then(resolve, error => {
+      if (chatErrorCode(error.cause) === 'CHAT_MEDIA_LOADING') { resolve(null); return }
+      asked.delete(messageId)
+      reject(error)
+    }))
+  })
+  asked.set(messageId, promise)
+  nextRemote()
+  return promise
+}
+
 /** Baixa o arquivo original com o nome certo, sem abrir outra aba. */
 export async function downloadMedia(message) {
   const { url } = await mediaUrl(message.id, 'original')
@@ -47,4 +72,5 @@ export async function downloadMedia(message) {
 
 export function clearMediaCache() {
   cache.clear()
+  asked.clear()
 }
