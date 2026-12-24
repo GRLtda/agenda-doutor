@@ -2,7 +2,7 @@
 // Balão de uma mensagem, por tipo. Enviadas em tom claro da marca, recebidas em superfície neutra.
 // Mídia: miniatura assinada do DTO (15 min) ou URL pedida sob demanda; nada é guardado fora da memória.
 import { computed, onMounted, ref } from 'vue'
-import { CornerUpLeft, Download, Eye, Reply, Smartphone, ExternalLink, FileText, ImageOff, List, MapPin, Phone, Play, RotateCw, Video } from 'lucide-vue-next'
+import { Clock3, CornerUpLeft, Download, Eye, Reply, Smartphone, ExternalLink, FileText, ImageOff, List, MapPin, Phone, Play, RotateCw, Video } from 'lucide-vue-next'
 import ChatAudioPlayer from './ChatAudioPlayer.vue'
 import { chatErrorCode, fileSize, formatDuration, formatText, plainText, sourceLabel, statusInfo, timeHM } from '../chatFormat'
 import { chatIcon } from '../chatIcons'
@@ -174,8 +174,9 @@ const srStatus = computed(() => {
         </p>
         <p v-if="interactive?.footer" class="chat-msg__footer">{{ interactive.footer }}</p>
         <div v-if="emptyMessage" class="chat-msg__phone">
-          <span class="chat-msg__phone-icon"><Smartphone :size="18" aria-hidden="true" /></span>
-          <span><strong>Mensagem para ver no celular</strong><small>O WhatsApp não envia este tipo para cá</small></span>
+          <span class="chat-msg__phone-icon"><component :is="m.waiting ? Clock3 : Smartphone" :size="18" aria-hidden="true" /></span>
+          <span v-if="m.waiting"><strong>Aguardando mensagem</strong><small>Abra o WhatsApp no celular da clínica para ela chegar</small></span>
+          <span v-else><strong>Mensagem para ver no celular</strong><small>O conteúdo dela não chegou aqui</small></span>
         </div>
 
         <span class="chat-msg__meta" :class="{ 'is-overlay': isVisual && !m.text && !unavailable && !viewOnce && mediaState !== 'remote' }">

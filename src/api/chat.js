@@ -17,6 +17,8 @@ export const reopenConversation = (id) => apiClient.post(`${base}/conversations/
 export const markConversationRead = (id, seq) => apiClient.post(`${base}/conversations/${id}/read`, seq ? { seq } : {})
 
 export const listMessages = (id, params = {}) => apiClient.get(`${base}/conversations/${id}/messages`, { params })
+/** Pede ao celular da clínica as mensagens anteriores; elas chegam em tempo real. */
+export const requestOlderMessages = id => apiClient.post(`${base}/conversations/${id}/messages/older`)
 export const sendTextMessage = (id, payload) => apiClient.post(`${base}/conversations/${id}/messages`, payload)
 export const sendInteractiveMessage = (id, payload) => apiClient.post(`${base}/conversations/${id}/interactive`, payload)
 export const getConversationAppointments = (id) => apiClient.get(`${base}/conversations/${id}/appointments`)

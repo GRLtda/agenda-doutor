@@ -110,6 +110,12 @@ describe('ChatMessage: o que só existe no celular', () => {
     expect(mount(ChatMessage, { props: { message: { ...base, type: 'unsupported' } } }).text()).toContain('Mensagem para ver no celular')
   })
 
+  it('mensagem que ainda não chegou diz o que fazer', () => {
+    const w = mount(ChatMessage, { props: { message: { ...base, type: 'unsupported', waiting: true } } })
+    expect(w.text()).toContain('Aguardando mensagem')
+    expect(w.text()).toContain('Abra o WhatsApp no celular da clínica')
+  })
+
   it('arquivo de conversa antiga é buscado só quando a pessoa pede', async () => {
     const { getMessageMediaUrl } = await import('@/api/chat')
     getMessageMediaUrl.mockRejectedValue({ response: { status: 409, data: { code: 'CHAT_MEDIA_LOADING', message: 'Buscando' } } })

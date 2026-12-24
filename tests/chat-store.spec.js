@@ -13,6 +13,7 @@ vi.mock('@/api/chat', () => ({
   listConversations: vi.fn(),
   getConversation: vi.fn(),
   listMessages: vi.fn(),
+  requestOlderMessages: vi.fn(),
   sendTextMessage: vi.fn(),
   markConversationRead: vi.fn().mockResolvedValue({}),
   getContact: vi.fn().mockResolvedValue({ data: { id: 'k1', name: 'Maria' } }),
@@ -282,6 +283,40 @@ describe('chat store', () => {
       await vi.waitFor(() => expect(chat.thread('c1').loaded).toBe(true))
       chat.handleEvent('chat:message.updated', { conversationId: 'c1', message: msg('o1', 1, '2026-12-08T10:00:00Z', { direction: 'outbound', status: 'sent' }) })
       expect(chat.thread('c1').items[0].status).toBe('read')
+    })
+
+    it('no topo da conversa pede ao celular, e o que chega entra acima na ordem', async () => {
+      vi.useFakeTimers()
+      try {
+        api.getConversation.mockResolvedValue({ data: conv('c1') })
+        api.listMessages.mockResolvedValue({ data: { data: [msg('m5', 5, '2026-12-08T10:00:00Z')], nextBefore: null } })
+        await chat.open('c1')
+        await vi.waitFor(() => expect(chat.thread('c1').loaded).toBe(true))
+        api.requestOlderMessages.mockResolvedValue({ data: { requested: true } })
+        await chat.askPhone('c1')
+        await chat.askPhone('c1')
+        expect(api.requestOlderMessages).toHaveBeenCalledTimes(1)
+        chat.handleEvent('chat:message.created', { conversationId: 'c1', message: msg('medico', 9, '2026-12-01T10:00:00Z', { direction: 'outbound', source: 'phone', status: 'read' }) })
+        chat.handleEvent('chat:message.created', { conversationId: 'c1', message: msg('paciente', 8, '2026-11-30T10:00:00Z') })
+        expect(chat.thread('c1').items.map(m => m.id)).toEqual(['paciente', 'medico', 'm5'])
+        expect(chat.thread('c1').phone).toBe('asking')
+        vi.advanceTimersByTime(2000)
+        expect(chat.thread('c1').phone).toBe('idle')
+        await chat.askPhone('c1')
+        vi.advanceTimersByTime(26000)
+        expect(chat.thread('c1').phone).toBe('empty')
+      } finally { vi.useRealTimers() }
+    })
+
+    it('mensagem antiga não abre buraco quando ainda há páginas guardadas para carregar', async () => {
+      api.getConversation.mockResolvedValue({ data: conv('c1') })
+      api.listMessages.mockResolvedValue({ data: { data: [msg('m5', 5, '2026-12-08T10:00:00Z')], nextBefore: 5 } })
+      await chat.open('c1')
+      await vi.waitFor(() => expect(chat.thread('c1').loaded).toBe(true))
+      chat.handleEvent('chat:message.created', { conversationId: 'c1', message: msg('velha', 9, '2026-11-01T10:00:00Z') })
+      expect(chat.thread('c1').items.map(m => m.id)).toEqual(['m5'])
+      await chat.askPhone('c1')
+      expect(api.requestOlderMessages).not.toHaveBeenCalled()
     })
   })
 })

@@ -332,3 +332,5 @@ uma consulta. Botões de link e ligação não executam ação.
 - `viewOnce`: cartão "Foto de visualização única". `unsupported`: "Mensagem para ver no celular". `media.status: 'remote'`: botão "Carregar foto".
 - No celular a janela respeita `safe-area-inset-top` e tem o X também dentro da conversa.
 - O botão da Lia some com o chat aberto (`body.chat-page-open` e `body.chat-widget-open`).
+- `waiting`: "Aguardando mensagem". O conteúdo entra sozinho no mesmo balão quando o celular da clínica responde.
+- Topo da conversa: `askPhone` pede 50 mensagens ao celular da clínica (`messages/older`); chegam em tempo real e a posição de leitura é mantida. `thread.phone`: `idle`, `asking`, `empty` (25 s sem resposta).

@@ -198,6 +198,7 @@ const viewerTitle = computed(() => {
       :can-reply="!lock"
       :me-id="chat.meId"
       @load-older="loadOlder"
+      @ask-phone="chat.askPhone(conversationId)"
       @reload="chat.loadThread(conversationId)"
       @reply="m => (replyTo = m)"
       @retry="retry"

@@ -23,7 +23,7 @@ const LIST_CACHE_TTL_MS = 10 * 60 * 1000 // depois disso o filtro volta a espera
 const THREADS_CACHE_MAX = 15 // conversas com mensagens guardadas
 const INFO_CACHE_MAX = 50 // conversas usadas só nos avisos de mensagem nova
 
-const emptyThread = () => ({ items: [], nextBefore: null, loaded: false, loading: false, loadingOlder: false, error: '' })
+const emptyThread = () => ({ items: [], nextBefore: null, loaded: false, loading: false, loadingOlder: false, error: '', phone: 'idle' })
 
 export const useChatStore = defineStore('chat', () => {
   const auth = useAuthStore()
@@ -382,6 +382,29 @@ export const useChatStore = defineStore('chat', () => {
     }
   }
 
+  // Topo da conversa: o que falta só existe no celular da clínica. Pede uma página, que chega em tempo real.
+  // phone: idle (pode pedir) | asking | empty (não veio nada: fim da conversa ou celular sem internet).
+  const PHONE_WAIT_MS = 25000
+  const PHONE_QUIET_MS = 1500
+  const phoneTimers = new Map()
+  function phoneState(id, state, wait) {
+    clearTimeout(phoneTimers.get(id))
+    phoneTimers.delete(id)
+    if (threads.value[id]) setThread(id, { phone: state })
+    if (wait) phoneTimers.set(id, setTimeout(() => phoneState(id, wait.next), wait.ms))
+  }
+  async function askPhone(id) {
+    const t = thread(id)
+    if (!t.loaded || t.nextBefore || t.phone === 'asking' || !t.items.length) return
+    phoneState(id, 'asking', { next: 'empty', ms: PHONE_WAIT_MS })
+    try {
+      const { data } = await api.requestOlderMessages(id)
+      if (!data?.requested) phoneState(id, 'empty')
+    } catch {
+      phoneState(id, 'empty')
+    }
+  }
+
   /** Junta listas sem duplicar (por id e clientMessageId) e ordena por seq/horário. */
   function mergeMessages(a, b) {
     const out = new Map()
@@ -472,7 +495,13 @@ export const useChatStore = defineStore('chat', () => {
       items[index] = prev._local && prev._preview && message.media?.status !== 'stored'
         ? { ...next, _preview: prev._preview }
         : next
-    } else items.push(message)
+    } else {
+      const older = t.items[0] && !t.items[0]._local && compareMessages(message, t.items[0]) < 0
+      // Mais antiga que o trecho aberto: já está guardada e aparece quando a pessoa subir até lá.
+      if (older && t.nextBefore) return
+      if (older && t.phone !== 'idle') phoneState(id, 'asking', { next: 'idle', ms: PHONE_QUIET_MS })
+      items.push(message)
+    }
     setThread(id, { items: items.sort(compareMessages) })
     if (message.direction === 'inbound') clearTyping(id)
   }
@@ -863,7 +892,7 @@ export const useChatStore = defineStore('chat', () => {
     // avisos
     dismissIncoming, setSound,
     // conversa
-    open, refreshConversation, loadThread, loadOlder, markRead, notifyTyping, sendText, sendInteractive, sendInteractiveWithImage, sendMedia, retry,
+    open, refreshConversation, loadThread, loadOlder, askPhone, markRead, notifyTyping, sendText, sendInteractive, sendInteractiveWithImage, sendMedia, retry,
     runConversationAction, transfer, updateFlags, startConversation,
     // contato
     loadContact, updateContact, linkPatient, unlinkPatient, setTags, loadNotes, addNote, removeNote,

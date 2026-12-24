@@ -15,7 +15,7 @@ const props = defineProps({
   canReply: { type: Boolean, default: true },
   meId: { type: String, default: null },
 })
-const emit = defineEmits(['load-older', 'reload', 'reply', 'retry', 'open-media', 'at-bottom'])
+const emit = defineEmits(['load-older', 'ask-phone', 'reload', 'reply', 'retry', 'open-media', 'at-bottom'])
 
 const scroller = ref(null)
 const atBottom = ref(true)
@@ -79,18 +79,35 @@ function onScroll() {
     if (atBottom.value) unseen.value = 0
     emit('at-bottom', atBottom.value)
     if (el.scrollTop < 120 && props.thread.nextBefore && !props.thread.loadingOlder) loadOlder()
+    else if (el.scrollTop < 120 && !atBottom.value && !props.thread.nextBefore && props.thread.phone === 'idle') emit('ask-phone')
   })
 }
 
+let loadingPage = false
 async function loadOlder() {
+  loadingPage = true
   const el = scroller.value
   const before = el.scrollHeight
   const top = el.scrollTop
   const loaded = await new Promise(resolve => emit('load-older', resolve))
-  if (!loaded) return
-  await nextTick()
-  el.scrollTop = top + (el.scrollHeight - before)
+  if (loaded) {
+    await nextTick()
+    el.scrollTop = top + (el.scrollHeight - before)
+  }
+  loadingPage = false
 }
+
+// Mensagens antigas chegando em tempo real entram acima: a que a pessoa está lendo não sai do lugar.
+watch(() => props.thread.items.length, async () => {
+  const el = scroller.value
+  if (!el || atBottom.value || loadingPage) return
+  const top = el.getBoundingClientRect().top
+  const reading = [...el.querySelectorAll('[data-id]')].find(node => node.getBoundingClientRect().bottom > top)
+  if (!reading) return
+  const offset = reading.getBoundingClientRect().top
+  await nextTick()
+  if (reading.isConnected) el.scrollTop += reading.getBoundingClientRect().top - offset
+})
 
 // Novas mensagens no fim: rola se já estava embaixo ou se fui eu que enviei.
 watch(() => props.thread.items[props.thread.items.length - 1], async (last, previous) => {
@@ -169,7 +186,13 @@ defineExpose({ scrollToBottom })
 
         <template v-else>
           <div v-if="thread.loadingOlder" class="chat-messages__older">Carregando mensagens antigas…</div>
-          <div v-else-if="!thread.nextBefore && thread.items.length" class="chat-messages__start">Início da conversa</div>
+          <div v-else-if="!thread.nextBefore && thread.items.length" class="chat-messages__start" role="status">
+            <template v-if="thread.phone === 'asking'">Buscando mensagens antigas no celular da clínica…</template>
+            <template v-else>
+              <span v-if="thread.phone === 'empty'">Não chegou nada mais antigo. Se faltar algo, abra o WhatsApp no celular da clínica.</span>
+              <button type="button" class="chat-messages__more" @click="emit('ask-phone')">{{ thread.phone === 'empty' ? 'Buscar de novo' : 'Carregar mensagens antigas' }}</button>
+            </template>
+          </div>
           <p v-if="!thread.items.length && thread.loaded" class="chat-messages__start">Nenhuma mensagem ainda. Escreva a primeira abaixo.</p>
 
           <section v-for="g in groups" :key="g.key" class="chat-messages__day" :aria-label="g.label">
@@ -226,6 +249,8 @@ defineExpose({ scrollToBottom })
 .chat-messages__day-label { position: sticky; top: var(--ds-space-2); z-index: 2; display: flex; justify-content: center; margin: var(--ds-space-3) 0 var(--ds-space-1); pointer-events: none; }
 .chat-messages__day-label span { padding: 5px var(--ds-space-3); border-radius: var(--ds-radius-sm); background: var(--ds-surface); font-size: var(--ds-font-xs); font-weight: 600; color: var(--ds-text-secondary); box-shadow: var(--ds-shadow-xs); }
 .chat-messages__older, .chat-messages__start { margin: var(--ds-space-2) 0; text-align: center; font-size: var(--ds-font-xs); color: var(--ds-text-muted); }
+.chat-messages__more { display: block; min-height: 36px; margin: var(--ds-space-1) auto 0; padding: 0 var(--ds-space-3); border: 0; border-radius: var(--ds-radius-full); background: var(--ds-surface); color: var(--azul-principal); font: inherit; font-weight: 600; cursor: pointer; box-shadow: var(--ds-shadow-xs); }
+.chat-messages__more:focus-visible { outline: 2px solid var(--ds-border-focus); }
 .chat-messages__skeleton { display: flex; flex-direction: column; gap: var(--ds-space-3); }
 .chat-messages__sk { display: flex; }
 .chat-messages__sk.is-out { justify-content: flex-end; }

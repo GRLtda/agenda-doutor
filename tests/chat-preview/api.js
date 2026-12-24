@@ -68,7 +68,7 @@ addMessage('c1', { direction: 'outbound', source: 'crm', type: 'text', text: 'Ol
 addMessage('c1', { direction: 'outbound', source: 'automation', type: 'text', text: 'Olá, *Maria*! Seu atendimento no *Instituto Exemplo* foi _remarcado_ para:\n\n*Data:* 24/12\n*Hora:* 14h\n\nResponda ~2~ 1 para confirmar.', status: 'delivered', sentAt: ago(26 * 60 * min) })
 addMessage('c1', { direction: 'inbound', source: 'contact', type: 'text', text: '1', status: 'received', sentAt: ago(25 * 60 * min), reactions: [{ emoji: '👍', direction: 'outbound', at: ago(25 * 60 * min) }] })
 addMessage('c1', { direction: 'inbound', source: 'contact', type: 'image', viewOnce: true, text: null, status: 'received', sentAt: ago(24 * 60 * min) })
-addMessage('c1', { direction: 'inbound', source: 'contact', type: 'unsupported', text: null, status: 'received', sentAt: ago(23.9 * 60 * min) })
+addMessage('c1', { direction: 'inbound', source: 'contact', type: 'unsupported', text: null, status: 'received', sentAt: ago(23.9 * 60 * min), waiting: true })
 addMessage('c1', { direction: 'inbound', source: 'contact', type: 'image', text: null, status: 'received', sentAt: ago(23.8 * 60 * min), media: { status: 'remote', mimeType: 'image/jpeg', sizeBytes: 183223 } })
 const photo = addMessage('c1', { direction: 'inbound', source: 'contact', type: 'image', text: 'Essa é a região que quero tratar', status: 'received', sentAt: ago(90 * min), media: { status: 'stored', mimeType: 'image/jpeg', sizeBytes: 183223, width: 400, height: 300, fileName: 'foto.jpg', thumbnailUrl: svg('#0ea5e9', 'Foto da paciente') } })
 addMessage('c1', { direction: 'outbound', source: 'phone', type: 'text', text: 'Perfeito, vou mostrar para a doutora.', status: 'read', sentAt: ago(85 * min), replyTo: { id: photo.id, type: 'image', preview: 'Essa é a região que quero tratar', direction: 'inbound' } })
@@ -162,6 +162,20 @@ export function listMessages(id, p = {}) {
   const end = p.before ? all.findIndex(m => String(m.seq) === String(p.before)) : all.length
   const start = Math.max(0, end - (p.limit || 40))
   return wait({ data: { data: clone(all.slice(start, end)), nextBefore: start > 0 ? String(all[start].seq) : null } }, 400)
+}
+let olderPages = 0
+export function requestOlderMessages(id) {
+  if (++olderPages > 2) return wait({ data: { requested: false } })
+  const first = new Date(messages[id][0].sentAt).getTime()
+  setTimeout(() => {
+    for (let i = 1; i <= 12; i++) {
+      const out = i % 2 === 0
+      const m = { id: `m${++seq}`, conversationId: id, seq, reactions: [], replyTo: null, media: null, direction: out ? 'outbound' : 'inbound', source: out ? 'phone' : 'contact', type: 'text', text: out ? `Resposta do médico pelo celular (${olderPages}.${i})` : `Mensagem antiga do paciente (${olderPages}.${i})`, status: out ? 'read' : 'received', sentAt: new Date(first - i * 60 * min).toISOString() }
+      messages[id].unshift(m)
+      emit('chat:message.created', { conversationId: id, message: clone(m) })
+    }
+  }, 900)
+  return wait({ data: { requested: true } })
 }
 export function markConversationRead(id) { const c = byId(id); if (c) { c.unreadCount = 0 } return wait({ data: {} }) }
 
