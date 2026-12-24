@@ -25,6 +25,7 @@ Todas as mudanças notáveis para o projeto **Agenda Doutor** serão documentada
 - **Contrato de erros do onboarding:** cada falha de clínica, horários, foto, checkout e troca de cartão vira um aviso com motivo e ação (tentar de novo, suporte, entrar, continuar sem foto). Menos chamadas ao `/me` e sem espera artificial de 2 s ao concluir. Detalhes em `docs/onboarding-contrato.md`.
 
 ### 🛠️ Corrigido/Melhorado
+- **Erros apontados pelo Sentry:** arrastar os cartões do resumo financeiro no celular troca de cartão (antes parava com erro); tela que não baixa durante uma publicação se recupera ao recarregar, porque "não encontrado" não fica mais guardado; consulta que perde a conexão tenta de novo uma vez; o convite da Retrospectiva e o service worker não geram mais erro quando não baixam. Detalhes em `docs/observabilidade.md` e `docs/carregamento-telas.md`.
 - **Sidebar principal: barra azul presa ao item ativo:** ao abrir uma categoria ou trocar de página, a barra lateral azul não chega mais atrasada nem desencontrada do item, como acontecia ao deslizar até ele. Ela agora é desenhada no próprio item, igual à sidebar do atendimento, e acompanha sem atraso a abertura e o fechamento de submenus e o recolhimento da sidebar. Detalhes em `docs/Design System/componentes.md`.
 - **"Procedimentos que pedem este termo" abre dentro do painel:** a lista da multisseleção (`StyledMultiSelect`) tinha `z-index` menor que o do painel lateral e abria escondida atrás dele; agora abre na frente, como o `StyledSelect`.
 

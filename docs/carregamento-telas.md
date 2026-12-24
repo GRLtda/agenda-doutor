@@ -9,6 +9,7 @@ Cada tela baixa só quando é aberta. O arquivo de entrada tem apenas o necessá
   [`lazyComponent`](../src/utils/lazyComponent.js). Ele mostra esqueleto, tenta mais duas vezes e, se a conexão falhar, exibe
   [`LazyLoadError`](../src/components/global/LazyLoadError.vue). Em modais e gavetas, passe `{ overlay: true }`.
 - **Animação decorativa** (`LottieAnimation`): `defineAsyncComponent` simples; se não baixar, a mensagem de sucesso aparece sem ela.
+- **Convite da Retrospectiva** (`Banner` do design do ano): opcional; se não baixar, o painel segue sem ele e sem erro.
 - **CSS de biblioteca** (`vue-datepicker`, `vue-cal`, `vue-flow`): importe no próprio componente que usa. Outra tela não o carrega mais.
 
 - **Bandeiras dos países:** ficam em arquivos próprios (`assetsInlineLimit` em `vite.config.ts`) e só baixam as que aparecem.
@@ -23,8 +24,16 @@ Cada tela baixa só quando é aberta. O arquivo de entrada tem apenas o necessá
    (`preloadMainViews`). Não acontece com economia de dados ligada nem em conexão classificada pelo navegador como 3G ou pior.
 3. Se uma tela não baixar (queda de conexão ou versão nova publicada), a página recarrega uma vez no endereço pedido. Se falhar de
    novo em menos de 10 segundos, o `App.vue` mostra o `LazyLoadError` (`src/services/routeLoadFailure.js`), nunca tela em branco.
+   Antes de recarregar, `src/services/assetRecovery.js` busca de novo, sem cache, os arquivos que falharam (espera no máximo
+   3 segundos): um "não encontrado" guardado pelo navegador faria a tela falhar outra vez.
+
+## Service worker
+
+`src/services/serviceWorker.js` registra o `/sw.js` depois do carregamento, só na versão publicada. A falha é tratada e não
+afeta o uso. Não volte `injectRegister` para `'auto'` no `vite.config.ts`: o registro gerado não trata a falha.
 
 ## Testes
 
 `npm run test:auth` inclui `auth-resilience-lazy-loading.spec.js`: nova tentativa, aviso de falha e proibição de tela importada de forma fixa. `auth-resilience-subscription-status.spec.js` cobre a consulta dividida.
+`auth-resilience-sentry.spec.js` cobre a recuperação de arquivos, a repetição de consulta e o que vai ao Sentry.
 Medições em [Celular e desempenho](testes/celular-e-desempenho.md).

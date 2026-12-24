@@ -232,7 +232,7 @@ function handleCarouselPointerDown(type, event) {
 }
 
 function handleCarouselPointerMove(type, event) {
-  const { drag } = getCarouselContext(type)
+  const { index, drag, total } = getCarouselContext(type)
   if (drag.pointerId !== event.pointerId) return
 
   drag.currentX = event.clientX
