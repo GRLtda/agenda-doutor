@@ -23,6 +23,7 @@ const NOUN: Readonly<Record<PermissionModule, string>> = {
   estoque: 'o estoque',
   marketing: 'o marketing',
   chat: 'o chat do WhatsApp',
+  funil: 'o funil',
   workflows: 'os workflows',
   equipe: 'a equipe',
   configuracoes: 'as configurações da clínica',

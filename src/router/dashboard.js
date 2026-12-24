@@ -200,6 +200,12 @@ const dashboardRoutes = [
         meta: { permission: 'chat.debug', title: 'Depuração do chat' },
       },
       {
+        path: 'marketing/funil',
+        name: 'marketing-funil',
+        component: () => import('../views/pages/marketing/pages/FunnelView.vue'),
+        meta: { permission: 'funil.view', title: 'Funil', layout: { noPadding: true } },
+      },
+      {
         path: 'marketing/logs',
         name: 'marketing-logs',
         component: LogsTab,

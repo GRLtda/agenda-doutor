@@ -8,6 +8,7 @@ import ChatWidget from '@/features/chat/components/ChatWidget.vue'
     <nav class="preview__nav">
       <strong>Prévia do chat</strong>
       <RouterLink to="/marketing/chat">Marketing → Chat</RouterLink>
+      <RouterLink to="/marketing/funil">Marketing → Funil</RouterLink>
       <RouterLink to="/outra">Outra tela (balão)</RouterLink>
     </nav>
     <main class="preview__main"><RouterView /></main>

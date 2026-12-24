@@ -19,6 +19,7 @@ const RECEPTION: readonly PermissionKey[] = [
   'procedimentos.view',
   'marketing.view', 'marketing.enviar',
   'chat.read', 'chat.send', 'chat.assign', 'chat.media_download',
+  'funil.view', 'funil.edit',
   'lia.use',
 ]
 

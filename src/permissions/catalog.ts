@@ -181,6 +181,14 @@ export const PERMISSION_CATALOG = {
       debug: a('Depuração', 'Abre a tela técnica de sincronização do chat.', 'abrir a depuração do chat'),
     },
   },
+  funil: {
+    label: 'Funil',
+    description: 'Quadro com quem chamou a clínica e em que etapa está.',
+    actions: {
+      view: a('Ver o funil', 'Vê o quadro com as pessoas em cada etapa.', 'ver o funil'),
+      edit: a('Mexer no funil', 'Liga o funil, move, cria e encerra cartões.', 'alterar o funil'),
+    },
+  },
   workflows: {
     label: 'Workflows',
     description: 'Automações da clínica.',

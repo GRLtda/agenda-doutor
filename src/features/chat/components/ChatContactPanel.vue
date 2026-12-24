@@ -18,6 +18,7 @@ import { useChatStore } from '@/stores/chat'
 import { usePermissions } from '@/composables/usePermissions'
 import { chatErrorMessage, chatFieldErrors, contactName, relativeTime, shortDate, shortDateTime, tagStyle } from '../chatFormat'
 
+const FunnelContactSection = defineAsyncComponent(() => import('@/features/funnel/components/FunnelContactSection.vue'))
 const ChatLinkPatientDrawer = defineAsyncComponent(() => import('./ChatLinkPatientDrawer.vue'))
 
 const props = defineProps({
@@ -255,6 +256,8 @@ watch(editingName, v => { if (v) nextTick(() => nameInput.value?.inputRef?.focus
         </div>
       </template>
     </section>
+
+    <FunnelContactSection v-if="contactId && canCrm('funil.view')" :contact-id="contactId" />
 
     <!-- Tags -->
     <section class="chat-panel__card">

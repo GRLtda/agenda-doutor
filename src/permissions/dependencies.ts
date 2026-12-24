@@ -41,6 +41,7 @@ export const PERMISSION_REQUIREMENTS: Partial<Record<PermissionKey, readonly Req
   ...all(['estoque.edit', 'estoque.baixa'], seeing('estoque.view', 'o estoque')),
   'marketing.edit': [seeing('marketing.view', 'as mensagens')],
   ...all(['chat.send', 'chat.assign', 'chat.transfer', 'chat.media_download', 'chat.tags_manage', 'chat.quick_replies_manage', 'chat.debug'], seeing('chat.read', 'as conversas do WhatsApp')),
+  'funil.edit': [seeing('funil.view', 'o funil')],
   'workflows.edit': [seeing('workflows.view', 'os workflows')],
   ...all(['equipe.invite', 'equipe.remove', 'equipe.change_role', 'equipe.manage_permissions'], seeing('equipe.view', 'a equipe')),
   'lia.relatorios': [{ any: ['lia.use'], why: 'a pessoa não abre a Lia' }],

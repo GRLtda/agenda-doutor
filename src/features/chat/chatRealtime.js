@@ -69,6 +69,8 @@ export async function connectChatRealtime({ getToken, refresh, onEvent, onState,
   })
   s.on('connect_error', () => { if (!stopped) onState('reconnecting') })
   s.on('session:expired', () => renewAndReconnect())
+  // Funil: só avisa que mudou; quem está na tela busca de novo (docs/funil.md).
+  s.on('funil:changed', () => window.dispatchEvent(new Event('funil:changed')))
   for (const name of EVENTS) s.on(name, payload => onEvent(name, payload))
   return s
 }

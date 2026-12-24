@@ -9,6 +9,7 @@ const at = path => fileURLToPath(new URL(path, import.meta.url))
 // Uso: npm run dev:chat-preview -> http://127.0.0.1:5190/
 //   ?papel=recepcionista  perfil sem transferir/gerenciar   ?wa=off  WhatsApp desconectado
 //   ?erro=1  envio falha com o motivo da API                 ?vazio=1 nenhuma conversa   ?equipe=1 modo equipe
+//   #/marketing/funil  quadro do funil (?funil=off mostra desligado)
 //   ?papel=dono#/marketing/chat/depuracao  tela de depuração (?erro-debug=1 simula falha da API)
 export default defineConfig({
   root: at('./tests/chat-preview/'),
@@ -16,6 +17,7 @@ export default defineConfig({
   resolve: {
     alias: [
       { find: '@/api/chat', replacement: at('./tests/chat-preview/api.js') },
+      { find: '@/api/funnel', replacement: at('./tests/chat-preview/api-funnel.js') },
       { find: '@/api/employees', replacement: at('./tests/chat-preview/api-employees.js') },
       { find: '@/api/patients', replacement: at('./tests/chat-preview/api-patients.js') },
       { find: '@/features/chat/chatRealtime', replacement: at('./tests/chat-preview/realtime.js') },
