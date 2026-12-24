@@ -1,10 +1,9 @@
 // src/stores/crmSettings.js
 import { defineStore } from 'pinia'
-import { ref, computed } from 'vue'
+import { ref } from 'vue'
 import {
   listMessageSettings,
   upsertMessageSetting,
-  deleteMessageSetting,
 } from '@/api/crm'
 import { useToast } from 'vue-toastification'
 import { apiMessage } from '@/utils/apiError'
@@ -33,25 +32,7 @@ export const useCrmSettingsStore = defineStore('crmSettings', () => {
   const isLoading = ref(false)
   const error = ref(null)
 
-  // --- GETTERS ---
-  // Formata os tipos disponíveis com nomes amigáveis
-  const availableTriggers = computed(() => {
-    return availableTypes.value
-      .map((type) => ({
-        type: type,
-        name: triggerTypeDescriptions[type] || type, // Usa o nome amigável ou o tipo original
-      }))
-      .sort((a, b) => a.name.localeCompare(b.name)) // Ordena alfabeticamente pelo nome
-  })
-
-  // Formata os modelos disponíveis para o <StyledSelect>
-  const templateOptions = computed(() => {
-    // Adiciona uma opção "Nenhum" no início
-    return [
-      { value: null, label: 'Nenhum (Desativado)' },
-      ...templatesStore.templates.map((t) => ({ value: t._id, label: t.name })),
-    ]
-  })
+  const messageName = (type) => triggerTypeDescriptions[type] || type
 
   // --- ACTIONS ---
 
@@ -68,8 +49,6 @@ export const useCrmSettingsStore = defineStore('crmSettings', () => {
       error.value = apiMessage(err, 'Não foi possível carregar os envios automáticos agora. Tente de novo em instantes.')
       console.error(err)
       toast.error(error.value)
-      availableTypes.value = []
-      currentSettings.value = []
       return { success: false, error: error.value }
     }
   }
@@ -93,43 +72,14 @@ export const useCrmSettingsStore = defineStore('crmSettings', () => {
   }
 
   async function saveSetting(type, templateId, isActive) {
-    isLoading.value = true
-    error.value = null
     try {
-      // Se templateId for null, mas isActive for true, tratamos como desativar
-      const finalIsActive = templateId ? isActive : false
-
-      if (!templateId) {
-        // Se não há template selecionado, tentamos deletar a configuração existente
-        try {
-          await deleteMessageSetting(type)
-          toast.success(`Configuração para "${triggerTypeDescriptions[type] || type}" removida.`)
-          // Atualiza a lista local para refletir a remoção
-          currentSettings.value = currentSettings.value.filter((s) => s.type !== type)
-        } catch (deleteErr) {
-          // Se der erro 404 (não encontrado), ignora, pois não havia configuração
-          if (deleteErr.response?.status !== 404) {
-            throw deleteErr // Relança outros erros
-          }
-          console.log(`Nenhuma configuração para ${type} encontrada para deletar.`)
-        }
-      } else {
-        // Se há template, faz upsert
-        const payload = { type, templateId, isActive: finalIsActive }
-        await upsertMessageSetting(payload)
-        toast.success(`Configuração para "${triggerTypeDescriptions[type] || type}" salva!`)
-        // Atualiza a lista local após salvar
-        await fetchSettings() // Busca novamente para ter os dados mais recentes
-      }
-
+      const { data: setting } = await upsertMessageSetting({ type, templateId, isActive })
+      currentSettings.value = [...currentSettings.value.filter((s) => s.type !== type), setting]
+      toast.success(`${messageName(type)}: envio ${setting.isActive ? 'ligado' : 'desligado'}.`)
       return { success: true }
     } catch (err) {
-      error.value = apiMessage(err, 'Não foi possível salvar o envio automático. Tente de novo em instantes.')
-      console.error(err)
-      toast.error(error.value)
-      return { success: false, error: error.value }
-    } finally {
-      isLoading.value = false
+      // Quem chamou mostra: aviso na lista, faixa no painel.
+      return { success: false, error: apiMessage(err, 'Não foi possível salvar o envio automático. Tente de novo em instantes.') }
     }
   }
 
@@ -139,8 +89,7 @@ export const useCrmSettingsStore = defineStore('crmSettings', () => {
     currentSettings,
     isLoading,
     error,
-    availableTriggers, // Getter
-    templateOptions, // Getter
+    messageName,
     fetchAllSettingsData, // Action combinada
     saveSetting,
   }

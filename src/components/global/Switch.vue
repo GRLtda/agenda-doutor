@@ -11,7 +11,9 @@ defineProps({
   disabled: {
     type: Boolean,
     default: false,
-  }
+  },
+  // Nome para leitor de tela quando não há texto ao lado.
+  ariaLabel: { type: String, default: undefined },
 });
 
 const emit = defineEmits(['update:modelValue']);
@@ -29,6 +31,7 @@ function toggle(event) {
         :checked="modelValue"
         @change="toggle"
         :disabled="disabled"
+        :aria-label="ariaLabel"
         class="switch-input"
       />
       <span class="switch-toggle"></span>

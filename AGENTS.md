@@ -254,6 +254,9 @@ memória. Rode `npm run test:chat`.
 
 ## Whatszu local
 
+A tela Mensagens Automáticas (o que sai, quando e com qual modelo) está em
+[Mensagens automáticas](docs/mensagens-automaticas.md). Rode `npm run test:whatsapp`.
+
 A ação de confirmar atendimento nos modelos de mensagem está documentada em
 [Modelos de WhatsApp](docs/modelos-whatsapp.md).
 

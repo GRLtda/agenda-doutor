@@ -9,6 +9,8 @@ import ChatWidget from '@/features/chat/components/ChatWidget.vue'
       <strong>Prévia do chat</strong>
       <RouterLink to="/marketing/chat">Marketing → Chat</RouterLink>
       <RouterLink to="/marketing/funil">Marketing → Funil</RouterLink>
+      <RouterLink to="/marketing/mensagens">Mensagens</RouterLink>
+      <RouterLink to="/workflows">Workflows</RouterLink>
       <RouterLink to="/atendimentos">Atendimentos</RouterLink>
       <RouterLink to="/outra">Outra tela (balão)</RouterLink>
     </nav>
@@ -23,7 +25,7 @@ import ChatWidget from '@/features/chat/components/ChatWidget.vue'
 .lia-launcher-area { position: fixed; right: 1.5rem; bottom: 1.5rem; z-index: 3000; }
 .lia-launcher-area button { height: 50px; padding: 0 1rem; border: 1px solid var(--ds-border); border-radius: 999px; background: var(--ds-surface); }
 .preview { display: flex; flex-direction: column; height: 100dvh; background: var(--ds-surface-subtle); }
-.preview__nav { display: flex; gap: 1rem; align-items: center; padding: 0.5rem 1rem; border-bottom: 1px solid var(--ds-border); background: var(--ds-surface); font-size: 0.875rem; }
+.preview__nav { display: flex; overflow-x: auto; white-space: nowrap; gap: 1rem; align-items: center; padding: 0.5rem 1rem; border-bottom: 1px solid var(--ds-border); background: var(--ds-surface); font-size: 0.875rem; }
 .preview__nav a { color: var(--azul-principal); }
 .preview__main.is-padded { padding: 1.5rem; }
 @media (max-width: 1024px) { .preview__main.is-padded { padding: 1.5rem 1rem; } }
