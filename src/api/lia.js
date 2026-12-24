@@ -26,6 +26,10 @@ export const getLiaMessages = (conversationId, params = {}) =>
 export const getLiaReportPage = (conversationId, reportId, page, signal) =>
   unwrap(apiClient.get(`/v2/lia/conversations/${conversationId}/reports/${reportId}`, { params: { page }, signal }))
 
+/** Resposta em arquivo, sem envelope. */
+export const downloadLiaReport = (conversationId, reportId, format) =>
+  apiClient.get(`/v2/lia/conversations/${conversationId}/reports/${reportId}/export`, { params: { format }, responseType: 'blob', timeout: 60000 })
+
 export const transcribeLiaAudio = (audio, signal) => {
   const form = new FormData(); form.append('audio', audio, 'mensagem.wav')
   return unwrap(apiClient.post('/v2/lia/transcriptions', form, { signal, headers: { 'Content-Type': undefined }, timeout: 35000 }))

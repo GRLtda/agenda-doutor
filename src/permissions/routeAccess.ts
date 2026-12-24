@@ -45,7 +45,7 @@ export function routeAllows(route: MetaSource, checker: PermissionChecker): bool
  */
 export const FALLBACK_ROUTE_ORDER = [
   'resumo-dashboard', 'calendario', 'atendimentos', 'pacientes', 'anamneses-list', 'termos-list', 'galeria-clinica',
-  'procedimentos', 'financeiro-resumo', 'estoque-dashboard', 'marketing-mensagens', 'workflows-list',
+  'procedimentos', 'financeiro-resumo', 'estoque-dashboard', 'marketing-mensagens', 'marketing-chat', 'workflows-list',
 ] as const
 
 export function firstAllowedRoute(router: Pick<Router, 'getRoutes'>, checker: PermissionChecker, except?: string | symbol | null): RouteLocationRaw | null {

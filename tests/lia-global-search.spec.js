@@ -166,3 +166,16 @@ it('sugestões da Lia continuam a conversa direto do painel', async () => {
   expect(mocks.lia.startNewConversation).not.toHaveBeenCalled()
   expect(mocks.lia.sendMessage).toHaveBeenLastCalledWith('E amanhã?', {})
 })
+
+it('ordem de navegação na busca fecha o painel e abre a tela; no guia o chat fica aberto com os passos', async () => {
+  const patients = { id: 'patients', label: 'Abrir Pacientes', to: '/pacientes' }
+  for (const [mode, chatOpen] of [['open', false], ['guide', true]]) {
+    mocks.push.mockReset(); mocks.lia.isOpen = false
+    mocks.lia.sendMessage.mockResolvedValue({ id: mode, role: 'assistant', content: 'Abrindo Pacientes.', metadata: { navigation: [patients], autoNavigate: { id: 'patients', mode } } })
+    await openWith('vá para pacientes')
+    await wrapper.get('.lia-search-action').trigger('click'); await flushPromises()
+    expect(mocks.push).toHaveBeenCalledWith('/pacientes')
+    expect(wrapper.find('.command-overlay').exists()).toBe(false)
+    expect(mocks.lia.isOpen).toBe(chatOpen)
+  }
+})

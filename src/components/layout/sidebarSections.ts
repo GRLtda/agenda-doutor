@@ -64,6 +64,7 @@ const RAW_SECTIONS = (hasWhatsappAlert: boolean): SidebarSection[] => [
       {
         icon: 'megaphone', text: 'Marketing', key: 'marketing', hasAlert: hasWhatsappAlert,
         children: [
+          { text: 'Chat', to: '/marketing/chat', icon: 'chat', permission: 'chat.read' },
           { text: 'Mensagens', to: '/marketing/mensagens', icon: 'message', permission: 'marketing.view' },
           { text: 'Modelos', to: '/marketing/modelos', icon: 'template', permission: 'marketing.view' },
           { text: 'Conexão', to: '/marketing/conexao', icon: 'link', permission: 'marketing.conexao' },

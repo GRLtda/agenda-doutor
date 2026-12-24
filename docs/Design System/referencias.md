@@ -56,6 +56,9 @@ Todas as decisões abaixo foram tomadas em 10/11/2026.
 | Escolha dentro da confirmação | `AppConfirmDialog` aceita, no slot padrão, uma opção que muda o efeito do botão ("também as próximas"). |
 | Celular: letra e toque | Campos com 16px em tela de toque, textos com no mínimo 12px, área de toque maior no `Checkbox` (o desenho continua com 18px), fechar da sidebar com 44px e balão de novidade compacto. Pedido do produto em 23/12/2026. |
 | Avatar da equipe | `TeamAvatar`: foto, ou inicial azul. Quem saiu: `UserMinus` em círculo cinza (`--ds-border`, ícone `--ds-text-muted`) no lugar da foto, sem etiqueta. Pedido do produto em 23/12/2026. |
+| Chat do WhatsApp e tags | Tokens `--ds-chat-*` (fundo, balão recebido neutro, balão enviado em `brand-75`, meta e "lido") e `--ds-tag-{cor}-bg/-text` para as 8 cores de `colorKey`, todos com contraste AA; `--ds-pink-700` na paleta. O chat parece o CRM, não o WhatsApp. Definidos com o desenho das telas do chat (08/12/2026); ver [Cores → Chat e tags](cores.md#chat-e-tags). |
+| Textarea compartilhado | `AppTextarea`: `.ds-control`, `resize: none`, cresce até `maxRows` e erro no campo; modo `bare` para barras de digitação. Criado com o chat (08/12/2026); ver [Formulários → AppTextarea](formularios.md#apptextarea). |
+| Fundo sobre fotos | `--ds-chat-scrim` (`rgb(15 23 42 / 0.55)`) atrás de hora, duração e play em fotos e vídeos do chat (08/12/2026). |
 | Posição do aviso | Toast no topo, ao centro: embaixo ele cobria os botões de ação. Correção de 23/12/2026. |
 | Identificação na tela | Nunca ID interno. Detalhe do agendamento mostra dia e horário na etiqueta. Correção de 23/12/2026. |
 | Texto em espaço estreito | Quebra em duas linhas em vez de cortar (cartões do Resumo e agenda). Correção de 23/12/2026. |

@@ -3,6 +3,7 @@ import { useAuthStore } from '@/stores/auth'
 import { usePermissionsStore } from '@/stores/permissions'
 import { permissionGuard } from '@/permissions/guard'
 import { routeLoadFailed } from '@/services/routeLoadFailure'
+import { isAssetLoadError, refreshFailedAssets } from '@/services/assetRecovery'
 import { internalPath } from '@/utils/internalPath'
 import dashboardRoutes from './dashboard'
 const AuthShell = () => import('../components/auth/AuthShell.vue')
@@ -247,12 +248,9 @@ router.afterEach((to, _from, failure) => {
 })
 
 router.onError((error, to) => {
-  if (
-    // Chrome, Firefox, Safari e folha de estilo da tela, nesta ordem.
-    /Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed|Unable to preload CSS/.test(error?.message || '')
-  ) {
+  if (isAssetLoadError(error)) {
     if (!to?.path) {
-      window.location.reload()
+      refreshFailedAssets(error).then(() => window.location.reload())
       return
     }
 
@@ -264,7 +262,7 @@ router.onError((error, to) => {
 
     if (!lastReload || now - parseInt(lastReload) > 10000) {
       sessionStorage.setItem(storageKey, now.toString())
-      window.location.assign(targetPath)
+      refreshFailedAssets(error).then(() => window.location.assign(targetPath))
     } else {
       console.error('Too many reloads detected for path:', targetPath)
       routeLoadFailed.value = true

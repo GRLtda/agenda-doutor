@@ -117,7 +117,11 @@ Credenciais erradas usam a mensagem da API ("E-mail ou senha incorretos...").
 
 Não há polling, recarga automática da página nem repetição automática de
 escritas por causa desse aviso. O refresh após 401 mantém a repetição já
-existente da chamada autenticada; indisponibilidade não aciona essa repetição.
+existente da chamada autenticada; HTTP 5xx e timeout não acionam repetição.
+
+Só consulta (`GET`) que cai com `ERR_NETWORK` é repetida, uma única vez, após 1 segundo: o iPhone derruba a conexão
+quando o app volta do segundo plano. O aviso e o registro da falha só acontecem se a segunda tentativa também falhar.
+Envio (`POST`, `PUT`, `PATCH`, `DELETE`) nunca é repetido, para não gravar em dobro.
 O usuário precisa repetir uma ação que falhou depois da recuperação. O banner
 não afirma que um salvamento falho foi concluído e não cria fila offline.
 

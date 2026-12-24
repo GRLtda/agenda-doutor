@@ -25,6 +25,13 @@ aceitas são copiadas e o horário é formatado em `HH:mm` local, preservando
 o contrato `{ date, startTime }` do formulário. Não há mudança de timezone,
 API, permissões ou regras de confirmação e salvamento do agendamento.
 
+## Encaixe
+
+Se o profissional já tem paciente no horário, o formulário avisa e só salva depois de "Marcar mesmo assim"
+(envia `allowDoctorOverlap: true`). Trocar horário, dia ou profissional pede de novo. O drawer de conflitos de
+bloqueio faz a mesma pergunta ao reagendar. Paciente ocupado e bloqueio de agenda continuam impedindo.
+Regra na API: `docs/AGENDAMENTOS_V2.md`. Prévia: `dev:chat-preview` com `?encaixe=1`, botão Agendar.
+
 ## Abertura no celular
 
 Até 768px a visão já começa em "dia", então a agenda é buscada uma vez só. Até 1024px a coluna de filtros nem é

@@ -48,6 +48,12 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev:abas-paciente-preview"],
       "port": 5189
+    },
+    {
+      "name": "chat-preview",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev:chat-preview"],
+      "port": 5190
     }
   ]
 }

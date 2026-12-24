@@ -6,6 +6,7 @@ import { isCanceledApiError, isTemporaryApiError } from '@/utils/apiErrors'
 import { handleStalePermission, isStalePermissionError } from '@/permissions/staleAccess'
 import { applyAuthHeader, isCookieAuth } from '@/services/sessionMode'
 import { exposeErrorMessage } from '@/utils/errorBody'
+import { shouldReportApiError } from '@/services/sentryPolicy'
 import { APP_VERSION } from '@/utils/appVersion'
 
 export const isGlobalOffline = isApiUnavailable
@@ -36,6 +37,7 @@ const processQueue = (error, token = null) => {
 const AUTH_URLS = ['/v2/auth/login', '/v2/auth/refresh', '/v2/auth/logout']
 const isPasswordRecovery = error => /\/auth\/(?:forgot-password|reset-password)(?:[?#]|$)/.test(error.config?.url || '')
 function captureApiError(error) {
+  if (!shouldReportApiError(error)) return
   // Axios embeds request bodies: recovery errors must never send codes/passwords to Sentry.
   if (isPasswordRecovery(error)) {
     Sentry.captureException(new Error('Falha na recuperação de senha'), { tags: { operation: 'password-recovery', status: error.response?.status || 'network' } })
@@ -116,6 +118,11 @@ apiClient.interceptors.request.use(async (config) => {
   return config
 })
 
+// O iPhone derruba a conexão ao voltar do segundo plano. Consulta (GET) sem resposta tenta mais uma vez;
+// envio nunca se repete sozinho, para não gravar em dobro.
+const NETWORK_RETRY_MS = 1000
+const canRetryNetwork = (error) => error.code === 'ERR_NETWORK' && !error.response && navigator.onLine !== false &&
+  error.config?.method === 'get' && !error.config._networkRetry
 // Acesso ou assinatura mudou: a próxima troca de tela confere a conta de novo.
 const staleUser = () => import('@/stores/auth').then(({ useAuthStore }) => useAuthStore().markUserStale()).catch(() => {})
 
@@ -134,6 +141,11 @@ apiClient.interceptors.response.use(
     const originalRequest = error.config
 
     if (isCanceledApiError(error)) return Promise.reject(error)
+    if (canRetryNetwork(error)) {
+      originalRequest._networkRetry = true
+      await new Promise((resolve) => setTimeout(resolve, NETWORK_RETRY_MS))
+      return apiClient(originalRequest)
+    }
     exposeErrorMessage(error)
 
     // Rede, timeout, limite temporário e indisponibilidade do servidor não invalidam sessão.

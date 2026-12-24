@@ -188,6 +188,18 @@ const dashboardRoutes = [
         meta: { permission: 'marketing.conexao', title: 'Conexão WhatsApp' },
       },
       {
+        path: 'marketing/chat',
+        name: 'marketing-chat',
+        component: () => import('../views/pages/marketing/pages/ChatView.vue'),
+        meta: { permission: 'chat.read', title: 'Chat', layout: { noPadding: true } },
+      },
+      {
+        path: 'marketing/chat/depuracao',
+        name: 'marketing-chat-debug',
+        component: () => import('../views/pages/marketing/pages/ChatDebugView.vue'),
+        meta: { permission: 'chat.debug', title: 'Depuração do chat' },
+      },
+      {
         path: 'marketing/logs',
         name: 'marketing-logs',
         component: LogsTab,

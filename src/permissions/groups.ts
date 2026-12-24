@@ -11,7 +11,7 @@ export interface ModuleGroup { id: string; label: string; description: string; m
 export const MODULE_GROUPS: readonly ModuleGroup[] = [
   { id: 'dia', label: 'Dia a dia', description: 'O que a equipe usa o tempo todo', modules: ['resumo', 'agenda', 'atendimentos'] },
   { id: 'clinico', label: 'Pacientes e clínico', description: 'Cadastro, prontuário e documentos', modules: ['pacientes', 'prontuarios', 'anamneses', 'termos', 'galeria', 'planejamento_facial', 'orcamentos', 'procedimentos'] },
-  { id: 'operacao', label: 'Operação', description: 'Dinheiro, estoque e comunicação', modules: ['financeiro', 'estoque', 'marketing', 'workflows'] },
+  { id: 'operacao', label: 'Operação', description: 'Dinheiro, estoque e comunicação', modules: ['financeiro', 'estoque', 'chat', 'marketing', 'workflows'] },
   { id: 'admin', label: 'Administração', description: 'Equipe, clínica e assinatura', modules: ['equipe', 'configuracoes', 'auditoria', 'assinatura', 'retrospectiva', 'lia'] },
 ]
 
