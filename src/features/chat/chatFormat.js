@@ -118,11 +118,12 @@ const PREVIEW = {
   document: ['file', 'Documento'],
   location: ['map-pin', 'Localização'],
   contact: ['user', 'Contato'],
+  unsupported: ['', 'Mensagem para ver no celular'],
 }
 export function previewInfo(lastMessage) {
   if (!lastMessage) return { icon: '', text: 'Sem mensagens ainda' }
   const [icon, label] = PREVIEW[lastMessage.type] || ['', '']
-  const text = (lastMessage.preview || '').trim()
+  const text = plainText((lastMessage.preview || '').trim())
   return { icon, text: text || label || 'Mensagem' }
 }
 
@@ -160,6 +161,28 @@ export function linkify(text) {
   if (last < value.length) out.push({ type: 'text', value: value.slice(last) })
   return out
 }
+
+// Marcas do WhatsApp: *negrito* _itálico_ ~riscado~ `código` e ```bloco```. Só valem coladas no texto e
+// soltas de letras do lado de fora: 2*3*4 e nome_do_arquivo ficam como estão.
+// Sem lookbehind na expressão: iPhone com iOS anterior ao 16.4 não abre o arquivo se tiver.
+const MARKS = { '*': 'bold', _: 'italic', '~': 'strike' }
+const MARK_RE = /```([\s\S]+?)```|`([^`\n]+)`|(^|[^\p{L}\p{N}/=&])([*_~])(?=\S)([^\n]*?\S)\4(?![\p{L}\p{N}])/u
+
+/** Texto do WhatsApp em trechos: { type, value, href?, bold?, italic?, strike?, code? }. Sem HTML. */
+export function formatText(text, marks = {}) {
+  const value = String(text || '')
+  const match = MARK_RE.exec(value)
+  if (!match) return linkify(value).map(part => ({ ...part, ...marks }))
+  const code = match[1] ?? match[2]
+  return [
+    ...formatText(value.slice(0, match.index) + (match[3] || ''), marks),
+    ...(code !== undefined ? [{ type: 'text', value: code, ...marks, code: true }] : formatText(match[5], { ...marks, [MARKS[match[4]]]: true })),
+    ...formatText(value.slice(match.index + match[0].length), marks),
+  ]
+}
+
+/** O mesmo texto sem as marcas, para prévias e avisos. */
+export const plainText = text => formatText(text).map(part => part.value).join('')
 
 /** Tipo da mensagem a partir do arquivo escolhido. */
 export function kindFromFile(file) {

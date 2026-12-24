@@ -96,6 +96,7 @@ function expand() {
   router.push({ name: 'marketing-chat', query: id ? { c: id } : {} })
 }
 watch(open, value => {
+  document.body.classList.toggle('chat-widget-open', value) // esconde o botão da Lia
   if (!value) { chat.open(null); return }
   if (convId.value) chat.open(convId.value)
 })
@@ -107,6 +108,7 @@ function onKey(event) {
 onMounted(() => document.addEventListener('keydown', onKey))
 onBeforeUnmount(() => {
   document.removeEventListener('keydown', onKey)
+  document.body.classList.remove('chat-widget-open')
   clearTimeout(pulseTimer)
 })
 </script>
@@ -139,6 +141,7 @@ onBeforeUnmount(() => {
           show-back
           :show-panel-toggle="false"
           @back="back"
+          @close="close"
           @expand="expand"
           @toggle-panel="expand"
         />
@@ -182,7 +185,9 @@ onBeforeUnmount(() => {
 <style scoped>
 .chat-widget { position: fixed; right: 1.5rem; bottom: 1.5rem; z-index: 3001; display: flex; flex-direction: column; align-items: flex-end; gap: var(--ds-space-3); pointer-events: none; }
 /* Fica acima do botão da Lia, que mora no mesmo canto. */
-.chat-widget.has-lia { bottom: 6rem; }
+/* Com a conversa aberta a Lia some e a janela usa o canto inteiro. */
+.chat-widget.has-lia:not(.is-open) { bottom: 6rem; }
+:global(body.chat-widget-open .lia-launcher-area) { display: none; }
 .chat-widget > * { pointer-events: auto; }
 .chat-widget__button {
   position: relative;
@@ -238,7 +243,6 @@ onBeforeUnmount(() => {
   box-shadow: var(--ds-shadow-xl);
   transform-origin: bottom right;
 }
-.has-lia .chat-widget__panel { height: min(640px, calc(100dvh - 13.5rem)); }
 .chat-widget__head { display: flex; align-items: center; gap: var(--ds-space-1); padding: var(--ds-space-3) var(--ds-space-2) 0 var(--ds-space-4); }
 .chat-widget__head h2 { flex: 1; margin: 0; font-size: var(--ds-font-lg); font-weight: 700; color: var(--ds-text); }
 .chat-widget__icon { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border: 0; border-radius: var(--ds-radius-full); background: transparent; color: var(--ds-text-muted); cursor: pointer; }
@@ -286,12 +290,13 @@ onBeforeUnmount(() => {
 
 @media (max-width: 768px) {
   .chat-widget { right: 1rem; bottom: 1rem; }
-  .chat-widget.has-lia { bottom: 5rem; }
+  .chat-widget.has-lia:not(.is-open) { bottom: 5rem; }
   :global(body.has-floating-toolbar) .chat-widget { bottom: calc(var(--lia-toolbar-offset, 4.5rem) + 4rem); }
   .chat-widget__notices { width: calc(100vw - 2rem); }
   .chat-widget.is-open { inset: 0; right: 0; bottom: 0; gap: 0; }
   .chat-widget.is-open .chat-widget__button { display: none; }
-  .chat-widget__panel, .has-lia .chat-widget__panel { width: 100vw; height: 100dvh; border: 0; border-radius: 0; }
+  /* iPhone: sem esta folga o topo (voltar e fechar) fica atrás da hora e da câmera. */
+  .chat-widget__panel { width: 100vw; height: 100dvh; padding-top: env(safe-area-inset-top, 0px); border: 0; border-radius: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .chat-widget__button, .chat-widget-panel-enter-active, .chat-widget-panel-leave-active { transition: none; }

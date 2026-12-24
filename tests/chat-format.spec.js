@@ -3,7 +3,7 @@
 import { EMOJI_CATEGORIES, searchEmojis } from '@/features/chat/chatEmojis'
 import { describe, expect, it } from 'vitest'
 import {
-  capitalizeSentences, chatErrorMessage, compareConversations, dayLabel, linkify, matchesFilters, previewInfo,
+  capitalizeSentences, chatErrorMessage, compareConversations, dayLabel, formatText, linkify, matchesFilters, plainText, previewInfo,
   relativeTime, sourceLabel, statusInfo, tagStyle, validateAttachment,
 } from '@/features/chat/chatFormat'
 
@@ -32,6 +32,22 @@ describe('chatFormat', () => {
     const parts = linkify('Veja www.exemplo.com.br, ok?')
     expect(parts.map(p => p.type)).toEqual(['text', 'link', 'text'])
     expect(parts[1].href).toBe('https://www.exemplo.com.br')
+  })
+
+  it('aplica as marcas do WhatsApp e não mexe no que não é marca', () => {
+    expect(formatText('Seu atendimento no *Instituto Exemplo* foi _remarcado_')).toEqual([
+      { type: 'text', value: 'Seu atendimento no ' }, { type: 'text', value: 'Instituto Exemplo', bold: true },
+      { type: 'text', value: ' foi ' }, { type: 'text', value: 'remarcado', italic: true },
+    ])
+    expect(formatText('*_oi_* ~não~ `x*y*z`')).toEqual([
+      { type: 'text', value: 'oi', bold: true, italic: true }, { type: 'text', value: ' ' },
+      { type: 'text', value: 'não', strike: true }, { type: 'text', value: ' ' }, { type: 'text', value: 'x*y*z', code: true },
+    ])
+    expect(formatText('*veja* https://ex.com/a_b_c').at(-1)).toMatchObject({ type: 'link', href: 'https://ex.com/a_b_c' })
+    for (const text of ['2*3*4', 'nome_do_arquivo', '* item', 'R$ 10*', '**', '<b>oi</b>']) expect(plainText(text)).toBe(text)
+    expect(plainText('*Data:* 10/01\n*Hora:* 9h')).toBe('Data: 10/01\nHora: 9h')
+    expect(previewInfo({ type: 'text', preview: 'Olá, *João*' }).text).toBe('Olá, João')
+    expect(String(formatText)).not.toContain('(?<')
   })
 
   it('valida anexos com mensagem que explica o limite', () => {

@@ -2,9 +2,9 @@
 // Balão de uma mensagem, por tipo. Enviadas em tom claro da marca, recebidas em superfície neutra.
 // Mídia: miniatura assinada do DTO (15 min) ou URL pedida sob demanda; nada é guardado fora da memória.
 import { computed, onMounted, ref } from 'vue'
-import { CornerUpLeft, Download, Reply, ExternalLink, FileText, ImageOff, List, MapPin, Phone, Play, RotateCw, Video } from 'lucide-vue-next'
+import { CornerUpLeft, Download, Eye, Reply, Smartphone, ExternalLink, FileText, ImageOff, List, MapPin, Phone, Play, RotateCw, Video } from 'lucide-vue-next'
 import ChatAudioPlayer from './ChatAudioPlayer.vue'
-import { fileSize, formatDuration, linkify, sourceLabel, statusInfo, timeHM } from '../chatFormat'
+import { chatErrorCode, fileSize, formatDuration, formatText, plainText, sourceLabel, statusInfo, timeHM } from '../chatFormat'
 import { chatIcon } from '../chatIcons'
 import { downloadMedia, mediaUrl } from '../chatMedia'
 
@@ -32,7 +32,7 @@ const status = computed(() => (out.value ? statusInfo(m.value.status) : null))
 const statusIcon = computed(() => (status.value ? chatIcon(status.value.icon) : null))
 const mine = computed(() => !!props.meId && m.value.source === 'crm' && m.value.sentBy?.id === props.meId)
 const source = computed(() => (props.first && !mine.value ? sourceLabel(m.value) : ''))
-const segments = computed(() => linkify(m.value.text))
+const segments = computed(() => formatText(m.value.text))
 const isSticker = computed(() => type.value === 'sticker')
 const isVisual = computed(() => ['image', 'video'].includes(type.value))
 const thumb = computed(() => m.value._preview || media.value?.thumbnailUrl || '')
@@ -50,7 +50,9 @@ const location = computed(() => (type.value === 'location' ? segments.value.find
 const docExt = computed(() => (media.value?.fileName?.split('.').pop() || '').slice(0, 4).toUpperCase())
 const mediaError = ref('')
 const interactive = computed(() => (type.value === 'interactive' ? m.value.interactive || null : null))
-const emptyMessage = computed(() => !interactive.value && !m.value.text && !media.value && !['location', 'sticker'].includes(type.value))
+const viewOnce = computed(() => m.value.viewOnce === true)
+const viewOnceLabel = computed(() => `${{ image: 'Foto', video: 'Vídeo', audio: 'Áudio', voice: 'Áudio' }[type.value] || 'Mensagem'} de visualização única`)
+const emptyMessage = computed(() => !viewOnce.value && !interactive.value && !m.value.text && !media.value && !['location', 'sticker'].includes(type.value))
 const isSystem = computed(() => type.value === 'system')
 const optionIcon = option => (option.kind === 'url' ? ExternalLink : option.kind === 'call' ? Phone : Reply)
 
@@ -61,6 +63,18 @@ onMounted(async () => {
     try { stickerUrl.value = (await mediaUrl(m.value.id)).url } catch (e) { mediaError.value = e.friendly }
   }
 })
+
+// Arquivo de conversa antiga: só vem do WhatsApp quando alguém pede. A resposta chega pelo tempo real.
+const REMOTE_LABEL = { image: 'Carregar foto', video: 'Carregar vídeo', audio: 'Carregar áudio', voice: 'Carregar áudio', sticker: 'Carregar figurinha', document: 'Carregar documento' }
+const loadingRemote = ref(false)
+async function loadRemote() {
+  if (loadingRemote.value) return
+  loadingRemote.value = true
+  mediaError.value = ''
+  try { await mediaUrl(m.value.id) } catch (e) {
+    if (chatErrorCode(e.cause) !== 'CHAT_MEDIA_LOADING') { mediaError.value = e.friendly; loadingRemote.value = false }
+  }
+}
 
 const downloading = ref(false)
 async function download() {
@@ -85,11 +99,21 @@ const srStatus = computed(() => {
         <!-- Resposta citada -->
         <button v-if="m.replyTo" type="button" class="chat-msg__quote" :class="{ 'is-out': m.replyTo.direction === 'outbound' }" @click="emit('jump', m.replyTo.id)">
           <span class="chat-msg__quote-who">{{ m.replyTo.direction === 'outbound' ? 'Clínica' : 'Contato' }}</span>
-          <span class="chat-msg__quote-text">{{ m.replyTo.preview || 'Mensagem' }}</span>
+          <span class="chat-msg__quote-text">{{ plainText(m.replyTo.preview) || 'Mensagem' }}</span>
+        </button>
+
+        <!-- Visualização única: o conteúdo só existe no celular -->
+        <div v-if="viewOnce" class="chat-msg__phone">
+          <span class="chat-msg__phone-icon"><Eye :size="18" aria-hidden="true" /></span>
+          <span><strong>{{ viewOnceLabel }}</strong><small>Só abre no celular da clínica</small></span>
+        </div>
+        <button v-else-if="media && mediaState === 'remote'" type="button" class="chat-msg__phone is-button" :disabled="loadingRemote" @click="loadRemote">
+          <span class="chat-msg__phone-icon"><Download :size="18" aria-hidden="true" /></span>
+          <span><strong>{{ loadingRemote ? 'Buscando no WhatsApp…' : REMOTE_LABEL[type] || 'Carregar arquivo' }}</strong><small v-if="media.sizeBytes">{{ fileSize(media.sizeBytes) }}</small></span>
         </button>
 
         <!-- Mídia baixando / indisponível -->
-        <div v-if="media && mediaState === 'pending' && !thumb" class="chat-msg__loading" :style="{ aspectRatio: isVisual ? ratio : undefined }" aria-label="Arquivo carregando">
+        <div v-else-if="media && mediaState === 'pending' && !thumb" class="chat-msg__loading" :style="{ aspectRatio: isVisual ? ratio : undefined }" aria-label="Arquivo carregando">
           <span class="chat-msg__shimmer" />
         </div>
         <div v-else-if="media && unavailable" class="chat-msg__unavailable">
@@ -143,14 +167,18 @@ const srStatus = computed(() => {
         <!-- Texto (ou legenda) -->
         <p v-if="m.text && type !== 'location'" class="chat-msg__text">
           <template v-for="(s, i) in segments" :key="i">
-            <a v-if="s.type === 'link'" :href="s.href" target="_blank" rel="noopener noreferrer nofollow">{{ s.value }}</a>
-            <template v-else>{{ s.value }}</template>
+            <a v-if="s.type === 'link'" :href="s.href" :class="{ 'is-bold': s.bold, 'is-italic': s.italic }" target="_blank" rel="noopener noreferrer nofollow">{{ s.value }}</a>
+            <code v-else-if="s.code">{{ s.value }}</code>
+            <span v-else :class="{ 'is-bold': s.bold, 'is-italic': s.italic, 'is-strike': s.strike }">{{ s.value }}</span>
           </template>
         </p>
         <p v-if="interactive?.footer" class="chat-msg__footer">{{ interactive.footer }}</p>
-        <p v-if="emptyMessage" class="chat-msg__text is-muted">Mensagem sem conteúdo para mostrar aqui.</p>
+        <div v-if="emptyMessage" class="chat-msg__phone">
+          <span class="chat-msg__phone-icon"><Smartphone :size="18" aria-hidden="true" /></span>
+          <span><strong>Mensagem para ver no celular</strong><small>O WhatsApp não envia este tipo para cá</small></span>
+        </div>
 
-        <span class="chat-msg__meta" :class="{ 'is-overlay': isVisual && !m.text && !unavailable }">
+        <span class="chat-msg__meta" :class="{ 'is-overlay': isVisual && !m.text && !unavailable && !viewOnce && mediaState !== 'remote' }">
           <span aria-hidden="true">{{ timeHM(m.sentAt) }}</span>
           <component :is="statusIcon" v-if="statusIcon" :size="14" class="chat-msg__status" :class="`is-${m.status}`" aria-hidden="true" />
           <span class="sr-only">{{ srStatus }}</span>
@@ -236,7 +264,18 @@ const srStatus = computed(() => {
 .chat-msg__bubble.has-options { min-width: min(260px, 100%); }
 .chat-msg__bubble.is-bare { padding: 0; border: 0; background: transparent; box-shadow: none; }
 .chat-msg__text { margin: 0; font-size: var(--ds-font-base); line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
-.chat-msg__text.is-muted { color: var(--ds-text-muted); font-style: italic; }
+.chat-msg__text .is-bold { font-weight: 700; }
+.chat-msg__text .is-italic { font-style: italic; }
+.chat-msg__text .is-strike { text-decoration: line-through; }
+.chat-msg__text code { padding: 0 3px; border-radius: 4px; background: rgb(11 20 26 / 0.06); font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.92em; }
+.chat-msg__phone { display: flex; align-items: center; gap: var(--ds-space-2); max-width: 100%; padding: 4px; border: 0; background: transparent; color: var(--ds-text); font: inherit; text-align: left; }
+.chat-msg__phone.is-button { cursor: pointer; border-radius: var(--ds-radius-sm); }
+.chat-msg__phone.is-button:hover:not(:disabled) { background: rgb(11 20 26 / 0.05); }
+.chat-msg__phone.is-button:focus-visible { outline: 2px solid var(--ds-border-focus); }
+.chat-msg__phone.is-button:disabled { cursor: default; opacity: 0.7; }
+.chat-msg__phone-icon { flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: var(--ds-radius-full); background: rgb(11 20 26 / 0.06); color: var(--ds-chat-accent-text); }
+.chat-msg__phone strong { display: block; font-size: var(--ds-font-sm); font-weight: 600; }
+.chat-msg__phone small { display: block; font-size: var(--ds-font-xs); color: var(--ds-chat-meta); }
 .chat-msg__text a { color: var(--azul-principal); text-decoration: underline; }
 .chat-msg__visual + .chat-msg__text, .chat-msg__doc + .chat-msg__text, .chat-msg__audio + .chat-msg__text { margin-top: var(--ds-space-2); }
 /* Hora e ✓ na mesma linha do fim do texto quando cabem, como no WhatsApp. */

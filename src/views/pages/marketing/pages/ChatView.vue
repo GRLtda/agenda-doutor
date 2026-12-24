@@ -163,8 +163,8 @@ const canManageAny = computed(() => chat.can('chat.read'))
 .chat-panel-enter-active, .chat-panel-leave-active { transition: transform var(--ds-duration-base) var(--ds-ease-out), opacity var(--ds-duration-base) ease; }
 .chat-panel-enter-from, .chat-panel-leave-to { transform: translateX(16px); opacity: 0; }
 
-/* Lia sobe acima da barra de digitação enquanto o chat está aberto em tela cheia. */
-:global(body.chat-page-open .lia-launcher-area) { bottom: 6.5rem; }
+/* O botão da Lia cobria o campo de digitar e o enviar: some enquanto o chat está na tela. */
+:global(body.chat-page-open .lia-launcher-area) { display: none; }
 
 @media (max-width: 1279px) {
   .chat-page__list { flex-basis: 360px; width: 360px; }
@@ -177,7 +177,6 @@ const canManageAny = computed(() => chat.can('chat.read'))
   .chat-page__main { display: none; }
   .chat-page.has-active .chat-page__list { display: none; }
   .chat-page.has-active .chat-page__main { display: flex; }
-  :global(body.chat-page-open .lia-launcher-area) { bottom: 5.5rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   .chat-panel-enter-active, .chat-panel-leave-active { transition: none; }

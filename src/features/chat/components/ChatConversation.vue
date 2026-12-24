@@ -9,7 +9,7 @@ import ChatConversationHeader from './ChatConversationHeader.vue'
 import ChatMessageList from './ChatMessageList.vue'
 import ChatComposer from './ChatComposer.vue'
 import { useChatStore } from '@/stores/chat'
-import { chatErrorCode, chatErrorMessage, contactName } from '../chatFormat'
+import { chatErrorCode, chatErrorMessage, contactName, plainText } from '../chatFormat'
 import { mediaUrl } from '../chatMedia'
 import { usePermissions } from '@/composables/usePermissions'
 
@@ -25,7 +25,7 @@ const props = defineProps({
   panelOpen: { type: Boolean, default: false },
   showPanelToggle: { type: Boolean, default: true },
 })
-const emit = defineEmits(['back', 'toggle-panel', 'expand'])
+const emit = defineEmits(['back', 'toggle-panel', 'expand', 'close'])
 const chat = useChatStore()
 const toast = useToast()
 
@@ -174,6 +174,7 @@ const viewerTitle = computed(() => {
       @flags="setFlags"
       @toggle-panel="emit('toggle-panel')"
       @expand="emit('expand')"
+      @close="emit('close')"
     />
 
     <div v-if="!chat.whatsappConnected" class="chat-conv__banner is-warning" role="status">
@@ -227,7 +228,7 @@ const viewerTitle = computed(() => {
         <p v-else-if="viewer.error" class="chat-conv__viewer-msg" role="alert">{{ viewer.error }}</p>
         <video v-else-if="viewer.message?.type === 'video'" :src="viewer.url" controls autoplay playsinline />
         <img v-else :src="viewer.url" :alt="viewer.message?.text || viewerTitle" />
-        <p v-if="viewer.message?.text" class="chat-conv__caption">{{ viewer.message.text }}</p>
+        <p v-if="viewer.message?.text" class="chat-conv__caption">{{ plainText(viewer.message.text) }}</p>
       </div>
     </GalleryDialog>
 

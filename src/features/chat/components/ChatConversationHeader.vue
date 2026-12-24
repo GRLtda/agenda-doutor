@@ -2,7 +2,7 @@
 // Cabeçalho da conversa: contato, atalhos do paciente (agendar, vincular) e menu. Responsável, assumir,
 // transferir e finalizar só existem no modo equipe. Ações aparecem só para quem tem a permissão.
 import { computed } from 'vue'
-import { Archive, ArchiveRestore, ArrowLeft, Bell, BellOff, CalendarPlus, CheckCircle2, Link2, Maximize2, PanelRight, Pin, PinOff, RotateCcw, UserCheck, UserMinus, UserRound, Users } from 'lucide-vue-next'
+import { Archive, ArchiveRestore, ArrowLeft, Bell, BellOff, CalendarPlus, CheckCircle2, Link2, Maximize2, PanelRight, Pin, PinOff, RotateCcw, UserCheck, UserMinus, UserRound, Users, X } from 'lucide-vue-next'
 import AppButton from '@/components/global/AppButton.vue'
 import AppDropdownActions from '@/components/global/AppDropdownActions.vue'
 import ChatAvatar from './ChatAvatar.vue'
@@ -22,7 +22,7 @@ const props = defineProps({
   canSchedule: { type: Boolean, default: false },
   typingName: { type: String, default: '' },
 })
-const emit = defineEmits(['schedule', 'link-patient', 'back', 'action', 'transfer', 'toggle-panel', 'flags', 'expand'])
+const emit = defineEmits(['schedule', 'link-patient', 'back', 'action', 'transfer', 'toggle-panel', 'flags', 'expand', 'close'])
 
 const c = computed(() => props.conversation)
 const name = computed(() => contactName(c.value.contact))
@@ -102,6 +102,9 @@ const owner = computed(() => (assignee.value ? (mine.value ? 'Você está atende
       <button v-if="showPanelToggle && !compact" type="button" class="chat-head__icon" :class="{ 'is-on': panelOpen }" :aria-pressed="panelOpen" aria-label="Dados do cliente" title="Dados do cliente" @click="emit('toggle-panel')">
         <PanelRight :size="18" aria-hidden="true" />
       </button>
+      <button v-if="compact" type="button" class="chat-head__icon chat-head__close" aria-label="Fechar conversas" @click="emit('close')">
+        <X :size="20" aria-hidden="true" />
+      </button>
     </div>
   </header>
 </template>
@@ -124,4 +127,10 @@ const owner = computed(() => (assignee.value ? (mine.value ? 'Você está atende
 .chat-head__icon { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; flex-shrink: 0; border: 0; border-radius: var(--ds-radius-full); background: transparent; color: var(--ds-text-muted); cursor: pointer; }
 .chat-head__icon:hover, .chat-head__icon.is-on { background: var(--ds-surface); color: var(--ds-text); }
 .chat-head__icon:focus-visible { outline: 2px solid var(--ds-border-focus); }
+/* No computador o próprio balão fecha; no celular a janela cobre o balão. */
+.chat-head__close { display: none; }
+@media (max-width: 768px) {
+  .chat-head.is-compact .chat-head__actions { gap: 0; }
+  .chat-head__close { display: inline-flex; }
+}
 </style>

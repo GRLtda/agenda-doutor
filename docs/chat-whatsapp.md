@@ -325,3 +325,10 @@ uma consulta. Botões de link e ligação não executam ação.
   (`type: 'system'`) e a conversa passa a **pendente**.
 - Envio otimista e reenvio como texto (`sendInteractive` na store). Contrato completo: `api-clinic/docs/chat/BOTOES.md`.
 - Prévia local: `npm run dev:chat-preview` simula o envio e as consultas.
+
+## Texto, visualização única e celular
+
+- `formatText` aplica `*negrito*`, `_itálico_`, `~riscado~` e `` `código` `` sem HTML. Sem lookbehind (iOS anterior ao 16.4). Prévias usam `plainText`.
+- `viewOnce`: cartão "Foto de visualização única". `unsupported`: "Mensagem para ver no celular". `media.status: 'remote'`: botão "Carregar foto".
+- No celular a janela respeita `safe-area-inset-top` e tem o X também dentro da conversa.
+- O botão da Lia some com o chat aberto (`body.chat-page-open` e `body.chat-widget-open`).

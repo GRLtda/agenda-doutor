@@ -99,3 +99,32 @@ describe('ChatComposer', () => {
     expect(w.emitted('send-text')).toBeFalsy()
   })
 })
+
+describe('ChatMessage: o que só existe no celular', () => {
+  const base = { id: 'm9', direction: 'inbound', status: 'received', sentAt: new Date().toISOString(), text: null, media: null }
+
+  it('visualização única e tipo desconhecido dizem o que são, sem botão que não funciona', () => {
+    const once = mount(ChatMessage, { props: { message: { ...base, type: 'video', viewOnce: true } } })
+    expect(once.text()).toContain('Vídeo de visualização única')
+    expect(once.find('.chat-msg__visual').exists()).toBe(false)
+    expect(mount(ChatMessage, { props: { message: { ...base, type: 'unsupported' } } }).text()).toContain('Mensagem para ver no celular')
+  })
+
+  it('arquivo de conversa antiga é buscado só quando a pessoa pede', async () => {
+    const { getMessageMediaUrl } = await import('@/api/chat')
+    getMessageMediaUrl.mockRejectedValue({ response: { status: 409, data: { code: 'CHAT_MEDIA_LOADING', message: 'Buscando' } } })
+    const w = mount(ChatMessage, { props: { message: { ...base, type: 'image', media: { status: 'remote', sizeBytes: 2048 } } } })
+    expect(getMessageMediaUrl).not.toHaveBeenCalled()
+    await w.find('.chat-msg__phone.is-button').trigger('click')
+    await new Promise(r => setTimeout(r))
+    expect(getMessageMediaUrl).toHaveBeenCalledWith('m9', 'original')
+    expect(w.text()).toContain('Buscando no WhatsApp')
+    expect(w.find('.chat-msg__error').exists()).toBe(false)
+  })
+
+  it('negrito do WhatsApp aparece em negrito', () => {
+    const w = mount(ChatMessage, { props: { message: { ...base, type: 'text', text: 'Olá, *João*' } } })
+    expect(w.find('.chat-msg__text .is-bold').text()).toBe('João')
+    expect(w.find('.chat-msg__text').text()).not.toContain('*')
+  })
+})

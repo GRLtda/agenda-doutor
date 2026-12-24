@@ -65,8 +65,11 @@ function addMessage(cid, m) {
 const base = 2 * 24 * 60 * min
 addMessage('c1', { direction: 'inbound', source: 'contact', type: 'text', text: 'Oi! Queria saber o valor do botox 😊', status: 'received', sentAt: ago(base) })
 addMessage('c1', { direction: 'outbound', source: 'crm', type: 'text', text: 'Olá, Maria! O valor é R$ 1.200 por região. Veja os detalhes em www.exemplo.com.br/botox', status: 'read', sentAt: ago(base - 4 * min), sentBy: ME })
-addMessage('c1', { direction: 'outbound', source: 'automation', type: 'text', text: 'Lembrete: sua avaliação é amanhã às 14h. Responda 1 para confirmar.', status: 'delivered', sentAt: ago(26 * 60 * min) })
+addMessage('c1', { direction: 'outbound', source: 'automation', type: 'text', text: 'Olá, *Maria*! Seu atendimento no *Instituto Exemplo* foi _remarcado_ para:\n\n*Data:* 24/12\n*Hora:* 14h\n\nResponda ~2~ 1 para confirmar.', status: 'delivered', sentAt: ago(26 * 60 * min) })
 addMessage('c1', { direction: 'inbound', source: 'contact', type: 'text', text: '1', status: 'received', sentAt: ago(25 * 60 * min), reactions: [{ emoji: '👍', direction: 'outbound', at: ago(25 * 60 * min) }] })
+addMessage('c1', { direction: 'inbound', source: 'contact', type: 'image', viewOnce: true, text: null, status: 'received', sentAt: ago(24 * 60 * min) })
+addMessage('c1', { direction: 'inbound', source: 'contact', type: 'unsupported', text: null, status: 'received', sentAt: ago(23.9 * 60 * min) })
+addMessage('c1', { direction: 'inbound', source: 'contact', type: 'image', text: null, status: 'received', sentAt: ago(23.8 * 60 * min), media: { status: 'remote', mimeType: 'image/jpeg', sizeBytes: 183223 } })
 const photo = addMessage('c1', { direction: 'inbound', source: 'contact', type: 'image', text: 'Essa é a região que quero tratar', status: 'received', sentAt: ago(90 * min), media: { status: 'stored', mimeType: 'image/jpeg', sizeBytes: 183223, width: 400, height: 300, fileName: 'foto.jpg', thumbnailUrl: svg('#0ea5e9', 'Foto da paciente') } })
 addMessage('c1', { direction: 'outbound', source: 'phone', type: 'text', text: 'Perfeito, vou mostrar para a doutora.', status: 'read', sentAt: ago(85 * min), replyTo: { id: photo.id, type: 'image', preview: 'Essa é a região que quero tratar', direction: 'inbound' } })
 addMessage('c1', { direction: 'inbound', source: 'contact', type: 'voice', text: '', status: 'received', sentAt: ago(60 * min), media: { status: 'stored', mimeType: 'audio/ogg', sizeBytes: 22000, durationSec: 12 } })
@@ -213,6 +216,7 @@ export const retryMessage = () => fail(409, 'CHAT_RETRY_NOT_ALLOWED', 'Esta mens
 export function getMessageMediaUrl(id) {
   const msg = Object.values(messages).flat().find(m => m.id === id)
   if (!msg) return fail(404, 'CHAT_NOT_FOUND', 'Arquivo não encontrado.')
+  if (msg.media?.status === 'remote') return fail(409, 'CHAT_MEDIA_LOADING', 'Buscando o arquivo no WhatsApp.')
   if (msg.type === 'voice' || msg.type === 'audio') return wait({ data: { url: 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=', expiresAt: new Date(Date.now() + 5 * min).toISOString(), mimeType: 'audio/wav' } })
   if (msg.type === 'document') return wait({ data: { url: 'data:application/pdf;base64,JVBERi0xLjAK', expiresAt: new Date(Date.now() + 5 * min).toISOString(), mimeType: 'application/pdf' } })
   return wait({ data: { url: msg.media?.thumbnailUrl || svg('#64748b', 'Original'), expiresAt: new Date(Date.now() + 5 * min).toISOString(), mimeType: 'image/svg+xml' } })
