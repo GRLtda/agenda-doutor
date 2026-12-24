@@ -13,6 +13,7 @@
 | Marketing → Chat | Rota `marketing/chat` (`marketing-chat`), [`ChatView`](../src/views/pages/marketing/pages/ChatView.vue), item "Chat" na sidebar de Marketing (recurso de plano `marketing_chat`) | Três colunas: conversas, conversa e dados do cliente |
 | Depuração | Rota `marketing/chat/depuracao` (`marketing-chat-debug`), interna: sem link no CRM e desligada por padrão na API | Eventos, contatos e mensagens da sincronização; ver [Depuração](chat-whatsapp-debug.md) |
 
+- **Balão desligado** (pedido em 24/12/2026): o `ChatWidget` saiu do `DefaultLayout`; o chat abre só em Marketing → Chat. O que segue sobre o balão vale para quando ele voltar.
 - O balão fica acima do botão da Lia (mesmo canto) e oculto em `marketing/chat`,
   em telas `fullscreen`, para quem não tem `chat.read` e quando o WhatsApp está
   desconectado e o resumo não tem nenhuma conversa.

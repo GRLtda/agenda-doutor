@@ -134,3 +134,17 @@ describe('ChatMessage: o que só existe no celular', () => {
     expect(w.find('.chat-msg__text').text()).not.toContain('*')
   })
 })
+
+describe('estilos globais', () => {
+  it('nenhum :global() deixa seletor do lado de fora (o Vue descarta e a regra vale para a página toda)', () => {
+    const files = import.meta.glob('../src/**/*.vue', { query: '?raw', import: 'default', eager: true })
+    const bad = Object.entries(files).filter(([, code]) => /:global\([^{}]*\)\s+[.#a-z][^{}]*\{/i.test(code)).map(([file]) => file)
+    expect(Object.keys(files).length).toBeGreaterThan(50)
+    expect(bad).toEqual([])
+  })
+
+  it('o balão do chat não está no layout', () => {
+    const files = import.meta.glob('../src/layouts/DefaultLayout.vue', { query: '?raw', import: 'default', eager: true })
+    expect(Object.values(files)[0]).not.toContain('ChatWidget')
+  })
+})

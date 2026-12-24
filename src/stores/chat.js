@@ -1,7 +1,7 @@
 // Estado do chat do WhatsApp: resumo (balão), lista, mensagens, contato e tempo real.
 // Contrato: docs/chat-whatsapp.md e api-clinic/docs/chat/ROTAS.md.
 import { defineStore } from 'pinia'
-import { computed, ref, shallowRef, triggerRef } from 'vue'
+import { computed, ref, shallowRef, triggerRef, watch } from 'vue'
 import * as api from '@/api/chat'
 import { useAuthStore } from '@/stores/auth'
 import { connectChatRealtime, disconnectChatRealtime, emitChatTyping } from '@/features/chat/chatRealtime'
@@ -140,6 +140,9 @@ export const useChatStore = defineStore('chat', () => {
       },
     })
   }
+
+  // Saiu da conta: fecha o tempo real e limpa conversas, contatos e notas da memória.
+  watch(() => auth.isAuthenticated, ok => { if (!ok && initialized.value) teardown() })
 
   function teardown() {
     disconnectChatRealtime()

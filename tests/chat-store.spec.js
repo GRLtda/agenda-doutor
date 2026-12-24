@@ -62,6 +62,18 @@ describe('chat store', () => {
     expect(realtime.connectChatRealtime).not.toHaveBeenCalled()
   })
 
+  it('ao sair da conta fecha o tempo real e apaga as conversas da memória', async () => {
+    const auth = useAuthStore()
+    auth.accessToken = 'token'
+    await chat.init()
+    chat.handleEvent('chat:conversation.updated', { conversation: conv('c1') })
+    auth.accessToken = null
+    auth.user = null
+    await vi.waitFor(() => expect(realtime.disconnectChatRealtime).toHaveBeenCalled())
+    expect(chat.enabled).toBe(false)
+    expect(chat.summary).toBe(null)
+  })
+
   it('carrega a lista com os filtros e pagina sem duplicar', async () => {
     teamInbox()
     api.listConversations

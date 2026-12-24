@@ -291,7 +291,8 @@ onBeforeUnmount(() => {
 @media (max-width: 768px) {
   .chat-widget { right: 1rem; bottom: 1rem; }
   .chat-widget.has-lia:not(.is-open) { bottom: 5rem; }
-  :global(body.has-floating-toolbar) .chat-widget { bottom: calc(var(--lia-toolbar-offset, 4.5rem) + 4rem); }
+  /* Tudo dentro do :global(): o que fica fora é descartado e a regra vira do body inteiro. */
+  :global(body.has-floating-toolbar .chat-widget:not(.is-open)) { bottom: calc(var(--lia-toolbar-offset, 4.5rem) + 4rem); }
   .chat-widget__notices { width: calc(100vw - 2rem); }
   .chat-widget.is-open { inset: 0; right: 0; bottom: 0; gap: 0; }
   .chat-widget.is-open .chat-widget__button { display: none; }
