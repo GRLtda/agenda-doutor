@@ -40,7 +40,8 @@ export default defineConfig({
     vueDevTools(),
     VitePWA({
       registerType: 'autoUpdate',
-      injectRegister: 'auto',
+      // O registro fica em src/services/serviceWorker.js, que trata a falha.
+      injectRegister: null,
       includeAssets: ['logo_brand.png', 'logo_brand.svg'],
       manifest: {
         name: 'Agenda Doutor',

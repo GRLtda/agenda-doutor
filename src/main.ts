@@ -12,6 +12,8 @@ import { autoAnimatePlugin } from '@formkit/auto-animate/vue'
 import App from './App.vue'
 import router from './router'
 import { initClarity } from './services/clarity'
+import { beforeSend, isMonitoredHost } from './services/sentryPolicy'
+import { registerServiceWorker } from './services/serviceWorker'
 
 // Estilos
 import './assets/css/normalize.css'
@@ -20,13 +22,14 @@ import './assets/css/global.css'
 const app = createApp(App)
 initClarity()
 
-if (!import.meta.env.DEV && !['dev', 'development', 'test'].includes(import.meta.env.MODE)) {
+if (!import.meta.env.DEV && !['dev', 'development', 'test'].includes(import.meta.env.MODE) && isMonitoredHost(window.location.hostname)) {
   Sentry.init({
     app,
     dsn: import.meta.env.VITE_SENTRY_DSN,
     environment: import.meta.env.MODE,
     // Sem isto, um erro num campo envia o que foi digitado nele, inclusive a senha.
     attachProps: false,
+    beforeSend,
     integrations: [
       Sentry.browserTracingIntegration({ router }),
       // Dado de saúde nunca sai na gravação: sem textos, sem imagens e sem corpo das requisições
@@ -57,3 +60,4 @@ authStore.checkAuth()
 
 app.use(router)
 app.mount('#app')
+registerServiceWorker()
