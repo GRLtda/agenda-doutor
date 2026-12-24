@@ -6,6 +6,7 @@ import { isCanceledApiError, isTemporaryApiError } from '@/utils/apiErrors'
 import { handleStalePermission, isStalePermissionError } from '@/permissions/staleAccess'
 import { applyAuthHeader, isCookieAuth } from '@/services/sessionMode'
 import { exposeErrorMessage } from '@/utils/errorBody'
+import { APP_VERSION } from '@/utils/appVersion'
 
 export const isGlobalOffline = isApiUnavailable
 
@@ -63,6 +64,9 @@ apiClient.interceptors.request.use(async (config) => {
 
     return config
   }
+
+  // Qual app a pessoa está usando; o /me guarda quando muda (docs/autenticacao.md).
+  config.headers['X-App-Version'] = APP_VERSION
 
   // Sessão em cookie: o navegador envia os cookies e o header identifica o app.
   if (isCookieAuth()) {

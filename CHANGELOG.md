@@ -1,5 +1,8 @@
 # Changelog
 
+> **Arquivo congelado em 23/12/2026.** Não adicione itens aqui. As mudanças para clientes são registradas a cada commit em
+> [Novidades do produto](../api-clinic/docs/NOVIDADES.md).
+
 Todas as mudanças notáveis para o projeto **Agenda Doutor** serão documentadas neste arquivo.
 
 ## [Não lançado]

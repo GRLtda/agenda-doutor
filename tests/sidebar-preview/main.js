@@ -42,6 +42,7 @@ auth.user = {
   email: 'ana@exemplo.com',
   role: 'owner',
   clinic: { name: 'Clínica Exemplo', plan: 'premium' },
+  novidades: { versao: '1.10.0', data: '2026-12-23', nova: params.get('nova') === '1' },
 }
 useLayoutStore().isSidebarCollapsed = params.get('recolhida') !== '0'
 if (params.get('erro-whatsapp') === '1') useCrmStore().connectionError = 'preview'

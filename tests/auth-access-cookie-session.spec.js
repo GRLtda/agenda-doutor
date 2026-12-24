@@ -57,6 +57,15 @@ it('rotas públicas não enviam cookie nem header', async () => {
   const request = await sent({ skipAuth: true })
   expect(request.withCredentials).toBeFalsy()
   expect(request.headers['X-Auth-Mode']).toBeUndefined()
+  expect(request.headers['X-App-Version']).toBeUndefined()
+})
+
+it('toda requisição da área logada diz qual app está em uso', async () => {
+  expect((await sent()).headers['X-App-Version']).toBe('dev')
+  document.head.innerHTML = '<meta name="app-version" content="2026-12-23T22:41Z">'
+  vi.resetModules()
+  expect((await import('@/utils/appVersion')).APP_VERSION).toBe('2026-12-23T22:41Z')
+  document.head.innerHTML = ''
 })
 
 it('quem já estava logado troca os tokens por cookie na primeira chamada', async () => {

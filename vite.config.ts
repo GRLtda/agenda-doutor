@@ -36,10 +36,21 @@ const dropInternalFiles = (): Plugin => {
   }
 }
 
+// Data e hora da geração, enviada à API em X-App-Version. Fica no index.html, e não no código, para uma nova
+// publicação não mudar o nome de todos os arquivos e derrubar o cache. Ver docs/autenticacao.md.
+const appVersion = (): Plugin => ({
+  name: 'app-version',
+  apply: 'build',
+  transformIndexHtml: () => [
+    { tag: 'meta', attrs: { name: 'app-version', content: `${new Date().toISOString().slice(0, 16)}Z` }, injectTo: 'head' },
+  ],
+})
+
 export default defineConfig({
   plugins: [
     healthEndpoint(),
     dropInternalFiles(),
+    appVersion(),
     vue({
       template: {
         compilerOptions: {},

@@ -59,5 +59,6 @@ Todas as decisões abaixo foram tomadas em 10/11/2026.
 | Posição do aviso | Toast no topo, ao centro: embaixo ele cobria os botões de ação. Correção de 23/12/2026. |
 | Identificação na tela | Nunca ID interno. Detalhe do agendamento mostra dia e horário na etiqueta. Correção de 23/12/2026. |
 | Texto em espaço estreito | Quebra em duas linhas em vez de cortar (cartões do Resumo e agenda). Correção de 23/12/2026. |
+| Versão no menu | A marca com a versão é um link para as novidades (`BrandVersionLink`), com bolinha azul enquanto a pessoa não abrir a versão nova. Pedido do produto em 23/12/2026. |
 
 Registre novas decisões nesta tabela sempre que o Design System mudar.

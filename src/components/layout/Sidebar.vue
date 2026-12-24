@@ -1,7 +1,5 @@
 <script setup>
 import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
-import { version } from '../../../package.json'
-import { BRAND_MARK } from '@/utils/brand'
 import { useAuthStore } from '@/stores/auth'
 import { useCrmStore } from '@/stores/crm'
 import { usePermissionsStore } from '@/stores/permissions'
@@ -12,6 +10,7 @@ import SecurityAlertDot from '@/components/auth/SecurityAlertDot.vue'
 import TeamAvatar from '@/components/global/TeamAvatar.vue'
 import ClinicDropdown from '@/components/global/ClinicDropdown.vue'
 import AppIcon from '@/components/global/AppIcon.vue'
+import BrandVersionLink from '@/components/global/BrandVersionLink.vue'
 import {
   MoreHorizontal,
   X,
@@ -342,13 +341,7 @@ const sidebarSections = computed(() => buildSidebarSections({
       </div>
     </nav>
 
-    <div class="sidebar-branding" :class="{ 'is-collapsed': isCollapsed }">
-      <img :src="BRAND_MARK" alt="Agenda Doutor" class="branding-logo" />
-      <div v-show="!isCollapsed" class="branding-info">
-        <span class="brand-name">Agenda Doutor</span>
-        <span class="version-text">v{{ version }}</span>
-      </div>
-    </div>
+    <BrandVersionLink class="sidebar-branding" :collapsed="isCollapsed" />
 
     <div v-if="showTrialAlert && !isCollapsed" class="trial-alert success">
       <div class="trial-content">
@@ -901,43 +894,6 @@ const sidebarSections = computed(() => buildSidebarSections({
 /* Branding */
 .sidebar-branding {
   padding: 0.75rem 1rem;
-  display: flex;
-  justify-content: flex-start; /* Alinhado ao início */
-  align-items: center;
-  gap: 0.75rem;
-  transition: opacity 0.25s ease;
-}
-
-.branding-info {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-}
-
-.branding-logo {
-  height: 24px;
-  width: auto;
-  opacity: 1;
-  filter: none;
-  transition: opacity 0.2s ease;
-}
-
-.branding-logo:hover {
-  opacity: 0.9;
-}
-
-.brand-name {
-  font-weight: 700;
-  color: var(--ds-slate-700);
-  font-size: 0.85rem;
-  line-height: 1.1;
-  letter-spacing: -0.01em;
-}
-
-.version-text {
-  font-size: 0.65rem;
-  color: var(--ds-slate-400);
-  font-weight: 500;
 }
 
 @media (max-width: 1024px) {

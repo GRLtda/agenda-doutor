@@ -308,6 +308,11 @@ Consulte [Onboarding: visual](docs/onboarding-visual.md), [Onboarding: contrato 
 
 Consulte [docs/equipe.md](docs/equipe.md) para a tabela da equipe ativa, convites pendentes, cancelamento, permissões, segurança do token do convite e testes. Rode `npm run test:team` no CRM e `npm run test:employees` na API.
 
+## Novidades a cada commit (obrigatório)
+
+Todo commit do CRM também passa pela avaliação de novidade, sem perguntar. Siga [Novidades do produto](../api-clinic/docs/NOVIDADES.md):
+o texto é gravado na `api-clinic` e a mensagem do commit termina com `Novidade: sim` ou `Novidade: nao`.
+
 ## Avisos de novas funcionalidades
 
 O balão azul de novidade e a tag "Novo" são componentes prontos. Leia

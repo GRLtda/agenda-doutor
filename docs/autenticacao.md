@@ -229,6 +229,15 @@ O modo cookie é o padrão; `VITE_AUTH_COOKIES=false` desliga (contrato e prote�
   `Secure` sem avisar: o login dava certo e a tela voltava com "Sua sessão terminou". Nesses casos o app usa token sozinho
   (`services/sessionMode.js`). A versão publicada sempre usa cookie.
 
+## Versão do app nas requisições
+
+Toda requisição da área logada leva `X-App-Version`, com a data e hora (UTC) em que o app foi gerado (`dev` em
+desenvolvimento). O build grava o valor em `<meta name="app-version">` no `index.html`, `src/utils/appVersion.ts` lê e
+`src/api/index.js` envia. Rotas públicas (`skipAuth`), como anamnese e termo do paciente, não levam.
+
+A API guarda no perfil só quando muda: [Versão do app (API)](../../api-clinic/docs/auth/CONTA_V2.md#versão-do-app).
+É diferente da versão mostrada no menu, que é a do [histórico de novidades](avisos-funcionalidades.md#versão-no-menu-e-bolinha-de-novidade).
+
 ## Erros da v2
 
 O interceptor copia `error.message` e `error.code` para a raiz (`utils/errorBody.js`), e `parseApiError` entrega `fields` como `{ campo: mensagem }`.
