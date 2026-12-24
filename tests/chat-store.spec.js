@@ -17,6 +17,8 @@ vi.mock('@/api/chat', () => ({
   markConversationRead: vi.fn().mockResolvedValue({}),
   getContact: vi.fn().mockResolvedValue({ data: { id: 'k1', name: 'Maria' } }),
   retryMessage: vi.fn(),
+  sendMediaMessage: vi.fn(),
+  sendInteractiveMessage: vi.fn(),
 }))
 
 const api = await import('@/api/chat')
@@ -173,6 +175,29 @@ describe('chat store', () => {
     api.sendTextMessage.mockResolvedValue({ data: { id: 'm9', conversationId: 'a', direction: 'outbound', type: 'text', text: 'Olá', status: 'queued', sentAt: new Date().toISOString() } })
     await chat.sendText('a', { text: 'Olá' })
     expect(chat.conversations.find(c => c.id === 'a').assignedTo).toBeNull()
+  })
+
+  it('imagem com botões: os botões só saem depois que a imagem foi enviada', async () => {
+    URL.createObjectURL ??= () => 'blob:x'
+    const order = []
+    api.sendMediaMessage.mockImplementation(async (id, form) => { order.push('imagem'); return { data: { id: 'img', clientMessageId: form.get('clientMessageId'), conversationId: id, direction: 'outbound', type: 'image', status: 'queued', sentAt: new Date().toISOString() } } })
+    api.sendInteractiveMessage.mockImplementation(async id => { order.push('botões'); return { data: { id: 'btn', conversationId: id, direction: 'outbound', type: 'interactive', status: 'queued', sentAt: new Date().toISOString() } } })
+    const payload = { kind: 'buttons', title: 'T', body: 'B', options: [{ label: 'Sim', kind: 'reply', action: { type: 'none' } }] }
+    const file = new File(['x'], 'foto.jpg', { type: 'image/jpeg' })
+    api.getConversation.mockResolvedValue({ data: conv('a') })
+    api.listMessages.mockResolvedValue({ data: { data: [], nextBefore: null } })
+    await chat.open('a')
+    const pending = chat.sendInteractiveWithImage('a', payload, file)
+    await new Promise(r => setTimeout(r, 400))
+    expect(order).toEqual(['imagem'])
+    const image = chat.threads.a.items.find(m => m.id === 'img')
+    chat.handleEvent('chat:message.updated', { conversationId: 'a', message: { ...image, status: 'sent' } })
+    expect((await pending).ok).toBe(true)
+    expect(order).toEqual(['imagem', 'botões'])
+
+    api.sendMediaMessage.mockRejectedValueOnce({ response: { status: 413, data: { message: 'Grande demais' } } })
+    expect((await chat.sendInteractiveWithImage('a', payload, file)).ok).toBe(false)
+    expect(order).toEqual(['imagem', 'botões'])
   })
 
   it('filtro "Não lidas" vai para a API', async () => {

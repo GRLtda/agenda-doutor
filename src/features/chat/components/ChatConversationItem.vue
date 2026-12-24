@@ -114,7 +114,7 @@ const label = computed(() => {
 }
 .chat-item:hover { background: var(--ds-surface-subtle); }
 .chat-item.is-focused, .chat-item:focus-visible { outline: 2px solid var(--ds-border-focus); outline-offset: -2px; }
-.chat-item.is-active { background: var(--ds-chat-bar); }
+.chat-item.is-active { background: var(--ds-brand-75); }
 .chat-item.is-compact { min-height: 64px; padding: var(--ds-space-2) var(--ds-space-3); }
 .chat-item__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .chat-item__row { display: flex; align-items: center; gap: var(--ds-space-1); min-width: 0; }

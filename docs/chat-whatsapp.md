@@ -11,7 +11,7 @@
 |---|---|---|
 | Balão flutuante | [`ChatWidget`](../src/features/chat/components/ChatWidget.vue), montado (assíncrono) no `DefaultLayout` | Botão com badge de `unreadMessages` (99+) e pulso ao chegar mensagem; painel 400×640 com lista compacta → conversa, "Abrir em tela cheia" e aviso de WhatsApp desconectado |
 | Marketing → Chat | Rota `marketing/chat` (`marketing-chat`), [`ChatView`](../src/views/pages/marketing/pages/ChatView.vue), item "Chat" na sidebar de Marketing (recurso de plano `marketing_chat`) | Três colunas: conversas, conversa e dados do cliente |
-| Depuração | Rota `marketing/chat/depuracao` (`marketing-chat-debug`), menu ⋯ do Chat, só com `chat.debug` | Eventos, contatos e mensagens da sincronização; ver [Depuração](chat-whatsapp-debug.md) |
+| Depuração | Rota `marketing/chat/depuracao` (`marketing-chat-debug`), interna: sem link no CRM e desligada por padrão na API | Eventos, contatos e mensagens da sincronização; ver [Depuração](chat-whatsapp-debug.md) |
 
 - O balão fica acima do botão da Lia (mesmo canto) e oculto em `marketing/chat`,
   em telas `fullscreen`, para quem não tem `chat.read` e quando o WhatsApp está
@@ -37,7 +37,6 @@ A API devolve `teamMode` em `GET /summary` (`CHAT_TEAM_MODE`, desligado por padr
 | Cabeçalho | Agendar ou Vincular paciente, menu e dados do cliente | Mais Assumir, Transferir, Finalizar/Reabrir |
 | Responder | Nunca trava nem assume | Assume; conversa de outra pessoa fica bloqueada |
 | Avisos | De todas as conversas não silenciadas | Pula as que estão com outra pessoa |
-| Anexar → Botões e listas | Oculto | Disponível |
 
 Conversas finalizadas no modo equipe continuam em "Todas" no modo simples. O que está abaixo
 sobre responsável, assumir e transferir vale só para o modo equipe.
@@ -118,6 +117,10 @@ O front envia `chat:typing` no máximo a cada 2 s enquanto a pessoa digita.
   Sem permissão do microfone aparece a mensagem pedindo para liberar.
 - Respostas rápidas: digitar `/` abre a lista filtrada por atalho ou título
   (↑/↓, Enter ou Tab escolhe, Esc fecha). Também pelo botão ⚡.
+- Emojis: [`ChatEmojiPicker`](../src/features/chat/components/ChatEmojiPicker.vue), com busca em
+  português, categorias e usados recentemente (`localStorage` `chat:emojis`, só os emojis).
+- Mensagem com botões (Anexar): prévia ao vivo e imagem opcional. O Whatszu não junta imagem e
+  botões, então `sendInteractiveWithImage` manda a imagem, espera ela sair e manda os botões.
 - Responder: botão no balão (ao passar o mouse) mostra a faixa "Respondendo…"; o
   envio leva `replyToId`. Clicar na citação rola até a mensagem original.
 - Enter envia, Shift+Enter quebra linha.
@@ -188,7 +191,7 @@ Papel de parede estilo WhatsApp, repetido sem fim: [`chat-doodle.svg`](../src/as
 
 [`ChatContactPanel`](../src/features/chat/components/ChatContactPanel.vue): foto,
 nome editável (`displayName`, erro no campo), celular com copiar, "Ver no WhatsApp".
-Paciente vinculado: nome, idade, próximo e último atendimento, total, **Abrir
+Paciente vinculado: nome, idade, próximo (em destaque) e último atendimento, total, **Abrir
 ficha** e **Agendar** (abre o agendamento com o paciente escolhido), **Desvincular**. Sem vínculo: **Vincular a
 um paciente** (lateral com busca) e **Cadastrar paciente**, que abre
 `/pacientes/novo` com nome e celular pré-preenchidos via `history.state`
@@ -196,7 +199,7 @@ um paciente** (lateral com busca) e **Cadastrar paciente**, que abre
 "Adicionar tag" (busca, marca/desmarca, até 20). Notas internas (até 2000
 caracteres; apagar para autor, gerente ou dono). Mídias trocadas: até 9 miniaturas
 das mensagens já carregadas e o total `mediaCount` (a API não tem lista de mídias).
-Bloquear contato com confirmação.
+No rodapé, "Abrir no WhatsApp" e "Bloquear contato" (com confirmação).
 
 Escritas no contato exigem `chat.assign`.
 
@@ -250,7 +253,7 @@ Tudo vem de `summary.permissions` (`chat.can()`); a API revalida.
 | `chat.transfer` | Transferir qualquer conversa e "Transferir para mim" (sem ela, quem atende pode passar a própria conversa) |
 | `chat.tags_manage` | Criar/editar/apagar tags |
 | `chat.quick_replies_manage` | Criar/editar/apagar respostas rápidas |
-| `chat.debug` | Item "Depuração" e a tela [de depuração](chat-whatsapp-debug.md) (só o dono) |
+| `chat.debug` | A tela [de depuração](chat-whatsapp-debug.md) (só o dono) |
 
 ## Tags
 
@@ -262,7 +265,7 @@ contraste em [Cores → Chat e tags](Design%20System/cores.md#chat-e-tags).
 ## Cores do chat
 
 Balões, fundo, hora/status, "lido" e o fundo escuro sobre fotos usam os tokens
-`--ds-chat-*` (cores do WhatsApp: fundo bege, enviado verde, recebido branco); detalhes em
+`--ds-chat-*` (cores do Agenda: enviado azul-claro da marca, recebido branco); detalhes em
 [Cores → Chat e tags](Design%20System/cores.md#chat-e-tags).
 
 ## Acessibilidade

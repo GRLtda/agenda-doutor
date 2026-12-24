@@ -77,6 +77,8 @@ addMessage('c1', { direction: 'inbound', source: 'contact', type: 'image', text:
 addMessage('c1', { direction: 'inbound', source: 'contact', type: 'image', text: '', status: 'received', sentAt: ago(18 * min), media: { status: 'failed', failureReason: 'O arquivo expirou no WhatsApp antes de ser baixado. Peça para o contato enviar de novo.' } })
 addMessage('c1', { direction: 'inbound', source: 'contact', type: 'location', text: 'https://maps.google.com/?q=-23.55,-46.63', status: 'received', sentAt: ago(15 * min) })
 addMessage('c1', { direction: 'outbound', source: 'crm', type: 'text', text: 'Pode vir amanhã às 14h, te espero!', status: 'failed', errorMessage: 'O WhatsApp da clínica estava desconectado na hora do envio.', sentAt: ago(10 * min), sentBy: ME })
+addMessage('c1', { direction: 'outbound', source: 'crm', type: 'image', text: 'Campanha de verão ☀️', status: 'read', sentAt: ago(8 * min), sentBy: ME, media: { status: 'stored', mimeType: 'image/jpeg', width: 400, height: 300, thumbnailUrl: svg('#0057ff', 'Campanha de verão') } })
+addMessage('c1', { direction: 'outbound', source: 'crm', type: 'interactive', text: 'Quer aproveitar? Toque em uma opção.', status: 'read', sentAt: ago(8 * min - 1000), sentBy: ME, interactive: { kind: 'buttons', title: 'Botox com 20% off', footer: 'Válido até sexta', options: [{ label: 'Quero agendar', kind: 'reply' }, { label: 'Ver valores', kind: 'reply' }, { label: 'Agora não', kind: 'reply' }] } })
 addMessage('c1', { direction: 'inbound', source: 'contact', type: 'text', text: 'Combinado, obrigada!', status: 'received', sentAt: ago(37 * min - 36 * min) })
 // ?hostil=1: conteúdo que costuma quebrar layout (texto sem espaços, URL enorme, HTML, nome longo, RTL).
 if (params.get('hostil') === '1') {

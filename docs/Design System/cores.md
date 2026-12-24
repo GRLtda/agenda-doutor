@@ -106,15 +106,15 @@ A prévia que imita o app (`--ds-whatsapp-*`) continua só nos modelos de mensag
 
 | Token | Valor | Uso |
 | --- | --- | --- |
-| `--ds-chat-accent` / `-accent-bg` / `-accent-text` | `#15803d` / `#d9fdd3` / `#14532d` | Verde do chat: não lidas e enviar (texto branco); filtro ligado e nome de quem enviou. |
-| `--ds-chat-bar` | `#f0f2f5` | Cabeçalho da conversa, barra de digitação e conversa selecionada. |
-| `--ds-chat-bg` | `#efeae2` | Fundo da área de mensagens. |
+| `--ds-chat-accent` / `-accent-bg` / `-accent-text` | `--azul-principal` / `--ds-brand-100` / `--ds-brand-700` | Destaque do chat: não lidas e enviar (texto branco); filtro ligado e nome de quem enviou. |
+| `--ds-chat-bar` | `--ds-surface-subtle` | Cabeçalho da conversa e barra de digitação. |
+| `--ds-chat-bg` | `--ds-surface-muted` | Fundo da área de mensagens. |
 | `--ds-chat-doodle` | `rgb(15 23 42 / 0.055)` (escuro: branco 4%) | Cor dos ícones do papel de parede da conversa (máscara SVG repetida). |
 | `--ds-chat-in-bg` / `--ds-chat-in-border` | `--ds-surface` / transparente | Balão recebido. |
-| `--ds-chat-out-bg` / `--ds-chat-out-border` | `#d9fdd3` / transparente | Balão enviado (no `.dark`, `#005c4b`). |
-| `--ds-chat-meta` | `#54656f` | Hora, status (relógio, ✓, ✓✓) e origem ("Ana", "Pelo celular", "Automática"). `--ds-text-muted` dá 4,3:1 sobre o balão enviado e não passa AA. |
+| `--ds-chat-out-bg` / `--ds-chat-out-border` | `--ds-brand-100` / transparente | Balão enviado (no `.dark`, azul da marca a 16% e 35%). |
+| `--ds-chat-meta` | `--ds-slate-600` | Hora, status (relógio, ✓, ✓✓) e origem ("Ana", "Pelo celular", "Automática"). `--ds-text-muted` dá 4,3:1 sobre o balão enviado e não passa AA. |
 | `--ds-chat-scrim` | `rgb(15 23 42 / 0.55)` | Fundo da hora, da duração e do play sobre fotos e vídeos (texto em `--branco`). |
-| `--ds-chat-read` | `#0277bd` | ✓✓ de mensagem lida. Sempre acompanhado de texto para leitor de tela ("Lida"). |
+| `--ds-chat-read` | `--azul-principal` | ✓✓ de mensagem lida. Sempre acompanhado de texto para leitor de tela ("Lida"). |
 
 Tags: o `colorKey` da API vira um par fundo + texto. Todos os pares passam AA
 (4,5:1) a 12px; o chip sempre mostra o nome da tag, a cor só ajuda a reconhecer.

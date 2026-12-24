@@ -1,13 +1,12 @@
 <script>
 // Rascunhos por conversa, só em memória (somem ao recarregar a página).
 const drafts = new Map()
-const EMOJIS = ['😀', '😊', '😉', '😍', '🥰', '😘', '🙂', '🤗', '🤩', '😂', '😅', '😎', '🤔', '😢', '😮', '🙏', '👍', '👏', '👋', '💪', '✌️', '🤝', '👌', '❤️', '💙', '💚', '✨', '🌟', '🎉', '🎂', '🌸', '🌷', '💐', '☀️', '📅', '⏰', '📍', '📞', '✅', '❗']
 </script>
 
 <script setup>
 // Barra de digitação: texto que cresce até 6 linhas, respostas rápidas ("/"), emoji, anexos com prévia
 // e legenda, gravação de voz (clique ou segurar; arrastar para a esquerda cancela) e estados bloqueados.
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import {
   FileText, Image as ImageIcon, Lock, Mic, Plus, Send, Smile, Sticker, Trash2, X, Zap, CornerUpLeft, ListChecks,
 } from 'lucide-vue-next'
@@ -25,8 +24,6 @@ const props = defineProps({
   replyTo: { type: Object, default: null },
   quickReplies: { type: Array, default: () => [] },
   compact: { type: Boolean, default: false },
-  // Botões e listas só no modo equipe: o WhatsApp Web comum não tem e nem todo aparelho os mostra.
-  teamMode: { type: Boolean, default: false },
 })
 const phone = useMedia('(max-width: 768px)')
 const small = computed(() => props.compact || phone.value)
@@ -73,7 +70,8 @@ function pickQuick(reply) {
   nextTick(() => field.value?.focus())
 }
 
-// --- Emoji ---
+// --- Emoji (carregado só ao abrir) ---
+const ChatEmojiPicker = defineAsyncComponent(() => import('./ChatEmojiPicker.vue'))
 const emojiOpen = ref(false)
 function addEmoji(emoji) {
   const el = field.value?.el
@@ -385,22 +383,22 @@ defineExpose({ focus: () => field.value?.focus(), setAttachment })
 
       <div v-else class="chat-composer__bar">
         <div class="chat-composer__tools">
-          <div class="chat-composer__menu-wrap">
+          <div v-click-outside="() => { attachOpen = false }" class="chat-composer__menu-wrap">
             <button type="button" class="chat-composer__icon" aria-label="Anexar arquivo" :aria-expanded="attachOpen" @click="attachOpen = !attachOpen; emojiOpen = false"><Plus :size="24" aria-hidden="true" /></button>
             <transition name="ds-menu">
               <div v-if="attachOpen" class="chat-composer__popover chat-composer__menu" role="menu" style="--ds-menu-shift: 8px">
                 <button type="button" role="menuitem" @click="chooseFile('media')"><ImageIcon :size="16" aria-hidden="true" /> Foto ou vídeo</button>
                 <button type="button" role="menuitem" @click="chooseFile('document')"><FileText :size="16" aria-hidden="true" /> Documento</button>
                 <button type="button" role="menuitem" @click="chooseFile('sticker')"><Sticker :size="16" aria-hidden="true" /> Figurinha</button>
-                <button v-if="teamMode" type="button" role="menuitem" @click="attachOpen = false; emit('open-interactive')"><ListChecks :size="16" aria-hidden="true" /> Botões e listas</button>
+                <button type="button" role="menuitem" @click="attachOpen = false; emit('open-interactive')"><ListChecks :size="16" aria-hidden="true" /> Mensagem com botões</button>
               </div>
             </transition>
           </div>
-          <div v-if="!small" class="chat-composer__menu-wrap">
+          <div v-if="!small" v-click-outside="() => { emojiOpen = false }" class="chat-composer__menu-wrap">
             <button type="button" class="chat-composer__icon" aria-label="Inserir emoji" :aria-expanded="emojiOpen" @click="emojiOpen = !emojiOpen; attachOpen = false"><Smile :size="20" aria-hidden="true" /></button>
             <transition name="ds-menu">
-              <div v-if="emojiOpen" class="chat-composer__popover chat-composer__emoji" role="dialog" aria-label="Emojis" style="--ds-menu-shift: 8px">
-                <button v-for="e in EMOJIS" :key="e" type="button" :aria-label="`Inserir ${e}`" @click="addEmoji(e)">{{ e }}</button>
+              <div v-if="emojiOpen" class="chat-composer__popover chat-composer__emoji" style="--ds-menu-shift: 8px" @keydown.esc.stop="emojiOpen = false; field?.focus()">
+                <ChatEmojiPicker @pick="addEmoji" />
               </div>
             </transition>
           </div>
@@ -503,9 +501,7 @@ defineExpose({ focus: () => field.value?.focus(), setAttachment })
 .chat-composer__menu { display: flex; flex-direction: column; min-width: 190px; padding: var(--ds-space-1); }
 .chat-composer__menu button { display: flex; align-items: center; gap: var(--ds-space-2); min-height: 40px; padding: 0 var(--ds-space-3); border: 0; border-radius: var(--ds-radius-sm); background: transparent; color: var(--ds-text); font: inherit; font-size: var(--ds-font-base); text-align: left; cursor: pointer; }
 .chat-composer__menu button:hover, .chat-composer__menu button:focus-visible { background: var(--ds-surface-subtle); outline: none; }
-.chat-composer__emoji { display: grid; grid-template-columns: repeat(8, 36px); gap: 2px; padding: var(--ds-space-2); }
-.chat-composer__emoji button { width: 36px; height: 36px; border: 0; border-radius: var(--ds-radius-sm); background: transparent; font-size: 20px; cursor: pointer; }
-.chat-composer__emoji button:hover, .chat-composer__emoji button:focus-visible { background: var(--ds-surface-subtle); outline: none; }
+.chat-composer__emoji { overflow: hidden; }
 .chat-composer__quick { left: var(--ds-space-4); right: var(--ds-space-4); bottom: calc(100% - var(--ds-space-1)); max-height: 280px; padding: var(--ds-space-1); }
 .chat-composer__quick-item { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: var(--ds-space-2) var(--ds-space-3); border: 0; border-radius: var(--ds-radius-sm); background: transparent; text-align: left; font: inherit; cursor: pointer; }
 .chat-composer__quick-item.is-active, .chat-composer__quick-item:hover { background: var(--ds-surface-brand); }
@@ -549,8 +545,6 @@ defineExpose({ focus: () => field.value?.focus(), setAttachment })
 @media (max-width: 768px) {
   .chat-composer { padding: var(--ds-space-2); padding-bottom: max(var(--ds-space-2), env(safe-area-inset-bottom)); }
   .chat-composer__rec-hint { display: none; }
-  .chat-composer__emoji { grid-template-columns: repeat(6, 40px); }
-  .chat-composer__emoji button { width: 40px; height: 40px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .chat-composer__rec-dot { animation: none; }

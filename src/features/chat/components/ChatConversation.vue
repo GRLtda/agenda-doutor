@@ -212,7 +212,6 @@ const viewerTitle = computed(() => {
       :reply-to="replyTo"
       :quick-replies="chat.quickReplies"
       :compact="compact"
-      :team-mode="chat.teamMode"
       @send-text="sendText"
       @send-media="sendMedia"
       @open-interactive="interactiveOpen = true"

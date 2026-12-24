@@ -4,7 +4,7 @@
 // Docs: docs/chat-whatsapp.md
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Bug, MessageSquarePlus, Tag, WifiOff, Zap } from 'lucide-vue-next'
+import { MessageSquarePlus, Tag, WifiOff, Zap } from 'lucide-vue-next'
 import AppDropdownActions from '@/components/global/AppDropdownActions.vue'
 import BottomSheet from '@/components/global/BottomSheet.vue'
 import ChatConversationList from '@/features/chat/components/ChatConversationList.vue'
@@ -95,7 +95,6 @@ const canManageAny = computed(() => chat.can('chat.read'))
             <template #default="{ close }">
               <button type="button" class="dropdown-item" @click="close(); drawer = 'tags'"><Tag :size="14" />Tags</button>
               <button type="button" class="dropdown-item" @click="close(); drawer = 'quick'"><Zap :size="14" />Respostas rápidas</button>
-              <button v-if="chat.can('chat.debug')" type="button" class="dropdown-item" @click="close(); router.push({ name: 'marketing-chat-debug' })"><Bug :size="14" />Depuração</button>
             </template>
           </AppDropdownActions>
           </div>

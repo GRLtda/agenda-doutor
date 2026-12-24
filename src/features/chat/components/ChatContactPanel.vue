@@ -6,14 +6,13 @@ import { useRouter } from 'vue-router'
 import { useToast } from 'vue-toastification'
 import { format, differenceInYears } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
-import { CalendarPlus, Check, Copy, ExternalLink, Link2, Pencil, Plus, Trash2, UserPlus, X, Unlink, Image as ImageIcon, StickyNote } from 'lucide-vue-next'
+import { Ban, CalendarClock, CalendarPlus, Check, Copy, ExternalLink, FileUser, Image as ImageIcon, Link2, Pencil, Plus, StickyNote, Tag, Trash2, UserPlus, UserRound, X } from 'lucide-vue-next'
 import AppButton from '@/components/global/AppButton.vue'
 import AppSkeleton from '@/components/global/AppSkeleton.vue'
 import AppSearchInput from '@/components/global/AppSearchInput.vue'
 import AppTextarea from '@/components/global/AppTextarea.vue'
 import AppConfirmDialog from '@/components/global/AppConfirmDialog.vue'
 import FormInput from '@/components/global/FormInput.vue'
-import Switch from '@/components/global/Switch.vue'
 import ChatAvatar from './ChatAvatar.vue'
 import ChatTagChip from './ChatTagChip.vue'
 import { useChatStore } from '@/stores/chat'
@@ -88,6 +87,7 @@ const linkOpen = ref(false)
 const unlinking = ref(false)
 const age = computed(() => (summary.value?.birthDate ? differenceInYears(new Date(), new Date(summary.value.birthDate)) : null))
 const fmt = iso => (iso ? format(new Date(iso), "dd 'de' MMM 'às' HH:mm", { locale: ptBR }) : '')
+const fmtDay = iso => (iso ? format(new Date(iso), "dd 'de' MMM 'de' yyyy", { locale: ptBR }) : '')
 async function unlink() {
   unlinking.value = true
   try {
@@ -197,9 +197,28 @@ watch(editingName, v => { if (v) nextTick(() => nameInput.value?.inputRef?.focus
 
 <template>
   <aside class="chat-panel ds-scroll" aria-label="Dados do cliente">
-    <div class="chat-panel__top">
+    <header class="chat-panel__bar">
+      <h2>Dados do cliente</h2>
       <button v-if="showClose" type="button" class="chat-panel__close" aria-label="Fechar dados do cliente" @click="emit('close')"><X :size="18" aria-hidden="true" /></button>
-      <ChatAvatar :name="name" :photo-url="contact.photoUrl" :size="80" />
+    </header>
+
+    <div class="chat-panel__card chat-panel__who">
+      <div class="chat-panel__id">
+        <ChatAvatar :name="name" :photo-url="contact.photoUrl" :size="56" />
+        <div class="chat-panel__id-text">
+          <h3 class="chat-panel__name">
+            <span>{{ name }}</span>
+            <button v-if="canEdit && !editingName" type="button" class="chat-panel__mini" aria-label="Editar nome do contato" title="Editar nome" @click="startEditName"><Pencil :size="14" aria-hidden="true" /></button>
+          </h3>
+          <div class="chat-panel__phone">
+            <span>{{ contact.phoneFormatted || contact.phone }}</span>
+            <button type="button" class="chat-panel__mini" :aria-label="copied ? 'Celular copiado' : 'Copiar celular'" :title="copied ? 'Copiado' : 'Copiar celular'" @click="copyPhone">
+              <Check v-if="copied" :size="14" aria-hidden="true" /><Copy v-else :size="14" aria-hidden="true" />
+            </button>
+          </div>
+          <p v-if="contact.pushName && contact.pushName !== name" class="chat-panel__push">No WhatsApp: {{ contact.pushName }}</p>
+        </div>
+      </div>
       <div v-if="editingName" class="chat-panel__name-edit">
         <FormInput ref="nameInput" v-model="nameDraft" label="Nome do contato" :error="nameError" @update:model-value="nameError = ''" @keydown.enter="saveName" />
         <div class="chat-panel__row-actions">
@@ -207,54 +226,49 @@ watch(editingName, v => { if (v) nextTick(() => nameInput.value?.inputRef?.focus
           <AppButton size="sm" variant="primary" :loading="savingName" @click="saveName">Salvar</AppButton>
         </div>
       </div>
-      <h2 v-else class="chat-panel__name">
-        {{ name }}
-        <button v-if="canEdit" type="button" class="chat-panel__mini" aria-label="Editar nome do contato" @click="startEditName"><Pencil :size="14" aria-hidden="true" /></button>
-      </h2>
-      <p v-if="contact.pushName && contact.pushName !== name" class="chat-panel__push">No WhatsApp: {{ contact.pushName }}</p>
-      <div class="chat-panel__phone">
-        <span>{{ contact.phoneFormatted || contact.phone }}</span>
-        <button type="button" class="chat-panel__mini" :aria-label="copied ? 'Celular copiado' : 'Copiar celular'" @click="copyPhone">
-          <Check v-if="copied" :size="14" aria-hidden="true" /><Copy v-else :size="14" aria-hidden="true" />
-        </button>
-      </div>
-      <a v-if="waLink" class="chat-panel__wa" :href="waLink" target="_blank" rel="noopener noreferrer">Ver no WhatsApp <ExternalLink :size="12" aria-hidden="true" /></a>
     </div>
 
     <!-- Paciente -->
-    <section class="chat-panel__section">
-      <h3>Paciente</h3>
+    <section class="chat-panel__card">
+      <div class="chat-panel__head">
+        <h3><UserRound :size="16" aria-hidden="true" /> Paciente</h3>
+        <button v-if="summary && canEdit" type="button" class="chat-panel__link is-muted" :disabled="unlinking" @click="unlink">Desvincular</button>
+      </div>
       <div v-if="loading" class="chat-panel__sk"><AppSkeleton height="14px" width="70%" /><AppSkeleton height="12px" width="50%" /></div>
-      <div v-else-if="summary" class="chat-panel__patient">
-        <strong>{{ summary.name }}<template v-if="age !== null">, {{ age }} anos</template></strong>
-        <dl>
-          <div><dt>Próximo atendimento</dt><dd>{{ summary.nextAppointment ? fmt(summary.nextAppointment.startTime) : 'Nenhum agendado' }}</dd></div>
-          <div><dt>Último atendimento</dt><dd>{{ summary.lastAppointment ? fmt(summary.lastAppointment.startTime) : 'Ainda não houve' }}</dd></div>
+      <template v-else-if="summary">
+        <p class="chat-panel__patient-name">{{ summary.name }}<span v-if="age !== null"> · {{ age }} anos</span></p>
+        <div class="chat-panel__next" :class="{ 'is-empty': !summary.nextAppointment }">
+          <CalendarClock :size="18" aria-hidden="true" />
+          <span><small>Próximo atendimento</small><strong>{{ summary.nextAppointment ? fmt(summary.nextAppointment.startTime) : 'Nenhum agendado' }}</strong></span>
+        </div>
+        <dl class="chat-panel__facts">
+          <div><dt>Último</dt><dd>{{ summary.lastAppointment ? fmtDay(summary.lastAppointment.startTime) : 'Ainda não houve' }}</dd></div>
           <div><dt>Atendimentos</dt><dd>{{ summary.appointmentsCount || 0 }}</dd></div>
         </dl>
-        <div class="chat-panel__row-actions">
-          <AppButton size="sm" variant="outline" :to="`/pacientes/${summary.id}`">Abrir ficha</AppButton>
-          <AppButton v-if="canCrm('atendimentos.create')" size="sm" variant="primary" @click="emit('schedule')"><CalendarPlus :size="14" aria-hidden="true" /> Agendar</AppButton>
+        <div class="chat-panel__actions">
+          <AppButton v-if="canCrm('atendimentos.create')" size="md" variant="primary" @click="emit('schedule')"><CalendarPlus :size="16" aria-hidden="true" /> Agendar</AppButton>
+          <AppButton size="md" variant="outline" :to="`/pacientes/${summary.id}`"><FileUser :size="16" aria-hidden="true" /> Abrir ficha</AppButton>
         </div>
-        <button v-if="canEdit" type="button" class="chat-panel__link is-muted" :disabled="unlinking" @click="unlink"><Unlink :size="13" aria-hidden="true" /> Desvincular paciente</button>
-      </div>
-      <div v-else class="chat-panel__empty">
-        <p>Este contato ainda não está ligado a um paciente.</p>
-        <div v-if="canEdit" class="chat-panel__row-actions">
-          <AppButton size="sm" variant="outline" @click="linkOpen = true"><Link2 :size="14" aria-hidden="true" /> Vincular a um paciente</AppButton>
-          <AppButton v-if="canCrm('pacientes.create')" size="sm" variant="ghost" @click="createPatient"><UserPlus :size="14" aria-hidden="true" /> Cadastrar paciente</AppButton>
+      </template>
+      <template v-else>
+        <p class="chat-panel__muted">Este contato ainda não está ligado a um paciente.</p>
+        <div v-if="canEdit" class="chat-panel__actions">
+          <AppButton size="md" variant="primary" @click="linkOpen = true"><Link2 :size="16" aria-hidden="true" /> Vincular</AppButton>
+          <AppButton v-if="canCrm('pacientes.create')" size="md" variant="outline" @click="createPatient"><UserPlus :size="16" aria-hidden="true" /> Cadastrar</AppButton>
         </div>
-      </div>
+      </template>
     </section>
 
     <!-- Tags -->
-    <section class="chat-panel__section">
-      <h3>Tags</h3>
-      <div class="chat-panel__tags">
-        <ChatTagChip v-for="tag in contactTags" :key="tag.id" :tag="tag" :removable="canEdit" @remove="toggleTag" />
-        <button v-if="canEdit" type="button" class="chat-panel__add" :aria-expanded="tagPicker" @click="openTagPicker"><Plus :size="14" aria-hidden="true" /> Adicionar tag</button>
-        <span v-if="!contactTags.length && !canEdit" class="chat-panel__muted">Sem tags.</span>
+    <section class="chat-panel__card">
+      <div class="chat-panel__head">
+        <h3><Tag :size="16" aria-hidden="true" /> Tags</h3>
+        <button v-if="canEdit" type="button" class="chat-panel__link" :aria-expanded="tagPicker" @click="openTagPicker"><template v-if="tagPicker">Fechar</template><template v-else><Plus :size="14" aria-hidden="true" /> Adicionar</template></button>
       </div>
+      <div v-if="contactTags.length" class="chat-panel__tags">
+        <ChatTagChip v-for="tag in contactTags" :key="tag.id" :tag="tag" :removable="canEdit" @remove="toggleTag" />
+      </div>
+      <p v-else-if="!tagPicker" class="chat-panel__muted">Nenhuma tag.</p>
       <transition name="ds-pop">
         <div v-if="tagPicker" class="chat-panel__picker">
           <AppSearchInput v-model="tagSearch" placeholder="Buscar tag" autofocus />
@@ -281,16 +295,16 @@ watch(editingName, v => { if (v) nextTick(() => nameInput.value?.inputRef?.focus
     </section>
 
     <!-- Notas internas -->
-    <section class="chat-panel__section">
-      <h3>Notas internas <small>só a equipe vê</small></h3>
+    <section class="chat-panel__card">
+      <div class="chat-panel__head"><h3><StickyNote :size="16" aria-hidden="true" /> Notas internas</h3><small>Só a equipe vê</small></div>
       <div v-if="canEdit" class="chat-panel__note-form">
-        <AppTextarea v-model="noteDraft" placeholder="Escreva uma nota sobre este contato" :rows="2" :max-rows="6" :maxlength="2000" :error="noteError" @update:model-value="noteError = ''" />
-        <AppButton size="sm" variant="primary" :loading="savingNote" :disabled="!noteDraft.trim()" @click="addNote">Salvar nota</AppButton>
+        <AppTextarea v-model="noteDraft" placeholder="Escreva uma nota sobre este contato" :rows="1" :max-rows="6" :maxlength="2000" :error="noteError" @update:model-value="noteError = ''" />
+        <AppButton v-if="noteDraft.trim() || savingNote" size="sm" variant="primary" :loading="savingNote" @click="addNote">Salvar nota</AppButton>
       </div>
       <div v-if="notesState.loading && !notesState.items.length" class="chat-panel__sk"><AppSkeleton height="40px" /></div>
       <p v-else-if="notesState.error" class="chat-panel__error" role="alert">{{ notesState.error }} <button type="button" class="chat-panel__link" @click="chat.loadNotes(contactId)">Tentar de novo</button></p>
-      <p v-else-if="!notesState.items.length" class="chat-panel__empty-line"><StickyNote :size="16" aria-hidden="true" /> Nenhuma nota ainda.</p>
-      <ul v-else class="chat-panel__notes">
+      <p v-else-if="!notesState.items.length && !canEdit" class="chat-panel__muted">Nenhuma nota.</p>
+      <ul v-else-if="notesState.items.length" class="chat-panel__notes">
         <li v-for="note in notesState.items" :key="note.id">
           <p>{{ note.text }}</p>
           <span>{{ note.author?.name || 'Equipe' }} · {{ relativeTime(note.createdAt) }}</span>
@@ -300,21 +314,21 @@ watch(editingName, v => { if (v) nextTick(() => nameInput.value?.inputRef?.focus
     </section>
 
     <!-- Mídias -->
-    <section class="chat-panel__section">
-      <h3>Mídias trocadas <small v-if="detail?.mediaCount">{{ detail.mediaCount }}</small></h3>
+    <section class="chat-panel__card">
+      <div class="chat-panel__head"><h3><ImageIcon :size="16" aria-hidden="true" /> Fotos e vídeos</h3><small v-if="detail?.mediaCount">{{ detail.mediaCount }}</small></div>
       <div v-if="mediaItems.length" class="chat-panel__media">
         <button v-for="m in mediaItems" :key="m.id" type="button" :aria-label="`Abrir ${m.type === 'video' ? 'vídeo' : 'foto'}`" @click="emit('open-media', m)">
           <img :src="m._preview || m.media.thumbnailUrl" alt="" loading="lazy" decoding="async" />
         </button>
       </div>
-      <p v-else class="chat-panel__empty-line"><ImageIcon :size="16" aria-hidden="true" /> {{ detail?.mediaCount ? 'Role a conversa para ver as fotos e vídeos mais antigos.' : 'Nenhuma foto ou vídeo trocado.' }}</p>
+      <p v-else class="chat-panel__muted">{{ detail?.mediaCount ? 'Role a conversa para ver as fotos e vídeos mais antigos.' : 'Nenhuma foto ou vídeo trocado.' }}</p>
     </section>
 
-    <!-- Bloqueio -->
-    <section v-if="canEdit" class="chat-panel__section chat-panel__block">
-      <Switch :model-value="!!contact.blocked" label="Bloquear contato" :disabled="blocking" @update:model-value="onBlockToggle" />
-      <p class="chat-panel__muted">Contato bloqueado não aparece mais no chat e não recebe mensagens da clínica.</p>
-    </section>
+    <!-- Links do rodapé: pouco usados, sem competir com o paciente -->
+    <div class="chat-panel__foot">
+      <a v-if="waLink" :href="waLink" target="_blank" rel="noopener noreferrer"><ExternalLink :size="15" aria-hidden="true" /> Abrir no WhatsApp</a>
+      <button v-if="canEdit" type="button" :class="{ 'is-danger': !contact.blocked }" :disabled="blocking" @click="onBlockToggle(!contact.blocked)"><Ban :size="15" aria-hidden="true" /> {{ contact.blocked ? 'Desbloquear contato' : 'Bloquear contato' }}</button>
+    </div>
 
     <AppConfirmDialog
       v-model="blockConfirm"
@@ -337,53 +351,67 @@ watch(editingName, v => { if (v) nextTick(() => nameInput.value?.inputRef?.focus
 </template>
 
 <style scoped>
-.chat-panel { display: flex; flex-direction: column; height: 100%; min-height: 0; overflow-y: auto; background: var(--ds-surface); }
-.chat-panel__top { position: relative; display: flex; flex-direction: column; align-items: center; gap: var(--ds-space-1); padding: var(--ds-space-6) var(--ds-space-4) var(--ds-space-4); text-align: center; border-bottom: 1px solid var(--ds-border-subtle); }
-.chat-panel__close { position: absolute; top: var(--ds-space-2); right: var(--ds-space-2); display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border: 0; border-radius: var(--ds-radius-full); background: transparent; color: var(--ds-text-muted); cursor: pointer; }
-.chat-panel__close:hover { background: var(--ds-surface-subtle); }
-.chat-panel__name { display: inline-flex; align-items: center; gap: var(--ds-space-1); margin: var(--ds-space-2) 0 0; font-size: var(--ds-font-lg); font-weight: 700; color: var(--ds-text); max-width: 100%; min-width: 0; text-align: center; overflow-wrap: anywhere; }
-.chat-panel__name-edit { width: 100%; display: flex; flex-direction: column; gap: var(--ds-space-2); margin-top: var(--ds-space-2); text-align: left; }
-.chat-panel__push { margin: 0; font-size: var(--ds-font-xs); color: var(--ds-text-muted); max-width: 100%; text-align: center; overflow-wrap: anywhere; }
-.chat-panel__phone { display: inline-flex; align-items: center; gap: var(--ds-space-1); font-size: var(--ds-font-sm); color: var(--ds-text-secondary); }
-.chat-panel__wa { display: inline-flex; align-items: center; gap: 4px; font-size: var(--ds-font-xs); font-weight: 600; color: var(--azul-principal); text-decoration: none; }
-.chat-panel__wa:hover { text-decoration: underline; }
-.chat-panel__mini { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border: 0; border-radius: var(--ds-radius-full); background: transparent; color: var(--ds-text-muted); cursor: pointer; }
+.chat-panel { display: flex; flex-direction: column; gap: var(--ds-space-3); height: 100%; min-height: 0; padding: 0 var(--ds-space-3) var(--ds-space-4); overflow-y: auto; background: var(--ds-surface-subtle); }
+.chat-panel > * { flex-shrink: 0; }
+.chat-panel__bar { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; min-height: 60px; margin: 0 calc(var(--ds-space-3) * -1); padding: 0 var(--ds-space-3) 0 var(--ds-space-4); border-bottom: 1px solid var(--ds-border); background: var(--ds-surface); }
+.chat-panel__bar h2 { margin: 0; font-size: var(--ds-font-md); font-weight: 700; color: var(--ds-text); }
+.chat-panel__close { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border: 0; border-radius: var(--ds-radius-full); background: transparent; color: var(--ds-text-muted); cursor: pointer; }
+.chat-panel__close:hover { background: var(--ds-surface-subtle); color: var(--ds-text); }
+.chat-panel__card { position: relative; display: flex; flex-direction: column; gap: var(--ds-space-3); padding: var(--ds-space-4); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-lg); background: var(--ds-surface); }
+.chat-panel__head { display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-2); min-height: 20px; }
+.chat-panel__head h3 { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: var(--ds-font-sm); font-weight: 700; color: var(--ds-text); }
+.chat-panel__head h3 svg { color: var(--azul-principal); }
+.chat-panel__head small { font-size: var(--ds-font-xs); color: var(--ds-text-muted); }
+.chat-panel__id { display: flex; align-items: center; gap: var(--ds-space-3); min-width: 0; }
+.chat-panel__id-text { flex: 1; min-width: 0; }
+.chat-panel__name { display: flex; align-items: center; gap: 2px; margin: 0; font-size: var(--ds-font-md); font-weight: 700; color: var(--ds-text); overflow-wrap: anywhere; }
+.chat-panel__name span { min-width: 0; }
+.chat-panel__name-edit { display: flex; flex-direction: column; gap: var(--ds-space-2); }
+.chat-panel__push { margin: 0; font-size: var(--ds-font-xs); color: var(--ds-text-muted); overflow-wrap: anywhere; }
+.chat-panel__phone { display: flex; align-items: center; gap: 2px; font-size: var(--ds-font-sm); color: var(--ds-text-secondary); }
+.chat-panel__mini { flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border: 0; border-radius: var(--ds-radius-full); background: transparent; color: var(--ds-text-muted); cursor: pointer; }
 .chat-panel__mini:hover { background: var(--ds-surface-subtle); color: var(--ds-text); }
-.chat-panel__section { position: relative; display: flex; flex-direction: column; gap: var(--ds-space-3); padding: var(--ds-space-4); border-bottom: 1px solid var(--ds-border-subtle); }
-.chat-panel__section h3 { display: flex; align-items: baseline; gap: var(--ds-space-2); margin: 0; font-size: var(--ds-font-xs); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ds-text-muted); }
-.chat-panel__section h3 small { font-size: 11px; font-weight: 500; letter-spacing: 0; text-transform: none; }
-.chat-panel__patient { display: flex; flex-direction: column; gap: var(--ds-space-2); font-size: var(--ds-font-sm); }
-.chat-panel__patient strong { font-size: var(--ds-font-base); color: var(--ds-text); }
-.chat-panel__patient dl { margin: 0; display: flex; flex-direction: column; gap: var(--ds-space-1); }
-.chat-panel__patient dl div { display: flex; justify-content: space-between; gap: var(--ds-space-2); }
-.chat-panel__patient dt { color: var(--ds-text-muted); }
-.chat-panel__patient dd { margin: 0; color: var(--ds-text); font-weight: 600; text-align: right; }
+.chat-panel__mini:focus-visible, .chat-panel__close:focus-visible, .chat-panel__link:focus-visible, .chat-panel__foot :focus-visible, .chat-panel__media button:focus-visible { outline: 2px solid var(--ds-border-focus); outline-offset: 1px; }
+.chat-panel__patient-name { margin: 0; font-size: var(--ds-font-base); font-weight: 600; color: var(--ds-text); overflow-wrap: anywhere; }
+.chat-panel__patient-name span { font-weight: 400; color: var(--ds-text-muted); }
+.chat-panel__next { display: flex; align-items: center; gap: var(--ds-space-3); padding: var(--ds-space-3); border-radius: var(--ds-radius-control); background: var(--ds-brand-75); color: var(--ds-brand-700); }
+.chat-panel__next span { display: flex; flex-direction: column; min-width: 0; }
+.chat-panel__next small { font-size: var(--ds-font-xs); }
+.chat-panel__next strong { font-size: var(--ds-font-base); font-weight: 700; }
+.chat-panel__next.is-empty { background: var(--ds-surface-subtle); color: var(--ds-text-muted); }
+.chat-panel__next.is-empty strong { font-weight: 600; }
+.chat-panel__facts { display: flex; flex-direction: column; gap: var(--ds-space-1); margin: 0; font-size: var(--ds-font-sm); }
+.chat-panel__facts div { display: flex; justify-content: space-between; gap: var(--ds-space-2); }
+.chat-panel__facts dt { color: var(--ds-text-muted); }
+.chat-panel__facts dd { margin: 0; font-weight: 600; color: var(--ds-text); text-align: right; }
+.chat-panel__actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: var(--ds-space-2); }
+.chat-panel__actions :deep(.app-button) { width: 100%; padding-inline: var(--ds-space-2); gap: 6px; white-space: nowrap; }
 .chat-panel__row-actions { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); }
-.chat-panel__row-actions :deep(.app-button) { gap: 6px; }
-.chat-panel__empty p { margin: 0 0 var(--ds-space-2); font-size: var(--ds-font-sm); color: var(--ds-text-muted); }
-.chat-panel__tags { display: flex; flex-wrap: wrap; gap: var(--ds-space-1); }
-.chat-panel__add { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 var(--ds-space-2); border: 1px dashed var(--ds-border-control-hover); border-radius: var(--ds-radius-full); background: transparent; color: var(--ds-text-secondary); font: inherit; font-size: var(--ds-font-xs); font-weight: 600; cursor: pointer; }
-.chat-panel__add:hover { border-color: var(--azul-principal); color: var(--azul-principal); }
-.chat-panel__picker { display: flex; flex-direction: column; gap: var(--ds-space-2); padding: var(--ds-space-3); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-md); background: var(--ds-surface); box-shadow: var(--ds-shadow-md); }
+.chat-panel__tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.chat-panel__picker { display: flex; flex-direction: column; gap: var(--ds-space-2); padding-top: var(--ds-space-3); border-top: 1px solid var(--ds-border-subtle); }
 .chat-panel__picker-list { max-height: 200px; display: flex; flex-direction: column; }
 .chat-panel__picker-item { display: flex; align-items: center; gap: var(--ds-space-2); min-height: 36px; padding: 0 var(--ds-space-2); border: 0; border-radius: var(--ds-radius-sm); background: transparent; text-align: left; font: inherit; font-size: var(--ds-font-sm); color: var(--ds-text); cursor: pointer; }
 .chat-panel__picker-item span:nth-child(2) { flex: 1; }
 .chat-panel__picker-item:hover { background: var(--ds-surface-subtle); }
+.chat-panel__picker-item svg { color: var(--azul-principal); }
 .chat-panel__dot { width: 10px; height: 10px; border-radius: 50%; }
 .chat-panel__note-form { display: flex; flex-direction: column; align-items: flex-end; gap: var(--ds-space-2); }
 .chat-panel__notes { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--ds-space-2); }
-.chat-panel__notes li { position: relative; padding: var(--ds-space-2) var(--ds-space-8) var(--ds-space-2) var(--ds-space-3); border-radius: var(--ds-radius-sm); background: var(--ds-warning-bg); }
+.chat-panel__notes li { position: relative; padding: var(--ds-space-2) var(--ds-space-8) var(--ds-space-2) var(--ds-space-3); border-radius: var(--ds-radius-control); background: var(--ds-surface-subtle); }
 .chat-panel__notes p { margin: 0 0 2px; font-size: var(--ds-font-sm); color: var(--ds-text); white-space: pre-wrap; overflow-wrap: anywhere; }
-.chat-panel__notes span { font-size: 11px; color: var(--ds-text-muted); }
+.chat-panel__notes span { font-size: var(--ds-font-xs); color: var(--ds-text-muted); }
 .chat-panel__notes .chat-panel__mini { position: absolute; top: 4px; right: 4px; }
-.chat-panel__media { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--ds-space-1); }
+.chat-panel__media { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .chat-panel__media button { aspect-ratio: 1; padding: 0; overflow: hidden; border: 0; border-radius: var(--ds-radius-sm); background: var(--ds-surface-muted); cursor: zoom-in; }
 .chat-panel__media img { width: 100%; height: 100%; object-fit: cover; }
-.chat-panel__empty-line { display: flex; align-items: center; gap: var(--ds-space-2); margin: 0; font-size: var(--ds-font-sm); color: var(--ds-text-muted); }
-.chat-panel__muted { margin: 0; font-size: var(--ds-font-xs); color: var(--ds-text-muted); }
+.chat-panel__muted { margin: 0; font-size: var(--ds-font-sm); color: var(--ds-text-muted); }
 .chat-panel__error { margin: 0; font-size: var(--ds-font-sm); color: var(--ds-text-danger); }
-.chat-panel__link { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; padding: 0; border: 0; background: none; color: var(--azul-principal); font: inherit; font-size: var(--ds-font-sm); font-weight: 600; cursor: pointer; }
-.chat-panel__link.is-muted { color: var(--ds-text-muted); font-size: var(--ds-font-xs); }
+.chat-panel__link { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; border-radius: var(--ds-radius-xs); background: none; color: var(--azul-principal); font: inherit; font-size: var(--ds-font-sm); font-weight: 600; cursor: pointer; }
+.chat-panel__link:hover { text-decoration: underline; }
+.chat-panel__link.is-muted { color: var(--ds-text-muted); font-weight: 500; }
 .chat-panel__sk { display: flex; flex-direction: column; gap: var(--ds-space-2); }
-.chat-panel__block { border-bottom: 0; }
+.chat-panel__foot { display: flex; flex-direction: column; }
+.chat-panel__foot a, .chat-panel__foot button { display: flex; align-items: center; gap: var(--ds-space-2); min-height: 40px; padding: 0 var(--ds-space-3); border: 0; border-radius: var(--ds-radius-control); background: transparent; color: var(--ds-text-secondary); font: inherit; font-size: var(--ds-font-sm); font-weight: 600; text-decoration: none; cursor: pointer; }
+.chat-panel__foot a:hover, .chat-panel__foot button:hover { background: var(--ds-surface-muted); }
+.chat-panel__foot .is-danger { color: var(--ds-text-danger); }
 </style>

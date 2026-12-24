@@ -8,7 +8,7 @@
 
 - Rota `marketing/chat/depuracao` (`marketing-chat-debug`), view
   [`ChatDebugView`](../src/views/pages/marketing/pages/ChatDebugView.vue).
-- Entrada: Marketing → Chat → menu ⋯ → **Depuração** (só aparece com `chat.debug`).
+- Ferramenta interna: não há link no CRM. Abra `/marketing/chat/depuracao` com `chat.debug` e `CHAT_DEBUG_ENABLED=true` na API (desligada por padrão).
 - Permissão `chat.debug`: só o dono. Sem ela a tela mostra um estado bloqueado explicando
   o motivo. A API revalida e pode desligar tudo com `CHAT_DEBUG_ENABLED=false`
   (a permissão deixa de vir no resumo).

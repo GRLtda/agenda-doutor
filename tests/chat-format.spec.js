@@ -1,5 +1,6 @@
 // Funções puras do chat: cores de tag, mensagens de erro, datas, links, anexos e filtros.
 // Documentação: docs/chat-whatsapp.md
+import { EMOJI_CATEGORIES, searchEmojis } from '@/features/chat/chatEmojis'
 import { describe, expect, it } from 'vitest'
 import {
   capitalizeSentences, chatErrorMessage, compareConversations, dayLabel, linkify, matchesFilters, previewInfo,
@@ -38,6 +39,16 @@ describe('chatFormat', () => {
     expect(validateAttachment(big)).toMatch(/limite é 10 MB/)
     expect(validateAttachment(new File(['x'], 'virus.exe'))).toMatch(/não pode ser enviado/)
     expect(validateAttachment(new File(['ok'], 'doc.pdf', { type: 'application/pdf' }))).toBe('')
+  })
+
+  it('busca emojis em português, sem acento e sem emoji repetido na categoria', () => {
+    expect(searchEmojis('coração azul').map(e => e.char)).toContain('💙')
+    expect(searchEmojis('CORACAO').length).toBeGreaterThan(5)
+    expect(searchEmojis('xyzxyz')).toEqual([])
+    for (const c of EMOJI_CATEGORIES) {
+      expect(new Set(c.items.map(i => i.char)).size).toBe(c.items.length)
+      expect(c.items.every(i => i.char && i.words)).toBe(true)
+    }
   })
 
   it('ordena fixadas primeiro e depois pela mais recente', () => {

@@ -624,6 +624,24 @@ export const useChatStore = defineStore('chat', () => {
     }
   }
 
+  /**
+   * Imagem seguida dos botões. O WhatsApp da clínica não junta os dois na mesma mensagem, então os botões
+   * só saem depois que a imagem foi enviada (ou após `waitMs`), para não chegarem na ordem trocada.
+   * Imagem recusada: nada de botões, ela fica na conversa com o motivo.
+   */
+  async function sendInteractiveWithImage(id, payload, file, waitMs = 20_000) {
+    if (!file) return sendInteractive(id, payload)
+    const sent = await sendMedia(id, { file })
+    if (!sent.ok) return sent
+    const until = Date.now() + waitMs
+    while (Date.now() < until) {
+      const image = thread(id).items.find(m => m.clientMessageId === sent.clientMessageId)
+      if (!image || image.status !== 'queued') break
+      await new Promise(resolve => setTimeout(resolve, 250))
+    }
+    return sendInteractive(id, payload)
+  }
+
   async function sendMedia(id, { file, caption = '', kind = 'auto', durationSec = null, replyTo = null, existingId = null, onProgress }) {
     const clientMessageId = existingId || newClientMessageId()
     const previewUrl = URL.createObjectURL(file)
@@ -649,7 +667,7 @@ export const useChatStore = defineStore('chat', () => {
       })
       replaceLocal(id, clientMessageId, { ...data, _preview: previewUrl })
       claimIfUnassigned(id)
-      return { ok: true }
+      return { ok: true, clientMessageId }
     } catch (error) {
       const message = chatErrorMessage(error, 'O arquivo não foi enviado. Tente de novo.')
       replaceLocal(id, clientMessageId, {
@@ -845,7 +863,7 @@ export const useChatStore = defineStore('chat', () => {
     // avisos
     dismissIncoming, setSound,
     // conversa
-    open, refreshConversation, loadThread, loadOlder, markRead, notifyTyping, sendText, sendInteractive, sendMedia, retry,
+    open, refreshConversation, loadThread, loadOlder, markRead, notifyTyping, sendText, sendInteractive, sendInteractiveWithImage, sendMedia, retry,
     runConversationAction, transfer, updateFlags, startConversation,
     // contato
     loadContact, updateContact, linkPatient, unlinkPatient, setTags, loadNotes, addNote, removeNote,
