@@ -38,6 +38,7 @@ const svgs = { conversations: emptySvg, select: selectSvg }
   padding: var(--ds-space-6) var(--ds-space-4);
   text-align: center;
 }
+.chat-empty :deep(.state-cell) { padding-bottom: 0; }
 .chat-empty.is-small { min-height: 0; padding: var(--ds-space-4); }
 .chat-empty__art { width: min(200px, 70%); margin: 0 auto var(--ds-space-3); }
 .is-small .chat-empty__art { width: min(140px, 60%); }

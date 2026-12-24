@@ -4,7 +4,7 @@
 // Docs: docs/chat-whatsapp.md
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { MessageSquarePlus, Tag, WifiOff, Zap } from 'lucide-vue-next'
+import { MessageSquarePlus, Tag, Zap } from 'lucide-vue-next'
 import AppDropdownActions from '@/components/global/AppDropdownActions.vue'
 import BottomSheet from '@/components/global/BottomSheet.vue'
 import ChatConversationList from '@/features/chat/components/ChatConversationList.vue'
@@ -85,10 +85,7 @@ const canManageAny = computed(() => chat.can('chat.read'))
     <template v-else>
       <div class="chat-page__col chat-page__list">
         <div class="chat-page__title">
-          <div>
-            <h1>Conversas</h1>
-            <p v-if="!chat.whatsappConnected" class="chat-page__status is-off"><WifiOff :size="13" aria-hidden="true" /> WhatsApp desconectado</p>
-          </div>
+          <h1>Conversas</h1>
           <div class="chat-page__tools">
           <button v-if="chat.can('chat.send')" type="button" class="chat-page__icon" aria-label="Nova conversa" title="Nova conversa" @click="drawer = 'new'"><MessageSquarePlus :size="20" aria-hidden="true" /></button>
           <AppDropdownActions v-if="canManageAny" menu-width="220px">
@@ -121,7 +118,7 @@ const canManageAny = computed(() => chat.can('chat.read'))
           <p class="chat-page__loading">Abrindo a conversa…</p>
         </div>
         <div v-else-if="!mobile" class="chat-page__center">
-          <ChatEmpty title="WhatsApp da clínica" text="Escolha uma conversa para ler e responder sem sair do Agenda Doutor." illustration="select" />
+          <ChatEmpty title="WhatsApp da clínica" :text="chat.whatsappConnected || chat.conversations.length ? 'Escolha uma conversa para ler e responder sem sair do Agenda Doutor.' : 'Depois de conectar, as conversas da clínica aparecem aqui.'" illustration="select" />
         </div>
       </div>
 
@@ -155,8 +152,6 @@ const canManageAny = computed(() => chat.can('chat.read'))
 .chat-page__icon:focus-visible { outline: 2px solid var(--ds-border-focus); }
 .chat-page__title { display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-2); padding: var(--ds-space-4) var(--ds-space-4) 0; }
 .chat-page__title h1 { margin: 0; font-size: var(--ds-font-xl); font-weight: 700; color: var(--ds-text); }
-.chat-page__status { display: flex; align-items: center; gap: 4px; margin: 2px 0 0; font-size: var(--ds-font-xs); color: var(--ds-text-muted); }
-.chat-page__status.is-off { color: var(--ds-warning-text); font-weight: 600; }
 .chat-page__center { flex: 1; display: flex; align-items: center; justify-content: center; background: var(--ds-chat-bar); }
 .chat-page__loading { margin: 0; font-size: var(--ds-font-sm); color: var(--ds-text-muted); }
 .chat-page__blocked { flex: 1; display: flex; align-items: center; justify-content: center; }

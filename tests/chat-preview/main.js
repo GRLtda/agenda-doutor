@@ -31,7 +31,7 @@ auth.user = { id: 'me', _id: 'me', name: 'Ana Souza', role: 'owner', clinic: { p
 auth.accessToken = 'preview'
 auth.isTokenExpiringSoon = () => false // sessão falsa nunca vence
 // Perfil dono: libera Agendar e Cadastrar paciente na prévia.
-usePermissionsStore().applyFromServer({ isOwner: true, permissions: ['atendimentos.create', 'pacientes.create', 'pacientes.view'] })
+usePermissionsStore().applyFromServer({ isOwner: true, permissions: ['atendimentos.create', 'marketing.conexao', 'pacientes.create', 'pacientes.view'] })
 // Nada sai do PC: toda chamada fora do chat (ex.: tela de agendamento) recebe uma resposta vazia.
 // ?encaixe=1: todo horário aparece com o profissional ocupado, para ver o aviso de encaixe.
 const busy = new URLSearchParams(location.search).has('encaixe')

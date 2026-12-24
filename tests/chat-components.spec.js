@@ -2,6 +2,10 @@
 // Documentação: docs/chat-whatsapp.md
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import ChatConversationList from '@/features/chat/components/ChatConversationList.vue'
+import { useChatStore } from '@/stores/chat'
+import { usePermissionsStore } from '@/stores/permissions'
 import ChatConversationItem from '@/features/chat/components/ChatConversationItem.vue'
 import ChatMessage from '@/features/chat/components/ChatMessage.vue'
 import ChatComposer from '@/features/chat/components/ChatComposer.vue'
@@ -237,5 +241,41 @@ describe('ChatMediaViewer', () => {
     await w.setProps({ items: [item('r')] })
     await flushPromises()
     expect(w.find('.chat-viewer__slide img').attributes('src')).toBe('o-r')
+  })
+})
+
+describe('ChatConversationList sem WhatsApp', () => {
+  const build = ({ connected = false, conversations = [], allowed = true } = {}) => {
+    setActivePinia(createPinia())
+    vi.stubGlobal('IntersectionObserver', class { observe() {} unobserve() {} disconnect() {} })
+    usePermissionsStore().applyFromServer({ isOwner: false, permissions: allowed ? ['marketing.conexao'] : [] })
+    const chat = useChatStore()
+    chat.summary = { whatsapp: { connected }, permissions: ['chat.read'], teamMode: false }
+    chat.list.loaded = true
+    chat.loadTags = vi.fn(async () => {})
+    if (conversations.length) chat.conversations.push(...conversations)
+    return mount(ChatConversationList, { global: { stubs: { RouterLink: { props: ['to'], template: '<a :href="to"><slot /></a>' }, ChatConversationItem: true } } })
+  }
+  const link = w => w.findAll('a').find(a => a.text().includes('Conectar o WhatsApp'))
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('sem conversa: só o convite, com o botão para a tela de conexão', () => {
+    const w = build()
+    expect(w.text()).toContain('Conecte o WhatsApp da clínica')
+    expect(link(w).attributes('href')).toBe('/marketing/conexao')
+    expect(w.find('.chat-list__head').exists()).toBe(false)
+  })
+
+  it('sem permissão para conectar: explica a quem pedir, sem botão', () => {
+    const w = build({ allowed: false })
+    expect(link(w)).toBeUndefined()
+    expect(w.text()).toContain('Peça ao gerente')
+  })
+
+  it('conectado e sem conversa: não fala em conectar', () => {
+    const w = build({ connected: true })
+    expect(w.text()).toContain('Nenhuma conversa ainda')
+    expect(link(w)).toBeUndefined()
+    expect(w.find('.chat-list__head').exists()).toBe(true)
   })
 })

@@ -14,6 +14,7 @@
 | Depuração | Rota `marketing/chat/depuracao` (`marketing-chat-debug`), interna: sem link no CRM e desligada por padrão na API | Eventos, contatos e mensagens da sincronização; ver [Depuração](chat-whatsapp-debug.md) |
 
 - **Balão desligado** (pedido em 24/12/2026): o `ChatWidget` saiu do `DefaultLayout`; o chat abre só em Marketing → Chat. O que segue sobre o balão vale para quando ele voltar.
+- **WhatsApp desconectado:** sem conversa, a lista vira o convite **Conectar o WhatsApp** (Marketing → Conexão); com conversas, elas continuam e uma faixa traz o mesmo botão. Quem não tem `marketing.conexao` lê para pedir ao gerente.
 - O balão fica acima do botão da Lia (mesmo canto) e oculto em `marketing/chat`,
   em telas `fullscreen`, para quem não tem `chat.read` e quando o WhatsApp está
   desconectado e o resumo não tem nenhuma conversa.

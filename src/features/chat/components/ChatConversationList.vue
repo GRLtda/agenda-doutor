@@ -11,6 +11,7 @@ import StyledSelect from '@/components/global/StyledSelect.vue'
 import ChatConversationItem from './ChatConversationItem.vue'
 import ChatEmpty from './ChatEmpty.vue'
 import { useChatStore } from '@/stores/chat'
+import { usePermissions } from '@/composables/usePermissions'
 import { tagStyle } from '../chatFormat'
 
 const props = defineProps({
@@ -19,6 +20,8 @@ const props = defineProps({
 })
 const emit = defineEmits(['select'])
 const chat = useChatStore()
+const { can } = usePermissions()
+const canConnect = computed(() => can('marketing.conexao'))
 
 const search = ref(chat.filters.search)
 let searchTimer = null
@@ -88,6 +91,13 @@ const empty = computed(() => {
     }
     return { kind: 'filter', title: 'Nada por aqui', text: filtered.value ? 'Nenhuma conversa combina com os filtros escolhidos.' : byTab[chat.filters.assigned] }
   }
+  if (!chat.whatsappConnected) {
+    return {
+      kind: 'disconnected',
+      title: 'Conecte o WhatsApp da clínica',
+      text: canConnect.value ? 'Leia o QR code com o celular da clínica para ver e responder as conversas por aqui.' : 'Peça ao gerente da clínica para conectar. Depois disso, as conversas aparecem aqui.',
+    }
+  }
   return { kind: 'none', title: 'Nenhuma conversa ainda', text: 'Quando um paciente mandar mensagem para o WhatsApp da clínica, ela aparece aqui.' }
 })
 
@@ -144,12 +154,14 @@ onBeforeUnmount(() => {
 })
 
 const typingName = id => chat.typing[id]?.name || ''
+// Desconectado e sem conversa: nada para buscar nem filtrar, só o convite para conectar.
+const nothingToFilter = computed(() => chat.list.loaded && !items.value.length && !chat.list.error && empty.value.kind === 'disconnected')
 const showSkeleton = computed(() => chat.list.loading && !items.value.length)
 </script>
 
 <template>
   <section class="chat-list" :class="{ 'is-compact': compact }" aria-label="Conversas">
-    <div class="chat-list__head">
+    <div v-if="!nothingToFilter" class="chat-list__head">
       <AppSearchInput v-model="search" class="chat-list__search" placeholder="Buscar por nome ou celular" aria-label="Buscar conversas por nome, celular ou 4 últimos dígitos" />
       <div v-if="!chat.teamMode" class="chat-list__chips" role="group" aria-label="Filtrar conversas">
         <button v-for="chip in chips" :key="chip.key" type="button" class="chat-list__chip" :class="{ 'is-on': chip.on }" :aria-pressed="chip.on" @click="pickChip(chip)">
@@ -161,6 +173,11 @@ const showSkeleton = computed(() => chat.list.loading && !items.value.length)
         <StyledSelect v-model="status" :options="statusOptions" prefix="Status:" />
         <StyledSelect v-if="chat.tags.length" v-model="tagId" :options="tagOptions" prefix="Tag:" />
       </div>
+    </div>
+
+    <div v-if="!compact && !chat.whatsappConnected && items.length" class="chat-list__connect" role="status">
+      <span>Mensagens novas não estão chegando.</span>
+      <AppButton v-if="canConnect" variant="primary" size="sm" to="/marketing/conexao">Conectar o WhatsApp</AppButton>
     </div>
 
     <div v-if="chat.list.error && !items.length" class="chat-list__state" role="alert">
@@ -183,13 +200,13 @@ const showSkeleton = computed(() => chat.list.loading && !items.value.length)
       <ChatEmpty
         :title="empty.title"
         :text="empty.text"
-        :illustration="empty.kind === 'none' ? 'conversations' : ''"
+        :illustration="['none', 'disconnected'].includes(empty.kind) ? 'conversations' : ''"
         :icon="empty.kind === 'search' ? SearchX : Filter"
-        :small="compact || empty.kind !== 'none'"
+        :small="compact || !['none', 'disconnected'].includes(empty.kind)"
       >
         <AppButton v-if="empty.kind === 'search' || filtered" variant="outline" @click="clearFilters">Limpar busca e filtros</AppButton>
         <AppButton v-else-if="empty.kind === 'filter' && chat.filters.assigned === 'me'" variant="outline" @click="assigned = 'unassigned'">Ver sem responsável</AppButton>
-        <AppButton v-else-if="empty.kind === 'none' && !chat.whatsappConnected" variant="primary" to="/marketing/conexao">Conectar o WhatsApp</AppButton>
+        <AppButton v-else-if="empty.kind === 'disconnected' && canConnect" variant="primary" to="/marketing/conexao">Conectar o WhatsApp</AppButton>
       </ChatEmpty>
     </div>
 
@@ -231,6 +248,7 @@ const showSkeleton = computed(() => chat.list.loading && !items.value.length)
 .chat-list__dot { flex-shrink: 0; width: 8px; height: 8px; border-radius: 50%; }
 .chat-list__tabs :deep(.tab-button) { white-space: nowrap; }
 .chat-list__filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--ds-space-2); }
+.chat-list__connect { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ds-space-2) var(--ds-space-3); margin: var(--ds-space-1) var(--ds-space-4) var(--ds-space-3); padding: var(--ds-space-3); border-radius: var(--ds-radius-lg); background: var(--ds-surface-subtle); font-size: var(--ds-font-sm); color: var(--ds-text-secondary); }
 .chat-list__items { flex: 1; min-height: 0; padding: 0 var(--ds-space-2) var(--ds-space-4); }
 .chat-list__divider { margin: var(--ds-space-1) var(--ds-space-3); border: 0; border-top: 1px solid var(--ds-border-subtle); }
 .chat-list__sentinel { height: 1px; }
