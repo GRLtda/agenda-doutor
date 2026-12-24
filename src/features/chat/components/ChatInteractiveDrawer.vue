@@ -12,7 +12,7 @@ import AppButton from '@/components/global/AppButton.vue'
 import { getConversationAppointments } from '@/api/chat'
 import ChatMessage from './ChatMessage.vue'
 import { useChatStore } from '@/stores/chat'
-import { chatErrorMessage, contactName, kindFromFile, validateAttachment } from '../chatFormat'
+import { CHAT_TIME_ZONE, chatErrorMessage, contactName, kindFromFile, validateAttachment } from '../chatFormat'
 import { INTERACTIVE_PRESETS, interactiveError, needsAppointment, buildInteractivePayload } from '../chatInteractive'
 
 const props = defineProps({ conversation: { type: Object, required: true } })
@@ -37,7 +37,7 @@ onMounted(async () => {
 
 const appointmentOptions = computed(() => appointments.value.map(a => ({
   value: a.id,
-  label: new Date(a.startTime).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }),
+  label: new Date(a.startTime).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: CHAT_TIME_ZONE }),
 })))
 const kindOptions = [{ value: 'buttons', label: 'Botões (até 3)' }, { value: 'list', label: 'Lista (até 10)' }]
 const optionKinds = [{ value: 'reply', label: 'Resposta' }, { value: 'url', label: 'Abrir link' }, { value: 'call', label: 'Ligar' }]

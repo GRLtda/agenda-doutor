@@ -3,8 +3,8 @@
 import { EMOJI_CATEGORIES, searchEmojis } from '@/features/chat/chatEmojis'
 import { describe, expect, it } from 'vitest'
 import {
-  capitalizeSentences, chatErrorMessage, compareConversations, dayLabel, formatText, linkify, matchesFilters, plainText, previewInfo,
-  relativeTime, sourceLabel, statusInfo, tagStyle, validateAttachment,
+  capitalizeSentences, chatErrorMessage, compareConversations, dayKey, dayLabel, formatText, linkify, matchesFilters, plainText, previewInfo,
+  relativeTime, shortDate, shortDateTime, sourceLabel, statusInfo, tagStyle, timeHM, validateAttachment,
 } from '@/features/chat/chatFormat'
 
 describe('chatFormat', () => {
@@ -21,11 +21,35 @@ describe('chatFormat', () => {
   })
 
   it('formata hora relativa e rótulos de dia', () => {
-    const now = new Date('2026-12-08T15:00:00')
-    expect(relativeTime('2026-12-08T09:05:00', now)).toBe('09:05')
-    expect(relativeTime('2026-12-07T09:05:00', now)).toBe('Ontem')
-    expect(dayLabel('2026-12-08T09:05:00', now)).toBe('Hoje')
-    expect(dayLabel('2026-12-07T09:05:00', now)).toBe('Ontem')
+    const now = new Date('2026-12-08T15:00:00-03:00')
+    expect(relativeTime('2026-12-08T09:05:00-03:00', now)).toBe('09:05')
+    expect(relativeTime('2026-12-07T09:05:00-03:00', now)).toBe('Ontem')
+    expect(dayLabel('2026-12-08T09:05:00-03:00', now)).toBe('Hoje')
+    expect(dayLabel('2026-12-07T09:05:00-03:00', now)).toBe('Ontem')
+  })
+
+  it('mostra o horário de Brasília com o aparelho em qualquer fuso', () => {
+    const previous = process.env.TZ
+    try {
+      for (const tz of ['Europe/Madrid', 'Asia/Tokyo', 'America/Los_Angeles', 'America/Recife']) {
+        process.env.TZ = tz
+        const now = new Date('2026-12-24T12:54:00Z')
+        expect(timeHM('2026-12-14T18:06:00Z')).toBe('15:06')
+        expect(timeHM('2026-12-24T03:00:00Z')).toBe('00:00')
+        // 23:04 do dia 16 em Brasília, já dia 17 na Espanha
+        expect(dayLabel('2026-12-17T02:04:00Z', now)).toBe('16 de dezembro')
+        expect(dayKey('2026-12-17T02:04:00Z')).toBe(dayKey('2026-12-16T12:00:00Z'))
+        expect(dayLabel('2026-12-24T02:59:00Z', now)).toBe('Ontem')
+        expect(relativeTime('2026-12-20T12:00:00Z', now)).toBe('Dom')
+        expect(shortDateTime('2026-12-24T12:30:00Z')).toBe('24 de dez às 09:30')
+        expect(shortDate('2027-01-01T01:00:00Z')).toBe('31 de dez de 2026')
+      }
+      expect(timeHM(null)).toBe('')
+      expect(shortDate('')).toBe('')
+    } finally {
+      if (previous === undefined) delete process.env.TZ
+      else process.env.TZ = previous
+    }
   })
 
   it('separa links do texto sem gerar HTML', () => {

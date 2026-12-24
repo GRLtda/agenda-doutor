@@ -44,44 +44,73 @@ export function newClientMessageId() {
 }
 
 const pad = n => String(n).padStart(2, '0')
-const startOfDay = d => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
 const DAY = 86400000
 const WEEKDAYS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
 const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
 
+/** O chat mostra sempre o horário de Brasília, mesmo com o aparelho em outro fuso. */
+export const CHAT_TIME_ZONE = 'America/Sao_Paulo'
+const zoned = new Intl.DateTimeFormat('en-US', {
+  timeZone: CHAT_TIME_ZONE, hourCycle: 'h23',
+  year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric',
+})
+
+/** Partes da data em Brasília (`month` de 0 a 11; `days` conta dias corridos). Nulo se a data não vale. */
+export function chatDateParts(value) {
+  const d = new Date(value)
+  if (value === null || value === undefined || value === '' || Number.isNaN(d.getTime())) return null
+  const p = {}
+  for (const { type, value: text } of zoned.formatToParts(d)) if (type !== 'literal') p[type] = Number(text)
+  const month = p.month - 1
+  const midnight = Date.UTC(p.year, month, p.day)
+  return { year: p.year, month, day: p.day, hour: p.hour % 24, minute: p.minute, second: p.second, weekday: new Date(midnight).getUTCDay(), days: midnight / DAY }
+}
+
 export function timeHM(iso) {
-  if (!iso) return ''
-  const d = new Date(iso)
-  return Number.isNaN(d.getTime()) ? '' : `${pad(d.getHours())}:${pad(d.getMinutes())}`
+  const p = chatDateParts(iso)
+  return p ? `${pad(p.hour)}:${pad(p.minute)}` : ''
 }
 
 /** Hora relativa da lista: 10:42 · Ontem · Seg · 12/11 · 12/11/25. */
 export function relativeTime(iso, now = new Date()) {
-  if (!iso) return ''
-  const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return ''
-  const diff = Math.round((startOfDay(now) - startOfDay(d)) / DAY)
+  const p = chatDateParts(iso)
+  if (!p) return ''
+  const today = chatDateParts(now)
+  const diff = today.days - p.days
   if (diff <= 0) return timeHM(iso)
   if (diff === 1) return 'Ontem'
-  if (diff < 7) return WEEKDAYS[d.getDay()]
-  const short = `${pad(d.getDate())}/${pad(d.getMonth() + 1)}`
-  return d.getFullYear() === now.getFullYear() ? short : `${short}/${String(d.getFullYear()).slice(2)}`
+  if (diff < 7) return WEEKDAYS[p.weekday]
+  const short = `${pad(p.day)}/${pad(p.month + 1)}`
+  return p.year === today.year ? short : `${short}/${String(p.year).slice(2)}`
 }
 
 /** Separador de dia das mensagens: Hoje · Ontem · 12 de dezembro (· de 2025). */
 export function dayLabel(iso, now = new Date()) {
-  const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return ''
-  const diff = Math.round((startOfDay(now) - startOfDay(d)) / DAY)
+  const p = chatDateParts(iso)
+  if (!p) return ''
+  const today = chatDateParts(now)
+  const diff = today.days - p.days
   if (diff === 0) return 'Hoje'
   if (diff === 1) return 'Ontem'
-  const label = `${d.getDate()} de ${MONTHS[d.getMonth()]}`
-  return d.getFullYear() === now.getFullYear() ? label : `${label} de ${d.getFullYear()}`
+  const label = `${p.day} de ${MONTHS[p.month]}`
+  return p.year === today.year ? label : `${label} de ${p.year}`
 }
 
 export const dayKey = iso => {
-  const d = new Date(iso)
-  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
+  const p = chatDateParts(iso)
+  return p ? `${p.year}-${p.month}-${p.day}` : ''
+}
+
+/** 24 de dez às 09:30 */
+export function shortDateTime(iso) {
+  const p = chatDateParts(iso)
+  return p ? `${pad(p.day)} de ${MONTHS[p.month].slice(0, 3)} às ${timeHM(iso)}` : ''
+}
+
+/** 24 de dez de 2026 */
+export function shortDate(iso) {
+  const p = chatDateParts(iso)
+  return p ? `${pad(p.day)} de ${MONTHS[p.month].slice(0, 3)} de ${p.year}` : ''
 }
 
 export function formatDuration(sec) {

@@ -1,5 +1,6 @@
 // Formatação e regras puras da depuração do chat (sem Vue). Ver docs/chat-whatsapp-debug.md.
 // Esta tela é técnica de propósito (dono da clínica / suporte): mostra nomes de eventos e etapas.
+import { chatDateParts } from '../chatFormat'
 
 /** Etapas do caminho de uma mensagem. `tone` aponta para o par --ds-tag-<tone>-bg/-text. */
 export const STAGES = {
@@ -75,16 +76,16 @@ const pad = (n, size = 2) => String(n).padStart(size, '0')
 
 /** 14:03:22.481: o milésimo ajuda a ver a ordem de eventos quase simultâneos. */
 export function clock(iso, withMs = true) {
-  const d = new Date(iso)
-  if (!iso || Number.isNaN(d.getTime())) return ''
-  const base = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
-  return withMs ? `${base}.${pad(d.getMilliseconds(), 3)}` : base
+  const p = chatDateParts(iso)
+  if (!p) return ''
+  const base = `${pad(p.hour)}:${pad(p.minute)}:${pad(p.second)}`
+  return withMs ? `${base}.${pad(new Date(iso).getMilliseconds(), 3)}` : base
 }
 
 export function dateTime(iso) {
-  const d = new Date(iso)
-  if (!iso || Number.isNaN(d.getTime())) return '—'
-  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)} ${clock(iso, false)}`
+  const p = chatDateParts(iso)
+  if (!p) return '—'
+  return `${pad(p.day)}/${pad(p.month + 1)} ${clock(iso, false)}`
 }
 
 /** "há 3 min", "há 2 h", "há 5 dias". */

@@ -341,3 +341,7 @@ uma consulta. Botões de link e ligação não executam ação.
 - Prévia borrada (`media.previewUrl`): vem junto com a mensagem do WhatsApp e aparece na hora, enquanto o arquivo baixa.
 - Conversa antiga (`media.status: 'remote'`): foto (até 10 MB) e figurinha são pedidas sozinhas quando chegam perto da tela (`requestRemote`, no máximo 4 por vez). Vídeo, áudio e documento esperam o toque.
 - `ChatMediaViewer`: todas as fotos e vídeos já carregados da conversa. Arrastar, setas do teclado ou miniaturas. Baixa só o original da vez e das vizinhas; perto do começo pede as mensagens mais antigas e continua na mesma foto.
+
+## Horário
+
+O chat mostra sempre o horário de Brasília (`America/Sao_Paulo`), seja qual for o fuso do aparelho. Use `timeHM`, `dayLabel`, `shortDateTime` e afins de `chatFormat.js`, nunca `getHours()`.

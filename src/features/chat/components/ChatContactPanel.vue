@@ -4,8 +4,7 @@
 import { computed, defineAsyncComponent, nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useToast } from 'vue-toastification'
-import { format, differenceInYears } from 'date-fns'
-import { ptBR } from 'date-fns/locale'
+import { differenceInYears } from 'date-fns'
 import { Ban, CalendarClock, CalendarPlus, Check, Copy, ExternalLink, FileUser, Image as ImageIcon, Link2, Pencil, Plus, StickyNote, Tag, Trash2, UserPlus, UserRound, X } from 'lucide-vue-next'
 import AppButton from '@/components/global/AppButton.vue'
 import AppSkeleton from '@/components/global/AppSkeleton.vue'
@@ -17,7 +16,7 @@ import ChatAvatar from './ChatAvatar.vue'
 import ChatTagChip from './ChatTagChip.vue'
 import { useChatStore } from '@/stores/chat'
 import { usePermissions } from '@/composables/usePermissions'
-import { chatErrorMessage, chatFieldErrors, contactName, relativeTime, tagStyle } from '../chatFormat'
+import { chatErrorMessage, chatFieldErrors, contactName, relativeTime, shortDate, shortDateTime, tagStyle } from '../chatFormat'
 
 const ChatLinkPatientDrawer = defineAsyncComponent(() => import('./ChatLinkPatientDrawer.vue'))
 
@@ -86,8 +85,6 @@ const waLink = computed(() => {
 const linkOpen = ref(false)
 const unlinking = ref(false)
 const age = computed(() => (summary.value?.birthDate ? differenceInYears(new Date(), new Date(summary.value.birthDate)) : null))
-const fmt = iso => (iso ? format(new Date(iso), "dd 'de' MMM 'às' HH:mm", { locale: ptBR }) : '')
-const fmtDay = iso => (iso ? format(new Date(iso), "dd 'de' MMM 'de' yyyy", { locale: ptBR }) : '')
 async function unlink() {
   unlinking.value = true
   try {
@@ -239,10 +236,10 @@ watch(editingName, v => { if (v) nextTick(() => nameInput.value?.inputRef?.focus
         <p class="chat-panel__patient-name">{{ summary.name }}<span v-if="age !== null"> · {{ age }} anos</span></p>
         <div class="chat-panel__next" :class="{ 'is-empty': !summary.nextAppointment }">
           <CalendarClock :size="18" aria-hidden="true" />
-          <span><small>Próximo atendimento</small><strong>{{ summary.nextAppointment ? fmt(summary.nextAppointment.startTime) : 'Nenhum agendado' }}</strong></span>
+          <span><small>Próximo atendimento</small><strong>{{ summary.nextAppointment ? shortDateTime(summary.nextAppointment.startTime) : 'Nenhum agendado' }}</strong></span>
         </div>
         <dl class="chat-panel__facts">
-          <div><dt>Último</dt><dd>{{ summary.lastAppointment ? fmtDay(summary.lastAppointment.startTime) : 'Ainda não houve' }}</dd></div>
+          <div><dt>Último</dt><dd>{{ summary.lastAppointment ? shortDate(summary.lastAppointment.startTime) : 'Ainda não houve' }}</dd></div>
           <div><dt>Atendimentos</dt><dd>{{ summary.appointmentsCount || 0 }}</dd></div>
         </dl>
         <div class="chat-panel__actions">
