@@ -32,6 +32,23 @@ Links de texto do modelo seguem o renderer Markdown existente. Os botões de
 navegação usam a estrutura fornecida pelas ferramentas do backend. Permissões e
 confirmações são verificadas pelos fluxos normais de cada tela.
 
+### Ir até a tela, guiar e baixar
+
+`useLiaReply` trata a resposta que acabou de chegar (nunca o histórico):
+
+- `metadata.autoNavigate` abre o destino de mesmo `id` em `metadata.navigation`, já
+  validado por `safeProductNavigation`. Vale no chat, na nova tentativa e na busca do
+  topo. Fechar a Lia antes da resposta cancela a ida.
+- No computador a Lia continua aberta ao lado. No celular ela fecha; no modo guia, o
+  botão da Lia avisa que os passos continuam na conversa. Na busca do topo, o modo
+  guia abre o chat com os passos.
+- `metadata.exports` com um arquivo baixa sozinho; com vários, o usuário escolhe.
+
+`LiaReportFiles` são os botões Planilha e PDF dos cartões com `exportId`. O estado do
+download fica por relatório em `useLiaReportDownload`, então o pedido por comando e o
+botão mostram o mesmo carregando e o mesmo erro. `LiaClinicReport` mostra o relatório
+da clínica por seções; dinheiro segue `useMoneyMask`.
+
 ### Busca global com a Lia
 
 A busca do top bar (`TopBar.vue`) abre um painel com Ações, Contatos e, para
@@ -82,7 +99,7 @@ As quatro entradas iniciais agora são Agenda do dia, Acompanhar pacientes, Resu
 
 Ao abrir outra conversa, um skeleton substitui o conteúdo durante o carregamento. Os ícones das entradas usam uma coluna fixa e o texto ocupa o espaço restante nos dois modos. Markdown tem hierarquia de títulos, negrito, itálico, listas/níveis, citações, separadores, tabelas, tachado e formatação de código quando presente. HTML livre, imagens e links arbitrários do modelo continuam bloqueados; links de pacientes são produzidos pelos dados estruturados autorizados.
 
-Listagens por procedimento, aniversariantes e rankings financeiros têm pacientes clicáveis e páginas de dez linhas. Ao abrir um perfil, a Lia se recolhe no desktop e fecha no celular, mantendo a conversa. A página é buscada por referência ao relatório autorizado; filtros e corte temporal não vêm do cliente. Erros mantêm a página anterior, requisições são canceladas ao desmontar o card e respostas de outra conversa/identidade são ignoradas. Cada relatório possui colunas tipadas para uma futura exportação, sem implementar planilhas agora. Dados são relidos ao navegar e podem mudar com correções da clínica. Cards históricos sem o novo descritor não ganham paginação retroativa: basta pedir novamente o relatório.
+Listagens por procedimento, aniversariantes e rankings financeiros têm pacientes clicáveis e páginas de dez linhas. Ao abrir um perfil, a Lia se recolhe no desktop e fecha no celular, mantendo a conversa. A página é buscada por referência ao relatório autorizado; filtros e corte temporal não vêm do cliente. Erros mantêm a página anterior, requisições são canceladas ao desmontar o card e respostas de outra conversa/identidade são ignoradas. Planilha e PDF trazem todas as linhas, não só a página aberta. Dados são relidos ao navegar e podem mudar com correções da clínica. Cards históricos sem o novo descritor não ganham paginação retroativa: basta pedir novamente o relatório.
 
 O microfone fica à direita, ao lado de enviar, e grava até 60 s após permissão do navegador. Durante a gravação, o campo dá lugar a uma barra com pausa à esquerda, ondas do nível real do microfone, tempo em `m:ss`, cancelar e enviar. O analisador não conecta o microfone aos alto-falantes. Pausar encerra a gravação, transcreve e preenche o campo com foco para revisar, sem enviar. Clicar em enviar enquanto grava encerra, transcreve e envia o texto pelo chat normal. O limite automático de 60 s usa o modo de revisão. A transcrição bloqueia novos cliques para evitar duplicação; cancelar descarta qualquer resultado atrasado. Não há resposta por áudio.
 

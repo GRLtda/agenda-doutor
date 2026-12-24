@@ -9,7 +9,7 @@ const question = text => ({ id: 'q-' + Date.now(), role: 'user', content: text, 
 const answer = (content, metadata = {}) => ({ id: 'a-' + Date.now(), role: 'assistant', content, metadata, createdAt: now() })
 const auth = reactive({ user: { _id: 'preview', name: 'Guilherme Exemplo', role: 'owner', clinic: 'preview' } })
 const context = ref(null)
-const reportPage = (page = 1) => ({ type: 'patient_list', entityType: 'patient', title: 'Pacientes por último procedimento', value: 23, definition: 'Exemplo fictício: última realização há mais de três meses.', items: Array.from({ length: page === 3 ? 3 : 10 }, (_, index) => ({ id: String((page - 1) * 10 + index + 1).padStart(24, '0'), name: `Paciente exemplo ${(page - 1) * 10 + index + 1}`, lastProcedureAt: '2026-01-15T15:00:00Z' })), report: { id: 'preview-report', version: 1, total: 23, page, pageSize: 10, columns: [{ key: 'name', label: 'Paciente', type: 'patient' }, { key: 'lastProcedureAt', label: 'Realizado em', type: 'date' }] } })
+const reportPage = (page = 1) => ({ type: 'patient_list', entityType: 'patient', title: 'Pacientes por último procedimento', value: 23, definition: 'Exemplo fictício: última realização há mais de três meses.', items: Array.from({ length: page === 3 ? 3 : 10 }, (_, index) => ({ id: String((page - 1) * 10 + index + 1).padStart(24, '0'), name: `Paciente exemplo ${(page - 1) * 10 + index + 1}`, lastProcedureAt: '2026-01-15T15:00:00Z' })), exportId: 'preview-report', report: { id: 'preview-report', version: 1, total: 23, page, pageSize: 10, columns: [{ key: 'name', label: 'Paciente', type: 'patient' }, { key: 'lastProcedureAt', label: 'Realizado em', type: 'date' }] } })
 const appointmentReportPage = (page = 1) => ({
   type: 'appointment_list', entityType: 'patient', title: 'Atendimentos em aberto',
   definition: '01/11/2026 a 30/11/2026. Agendados, confirmados e iniciados.',
@@ -42,13 +42,23 @@ export const state = reactive({ isAvailable: true, isOpen: true, isSending: fals
 export const useAuthStore = () => auth
 export const useLiaStore = () => state
 export const useLiaPageContext = () => context
+// Prévia visual: tudo liberado, sem permissão real.
+export const usePermissionsStore = () => ({ isReady: true, can: () => true, canAny: () => true, canAll: () => true })
 export const submitLiaFeedback = async (_conversationId, _messageId, feedback) => ({ data: { feedback: { kind: feedback.kind, vote: feedback.vote, status: 'new' } } })
+export const downloadLiaReport = async (_conversationId, _reportId, format) => { await new Promise(resolve => setTimeout(resolve, 900)); if (format === 'pdf') throw { response: { status: 403, data: { message: 'Exemplo: seu acesso atual não permite baixar este relatório.' } } }; return { data: new Blob(['Arquivo fictício da prévia']) } }
 export const transcribeLiaAudio = async () => ({ data: { text: 'Como está minha agenda hoje? Esta é uma transcrição fictícia da prévia.' } })
 export function scenario(name) {
   state.startNewConversation(); state.conversations = history(); state.isOpen = true
   if (name === 'empty-history') { state.conversations = []; return }
   if (name === 'conversation') { void state.selectConversation('agenda'); return }
   if (name === 'report') { state.activeConversationId = 'retornos'; state.messages = [question('Quero um relatório por procedimento e período.'), answer('Confira o resultado abaixo.', { analyticsCards: [reportPage()], suggestions: [{ label: 'Ver outro período', prompt: 'Quero consultar outro período.' }, { label: 'Consultar agenda', prompt: 'Como está minha agenda de hoje?' }] })]; return }
+  if (name === 'files') { state.activeConversationId = 'resultados'; state.messages = [question('Baixa isso em planilha.'), answer('Baixando **Relatório da clínica** em planilha. Se o download não começar, use o botão abaixo.', { exports: [{ reportId: 'preview-files', format: 'xlsx', title: 'Relatório da clínica' }] })]; return }
+  if (name === 'clinic-report') { state.activeConversationId = 'resultados'; state.messages = [question('Faz o relatório completo de novembro.'), answer('Pronto. Relatório da clínica, 01/11/2026 a 30/11/2026. Abaixo está o resumo; as tabelas completas vão na planilha ou no PDF.\n\nFicou de fora: funil (o funil está desligado nesta clínica).', { analyticsCards: [{ type: 'clinic_report', title: 'Relatório da clínica', exportId: 'preview-clinic', period: { label: 'custom', from: '2026-11-01T03:00:00Z', to: '2026-12-01T02:59:59Z' }, sections: [
+    { key: 'atendimentos', title: 'Atendimentos', metrics: [{ label: 'Total', value: 148, type: 'number', previous: 131 }, { label: 'Realizados', value: 124, type: 'number', previous: 112 }, { label: 'Faltas', value: 9, type: 'number', previous: 12 }, { label: 'Taxa de faltas', value: 6.8, type: 'percent' }] },
+    { key: 'financeiro', title: 'Recebimentos', metrics: [{ label: 'Recebido de pacientes', value: 4820000, type: 'currency_cents', previous: 4390000 }, { label: 'Saldo a receber do período', value: 910000, type: 'currency_cents' }], note: 'Recebido é o que entrou menos estornos.' },
+    { key: 'contas_pagar', title: 'Contas a pagar', metrics: [{ label: 'Pago no período', value: 1730000, type: 'currency_cents' }] },
+    { key: 'estoque', title: 'Estoque', metrics: [{ label: 'Abaixo do mínimo', value: 3, type: 'number' }], note: 'Posição de hoje; o estoque não depende do período escolhido.' },
+  ] }] })]; return }
   if (name === 'appointment-report') { state.activeConversationId = 'agenda'; state.messages = [question('Liste os atendimentos do mês abertos e não finalizados.'), answer('Confira os atendimentos em aberto do período.', { analyticsCards: [appointmentReportPage()] })]; return }
   if (name === 'product-help') { state.activeConversationId = 'ajuda'; state.messages = [question('Como configuro um modelo de termo novo?'), answer('**Modelos de termos**\n\n1. Abra Configurações → Termos de Consentimento e clique em Criar Novo Modelo.\n2. Preencha Nome do Modelo e Conteúdo do Termo.\n3. Confira o conteúdo e clique em Criar Modelo.', { navigation: [{ id: 'consent-templates', label: 'Abrir Modelos de Termos', to: '/?settings=1&tab=termos' }, { id: 'consent-template-create', label: 'Criar modelo de termo', to: '/?settings=1&tab=termos&create=1' }] })]; return }
   if (name === 'chart') state.messages = [question('Como foram os atendimentos neste período?'), answer('Aqui está a distribuição por data dos atendimentos retornados pela consulta.', { analyticsCards: [
