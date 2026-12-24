@@ -17,6 +17,7 @@ import { shortDateTime } from '@/features/chat/chatFormat'
 import { usePermissions } from '@/composables/usePermissions'
 import * as api from '@/api/funnel'
 import { cardAlerts, funnelErrorMessage, funnelFieldErrors, historyText, LOST_REASONS, lostLabel, money, STAGES } from '../funnel'
+import { stageIcon, stageVars } from '../stages'
 import type { FunnelCardDetail, FunnelStage, LostReason } from '../funnel'
 
 const CreateAppointmentModal = defineAsyncComponent(() => import('@/components/pages/dashboard/CreateAppointmentModal.vue'))
@@ -35,7 +36,7 @@ const form = reactive({ interest: '', note: '', value: 0 })
 const fields = ref<Record<string, string>>({})
 const dirty = computed(() => Boolean(card.value) && (form.interest !== (card.value?.interest || '') || form.note !== (card.value?.note || '') || Math.round(form.value * 100) !== (card.value?.estimateCents || 0)))
 const alerts = computed(() => (card.value ? cardAlerts(card.value) : []))
-const stageOptions = STAGES.map(stage => ({ value: stage.key, label: stage.label }))
+const currentStage = computed(() => (card.value && (card.value.open || card.value.stage === 'won') ? card.value.stage : ''))
 
 async function load() {
   error.value = ''
@@ -65,6 +66,7 @@ async function run(name: string, action: () => Promise<unknown>, fallback: strin
 }
 
 async function changeStage(stage: string) {
+  if (stage === currentStage.value) return
   if (await run('move', () => api.moveCard(props.cardId, stage as FunnelStage), 'Não conseguimos mudar a etapa. Tente de novo.')) await load()
 }
 async function save() {
@@ -136,7 +138,12 @@ async function scheduled() {
       <p v-if="!card.patientId" class="funnel-drawer__hint">Para agendar, cadastre a pessoa com este celular. O cartão se liga sozinho.</p>
 
       <template v-if="canEdit">
-        <StyledSelect :model-value="card.open || card.stage === 'won' ? card.stage : ''" :options="stageOptions" :label="card.outcome === 'lost' ? 'Voltar para o quadro em' : 'Etapa'" placeholder="Escolha a etapa" :disabled="busy === 'move'" @update:model-value="changeStage(String($event))" />
+        <fieldset class="funnel-drawer__stages" :disabled="busy === 'move'">
+          <legend>{{ card.outcome === 'lost' ? 'Voltar para o quadro em' : 'Etapa' }}</legend>
+          <button v-for="stage in STAGES" :key="stage.key" type="button" :style="stageVars(stage.key)" :aria-pressed="currentStage === stage.key" @click="changeStage(stage.key)">
+            <component :is="stageIcon(stage.key)" :size="18" aria-hidden="true" /><span>{{ stage.label }}</span>
+          </button>
+        </fieldset>
         <FormInput v-model="form.interest" label="Interesse" placeholder="Ex.: botox, preenchimento" :input-attrs="{ maxlength: 120 }" :error="fields.interest" />
         <div v-if="can('financeiro.valores')" class="funnel-drawer__money">
           <span>Valor estimado</span>
@@ -194,6 +201,13 @@ async function scheduled() {
 .is-success { background: var(--ds-success-bg); color: var(--ds-success-text); }
 .funnel-drawer__lost, .funnel-drawer__hint { margin: 0; font-size: var(--ds-font-sm); color: var(--ds-text-muted); }
 .funnel-drawer__actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: var(--ds-space-2); }
+.funnel-drawer__stages { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.funnel-drawer__stages legend { margin-bottom: 6px; padding: 0; font-size: var(--ds-font-sm); font-weight: 500; color: var(--ds-text-secondary); }
+.funnel-drawer__stages button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 64px; min-width: 0; padding: 6px 2px; border: 1px solid var(--ds-border); border-radius: var(--ds-radius-control); background: var(--ds-surface); font: inherit; font-size: var(--ds-font-xs); line-height: 1.2; color: var(--ds-text-muted); text-align: center; cursor: pointer; }
+.funnel-drawer__stages button:hover { border-color: var(--stage); color: var(--stage); }
+.funnel-drawer__stages button:focus-visible { outline: 2px solid var(--ds-border-focus); outline-offset: 1px; }
+.funnel-drawer__stages button[aria-pressed='true'] { border-color: var(--stage); background: var(--stage-bg); color: var(--stage); font-weight: 700; }
+.funnel-drawer__stages:disabled button { opacity: 0.6; cursor: wait; }
 .funnel-drawer__money { display: flex; flex-direction: column; gap: 6px; font-size: var(--ds-font-sm); color: var(--ds-text-danger); }
 .funnel-drawer__money span { font-weight: 500; color: var(--ds-text-secondary); }
 .funnel-drawer__money .is-muted { color: var(--ds-text-muted); }
@@ -204,7 +218,9 @@ async function scheduled() {
 .funnel-drawer__row { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); }
 .funnel-drawer__history { padding-top: var(--ds-space-4); border-top: 1px solid var(--ds-border); }
 .funnel-drawer__history h3 { margin: 0 0 var(--ds-space-3); font-size: var(--ds-font-sm); font-weight: 700; color: var(--ds-text); }
-.funnel-drawer__history ol { display: flex; flex-direction: column; gap: var(--ds-space-3); margin: 0; padding: 0; list-style: none; }
-.funnel-drawer__history li { display: flex; flex-direction: column; font-size: var(--ds-font-sm); color: var(--ds-text); }
+.funnel-drawer__history ol { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.funnel-drawer__history li { position: relative; display: flex; flex-direction: column; padding: 0 0 var(--ds-space-4) 20px; font-size: var(--ds-font-sm); color: var(--ds-text); }
+.funnel-drawer__history li::before { content: ''; position: absolute; top: 6px; left: 0; width: 9px; height: 9px; border-radius: var(--ds-radius-full); background: var(--azul-principal); }
+.funnel-drawer__history li:not(:last-child)::after { content: ''; position: absolute; top: 18px; bottom: -4px; left: 4px; width: 1px; background: var(--ds-border); }
 .funnel-drawer__history small { font-size: var(--ds-font-xs); color: var(--ds-text-muted); }
 </style>

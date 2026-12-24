@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { cardAlerts, elapsed, funnelFieldErrors, historyText, matchesSearch, money } from '@/features/funnel/funnel'
+import { cardAlerts, elapsed, funnelFieldErrors, historyText, matchesFilter, matchesSearch, money } from '@/features/funnel/funnel'
 import { usePermissionsStore } from '@/stores/permissions'
 import * as api from '@/api/funnel'
 import FunnelView from '@/views/pages/marketing/pages/FunnelView.vue'
@@ -29,12 +29,20 @@ describe('avisos do cartão', () => {
   it('agenda em horário de Brasília, falta e horário que passou', () => {
     expect(texts({ stage: 'scheduled', appointmentAt: '2026-12-25T17:00:00Z' })).toEqual(['info: Amanhã, 14:00'])
     expect(texts({ stage: 'scheduled', appointmentAt: before(60) })).toEqual(['warning: O horário passou. Veio?'])
-    expect(texts({ missedAt: before(60) })).toEqual(['danger: Faltou ou cancelou: remarcar'])
+    expect(texts({ missedAt: before(60) })).toEqual(['danger: Faltou ou cancelou'])
   })
   it('parado só aparece sem outro aviso, e quem fechou mostra a data', () => {
-    expect(texts({ stageChangedAt: before(3 * 1440) })).toEqual(['warning: Nesta etapa há 3 dias'])
+    expect(texts({ stageChangedAt: before(3 * 1440) })).toEqual(['warning: Parado há 3 dias'])
     expect(texts({ stageChangedAt: before(3 * 1440), waitingSince: before(1) })).toEqual(['info: Chamou agora'])
     expect(texts({ stage: 'won', closedAt: before(60), waitingSince: before(500) })[0]).toContain('success: Fechou em')
+  })
+  it('filtros rápidos separam quem precisa de ação', () => {
+    const waiting = card({ waitingSince: before(30), stageChangedAt: before(9000) })
+    expect(matchesFilter(waiting, 'waiting', NOW)).toBe(true)
+    expect(matchesFilter(waiting, 'parked', NOW)).toBe(false)
+    expect(matchesFilter(card({ stageChangedAt: before(9000) }), 'parked', NOW)).toBe(true)
+    expect(matchesFilter(card({ missedAt: before(30) }), 'rebook', NOW)).toBe(true)
+    expect(matchesFilter(card({ stage: 'won', open: false, waitingSince: before(30) }), 'waiting', NOW)).toBe(false)
   })
   it('textos, busca sem acento e erro por campo', () => {
     expect(elapsed(before(1440), NOW)).toBe('1 dia')
@@ -111,6 +119,24 @@ describe('telas do funil', () => {
     const w = show(FunnelView)
     await flushPromises()
     expect(w.find('[role="alert"]').text()).toContain('Tentar de novo')
+  })
+
+  it('cartão: responder vai para a conversa, remarcar abre a agenda, e o filtro separa', async () => {
+    grant('funil.view', 'funil.edit', 'chat.read', 'atendimentos.create')
+    api.getBoard.mockResolvedValue(board([
+      card({ waitingSince: new Date().toISOString() }),
+      card({ id: 'f2', name: 'Rita Alves', patientId: 'p2', missedAt: new Date().toISOString() }),
+    ]))
+    const w = show(FunnelView, { global: { stubs: { teleport: true, CreateAppointmentModal: true, RouterLink: { props: ['to'], template: '<a :href="to"><slot /></a>' } } } })
+    await flushPromises()
+    const [first, second] = w.findAll('.funnel-card')
+    expect(first.text()).toContain('Responder')
+    expect(second.text()).toContain('Remarcar')
+    await second.findAll('button').find(b => b.text() === 'Remarcar').trigger('click')
+    expect(replace).not.toHaveBeenCalled()
+    await w.findAll('.funnel__filters button').find(b => b.text().includes('Remarcar')).trigger('click')
+    expect(w.findAll('.funnel-card')).toHaveLength(1)
+    expect(w.text()).toContain('Rita Alves')
   })
 
   it('perdido exige motivo', async () => {

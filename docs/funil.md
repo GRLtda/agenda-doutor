@@ -6,7 +6,8 @@ Quadro de quem chamou a clínica. Regras e rotas: `api-agendadoutor/docs/FUNIL.m
 |---|---|
 | `src/features/funnel/funnel.ts` | Tipos, textos, avisos do cartão e busca, sem Vue |
 | `src/features/funnel/useFunnel.ts` | Carrega, atualiza e move com resposta imediata |
-| `src/views/pages/marketing/pages/FunnelView.vue` | Quadro. No celular, uma etapa por vez |
+| `src/features/funnel/stages.ts` | Cor e ícone de cada etapa |
+| `src/views/pages/marketing/pages/FunnelView.vue` | Quadro ou lista, filtros rápidos. No celular, uma etapa por vez. Mesmo desenho de Atendimentos |
 | `src/features/funnel/components/` | Cartão, detalhes, adicionar, não fecharam e bloco no chat |
 
 - `funil.view` vê; `funil.edit` liga, move, cria e encerra. `financeiro.valores` mostra dinheiro.

@@ -61,11 +61,14 @@ function appointmentText(at: string, now: number): string {
   return `${label}, ${timeHM(at)}`
 }
 
+const isParked = (card: FunnelCard, now: number): boolean =>
+  !card.waitingSince && !card.missedAt && ['talking', 'deciding'].includes(card.stage) && now - new Date(card.stageChangedAt).getTime() >= PARKED_DAYS * DAY
+
 /** Avisos do cartão, do mais urgente para o menos. A cor nunca vem sozinha: sempre há texto. */
 export function cardAlerts(card: FunnelCard, now = Date.now()): CardAlert[] {
   const alerts: CardAlert[] = []
   if (card.stage === 'won') return card.closedAt ? [{ tone: 'success', text: `Fechou em ${shortDate(card.closedAt).slice(0, 9)}` }] : []
-  if (card.missedAt && card.stage === 'talking') alerts.push({ tone: 'danger', text: 'Faltou ou cancelou: remarcar' })
+  if (card.missedAt && card.stage === 'talking') alerts.push({ tone: 'danger', text: 'Faltou ou cancelou' })
   if (card.budgetRejected && card.stage === 'deciding') alerts.push({ tone: 'danger', text: 'Recusou o orçamento' })
   if (card.waitingSince) {
     const waited = now - new Date(card.waitingSince).getTime()
@@ -76,10 +79,24 @@ export function cardAlerts(card: FunnelCard, now = Date.now()): CardAlert[] {
     const past = new Date(card.appointmentAt).getTime() < now
     alerts.push(past ? { tone: 'warning', text: 'O horário passou. Veio?' } : { tone: 'info', text: appointmentText(card.appointmentAt, now) })
   }
-  if (!alerts.length && ['talking', 'deciding'].includes(card.stage) && now - new Date(card.stageChangedAt).getTime() >= PARKED_DAYS * DAY) {
-    alerts.push({ tone: 'warning', text: `Nesta etapa há ${elapsed(card.stageChangedAt, now)}` })
+  if (!alerts.length && isParked(card, now)) {
+    alerts.push({ tone: 'warning', text: `Parado há ${elapsed(card.stageChangedAt, now)}` })
   }
   return alerts.slice(0, 2)
+}
+
+/** Filtros rápidos do topo: quem precisa de uma ação da clínica. */
+export type FunnelFilter = 'waiting' | 'rebook' | 'parked'
+export const FILTERS: ReadonlyArray<{ key: FunnelFilter; label: string }> = [
+  { key: 'waiting', label: 'Sem resposta' },
+  { key: 'rebook', label: 'Remarcar' },
+  { key: 'parked', label: 'Parados' },
+]
+export function matchesFilter(card: FunnelCard, filter: FunnelFilter, now = Date.now()): boolean {
+  if (!card.open) return false
+  if (filter === 'waiting') return Boolean(card.waitingSince)
+  if (filter === 'rebook') return Boolean(card.missedAt) && card.stage === 'talking'
+  return isParked(card, now)
 }
 
 const REASONS: Record<string, string> = {
