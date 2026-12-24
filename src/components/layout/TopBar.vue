@@ -5,8 +5,10 @@ import { Search, Menu, User, Settings, PanelLeftClose, PanelLeftOpen, ChevronDow
 import LiaAvatar from '@/components/lia/LiaAvatar.vue'
 import LiaActionConfirmationCard from '@/components/lia/LiaActionConfirmationCard.vue'
 import LiaAnalyticsCard from '@/components/lia/LiaAnalyticsCard.vue'
+import LiaReportFiles from '@/components/lia/LiaReportFiles.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
 import { useLiaPageContext } from '@/composables/useLiaPageContext'
+import { useLiaReply } from '@/composables/useLiaReply'
 import { safeProductNavigation, navigationFilters } from '@/components/lia/liaNavigation'
 import { renderLiaMarkdown } from '@/utils/liaMarkdown'
 import UserDropdown from '@/components/global/UserDropdown.vue'
@@ -98,6 +100,7 @@ const liaAsked = ref('')
 const liaError = ref('')
 const pageContext = useLiaPageContext()
 let liaRequestId = 0
+const { automaticTarget, automaticDownload } = useLiaReply()
 
 // Lê a mensagem do store para que confirmações e cartões acompanhem as atualizações.
 const liaAnswer = computed(() => (liaAnswerId.value && liaStore.messages?.find(item => item.id === liaAnswerId.value)) || liaAnswerFallback.value)
@@ -220,6 +223,15 @@ async function sendToLia(prompt, { options = {}, fresh = false } = {}) {
     }
     // A resposta já está na tela: o aviso "Resposta pronta" do botão da Lia seria repetido.
     liaStore.backgroundNotice = null
+    automaticDownload(message, liaStore.activeConversationId)
+    const automatic = automaticTarget(message)
+    if (automatic) {
+      openLiaTarget(automatic.target)
+      // No guia o passo a passo continua visível no chat; no celular ele cobriria a tela, então só avisa.
+      if (automatic.guide && !window.matchMedia('(max-width: 760px)').matches) liaStore.isOpen = true
+      else liaStore.backgroundNotice = automatic.guide ? 'answer' : null
+      return
+    }
     liaAnswerId.value = message.id
     liaAnswerFallback.value = message
     liaPhase.value = 'result'
@@ -402,7 +414,17 @@ onUnmounted(() => {
               </div>
 
               <!-- Mesmos cartões do chat: confirmar ações, relatórios, escolha de paciente e horários -->
-              <div v-if="liaConfirmations.length || liaAnswer.metadata?.analyticsCards?.length || liaPatientOptions.length || liaTimes.length" class="lia-extras">
+              <div v-if="liaConfirmations.length || liaAnswer.metadata?.analyticsCards?.length || liaPatientOptions.length || liaTimes.length || liaAnswer.metadata?.exports?.length" class="lia-extras">
+                <template v-if="!liaAnswer.metadata?.analyticsCards?.length">
+                  <LiaReportFiles
+                    v-for="file in liaAnswer.metadata?.exports || []"
+                    :key="file.reportId"
+                    :report-id="file.reportId"
+                    :conversation-id="liaStore.activeConversationId"
+                    :title="file.title"
+                    show-title
+                  />
+                </template>
                 <LiaActionConfirmationCard
                   v-for="confirmation in liaConfirmations"
                   :key="confirmation.id"

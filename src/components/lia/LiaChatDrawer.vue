@@ -12,6 +12,7 @@ import LiaConversationHistory from './LiaConversationHistory.vue'
 import LiaConversationSearch from './LiaConversationSearch.vue'
 import LiaActionConfirmationCard from './LiaActionConfirmationCard.vue'
 import LiaAnalyticsCard from './LiaAnalyticsCard.vue'
+import LiaReportFiles from './LiaReportFiles.vue'
 import LiaConversationSkeleton from './LiaConversationSkeleton.vue'
 import LiaVoiceInput from './LiaVoiceInput.vue'
 import LiaResponseFeedback from './LiaResponseFeedback.vue'
@@ -19,6 +20,7 @@ import { useAuthStore } from '@/stores/auth'
 import { usePermissionsStore } from '@/stores/permissions'
 import { useLiaStore } from '@/stores/lia'
 import { useLiaPageContext } from '@/composables/useLiaPageContext'
+import { useLiaReply } from '@/composables/useLiaReply'
 import { safeProductNavigation, navigationFilters } from './liaNavigation'
 
 const props = defineProps({ open: Boolean })
@@ -144,6 +146,17 @@ async function openProductPage(target) {
   showHistory.value = false
   if (mobile.value) emit('close')
 }
+const { automaticTarget, automaticDownload } = useLiaReply()
+// Só com a resposta que acabou de chegar e a conversa ainda aberta: ninguém é tirado da tela depois de fechar a Lia.
+async function followReply(message) {
+  if (!message || !props.open) return
+  automaticDownload(message, liaStore.activeConversationId)
+  const automatic = automaticTarget(message)
+  if (!automatic) return
+  await openProductPage(automatic.target)
+  // No celular a Lia cobre a tela; ela fecha e o aviso lembra que o passo a passo continua na conversa.
+  if (automatic.guide && mobile.value) liaStore.backgroundNotice = 'answer'
+}
 watch(() => [props.open, liaStore.pendingPrompt], async ([open, prompt]) => {
   if (!open || !prompt || typeof liaStore.consumePrompt !== 'function') return
   input.value = liaStore.consumePrompt()
@@ -158,8 +171,8 @@ async function submit(value = input.value, options = {}) {
   await resizeInput()
   const pending = liaStore.sendMessage(message, { ...options, ...(pageContext.value ? { pageContext: pageContext.value } : {}) })
   await scrollToLatest(true)
-  try { await pending } catch { /* Failed messages keep a retry action. */ }
-  await scrollToLatest(); textarea.value?.focus()
+  try { await followReply(await pending) } catch { /* Failed messages keep a retry action. */ }
+  await scrollToLatest(); if (props.open) textarea.value?.focus()
 }
 function onEnter(event) {
   if (event.isComposing || event.keyCode === 229 || event.shiftKey) return
@@ -180,7 +193,7 @@ async function chooseAlternativeTime(message, value) {
   await submit(`Pode ser em ${date} às ${time}.`, { ...(alternatives.patientId ? { selectedPatientId: alternatives.patientId } : {}), selectedAlternative: { date, time, professionalId: alternatives.professionalId, durationMinutes: alternatives.durationMinutes } })
 }
 const alternativeLabel = value => typeof value === 'string' ? value : `${value.date.split('-').reverse().join('/')} às ${value.time}`
-async function retryMessage(message) { try { await liaStore.retryMessage(message, { ...(pageContext.value ? { pageContext: pageContext.value } : {}) }) } catch { /* Store preserves retry state. */ } }
+async function retryMessage(message) { try { await followReply(await liaStore.retryMessage(message, { ...(pageContext.value ? { pageContext: pageContext.value } : {}) })) } catch { /* Store preserves retry state. */ } }
 async function selectConversation(id) {
   searchOpen.value = false
   if (id !== liaStore.activeConversationId) input.value = ''
@@ -245,6 +258,7 @@ watch(() => [props.open, liaStore.messages.some(message => messageConfirmations(
               <p v-if="message.status === 'failed'" class="message-failed" role="alert">{{ message.error }} <button type="button" :disabled="liaStore.isSending" @click="retryMessage(message)"><RotateCcw :size="12" /> Tentar novamente</button></p>
               <LiaActionConfirmationCard v-for="confirmation in messageConfirmations(message)" :key="confirmation.id" :confirmation="confirmation" :disabled="liaStore.isSending" @confirm="liaStore.confirmAction(message, confirmation)" @cancel="liaStore.cancelAction(message, confirmation)" />
               <LiaAnalyticsCard v-for="(card, index) in message.metadata?.analyticsCards || []" :key="`analytics-${index}`" :card="card" :conversation-id="liaStore.activeConversationId" :load-page="liaStore.loadReportPage" @navigate="openPatient" @navigate-appointment="openAppointment" />
+              <template v-if="!message.metadata?.analyticsCards?.length"><LiaReportFiles v-for="file in message.metadata?.exports || []" :key="file.reportId" :report-id="file.reportId" :conversation-id="liaStore.activeConversationId" :title="file.title" show-title /></template>
               <div v-if="message.role === 'assistant' && message.metadata?.patientOptions?.length > 1" class="patient-picker" :class="{ 'is-selected': liaStore.isSending || !!message.selectedPatientId }"><StyledSelect :model-value="message.selectedPatientId || ''" :options="patientOptions(message)" label="Quem é o paciente?" required placeholder="Selecione um paciente" @update:model-value="choosePatient(message, $event)" /></div>
               <section v-if="message.role === 'assistant' && message.metadata?.availabilityAlternatives?.times?.length" class="time-alternatives"><h3><Clock3 :size="14" /> Horários disponíveis</h3><div><button v-for="time in message.metadata.availabilityAlternatives.times" :key="typeof time === 'string' ? time : time.startAt" type="button" :disabled="liaStore.isSending" @click="chooseAlternativeTime(message, time)">{{ alternativeLabel(time) }}</button></div></section>
               <LiaResponseFeedback v-if="message.role === 'assistant' && message.content" :message="message" :conversation-id="liaStore.activeConversationId"><button type="button" class="copy-message" :aria-label="copiedId === message.id ? 'Resposta copiada' : 'Copiar resposta'" @click="copyMessage(message)"><Check v-if="copiedId === message.id" :size="12" /><Copy v-else :size="12" />{{ copiedId === message.id ? 'Copiado' : 'Copiar' }}</button></LiaResponseFeedback>
