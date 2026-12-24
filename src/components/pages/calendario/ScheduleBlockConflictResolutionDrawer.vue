@@ -8,9 +8,10 @@ import '@vuepic/vue-datepicker/dist/main.css'
 import StepDrawer from '@/components/global/StepDrawer.vue'
 import TeamAvatar from '@/components/global/TeamAvatar.vue'
 import AppButton from '@/components/global/AppButton.vue'
+import AppConfirmDialog from '@/components/global/AppConfirmDialog.vue'
 import FormInput from '@/components/global/FormInput.vue'
 import { useAppointmentsStore } from '@/stores/appointments'
-import { apiMessage } from '@/utils/apiError'
+import { apiMessage, parseApiError } from '@/utils/apiError'
 import { useScheduleBlocksStore } from '@/stores/scheduleBlocks'
 import { useToast } from 'vue-toastification'
 
@@ -177,7 +178,15 @@ async function refreshConflicts() {
   }
 }
 
-async function applyResolution(conflict) {
+// Encaixe: horário novo em que o profissional já tem paciente. A pessoa confirma antes.
+const overlapConflict = ref(null)
+async function confirmOverlap() {
+  const conflict = overlapConflict.value
+  overlapConflict.value = null
+  await applyResolution(conflict, true)
+}
+
+async function applyResolution(conflict, allowDoctorOverlap = false) {
   const appointmentId = conflict.appointmentId
   const selectedAction = actionByAppointment.value[appointmentId]
   const form = formByAppointment.value[appointmentId]
@@ -205,6 +214,7 @@ async function applyResolution(conflict) {
       const result = await appointmentsStore.rescheduleAppointment(appointmentId, {
         startTime: start.toISOString(),
         endTime: end.toISOString(),
+        ...(allowDoctorOverlap ? { allowDoctorOverlap: true } : {}),
         ...(props.blockId
           ? {
               conflictResolution: {
@@ -215,6 +225,10 @@ async function applyResolution(conflict) {
       })
 
       if (!result.success) {
+        if (parseApiError(result.error).code === 'APPOINTMENT_DOCTOR_CONFLICT') {
+          overlapConflict.value = conflict
+          return
+        }
         throw result.error
       }
 
@@ -384,6 +398,16 @@ function closeDrawer() {
     </template>
 
   </StepDrawer>
+  <AppConfirmDialog
+    :model-value="!!overlapConflict"
+    title="Marcar mesmo assim?"
+    description="O profissional já tem um paciente nesse horário. Se continuar, ele terá dois atendimentos ao mesmo tempo."
+    confirm-label="Marcar mesmo assim"
+    cancel-label="Escolher outro horário"
+    variant="primary"
+    @update:model-value="overlapConflict = null"
+    @confirm="confirmOverlap"
+  />
 </template>
 
 <style scoped>

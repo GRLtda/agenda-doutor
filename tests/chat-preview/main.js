@@ -33,6 +33,8 @@ auth.isTokenExpiringSoon = () => false // sessão falsa nunca vence
 // Perfil dono: libera Agendar e Cadastrar paciente na prévia.
 usePermissionsStore().applyFromServer({ isOwner: true, permissions: ['atendimentos.create', 'pacientes.create', 'pacientes.view'] })
 // Nada sai do PC: toda chamada fora do chat (ex.: tela de agendamento) recebe uma resposta vazia.
-apiClient.defaults.adapter = async config => ({ data: { data: [] }, status: 200, statusText: 'OK', headers: {}, config })
-useClinicStore().currentClinic = { _id: 'cl1', name: 'Clínica da prévia', staff: [{ _id: 'u3', name: 'Dr. Carlos Mendes', role: 'medico' }], workingHours: [] }
+// ?encaixe=1: todo horário aparece com o profissional ocupado, para ver o aviso de encaixe.
+const busy = new URLSearchParams(location.search).has('encaixe')
+apiClient.defaults.adapter = async config => ({ data: { data: busy && /check-conflict/.test(config.url) ? { conflict: true, reason: 'doctor_busy' } : [], units: [] }, status: 200, statusText: 'OK', headers: {}, config })
+useClinicStore().currentClinic = { _id: 'cl1', name: 'Clínica da prévia', staff: [{ _id: 'u3', name: 'Dr. Carlos Mendes', role: 'medico' }], workingHours: ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'].map(day => ({ day, startTime: '00:00', endTime: '23:59', isOpen: true })) }
 app.mount('#app')

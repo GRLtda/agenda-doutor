@@ -82,8 +82,15 @@ async function focusFirstError() {
   appointmentForm.value?.querySelector('.has-error input, .has-error button, button.has-error, select.has-error, textarea.has-error, .form-error')?.focus()
 }
 async function showSubmitError(error) {
-  const { fields, message: apiText } = parseApiError(error)
+  const { fields, message: apiText, code } = parseApiError(error)
   errors.value = {}
+  // Alguém ocupou o horário enquanto o formulário estava aberto.
+  if (code === 'APPOINTMENT_DOCTOR_CONFLICT') {
+    doctorBusy.value = true
+    overlapAccepted.value = false
+    currentStep.value = 2
+    return
+  }
   const message = apiText || 'Não foi possível salvar o atendimento. Confira a internet e tente novamente.'
   if (fields) {
     for (const [key, fieldMessage] of Object.entries(fields)) {
@@ -102,6 +109,13 @@ const patientSearchQuery = ref('')
 
 // ✨ 2. Novos estados para verificação de conflito
 const conflictError = ref(null)
+// Encaixe: o profissional já tem paciente no horário, mas a pessoa pode marcar mesmo assim.
+const doctorBusy = ref(false)
+const overlapAccepted = ref(false)
+function clearOverlap() {
+  doctorBusy.value = false
+  overlapAccepted.value = false
+}
 const isCheckingConflict = ref(false)
 let conflictCheckDebounce = null
 
@@ -465,6 +479,12 @@ async function findNextFreeTime(conflictingTime) {
   return null
 }
 
+function acceptOverlap() {
+  overlapAccepted.value = true
+  suggestedTimes.value = []
+  delete errors.value.time
+}
+
 // 💡 NOVA FUNÇÃO: Define o horário ao clicar na sugestão
 function handleSuggestionClick(timeValue) {
   // Define o novo horário de início
@@ -495,6 +515,7 @@ async function checkAppointmentConflict() {
 
   isCheckingConflict.value = true
   conflictError.value = null
+  clearOverlap()
   suggestedTimes.value = [] // 💡 Limpa sugestões antigas
   // Limpa erro de "horário inválido" para dar lugar à verificação
   if (errors.value.time) errors.value.time = null
@@ -514,7 +535,10 @@ async function checkAppointmentConflict() {
         isRebookMode.value ? props.initialData?._id : null,
       )
 
-      if (response.data.conflict) {
+      if (response.data.reason === 'doctor_busy') {
+        doctorBusy.value = true
+        findNextAvailableTimes(appointmentData.value.startTime)
+      } else if (response.data.conflict) {
         conflictError.value = response.data.message
         errors.value.time = response.data.message // Para destacar os campos
         findNextAvailableTimes(appointmentData.value.startTime) // 💡 Chama as sugestões
@@ -563,6 +587,7 @@ watch(
     appointmentData.value.startTime = null
     appointmentData.value.endTime = null
     conflictError.value = null // Limpa erro ao trocar de data
+    clearOverlap()
     errors.value.time = null
     suggestedTimes.value = [] // 💡 Limpa sugestões
   },
@@ -598,6 +623,7 @@ watch(
     () => appointmentData.value.endTime,
   ],
   () => {
+    clearOverlap() // O aceite vale só para aquele horário e profissional
     if (currentStep.value < 2) {
       return
     }
@@ -614,6 +640,11 @@ watch(
   },
   { deep: true }, // Necessário para a data
 )
+
+// O horário que já vem preenchido também é conferido, ao chegar na etapa.
+watch(currentStep, (step, previous) => {
+  if (previous === 1 && step === 2) checkAppointmentConflict()
+})
 
 // ✨ 7. Função de validação atualizada
 watch(() => ({ ...appointmentData.value }), (value, previous) => {
@@ -662,6 +693,10 @@ function validateStep() {
       errors.value.time = conflictError.value
       return false
     }
+    if (doctorBusy.value && !overlapAccepted.value) {
+      errors.value.time = 'Escolha outro horário ou toque em “Marcar mesmo assim”.'
+      return false
+    }
   }
 
   return true
@@ -698,6 +733,7 @@ async function handleSubmit() {
       notes: appointmentData.value.notes.trim(),
       sendReminder: appointmentData.value.sendReminder,
       reminderEnabled: appointmentData.value.remindersSent,
+      ...(overlapAccepted.value ? { allowDoctorOverlap: true } : {}),
     }
 
     // Chama a nova ação 'rescheduleAppointment' da store
@@ -723,6 +759,7 @@ async function handleSubmit() {
       isReturn: isRescheduleMode.value || appointmentData.value.type === 'Retorno',
       // 👇 CORREÇÃO: Adicionando o objeto 'reminderEnabled' ao payload
       reminderEnabled: appointmentData.value.remindersSent,
+      ...(overlapAccepted.value ? { allowDoctorOverlap: true } : {}),
     }
 
     const { success, error } = await appointmentsStore.createAppointment(payload)
@@ -919,6 +956,14 @@ async function handleSubmit() {
             <div v-if="isOutsideWorkingHours && !conflictError" class="warning-message">
               <Info :size="16" />
               Atenção: O horário selecionado está fora do expediente da clínica.
+            </div>
+            <div v-if="doctorBusy" class="warning-message overlap-warning" role="status">
+              <Info :size="16" aria-hidden="true" />
+              <span v-if="overlapAccepted">Encaixe confirmado: o profissional terá dois pacientes nesse horário.</span>
+              <template v-else>
+                <span>O profissional já tem um paciente nesse horário.</span>
+                <button type="button" class="overlap-button" @click="acceptOverlap">Marcar mesmo assim</button>
+              </template>
             </div>
             <p v-if="errors.time || conflictError" class="error-message">
               {{ conflictError || errors.time }}
@@ -1133,6 +1178,22 @@ async function handleSubmit() {
   font-size: 0.875rem;
   margin-top: 1rem;
 }
+
+.overlap-warning { flex-wrap: wrap; }
+.overlap-warning span { flex: 1; min-width: 12rem; }
+.overlap-button {
+  min-height: 36px;
+  padding: 0 0.875rem;
+  border: 1px solid var(--ds-yellow-700);
+  border-radius: 0.5rem;
+  background: var(--ds-surface);
+  color: var(--ds-yellow-700);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.overlap-button:hover { background: var(--ds-amber-200); }
+.overlap-button:focus-visible { outline: 2px solid var(--ds-border-focus); outline-offset: 2px; }
 
 .reminders-card {
   background-color: var(--ds-slate-50);
