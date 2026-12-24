@@ -5,7 +5,7 @@ import { reactive } from 'vue'
 const mocks = vi.hoisted(() => ({ store: null, push: vi.fn() }))
 vi.mock('@/stores/workflows', () => ({ useWorkflowsStore: () => mocks.store }))
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: mocks.push }) }))
-vi.mock('vue-toastification', () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }) }))
+vi.mock('@/lib/toast', () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }) }))
 vi.mock('@/assets/illustrations/workflows-empty.svg?raw', () => ({ default: '<svg></svg>' }))
 
 import WorkflowsListView from '@/views/pages/workflows/WorkflowsListView.vue'

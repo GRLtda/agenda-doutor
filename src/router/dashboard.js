@@ -40,7 +40,7 @@ const dashboardRoutes = [
         path: '',
         name: 'resumo-dashboard',
         component: ResumoView,
-        meta: { permission: 'resumo.view', title: 'Visão Geral' },
+        meta: { permission: 'resumo.view', title: 'Resumo' },
       },
       {
         path: 'configuracoes',

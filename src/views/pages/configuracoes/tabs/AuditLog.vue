@@ -1,5 +1,5 @@
 <script setup>
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useAuditStore } from '@/stores/audit'
 import { format, isToday, isYesterday } from 'date-fns'
@@ -20,6 +20,7 @@ import {
 import AppTableList from '@/components/global/AppTableList.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
 import TeamAvatar from '@/components/global/TeamAvatar.vue'
+import { formatDateTime as formatDayTime } from '@/utils/format'
 
 const toast = useToast()
 const auditStore = useAuditStore()
@@ -76,10 +77,7 @@ function applyFilters() {
 watch(selectedUserId, applyFilters)
 watch(selectedEntity, applyFilters)
 
-function formatDateTime(dateString) {
-  if (!dateString) return ''
-  return format(new Date(dateString), "dd/MM/yyyy 'às' HH:mm", { locale: ptBR })
-}
+const formatDateTime = (value) => formatDayTime(value, '')
 
 /** Hora curta à direita da linha: HH:mm no dia corrente, data fora dele. */
 function formatShortTime(dateString) {

@@ -24,6 +24,18 @@ Cada tela baixa só quando é aberta. O arquivo de entrada tem apenas o necessá
 3. Se uma tela não baixar (queda de conexão ou versão nova publicada), a página recarrega uma vez no endereço pedido. Se falhar de
    novo em menos de 10 segundos, o `App.vue` mostra o `LazyLoadError` (`src/services/routeLoadFailure.js`), nunca tela em branco.
 
+## Chamadas repetidas
+
+- `src/utils/sharedRequest.js`: pedidos iguais ao mesmo tempo viram um só. Os stores usam nas listas.
+- `/v2/auth/me` não roda a cada troca de tela: a conta vale por 3 minutos. Mudança de permissão, assinatura exigida ou
+  acesso negado invalidam na hora (`markUserStale`).
+- As telas de entrada ficam em `/acesso`, com caminhos próprios (`/login`, `/register`), para não disputar o endereço `/`.
+  Por isso `/?settings=1&tab=cargos` e `/?profile=1` sobrevivem ao F5. Depois do login, a pessoa volta ao endereço
+  pedido, só se for interno (`src/utils/internalPath.js`).
+- `/componentes` só existe em desenvolvimento, e `proposta-comercial.html` não entra no build.
+- Tela muito grande guarda os estilos em arquivo próprio ao lado (`<style scoped src="./Tela.css">`) e as regras que
+  não dependem da tela num `.js` testado (ex.: `facialPlanning.js`).
+
 ## Testes
 
 `npm run test:auth` inclui `auth-resilience-lazy-loading.spec.js`: nova tentativa, aviso de falha e proibição de tela importada de forma fixa. `auth-resilience-subscription-status.spec.js` cobre a consulta dividida.

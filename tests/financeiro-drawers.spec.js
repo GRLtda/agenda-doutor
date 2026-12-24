@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({ store: null, error: vi.fn(), success: vi.fn() 
 vi.mock('@/stores/permissions', async () => (await import('./helpers/permissions-mock.js')).default)
 vi.mock('@/stores/financeiro', () => ({ useFinanceiroStore: () => mocks.store }))
 vi.mock('@/stores/patients', () => ({ usePatientsStore: () => ({ allPatients: [{ _id: 'p1', name: 'Ana' }], fetchAllPatients: vi.fn() }) }))
-vi.mock('vue-toastification', () => ({ useToast: () => mocks }))
+vi.mock('@/lib/toast', () => ({ useToast: () => mocks }))
 vi.mock('@/components/global/SideDrawer.vue', () => ({
   default: { emits: ['close'], setup: (_, { slots }) => () => h('div', [slots.header?.({ close() {} }), slots.default?.({ close() {} }), slots.footer?.({ close() {} })]) },
 }))

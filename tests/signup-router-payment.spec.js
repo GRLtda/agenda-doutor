@@ -7,7 +7,6 @@ vi.mock('vue-router', () => ({
   createRouter: () => ({ beforeEach: callback => { mocks.guard = callback }, afterEach: vi.fn(), onError: vi.fn() }),
 }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => mocks.auth }))
-vi.mock('@/composables/usePlanAccess', () => ({ checkPlanAccess: () => true, getRouteFeature: () => null }))
 vi.mock('@/router/dashboard', () => ({ default: [] }))
 vi.mock('@/views/pages/autenticacao/LoginView.vue', () => ({ default: {} }))
 vi.mock('@/views/pages/autenticacao/RegisterView.vue', () => ({ default: {} }))
@@ -23,7 +22,7 @@ const withStatus = (subscriptionStatus) => {
     hasClinic: true,
     user: { clinic: { subscriptionStatus, plan: 'basic' } },
     sessionValidationUnavailable: false,
-    fetchUser: vi.fn().mockResolvedValue(null),
+    isUserFresh: () => false, fetchUser: vi.fn().mockResolvedValue(null),
   }
 }
 beforeEach(() => withStatus('trialing'))

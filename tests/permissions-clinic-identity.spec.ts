@@ -7,7 +7,7 @@ import { reactive } from 'vue'
 const auth = vi.hoisted(() => ({ store: {} as Record<string, unknown> }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => auth.store }))
 vi.mock('@/stores/clinic', () => ({ useClinicStore: () => ({ uploadLogo: vi.fn(), updateClinicDetails: vi.fn() }) }))
-vi.mock('vue-toastification', () => ({ useToast: () => ({ info: vi.fn(), success: vi.fn(), error: vi.fn(), dismiss: vi.fn() }) }))
+vi.mock('@/lib/toast', () => ({ useToast: () => ({ info: vi.fn(), success: vi.fn(), error: vi.fn(), dismiss: vi.fn() }) }))
 vi.mock('vue-router', () => ({ useRoute: () => ({ query: { settings: '1' } }), useRouter: () => ({ replace: vi.fn() }), onBeforeRouteLeave: vi.fn() }))
 
 import GeneralSettings from '@/views/pages/configuracoes/tabs/GeneralSettings.vue'

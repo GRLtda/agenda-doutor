@@ -10,7 +10,7 @@ import AppButton from '@/components/global/AppButton.vue'
 const props = defineProps({
   title: { type: String, required: true },
   subtitle: { type: String, default: '' },
-  // Subtítulo como etiqueta cinza (ex.: "ID #3B3066" em Detalhes do agendamento).
+  // Subtítulo como etiqueta cinza (ex.: dia e horário em Detalhes do agendamento).
   subtitleBadge: { type: Boolean, default: false },
   // [{ label: 'Resumo', description: '3 procedimentos' }]. A descrição é o resumo vivo da etapa (só na web).
   // Sem steps, o painel tem uma etapa só (sem barras): título, conteúdo e rodapé.

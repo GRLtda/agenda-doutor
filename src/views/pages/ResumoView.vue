@@ -5,7 +5,7 @@ import { useDashboardStore } from '@/stores/dashboard'
 import { useAuthStore } from '@/stores/auth'
 import RetrospectiveBanner from '@/features/retrospective/components/RetrospectiveBanner.vue'
 import { storeToRefs } from 'pinia'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 import { formatDistanceToNow, format } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
 import {
@@ -143,7 +143,7 @@ function handleRefresh() {
         </div>
         <div class="header-text">
             <h1 class="title">{{ clinicName }}</h1>
-            <p class="subtitle">Painel de Controle - Visão Geral</p>
+            <p class="subtitle">Resumo da clínica</p>
         </div>
       </div>
       
@@ -170,7 +170,7 @@ function handleRefresh() {
       <!-- Anamneses -->
       <div v-if="can('anamneses.view')" class="kpi-card" @click="$router.push({ name: 'anamneses-list', query: { status: 'Pendente' } })" style="cursor: pointer">
         <div class="kpi-header">
-          <span class="kpi-label">Anamneses Pendentes</span>
+          <span class="kpi-label">Anamneses pendentes</span>
           <div class="icon-bg bg-orange-50">
             <ClipboardList :size="18" class="text-orange-500" />
           </div>
@@ -184,7 +184,7 @@ function handleRefresh() {
       <!-- Atendimentos -->
       <div v-if="can('atendimentos.view')" class="kpi-card" @click="$router.push({ name: 'atendimentos' })" style="cursor: pointer">
         <div class="kpi-header">
-          <span class="kpi-label">Atendimentos Hoje</span>
+          <span class="kpi-label">Atendimentos hoje</span>
           <div class="icon-bg bg-blue-50">
             <Calendar :size="18" class="text-blue-500" />
           </div>
@@ -198,40 +198,40 @@ function handleRefresh() {
       <!-- Pacientes -->
       <div v-if="can('pacientes.view')" class="kpi-card" @click="$router.push({ name: 'pacientes' })" style="cursor: pointer">
         <div class="kpi-header">
-          <span class="kpi-label">Total Pacientes</span>
+          <span class="kpi-label">Total de pacientes</span>
           <div class="icon-bg bg-emerald-50">
             <Users :size="18" class="text-emerald-500" />
           </div>
         </div>
         <div class="kpi-body">
           <span class="kpi-value">{{ summary.stats.totalPatients }}</span>
-          <span class="kpi-sub hover-trigger">Gerenciar Pacientes <ArrowRight :size="12" class="inline ml-1" /></span>
+          <span class="kpi-sub hover-trigger">Gerenciar pacientes <ArrowRight :size="12" class="inline ml-1" /></span>
         </div>
       </div>
 
       <!-- Aniversariantes -->
       <div v-if="can('pacientes.view')" class="kpi-card" @click="$router.push({ name: 'aniversariantes' })" style="cursor: pointer">
         <div class="kpi-header">
-          <span class="kpi-label">Aniversariantes Mês</span>
+          <span class="kpi-label">Aniversariantes do mês</span>
           <div class="icon-bg bg-pink-50">
             <Cake :size="18" class="text-pink-500" />
           </div>
         </div>
         <div class="kpi-body">
           <span class="kpi-value">{{ summary.stats.birthdaysMonth }}</span>
-          <span class="kpi-sub hover-trigger">Ver Detalhes<ArrowRight :size="12" class="inline ml-1" /></span>
+          <span class="kpi-sub hover-trigger">Ver detalhes <ArrowRight :size="12" class="inline ml-1" /></span>
         </div>
       </div>
     </div>
 
     <!-- Main Content Split -->
     <div class="lists-grid">
-      <!-- Atividades Recentes -->
+      <!-- Próximas consultas e últimas atividades -->
       <div class="table-card">
         <div class="card-header">
           <div class="card-header-text">
-            <h3 class="card-title">Atividades Recentes</h3>
-            <p class="card-subtitle">Acompanhe as últimas ações da clínica.</p>
+            <h3 class="card-title">Consultas e atividades</h3>
+            <p class="card-subtitle">Próximas consultas e últimas ações da clínica.</p>
           </div>
           <button 
             class="refresh-btn" 
@@ -246,7 +246,7 @@ function handleRefresh() {
         <div class="feed-list scrollable-content">
           <div v-if="!summary.feed || summary.feed.length === 0" class="empty-state">
             <Activity :size="32" class="text-slate-300 mb-2" />
-            <p>Nenhuma atividade recente.</p>
+            <p>Nenhuma consulta ou atividade por enquanto.</p>
           </div>
 
           <div 
@@ -467,11 +467,9 @@ function handleRefresh() {
   color: var(--cinza-texto);
   font-size: 0.875rem;
   font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  flex: 1; /* Take available space */
-  min-width: 0; /* Enable truncation in flex item */
+  line-height: 1.3; /* quebra em duas linhas em vez de cortar */
+  flex: 1;
+  min-width: 0;
 }
 
 .icon-bg {
@@ -581,6 +579,7 @@ function handleRefresh() {
     background: transparent;
     border-radius: 0.5rem;
     width: 32px;
+    flex-shrink: 0;
     height: 32px;
     display: flex;
     align-items: center;

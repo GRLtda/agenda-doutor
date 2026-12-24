@@ -52,6 +52,8 @@ function validate() {
     newErrors.saldoInicial = 'Quantidade é obrigatória'
   } else if (parseFloat(form.value.saldoInicial) <= 0) {
     newErrors.saldoInicial = 'Quantidade deve ser maior que zero'
+  } else if (produtoSelecionado.value?.aceitaFracao === false && !Number.isInteger(Number(form.value.saldoInicial))) {
+    newErrors.saldoInicial = `"${produtoSelecionado.value.nome}" não aceita quantidade quebrada. Informe um número inteiro.`
   }
 
   if (form.value.fornecedor && form.value.fornecedor.length > 200) {
@@ -87,12 +89,19 @@ function update(field, value) {
   }
 }
 
-defineExpose({ validate })
+// Recusa da API volta para o campo (docs/estoque.md).
+function setErrors(fields = {}) {
+  errors.value = { ...fields }
+}
+
+defineExpose({ validate, setErrors })
 
 // Data mínima para validade = amanhã (pois o backend pede data futura)
 const amanha = new Date()
 amanha.setDate(amanha.getDate() + 1)
 const amanhaISO = amanha.toISOString().split('T')[0]
+
+const produtoSelecionado = computed(() => props.produtos.find((p) => p._id === form.value.produtoId))
 
 const opcoesProdutos = computed(() => 
   props.produtos.map(p => ({
@@ -153,7 +162,7 @@ const opcoesProdutos = computed(() =>
         :class="{ 'input--error': errors.saldoInicial }"
         type="number"
         min="0.001"
-        step="0.5"
+        :step="produtoSelecionado?.aceitaFracao === false ? 1 : 'any'"
         placeholder="Ex: 10"
         :value="form.saldoInicial"
         @input="update('saldoInicial', parseFloat($event.target.value))"

@@ -5,12 +5,13 @@ import { usePermissions } from '@/composables/usePermissions'
 import { ref, computed, onMounted, watch } from 'vue'
 import { useEstoqueStore } from '@/stores/estoque'
 import { useProceduresStore } from '@/stores/procedures'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 import {
   Plus, Package, ChevronDown, ChevronUp, 
   Pencil, Trash2, X, CircleHelp,
 } from 'lucide-vue-next'
 import AppButton from '@/components/global/AppButton.vue'
+import FormInput from '@/components/global/FormInput.vue'
 import AppConfirmDialog from '@/components/global/AppConfirmDialog.vue'
 import { Checkbox } from '@/components/ui/checkbox'
 import AppDropdownActions from '@/components/global/AppDropdownActions.vue'
@@ -30,6 +31,7 @@ const expandido = ref(null)
 const showDrawer = ref(false)
 const isSaving = ref(false)
 const submitError = ref('')
+const fieldErrors = ref({})
 const kitForm = ref(novoKit())
 const page = ref(1)
 const listError = ref('')
@@ -46,10 +48,18 @@ const procedimentoOptions = computed(() => [
   ...procStore.procedures.map(p => ({ label: p.name, value: p._id }))
 ])
 
-const produtoOptions = computed(() => [
-  { label: 'Produto...', value: '' },
-  ...store.produtos.map(p => ({ label: `${p.nome} (${p.unidadeMedida})`, value: p._id }))
-])
+// O catálogo só é baixado ao abrir o formulário. Itens do kit que não vierem nele continuam com o nome salvo.
+const produtoOptions = computed(() => {
+  const options = store.produtos.map((p) => ({ label: `${p.nome} (${p.unidadeMedida})`, value: p._id }))
+  const known = new Set(options.map((option) => option.value))
+  for (const item of kitForm.value.itens) {
+    if (item.produtoId && item.nomeProduto && !known.has(item.produtoId)) {
+      known.add(item.produtoId)
+      options.push({ label: item.nomeProduto, value: item.produtoId })
+    }
+  }
+  return [{ label: 'Produto...', value: '' }, ...options]
+})
 
 async function carregar() {
   listError.value = ''
@@ -58,8 +68,24 @@ async function carregar() {
 }
 
 onMounted(async () => {
-  await Promise.all([carregar(), procStore.fetchProcedures(), store.fetchProdutos({ limit: 100 })])
+  // Os procedimentos dão nome à lista; se outra tela já os carregou, não baixa de novo.
+  await Promise.all([carregar(), procStore.procedures.length ? null : procStore.fetchProcedures()])
 })
+
+async function carregarOpcoes() {
+  const [produtos] = await Promise.all([
+    store.fetchProdutos({ limit: 100, ativo: true }),
+    procStore.procedures.length ? null : procStore.fetchProcedures(),
+  ])
+  if (!produtos.success) submitError.value = produtos.error || 'Os produtos não foram carregados porque a conexão caiu. Feche e abra de novo.'
+}
+
+function abrirFormulario() {
+  fieldErrors.value = {}
+  submitError.value = ''
+  showDrawer.value = true
+  carregarOpcoes()
+}
 
 function toggleExpandir(id) {
   expandido.value = expandido.value === id ? null : id
@@ -67,7 +93,7 @@ function toggleExpandir(id) {
 
 function abrirNovo() {
   kitForm.value = novoKit()
-  showDrawer.value = true
+  abrirFormulario()
 }
 
 function abrirEditar(kit) {
@@ -76,10 +102,11 @@ function abrirEditar(kit) {
     descricao: kit.descricao || '',
     itens: kit.itens?.map((i) => ({ 
       produtoId: i.produtoId?._id || i.produtoId, 
-      quantidadePadrao: i.quantidadePadrao || i.quantidade 
+      nomeProduto: i.nomeProduto,
+      quantidadePadrao: i.quantidadePadrao || i.quantidade,
     })) || [],
   }
-  showDrawer.value = true
+  abrirFormulario()
 }
 
 function fecharDrawer() { showDrawer.value = false; submitError.value = '' }
@@ -90,29 +117,45 @@ function adicionarItem() {
 
 function removerItem(idx) {
   kitForm.value.itens.splice(idx, 1)
+  fieldErrors.value = {} // os erros dos itens são por posição
 }
+
+function validar() {
+  const errors = {}
+  if (!kitForm.value.nome?.trim()) errors.nome = 'Informe o nome do kit.'
+  if (!kitForm.value.procedimentoId) errors.procedimentoId = 'Escolha o procedimento deste kit.'
+  kitForm.value.itens.forEach((item, idx) => {
+    const produto = store.produtos.find((p) => p._id === item.produtoId)
+    if (!item.produtoId) errors[`itens.${idx}.produtoId`] = 'Escolha o produto.'
+    if (!(Number(item.quantidadePadrao) > 0)) errors[`itens.${idx}.quantidadePadrao`] = 'Informe uma quantidade maior que zero.'
+    else if (produto?.aceitaFracao === false && !Number.isInteger(Number(item.quantidadePadrao))) {
+      errors[`itens.${idx}.quantidadePadrao`] = `"${produto.nome}" não aceita quantidade quebrada. Informe um número inteiro.`
+    }
+  })
+  return errors
+}
+
+const clearError = (field) => { delete fieldErrors.value[field] }
+const itemError = (idx) => fieldErrors.value[`itens.${idx}.produtoId`] || fieldErrors.value[`itens.${idx}.quantidadePadrao`]
 
 async function salvar() {
   if (isSaving.value) return
   submitError.value = ''
-  if (!kitForm.value.nome || !kitForm.value.procedimentoId) {
-    submitError.value = 'Informe o nome do kit e escolha o procedimento a que ele pertence.'
-    return
-  }
-  if (kitForm.value.itens.length === 0 || kitForm.value.itens.some((i) => !i.produtoId || !i.quantidadePadrao)) {
-    submitError.value = 'Adicione ao menos um insumo e preencha o produto e a quantidade de cada item.'
-    return
-  }
+  fieldErrors.value = validar()
+  if (Object.keys(fieldErrors.value).length) return
   isSaving.value = true
   try {
     const isEdit = !!kitForm.value._id
+    const payload = { ...kitForm.value, itens: kitForm.value.itens.map(({ produtoId, quantidadePadrao }) => ({ produtoId, quantidadePadrao })) }
     const result = isEdit
-      ? await store.updateKit(kitForm.value._id, kitForm.value)
-      : await store.createKit(kitForm.value)
+      ? await store.updateKit(kitForm.value._id, payload)
+      : await store.createKit(payload)
 
     if (result.success) {
       toast.success(isEdit ? 'Kit atualizado!' : 'Kit criado!')
       fecharDrawer()
+    } else if (result.fields) {
+      fieldErrors.value = result.fields
     } else {
       submitError.value = result.error || 'O kit não foi salvo porque a conexão caiu. Tente de novo.'
     }
@@ -331,8 +374,7 @@ function irParaPagina(p) { page.value = p; carregar() }
 
       <div class="kit-form">
         <div class="field">
-          <label class="label">Nome do kit <span class="req">*</span></label>
-          <input class="input" type="text" placeholder="Ex: Preenchimento Labial" v-model="kitForm.nome" />
+          <FormInput v-model="kitForm.nome" label="Nome do kit" required placeholder="Ex: Preenchimento Labial" :error="fieldErrors.nome || ''" @update:model-value="clearError('nome')" />
         </div>
 
         <div class="field">
@@ -340,7 +382,10 @@ function irParaPagina(p) { page.value = p; carregar() }
           <StyledSelect
             v-model="kitForm.procedimentoId"
             :options="procedimentoOptions"
+            :error="!!fieldErrors.procedimentoId"
+            @update:model-value="clearError('procedimentoId')"
           />
+          <span v-if="fieldErrors.procedimentoId" class="error-msg" role="alert">{{ fieldErrors.procedimentoId }}</span>
         </div>
 
         <AppTextarea
@@ -356,17 +401,22 @@ function irParaPagina(p) { page.value = p; carregar() }
             <button class="btn-add-item" type="button" @click="adicionarItem"><Plus :size="14" /> Adicionar</button>
           </div>
 
-          <div v-for="(item, idx) in kitForm.itens" :key="idx" class="item-row">
+          <div v-for="(item, idx) in kitForm.itens" :key="idx" class="item-block">
+          <div class="item-row">
             <div class="item-input">
               <StyledSelect
                 v-model="item.produtoId"
                 :options="produtoOptions"
+                :error="!!fieldErrors[`itens.${idx}.produtoId`]"
+                @update:model-value="clearError(`itens.${idx}.produtoId`)"
               />
             </div>
-            <input class="input qtd-input" type="number" min="0.001" step="0.5" v-model.number="item.quantidadePadrao" placeholder="Qtd" />
+            <input class="input qtd-input" :class="{ 'input--error': fieldErrors[`itens.${idx}.quantidadePadrao`] }" type="number" min="0.001" step="any" v-model.number="item.quantidadePadrao" placeholder="Qtd" aria-label="Quantidade" @input="clearError(`itens.${idx}.quantidadePadrao`)" />
             <button class="btn-remove" type="button" @click="removerItem(idx)" :disabled="kitForm.itens.length <= 1">
               <X :size="14" />
             </button>
+          </div>
+          <span v-if="itemError(idx)" class="error-msg" role="alert">{{ itemError(idx) }}</span>
           </div>
         </div>
       </div>
@@ -480,6 +530,9 @@ thead .selection-cell { line-height: 0; }
 .itens-header { display:flex; justify-content:space-between; align-items:center; }
 .btn-add-item { display:inline-flex; align-items:center; gap:.3rem; padding:.3rem .75rem; border:1.5px solid var(--azul-principal); border-radius:.6rem; font-size:.8rem; font-weight:600; cursor:pointer; background:transparent; color:var(--azul-principal); }
 .btn-add-item:hover { background:var(--ds-brand-75); }
+.item-block { display:flex; flex-direction:column; gap:.3rem; }
+.input--error { border-color:var(--ds-red-500); }
+.error-msg { font-size:.8rem; color:var(--ds-red-600); }
 .item-row { display:flex; gap:.5rem; align-items:center; }
 .item-input { flex:1; }
 .qtd-input { width:80px; flex-shrink:0; }

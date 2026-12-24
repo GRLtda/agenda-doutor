@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import workflowsApi from '@/api/workflows'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 
 const toast = useToast()
 let draftSaveQueue = Promise.resolve()

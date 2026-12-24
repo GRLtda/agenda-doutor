@@ -217,7 +217,8 @@ export const useEstoqueStore = defineStore('estoque', () => {
         }
     }
 
-    async function deleteProduto(id) {
+    /** Com saldo ou kit ativo a API recusa até `confirmar`; `impacto` traz a explicação para a confirmação. */
+    async function deleteProduto(id, { confirmar = false } = {}) {
         loadingAcao.value = true
         error.value = null
 
@@ -227,14 +228,15 @@ export const useEstoqueStore = defineStore('estoque', () => {
         if (idx !== -1) produtos.value.splice(idx, 1)
 
         try {
-            await estoqueApi.deleteProduto(id)
+            await estoqueApi.deleteProduto(id, { confirmar })
             return { success: true }
         } catch (err) {
             console.error('[estoque] deleteProduto:', err)
             // Rollback
             if (idx !== -1 && anterior) produtos.value.splice(idx, 0, anterior)
-            error.value = extrairMensagemErro(err, 'Erro ao excluir produto')
-            return { success: false, error: error.value }
+            error.value = extrairMensagemErro(err, 'O produto não foi excluído porque a conexão caiu. Tente de novo.')
+            const precisaConfirmar = err.response?.data?.error?.code === 'PRODUTO_EM_USO'
+            return { success: false, error: error.value, ...(precisaConfirmar && { impacto: error.value }) }
         } finally {
             loadingAcao.value = false
         }
@@ -298,8 +300,8 @@ export const useEstoqueStore = defineStore('estoque', () => {
             console.error('[estoque] createLote:', err)
             // Rollback
             lotes.value = lotes.value.filter((l) => l._id !== tempId)
-            error.value = extrairMensagemErro(err, 'Erro ao registrar entrada de lote')
-            return { success: false, error: error.value }
+            error.value = extrairMensagemErro(err, 'A entrada não foi registrada porque a conexão caiu. Tente de novo.')
+            return { success: false, error: error.value, fields: errosPorCampo(err) }
         } finally {
             loadingAcao.value = false
         }
@@ -389,8 +391,8 @@ export const useEstoqueStore = defineStore('estoque', () => {
         } catch (err) {
             console.error('[estoque] createKit:', err)
             kits.value = kits.value.filter((k) => k._id !== tempId)
-            error.value = extrairMensagemErro(err, 'Erro ao criar kit')
-            return { success: false, error: error.value }
+            error.value = extrairMensagemErro(err, 'O kit não foi criado porque a conexão caiu. Tente de novo.')
+            return { success: false, error: error.value, fields: errosPorCampo(err) }
         } finally {
             loadingAcao.value = false
         }
@@ -412,8 +414,8 @@ export const useEstoqueStore = defineStore('estoque', () => {
         } catch (err) {
             console.error('[estoque] updateKit:', err)
             if (idx !== -1 && anterior) kits.value.splice(idx, 1, anterior)
-            error.value = extrairMensagemErro(err, 'Erro ao atualizar kit')
-            return { success: false, error: error.value }
+            error.value = extrairMensagemErro(err, 'O kit não foi salvo porque a conexão caiu. Tente de novo.')
+            return { success: false, error: error.value, fields: errosPorCampo(err) }
         } finally {
             loadingAcao.value = false
         }

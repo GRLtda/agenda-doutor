@@ -2,7 +2,7 @@
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { usePermissionsStore } from '@/stores/permissions'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 import { listUnits, saveUnit, deleteUnit, formatUnitAddress } from '@/api/units'
 import FormInput from '@/components/global/FormInput.vue'
 import AppButton from '@/components/global/AppButton.vue'

@@ -4,7 +4,7 @@ import * as api from '@/api/consent-terms'
 import { useConsentTermsStore } from '@/stores/consent-terms'
 const mocks = vi.hoisted(() => ({ client: { get: vi.fn(), put: vi.fn(), post: vi.fn(), delete: vi.fn() }, toast: { error: vi.fn(), success: vi.fn() } }))
 vi.mock('@/api/index', () => ({ default: mocks.client }))
-vi.mock('vue-toastification', () => ({ useToast: () => mocks.toast }))
+vi.mock('@/lib/toast', () => ({ useToast: () => mocks.toast }))
 beforeEach(() => { setActivePinia(createPinia()); vi.resetAllMocks() })
 
 it('requisições públicas ignoram autenticação do CRM', async () => {

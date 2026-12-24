@@ -61,29 +61,9 @@ const recentCashMovements = computed(() =>
 )
 const revenueSparkline = computed(() => {
   const values = (analyticsStore.dailyRevenue || []).map((item) => Number(item.totalRevenue || 0))
-  return values.length >= 2 ? values : buildSparkline(analyticsStore.revenueSummary.totalRevenue, [0.64, 0.72, 0.7, 0.82, 0.78, 0.91, 1])
+  // Só o histórico real do período; sem movimento não há curva.
+  return values.some((value) => value > 0) ? values : []
 })
-const receivableSparkline = computed(() =>
-  buildSparkline(receivable.value.openCents, [0.62, 0.7, 0.66, 0.78, 0.76, 0.88, 0.84, 1])
-)
-const payableSparkline = computed(() =>
-  buildSparkline(payable.value.openCents, [0.92, 0.82, 0.86, 0.74, 0.78, 0.68, 0.72, 0.58])
-)
-const cashSparkline = computed(() =>
-  buildSparkline(cash.value.balanceCents, [0.58, 0.64, 0.72, 0.7, 0.82, 0.8, 0.9, 1])
-)
-const profitSparkline = computed(() =>
-  buildSparkline(profit.value.grossProfitCents, [0.7, 0.68, 0.76, 0.74, 0.84, 0.78, 0.92, 0.88])
-)
-const averageTicketSparkline = computed(() =>
-  buildSparkline(analyticsStore.kpi.averageTicket, [0.72, 0.7, 0.78, 0.76, 0.86, 0.82, 0.9, 0.96])
-)
-const proceduresSparkline = computed(() =>
-  buildSparkline(analyticsStore.kpi.proceduresCount, [0.52, 0.62, 0.58, 0.74, 0.7, 0.86, 0.8, 0.92])
-)
-const appointmentsSparkline = computed(() =>
-  buildSparkline(analyticsStore.kpi.appointmentsCount, [0.64, 0.6, 0.7, 0.68, 0.8, 0.84, 0.82, 0.94])
-)
 
 const financeSummaryCards = computed(() => [
   {
@@ -92,8 +72,6 @@ const financeSummaryCards = computed(() => [
     label: 'Entradas em aberto',
     value: money(receivable.value.openCents),
     subtext: `${receivable.value.count || 0} contas no período`,
-    sparkline: receivableSparkline.value,
-    sparklineTone: 'green',
   },
   {
     key: 'payable',
@@ -101,8 +79,6 @@ const financeSummaryCards = computed(() => [
     label: 'Saídas em aberto',
     value: money(payable.value.openCents),
     subtext: `${payable.value.count || 0} contas no período`,
-    sparkline: payableSparkline.value,
-    sparklineTone: 'red',
   },
   {
     key: 'cash',
@@ -110,8 +86,6 @@ const financeSummaryCards = computed(() => [
     label: 'Caixa disponível',
     value: money(cash.value.balanceCents),
     subtext: `Recebido ${money(cash.value.receivedCents)}`,
-    sparkline: cashSparkline.value,
-    sparklineTone: 'green',
   },
   {
     key: 'profit',
@@ -119,8 +93,6 @@ const financeSummaryCards = computed(() => [
     label: 'Resultado bruto',
     value: money(profit.value.grossProfitCents),
     subtext: `${profit.value.marginPercent || 0}% de margem`,
-    sparkline: profitSparkline.value,
-    sparklineTone: 'amber',
   },
 ])
 
@@ -136,22 +108,16 @@ const analyticsSummaryCards = computed(() => [
     key: 'ticket',
     label: 'Ticket médio',
     value: moneyValue(analyticsStore.kpi.averageTicket),
-    sparkline: averageTicketSparkline.value,
-    sparklineTone: 'blue',
   },
   {
     key: 'procedures',
     label: 'Procedimentos',
     value: analyticsStore.kpi.proceduresCount || 0,
-    sparkline: proceduresSparkline.value,
-    sparklineTone: 'slate',
   },
   {
     key: 'appointments',
     label: 'Atendimentos',
     value: analyticsStore.kpi.appointmentsCount || 0,
-    sparkline: appointmentsSparkline.value,
-    sparklineTone: 'blue',
   },
 ])
 const procedureProfitMap = computed(() => {
@@ -164,7 +130,7 @@ const procedureProfitMap = computed(() => {
 })
 
 const analyticsTopProcedures = computed(() =>
-  (analyticsStore.topProceduresPaginated.data || []).map((item) => {
+  analyticsStore.topProcedures.map((item) => {
     const profit = procedureProfitMap.value.get(item._id)
     return {
       ...item,
@@ -567,11 +533,6 @@ function moneyValue(value) {
   return brlFormat.format(Number(value || 0))
 }
 
-function buildSparkline(value, multipliers) {
-  const base = Math.max(Math.abs(Number(value || 0)), 1)
-  return multipliers.map((multiplier, index) => Math.round(base * multiplier + index))
-}
-
 function formatDateDisplay(dateInput) {
   return formatFinancialDate(dateInput)
 }
@@ -645,20 +606,6 @@ function load() {
   financeiroStore.fetchLucratividadeProcedimentos(params)
   financeiroStore.fetchCaixa(params)
   analyticsStore.fetchDashboardData('custom', startDate, endDate, selectedProfessional.value || null)
-  analyticsStore.fetchTopClients({
-    professionalId: selectedProfessional.value || null,
-    period: 'custom',
-    startDate,
-    endDate,
-    page: 1,
-  })
-  analyticsStore.fetchTopProcedures({
-    professionalId: selectedProfessional.value || null,
-    period: 'custom',
-    startDate,
-    endDate,
-    page: 1,
-  })
 }
 
 // Os gráficos entram depois da primeira pintura: montar tudo junto travava o celular ao abrir.
@@ -948,21 +895,21 @@ onBeforeUnmount(() => clearTimeout(chartsTimer))
               </tr>
             </thead>
             <tbody>
-              <tr v-for="client in analyticsStore.topClientsPaginated.data" :key="client._id">
+              <tr v-for="client in analyticsStore.topClients" :key="client._id">
                 <td data-label="Paciente">
                   <div class="ranking-name">
                     <span class="avatar">{{ client.name?.charAt(0) || 'P' }}</span>
                     <strong>{{ client.name || 'Paciente' }}</strong>
                   </div>
                 </td>
-                <td data-label="Procedimentos">{{ client.appointmentsCount || 0 }}</td>
+                <td data-label="Procedimentos">{{ client.proceduresCount || 0 }}</td>
                 <td data-label="Receita" class="txt-green">{{ moneyValue(client.totalRevenue) }}</td>
               </tr>
-              <tr v-if="!analyticsStore.topClientsPaginated.isLoading && analyticsStore.topClientsPaginated.data.length === 0">
+              <tr v-if="!analyticsStore.isLoading && analyticsStore.topClients.length === 0">
                 <td colspan="3" style="padding: 0; border: 0;">
                   <AppEmptyState
-                    :title="analyticsStore.topClientsPaginated.error ? 'Não foi possível carregar' : 'Nenhum paciente'"
-                    :text="analyticsStore.topClientsPaginated.error || 'Nenhum paciente encontrado.'"
+                    :title="analyticsStore.error ? 'Não foi possível carregar' : 'Nenhum paciente'"
+                    :text="analyticsStore.error || 'Nenhum paciente encontrado.'"
                     :icon="SearchX"
                   />
                 </td>
@@ -999,11 +946,11 @@ onBeforeUnmount(() => clearTimeout(chartsTimer))
                 <td data-label="Lucro" class="txt-green">{{ proc.profitCents !== undefined ? money(proc.profitCents) : '-' }}</td>
                 <td data-label="Margem">{{ proc.marginPercent !== undefined ? `${proc.marginPercent}%` : '-' }}</td>
               </tr>
-              <tr v-if="!analyticsStore.topProceduresPaginated.isLoading && analyticsStore.topProceduresPaginated.data.length === 0">
+              <tr v-if="!analyticsStore.isLoading && analyticsStore.topProcedures.length === 0">
                 <td colspan="5" style="padding: 0; border: 0;">
                   <AppEmptyState
-                    :title="analyticsStore.topProceduresPaginated.error ? 'Não foi possível carregar' : 'Nenhum procedimento'"
-                    :text="analyticsStore.topProceduresPaginated.error || 'Nenhum procedimento encontrado.'"
+                    :title="analyticsStore.error ? 'Não foi possível carregar' : 'Nenhum procedimento'"
+                    :text="analyticsStore.error || 'Nenhum procedimento encontrado.'"
                     :icon="SearchX"
                   />
                 </td>
@@ -1040,7 +987,7 @@ onBeforeUnmount(() => clearTimeout(chartsTimer))
 
 @media (min-width: 641px) {
   .professional-filter {
-    width: 240px;
+    width: 300px;
     max-width: 100%;
   }
 }

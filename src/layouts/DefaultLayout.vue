@@ -21,7 +21,7 @@ import { useAuthStore } from '@/stores/auth'
 import { usePermissionsStore } from '@/stores/permissions'
 import { useClinicStore } from '@/stores/clinic'
 import { useLiaStore } from '@/stores/lia'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 
 const route = useRoute()
 const router = useRouter()

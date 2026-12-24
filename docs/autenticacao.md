@@ -223,7 +223,11 @@ O modo cookie é o padrão; `VITE_AUTH_COOKIES=false` desliga (contrato e prote�
 - Os tokens ficam em cookies HttpOnly. O `localStorage` guarda só `{ session: "cookie", expires_at }`.
 - Toda chamada (menos as `skipAuth`) vai com `withCredentials` e `X-Auth-Mode: cookie`, sem `Authorization`.
 - Quem já estava logado troca os tokens por cookie na primeira chamada, sem entrar de novo.
-- Sem a variável, tudo segue como antes (Bearer).
+- Com `VITE_AUTH_COOKIES=false`, tudo segue como antes (Bearer).
+- **Só no `npm run dev`:** o cookie é usado quando a API está no mesmo endereço da página e em `https`, `localhost` ou `127.0.0.1`.
+  Com a API pelo IP da rede (`http://192.168.x.x:3001`, para testar no celular) ou em outro site, o navegador descarta o cookie
+  `Secure` sem avisar: o login dava certo e a tela voltava com "Sua sessão terminou". Nesses casos o app usa token sozinho
+  (`services/sessionMode.js`). A versão publicada sempre usa cookie.
 
 ## Erros da v2
 

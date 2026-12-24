@@ -8,7 +8,7 @@ import { useClinicStore } from '@/stores/clinic'
 import { useAuthStore } from '@/stores/auth'
 import { usePermissionsStore } from '@/stores/permissions'
 import { isHealthProfessional } from '@/permissions/memberCategory'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 // ✨ 1. Importar o LoaderCircle e a nova função da API
 import {
   Calendar,
@@ -633,7 +633,7 @@ function validateStep() {
       return false
     }
     if (!appointmentData.value.doctor && requiresDoctorSelection.value) {
-      errors.value.doctor = 'Por favor, selecione um médico responsável.'
+      errors.value.doctor = 'Por favor, selecione o profissional responsável.'
       focusFirstError()
       return false
     }
@@ -797,11 +797,11 @@ async function handleSubmit() {
 
           <!-- Seletor de Médico (Apenas para planos acima do Básico) -->
           <div v-if="clinicStore.currentClinic?.plan !== 'basic'" class="form-group">
-            <label class="form-label">Médico Responsável <span class="required-asterisk">*</span></label>
+            <label class="form-label">Profissional responsável <span class="required-asterisk">*</span></label>
             <StyledSelect
               v-model="appointmentData.doctor"
               :options="doctorOptions"
-              placeholder="Selecione o médico"
+              placeholder="Selecione o profissional"
               :error="!!errors.doctor"
             />
             <p v-if="errors.doctor" class="error-message">{{ errors.doctor }}</p>

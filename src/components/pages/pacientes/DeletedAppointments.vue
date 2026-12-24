@@ -1,6 +1,6 @@
 <script setup>
 import { onMounted, ref, watch } from 'vue'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 import { RotateCcw } from 'lucide-vue-next'
 import AppButton from '@/components/global/AppButton.vue'
 import TeamAvatar from '@/components/global/TeamAvatar.vue'

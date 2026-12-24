@@ -7,7 +7,7 @@ import { Toaster } from '@/components/ui/sonner'
   <Toaster
     rich-colors
     close-button
-    position="bottom-right"
+    position="top-center"
     :duration="4000"
     :visible-toasts="4"
   />

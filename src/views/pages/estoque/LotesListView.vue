@@ -5,8 +5,9 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useEstoqueStore } from '@/stores/estoque'
 import { usePermissions } from '@/composables/usePermissions'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 import { Trash2, Eye, CircleCheck, Calendar } from 'lucide-vue-next'
+import AppConfirmDialog from '@/components/global/AppConfirmDialog.vue'
 import AppButton from '@/components/global/AppButton.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
 import EstoqueBadgeStatus from '@/components/estoque/EstoqueBadgeStatus.vue'
@@ -54,11 +55,24 @@ function limparFiltros() {
   carregar()
 }
 
-async function descartar(loteId) {
-  if (!confirm('Descartar este lote? O saldo restante será zerado.')) return
-  const res = await store.descartarLote(loteId)
-  if (res.success) toast.success('Lote descartado.')
-  else toast.error(res.error)
+const loteDescartar = ref(null)
+const isDiscarding = ref(false)
+const isDescartarOpen = computed({
+  get: () => Boolean(loteDescartar.value),
+  set: (open) => { if (!open) loteDescartar.value = null },
+})
+
+async function confirmarDescarte() {
+  if (isDiscarding.value) return
+  isDiscarding.value = true
+  try {
+    const res = await store.descartarLote(loteDescartar.value)
+    if (res.success) toast.success('Lote descartado.')
+    else toast.error(res.error)
+  } finally {
+    isDiscarding.value = false
+    loteDescartar.value = null
+  }
 }
 
 function verProduto(produtoId) {
@@ -91,6 +105,15 @@ function irParaPagina(p) { page.value = p; carregar() }
         <p class="subtitle">Estoque físico por lote/validade (política FEFO).</p>
       </div>
     </header>
+
+    <AppConfirmDialog
+      v-model="isDescartarOpen"
+      title="Descartar este lote?"
+      description="O saldo restante será zerado. Não dá para desfazer."
+      confirm-label="Descartar"
+      :loading="isDiscarding"
+      @confirm="confirmarDescarte"
+    />
 
     <StockTableList :loading="store.loadingLotes" :error="listError" :empty="store.lotes.length === 0" empty-title="Nenhum lote encontrado" :empty-text="temFiltros ? 'Tente ajustar os filtros.' : 'Registre a primeira entrada de produto.'" :columns="8" :page="page" :meta="store.lotesMeta" :limit="25" @retry="carregar" @page-change="irParaPagina">
       <template #filters>
@@ -159,7 +182,7 @@ function irParaPagina(p) { page.value = p; carregar() }
                     <button class="btn-icon" @click="verProduto(lote.produto?._id || lote.produtoId)" title="Ver produto">
                       <Eye :size="15" />
                     </button>
-                    <button v-if="lote.status === 'ATIVO' && can('estoque.edit')" class="btn-icon btn-icon--red" @click="descartar(lote._id)" title="Descartar">
+                    <button v-if="lote.status === 'ATIVO' && can('estoque.edit')" class="btn-icon btn-icon--red" @click="loteDescartar = lote._id" title="Descartar">
                       <Trash2 :size="15" />
                     </button>
                   </div>
@@ -183,7 +206,7 @@ function irParaPagina(p) { page.value = p; carregar() }
               </div>
               <span class="saldo-cel">Saldo: {{ lote.saldoAtual }}</span>
             </div>
-            <button v-if="lote.status === 'ATIVO' && can('estoque.edit')" class="btn-icon btn-icon--red" @click="descartar(lote._id)">
+            <button v-if="lote.status === 'ATIVO' && can('estoque.edit')" class="btn-icon btn-icon--red" @click="loteDescartar = lote._id">
               <Trash2 :size="16" />
             </button>
           </div>

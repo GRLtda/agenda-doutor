@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { CreditCard, Monitor, Shield, User, HardDrive, Link2, Mail } from 'lucide-vue-next'
 import { version } from '../../../../package.json'
+import { BRAND_MARK } from '@/utils/brand'
 import { useAuthStore } from '@/stores/auth'
 import { usePermissionsStore } from '@/stores/permissions'
 import OptionsModalShell from '@/components/global/OptionsModalShell.vue'
@@ -218,7 +219,7 @@ watch(
   >
     <template #mobile-menu-footer>
       <div class="profile-mobile-branding">
-        <img src="@/assets/logo_brand.svg" alt="Agenda Doutor" class="branding-logo" />
+        <img :src="BRAND_MARK" alt="Agenda Doutor" class="branding-logo" />
         <div class="branding-info">
           <span class="brand-name">Agenda Doutor</span>
           <span class="version-text">v{{ version }}</span>

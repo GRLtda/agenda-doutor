@@ -48,31 +48,23 @@ const summaryCards = computed(() => [
     label: 'Recebimentos',
     value: money(totals.value.receipts),
     valueColor: 'green',
-    sparkline: buildSparkline(totals.value.receipts, [0.56, 0.62, 0.6, 0.72, 0.7, 0.82, 0.78, 0.92]),
-    sparklineTone: 'green',
   },
   {
     key: 'payments',
     label: 'Retiradas',
     value: money(totals.value.payments),
     valueColor: 'red',
-    sparkline: buildSparkline(totals.value.payments, [0.78, 0.7, 0.74, 0.64, 0.68, 0.58, 0.62, 0.54]),
-    sparklineTone: 'red',
   },
   {
     key: 'reversals',
     label: 'Estornos',
     value: money(totals.value.reversals),
-    sparkline: buildSparkline(totals.value.reversals, [0.42, 0.46, 0.44, 0.5, 0.48, 0.54, 0.52, 0.58]),
-    sparklineTone: 'slate',
   },
   {
     key: 'balance',
     label: 'Saldo da página',
     value: money(totals.value.receipts - totals.value.payments - totals.value.reversals),
     subtext: 'Resultado filtrado',
-    sparkline: buildSparkline(totals.value.receipts - totals.value.payments - totals.value.reversals, [0.62, 0.68, 0.66, 0.76, 0.72, 0.82, 0.78, 0.88]),
-    sparklineTone: 'green',
   },
 ])
 
@@ -104,11 +96,6 @@ function methodLabel(method) {
     OUTRO: 'Outro',
   }
   return labels[method] || method || '-'
-}
-
-function buildSparkline(value, multipliers) {
-  const base = Math.max(Math.abs(Number(value || 0)), 1)
-  return multipliers.map((multiplier, index) => Math.round(base * multiplier + index))
 }
 
 function startOfMonthDate() {
@@ -421,8 +408,6 @@ watch(() => route.query, () => {
         :value="card.value"
         :subtext="card.subtext"
         :value-color="card.valueColor"
-        :sparkline="card.sparkline"
-        :sparkline-tone="card.sparklineTone"
         :loading="financeiroStore.loadingCaixa"
       />
     </div>
@@ -446,8 +431,6 @@ watch(() => route.query, () => {
           :value="card.value"
           :subtext="card.subtext"
           :value-color="card.valueColor"
-          :sparkline="card.sparkline"
-          :sparkline-tone="card.sparklineTone"
           :loading="financeiroStore.loadingCaixa"
         />
       </div>
@@ -557,7 +540,7 @@ watch(() => route.query, () => {
 
 @media (min-width: 641px) {
   .professional-filter {
-    width: 240px;
+    width: 300px;
     max-width: 100%;
   }
 }

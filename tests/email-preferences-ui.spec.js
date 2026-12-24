@@ -10,7 +10,7 @@ vi.mock('@/api/emailPreferences', () => ({
   getEmailPreferences: () => mocks.api.get(),
   updateEmailPreferences: (payload) => mocks.api.put(payload),
 }))
-vi.mock('vue-toastification', () => ({ useToast: () => mocks.toast }))
+vi.mock('@/lib/toast', () => ({ useToast: () => mocks.toast }))
 
 import EmailPreferences from '@/components/profile/EmailPreferences.vue'
 

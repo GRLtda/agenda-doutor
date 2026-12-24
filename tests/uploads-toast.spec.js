@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import AppUploadToast from '@/components/global/AppUploadToast.vue'
-import { useToast } from '@/lib/sonnerToastification'
+import { useToast } from '@/lib/toast'
 
 const sonner = vi.hoisted(() => ({ loading: vi.fn(), success: vi.fn(), error: vi.fn(), dismiss: vi.fn() }))
 vi.mock('vue-sonner', () => ({ toast: sonner }))

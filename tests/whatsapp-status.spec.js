@@ -10,7 +10,7 @@ vi.mock('@/api/crm', () => ({
   sendMessage: vi.fn(),
   sendTestMessage: vi.fn(),
 }))
-vi.mock('vue-toastification', () => ({
+vi.mock('@/lib/toast', () => ({
   useToast: () => ({ success: vi.fn(), info: vi.fn(), error: vi.fn(), warning: vi.fn() }),
 }))
 beforeEach(() => {

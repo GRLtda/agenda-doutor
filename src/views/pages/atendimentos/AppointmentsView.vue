@@ -7,19 +7,22 @@ import { useAppointmentsStore } from '@/stores/appointments'
 import { getAppointmentById } from '@/api/appointments'
 import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import { CalendarDays, Plus, CheckCircle, Clock, Search, Check, Play, X, CalendarPlus, Bell, AlertCircle, Ban, LayoutGrid, List, Activity, Calendar, Settings } from 'lucide-vue-next'
+import { User, CalendarDays, Plus, CheckCircle, Clock, Search, Check, Play, X, CalendarPlus, Bell, AlertCircle, Ban, LayoutGrid, List, Activity, Calendar, Settings } from 'lucide-vue-next'
 import { formatPhone } from '@/directives/phone-mask'
 import CreateAppointmentModal from '@/components/pages/dashboard/CreateAppointmentModal.vue'
 import AppointmentDetailsModal from '@/components/pages/dashboard/AppointmentDetailsModal.vue'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 import { apiMessage } from '@/utils/apiError'
 import { format } from 'date-fns'
 import { useStatusBadge } from '@/composables/useStatusBadge'
+import EarlyStartDialog from '@/components/pages/atendimentos/EarlyStartDialog.vue'
+import { useEarlyStart } from '@/composables/useEarlyStart'
 import AppButton from '@/components/global/AppButton.vue'
 import AppSkeleton from '@/components/global/AppSkeleton.vue'
 import AppTableList from '@/components/global/AppTableList.vue'
 import CancelAppointmentSheet from '@/components/pages/dashboard/CancelAppointmentSheet.vue'
 import PatientPhoneDisplay from '@/components/global/PatientPhoneDisplay.vue'
+import { formatTime } from '@/utils/format'
 
 // Ações aparecem só com a permissão do cargo (docs/permissoes.md).
 const { can } = usePermissions()
@@ -48,6 +51,7 @@ let detailsController
 let detailsVersion = 0
 const searchQuery = ref('')
 const viewMode = ref('kanban') // 'kanban' | 'list'
+const early = useEarlyStart()
 const pendingStatusUpdates = ref(new Set())
 const canUseKanbanDrag = ref(false)
 const draggedAppointment = ref(null)
@@ -200,10 +204,6 @@ function formatDateDisplay(dateInput) {
   if (!dateInput) return ''
   const date = new Date(dateInput)
   return date.toLocaleDateString('pt-BR')
-}
-
-function formatTime(dateTimeString) {
-  return format(new Date(dateTimeString), 'HH:mm')
 }
 
 function openCreateModal() {
@@ -459,7 +459,7 @@ function cancelCardDrag() {
   isDraggingCard.value = false
 }
 
-function finishCardDrag(event) {
+async function finishCardDrag(event) {
   if (!draggedAppointment.value || event.pointerId !== dragPointerId) return
 
   const appointment = draggedAppointment.value
@@ -485,6 +485,7 @@ function finishCardDrag(event) {
     return
   }
 
+  if (['Iniciado', 'Realizado'].includes(targetStatus) && !(await early.confirmEarly(appointment))) return
   persistStatusChange(appointment, targetStatus)
 }
 
@@ -822,7 +823,7 @@ onUnmounted(() => {
                       </template>
                       <template v-else>
                         <AppButton @click.stop="can('atendimentos.iniciar') ? goToAppointmentPage(appt) : openDetailsModal(appt)" variant="default" size="sm" class="flex-grow" :disabled="isStatusPending(appt._id)">
-                          Ver Detalhes
+                          Ver detalhes
                         </AppButton>
                       </template>
                     </div>
@@ -992,6 +993,8 @@ onUnmounted(() => {
       </div>
     </div>
   </div>
+
+  <EarlyStartDialog :early="early" />
 
   <AppointmentDetailsModal
     v-if="isDetailsModalOpen"

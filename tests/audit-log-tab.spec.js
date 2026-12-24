@@ -25,7 +25,7 @@ vi.mock('@/stores/audit', () => ({
 }))
 
 const toastError = vi.hoisted(() => vi.fn())
-vi.mock('vue-toastification', () => ({ useToast: () => ({ error: toastError }) }))
+vi.mock('@/lib/toast', () => ({ useToast: () => ({ error: toastError }) }))
 
 const AuditLog = (await import('@/views/pages/configuracoes/tabs/AuditLog.vue')).default
 

@@ -9,10 +9,10 @@ const at = path => fileURLToPath(new URL(path, import.meta.url))
 // (?recolhida=0 abre expandida; ?erro-whatsapp=1 mostra a bolinha de alerta em Marketing)
 export default defineConfig({
   root: at('./tests/sidebar-preview/'),
+  publicDir: at('./public'),
   plugins: [vue(), tailwindcss()],
   resolve: {
     alias: [
-      { find: 'vue-toastification', replacement: at('./src/lib/sonnerToastification.js') },
       { find: '@', replacement: at('./src') },
     ],
   },

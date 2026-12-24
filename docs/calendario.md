@@ -81,3 +81,11 @@ botão Reagendar.
 Ao criar um agendamento, **Tipo do atendimento** aceita Primeira Consulta, Consulta de Avaliação, Retorno, Consulta Normal
 ou Outro. A opção inicial, "Definir pelo histórico do paciente", deixa a API escolher. O detalhe mostra o tipo gravado e o
 retorno recomendado. Opções em `src/utils/appointmentReturn.js`; teste: `npm run test:calendar`.
+
+## Nome do paciente em coluna estreita
+
+A largura do bloco decide o texto (`@container` em `calendario.css` e `calendario.global.css`): até 160 px o nome quebra
+em duas linhas; até 90 px (dois no mesmo horário) ele ocupa também o espaço da hora. Nome e horário completos ficam na
+dica ao passar o mouse. Remarcar é pelo detalhe do agendamento: a agenda não tem arrastar para remarcar.
+
+Criar ou alterar um agendamento recarrega a agenda uma vez só.

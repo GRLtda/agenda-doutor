@@ -9,7 +9,7 @@ import {
   deleteMessageTemplate,
   getTemplateVariables
 } from '@/api/crm'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 import { apiMessage, parseApiError } from '@/utils/apiError'
 
 export const useCrmTemplatesStore = defineStore('crmTemplates', () => {
@@ -21,7 +21,7 @@ export const useCrmTemplatesStore = defineStore('crmTemplates', () => {
     { variable: '{paciente}', description: 'Nome completo do paciente.' },
     { variable: '{apelido}', description: 'Apelido do paciente; usa o primeiro nome se estiver vazio.' },
     { variable: '{primeiro_nome}', description: 'Primeiro nome do paciente.' },
-    { variable: '{nome_medico}', description: 'Nome do médico logado.' },
+    { variable: '{nome_medico}', description: 'Nome do profissional logado.' },
     { variable: '{clinica}', description: 'Nome da clínica.' },
     { variable: '{data_consulta}', description: 'Data do próximo agendamento.' },
     { variable: '{hora_consulta}', description: 'Hora do próximo agendamento.' },

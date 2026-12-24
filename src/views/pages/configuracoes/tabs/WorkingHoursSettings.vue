@@ -7,7 +7,7 @@ import { useClinicStore } from '@/stores/clinic'
 
 import Switch from '@/components/global/Switch.vue'
 import AppButton from '@/components/global/AppButton.vue'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 import { apiMessage } from '@/utils/apiError'
 
 const authStore = useAuthStore()

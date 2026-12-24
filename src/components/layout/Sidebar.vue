@@ -1,9 +1,9 @@
 <script setup>
 import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { version } from '../../../package.json'
+import { BRAND_MARK } from '@/utils/brand'
 import { useAuthStore } from '@/stores/auth'
 import { useCrmStore } from '@/stores/crm'
-import { usePlanAccess } from '@/composables/usePlanAccess'
 import { usePermissionsStore } from '@/stores/permissions'
 import { buildSidebarSections } from './sidebarSections'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
@@ -31,7 +31,6 @@ const authStore = useAuthStore()
 const crmStore = useCrmStore()
 const route = useRoute()
 const router = useRouter()
-const { hasAccess } = usePlanAccess()
 const permissionsStore = usePermissionsStore()
 const isUserDropdownOpen = ref(false)
 const isClinicDropdownOpen = ref(false)
@@ -214,7 +213,6 @@ watch(() => route.path, () => {
 
 // Menu filtrado por plano E por permissão do cargo; seção vazia some (docs/permissoes.md).
 const sidebarSections = computed(() => buildSidebarSections({
-  hasAccess,
   can: (key) => permissionsStore.can(key),
   canAny: (keys) => permissionsStore.canAny(keys),
   hasWhatsappAlert: hasWhatsappConnectionError.value,
@@ -345,7 +343,7 @@ const sidebarSections = computed(() => buildSidebarSections({
     </nav>
 
     <div class="sidebar-branding" :class="{ 'is-collapsed': isCollapsed }">
-      <img src="@/assets/logo_brand.svg" alt="Agenda Doutor" class="branding-logo" />
+      <img :src="BRAND_MARK" alt="Agenda Doutor" class="branding-logo" />
       <div v-show="!isCollapsed" class="branding-info">
         <span class="brand-name">Agenda Doutor</span>
         <span class="version-text">v{{ version }}</span>

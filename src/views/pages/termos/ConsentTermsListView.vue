@@ -5,7 +5,7 @@ import { storeToRefs } from 'pinia'
 import { format } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
 import { useRouter, useRoute } from 'vue-router'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 import { useDebounceFn } from '@vueuse/core'
 import { AlertCircle, CheckCircle, Download, Eye, FileSignature, Filter, Link as LinkIcon, LoaderCircle, Phone, Send, XCircle } from 'lucide-vue-next'
 import { useConsentTermsStore } from '@/stores/consent-terms'
@@ -13,6 +13,7 @@ import PatientPhoneDisplay from '@/components/global/PatientPhoneDisplay.vue'
 import AppSearchInput from '@/components/global/AppSearchInput.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
 import ViewConsentTermModal from '@/components/pages/pacientes/modals/ViewConsentTermModal.vue'
+import { formatDateTime } from '@/utils/format'
 
 const router = useRouter()
 const route = useRoute()
@@ -74,15 +75,7 @@ onMounted(() => {
   loadData()
 })
 
-function formatDate(dateString) {
-  if (!dateString) return '--'
-  try {
-    return format(new Date(dateString), "dd/MM/yyyy 'às' HH:mm", { locale: ptBR })
-  } catch (e) {
-    return dateString
-  }
-}
-
+const formatDate = (value) => formatDateTime(value, '--')
 function getPublicLink(term) {
   if (!term?.termLink) return ''
   return /^https?:\/\//i.test(term.termLink) ? term.termLink : `https://${term.termLink}`

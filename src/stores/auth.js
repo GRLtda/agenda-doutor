@@ -50,6 +50,11 @@ export const useAuthStore = defineStore('auth', () => {
   let refreshPromise = null
   let userPromise = null
   let sessionGeneration = 0
+  // Quando a conta foi conferida no servidor nesta sessão (0 = ainda não, ou precisa conferir de novo).
+  const USER_FRESH_MS = 3 * 60 * 1000
+  let userCheckedAt = 0
+  const isUserFresh = () => Boolean(user.value) && usePermissionsStore().isReady && Date.now() - userCheckedAt < USER_FRESH_MS
+  const markUserStale = () => { userCheckedAt = 0 }
 
   // Inicialização: carrega tokens do localStorage
   _loadStoredTokens()
@@ -170,6 +175,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   function clearLocalSession() {
     user.value = null
+    markUserStale()
     usePermissionsStore().reset()
     useFeatureNoticesStore().reset()
     _clearTokens()
@@ -395,6 +401,7 @@ export const useAuthStore = defineStore('auth', () => {
         setUser(userData)
         // Permissões efetivas vêm frescas do servidor a cada /me (docs/permissoes.md).
         usePermissionsStore().applyFromServer(userData)
+        userCheckedAt = Date.now()
         sessionValidationUnavailable.value = false
 
         // Initialize Push Notifications once user is fetched
@@ -811,6 +818,8 @@ export const useAuthStore = defineStore('auth', () => {
     register,
     checkAuth,
     fetchUser,
+    isUserFresh,
+    markUserStale,
 
     // Password reset
     requestPasswordReset,

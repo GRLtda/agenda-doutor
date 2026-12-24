@@ -2,7 +2,7 @@
 import AppDateRangePicker from '@/components/global/AppDateRangePicker.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { Trash2, Clock, Calendar, PartyPopper, Ban, Tag } from 'lucide-vue-next'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 import StepDrawer from '@/components/global/StepDrawer.vue'
 import StepDrawerAction from '@/components/global/StepDrawerAction.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
@@ -57,7 +57,7 @@ const doctorOptions = computed(() => {
 
   // Bloquear a clínica toda exige alcance total; a API recusa os demais.
   if (!isEditMode.value && permissionsStore.scopeOf('agenda.bloqueios_manage') === 'all' && options.length > 1) {
-    return [{ value: ALL_DOCTORS_OPTION, label: 'Todos os médicos' }, ...options]
+    return [{ value: ALL_DOCTORS_OPTION, label: 'Todos os profissionais' }, ...options]
   }
 
   return options
@@ -174,7 +174,7 @@ function clearTimeError(field) {
 function validateForm() {
   const nextErrors = {}
 
-  if (!form.value.doctor) nextErrors.doctor = 'Selecione o médico.'
+  if (!form.value.doctor) nextErrors.doctor = 'Selecione o profissional.'
   if (!form.value.title?.trim()) nextErrors.title = 'Informe o título do bloqueio.'
   if (!form.value.type) nextErrors.type = 'Selecione o tipo.'
   if (!form.value.startDate) nextErrors.startDate = 'Informe a data de início.'
@@ -376,12 +376,12 @@ async function handleDelete() {
     <template #default>
       <div class="content">
         <div v-if="showDoctorField" class="form-group">
-          <label class="form-label">Médico Responsável</label>
+          <label class="form-label">Profissional responsável</label>
           <StyledSelect
             v-model="form.doctor"
             :options="doctorOptions"
             :error="!!errors.doctor"
-            placeholder="Selecione o médico"
+            placeholder="Selecione o profissional"
             :disabled="isCurrentUserDoctor"
           />
           <p v-if="errors.doctor" class="error-message">{{ errors.doctor }}</p>

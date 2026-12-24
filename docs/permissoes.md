@@ -58,11 +58,11 @@ Toda rota autenticada em `src/router/dashboard.js` declara `meta.permission`, `m
 - Sem permissão: vai para a primeira tela permitida (`FALLBACK_ROUTE_ORDER`, sem revelar a pedida). Sem nenhuma, vai para "Sem acesso" (`/sem-acesso`).
 - `/pacientes/:id/:tab?`: a aba é validada (`PATIENT_TAB_PERMISSIONS`); aba proibida cai na primeira permitida. A aba **Histórico** é o prontuário e exige `prontuarios.view`.
 - `/atendimentos/:appointmentId/patient/:patientId` exige `atendimentos.iniciar`.
-- Plano e permissão se somam: o guard de plano (`usePlanAccess`) roda antes.
+- Plano não esconde tela nem menu: o limite de cada plano é aplicado pela API. `usePlanAccess` só informa o plano atual.
 
 ## Menu lateral
 
-`buildSidebarSections` filtra item e subitem por plano (`feature`) e permissão. Subitem sem permissão some; grupo sem subitens some; seção vazia some inteira (ex.: sem `estoque.view`, "Operações" não existe). O atalho de Configurações (barra superior e menu da clínica) aparece para todos, porque a Identidade da Clínica é de toda a equipe.
+`buildSidebarSections` filtra item e subitem por permissão. Subitem sem permissão some; grupo sem subitens some; seção vazia some inteira (ex.: sem `estoque.view`, "Operações" não existe). O atalho de Configurações (barra superior e menu da clínica) aparece para todos, porque a Identidade da Clínica é de toda a equipe.
 
 ## O que é escondido
 

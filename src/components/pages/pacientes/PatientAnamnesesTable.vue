@@ -7,6 +7,7 @@ import { CheckCircle2, ClipboardPlus, Clock, Copy, Eye, FileDown, Loader2, Clipb
 import AppButton from '@/components/global/AppButton.vue'
 import PatientRecordsTable from '@/components/pages/pacientes/PatientRecordsTable.vue'
 import PatientStatusBadge from '@/components/pages/pacientes/PatientStatusBadge.vue'
+import { formatDate } from '@/utils/format'
 
 const props = defineProps({
   answered: { type: Array, default: () => [] },
@@ -42,11 +43,6 @@ const badges = {
 }
 
 // Data curta (dd/mm/aaaa), como na tabela de Termos; aceita data ISO com ou sem horário.
-function formatDate(value) {
-  if (!value) return '-'
-  return new Date(value).toLocaleDateString('pt-BR')
-}
-
 // A situação (selo) já diz "respondida"; pendente e expirada ganham o prefixo para a data não ficar ambígua.
 function dateText(row) {
   if (row.kind === 'answered') return formatDate(row.item.updatedAt)

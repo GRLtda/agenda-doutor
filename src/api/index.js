@@ -112,6 +112,9 @@ apiClient.interceptors.request.use(async (config) => {
   return config
 })
 
+// Acesso ou assinatura mudou: a próxima troca de tela confere a conta de novo.
+const staleUser = () => import('@/stores/auth').then(({ useAuthStore }) => useAuthStore().markUserStale()).catch(() => {})
+
 // --- Interceptador de Resposta ---
 apiClient.interceptors.response.use(
   (response) => {
@@ -119,7 +122,7 @@ apiClient.interceptors.response.use(
     // A API manda a versão das permissões; se mudou, recarrega menu/botões (docs/permissoes.md).
     const permissionsVersion = response.headers?.['x-permissions-version']
     if (permissionsVersion) {
-      import('@/stores/permissions').then(({ usePermissionsStore }) => usePermissionsStore().syncVersion(permissionsVersion)).catch(() => {})
+      import('@/stores/permissions').then(({ usePermissionsStore }) => usePermissionsStore().syncVersion(permissionsVersion)).then((changed) => { if (changed) return staleUser() }).catch(() => {})
     }
     return response
   },
@@ -202,6 +205,7 @@ apiClient.interceptors.response.use(
 
     // Trata erro de assinatura
     if (error.response?.data?.code === 'SUBSCRIPTION_REQUIRED') {
+      void staleUser()
       const layoutStore = useLayoutStore()
       layoutStore.openSubscriptionModal()
     }

@@ -5,6 +5,7 @@ import { fileURLToPath, URL } from 'node:url'
 const at = (p) => fileURLToPath(new URL(p, import.meta.url))
 export default defineConfig({
   root: at('./tests/onboarding-preview/'),
+  publicDir: at('./public'),
   plugins: [vue(), tailwindcss()],
   resolve: { alias: [
     { find: /^@\/stores\/auth$/, replacement: at('./tests/onboarding-preview/auth.js') },

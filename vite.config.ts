@@ -3,6 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import tailwindcss from '@tailwindcss/vite'
 import vue from '@vitejs/plugin-vue'
 import path from 'path'
+import { rmSync } from 'node:fs'
 import vueDevTools from 'vite-plugin-vue-devtools'
 import { createHash } from 'node:crypto'
 import { VitePWA } from 'vite-plugin-pwa'
@@ -24,9 +25,21 @@ const healthEndpoint = (): Plugin => {
   }
 }
 
+// Arquivo interno que pode existir na pasta local `public`: nunca vai para a versão publicada.
+const dropInternalFiles = (): Plugin => {
+  let outDir = 'dist'
+  return {
+    name: 'drop-internal-files',
+    apply: 'build',
+    configResolved(config) { outDir = path.resolve(config.root, config.build.outDir) },
+    closeBundle() { rmSync(path.join(outDir, 'proposta-comercial.html'), { force: true }) },
+  }
+}
+
 export default defineConfig({
   plugins: [
     healthEndpoint(),
+    dropInternalFiles(),
     vue({
       template: {
         compilerOptions: {},
@@ -84,7 +97,6 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
-      'vue-toastification': path.resolve(__dirname, './src/lib/sonnerToastification.js'),
     },
   },
   // Dependências usadas só dentro de telas carregadas sob demanda (ex.: atendimento em andamento).

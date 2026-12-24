@@ -13,7 +13,7 @@ vi.mock('@/stores/consent-terms', () => ({ useConsentTermsStore: () => mocks.con
 vi.mock('@/stores/anamnesis', () => ({ useAnamnesisStore: () => mocks.anamnesis }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => mocks.auth }))
 vi.mock('@/api/units', () => ({ listUnits: mocks.units, saveUnit: mocks.save, deleteUnit: vi.fn(), formatUnitAddress: () => '' }))
-vi.mock('vue-toastification', () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn() }) }))
+vi.mock('@/lib/toast', () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn() }) }))
 let wrapper, router
 const originalScroll = Element.prototype.scrollIntoView
 beforeEach(() => {

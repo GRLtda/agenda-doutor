@@ -2,7 +2,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { getLogFiltersOptions, listMessageLogs } from '@/api/crm'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 import { apiMessage } from '@/utils/apiError'
 
 // Mapeamento para nomes amigáveis de status

@@ -13,7 +13,7 @@ const api = vi.hoisted(() => ({
 vi.mock('@/composables/usePlanAccess', () => ({ usePlanAccess: () => ({ currentPlan: { value: 'premium' } }) }))
 vi.mock('@/api/employees', () => ({ getPlanLimits: async () => null }))
 vi.mock('@/api/permissions', () => api)
-vi.mock('vue-toastification', () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }) }))
+vi.mock('@/lib/toast', () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }) }))
 
 const passthrough = (cls: string) => defineComponent({ setup(_, { slots }) { return () => h('div', { class: cls }, [slots.header?.(), slots.default?.(), slots.footer?.()]) } })
 const stubs = {

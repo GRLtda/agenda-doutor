@@ -25,15 +25,20 @@ describe('indicadores do financeiro na v2', () => {
     expect(store.revenueSummary.totalRevenue).toBe(0)
   })
 
-  it('lista pacientes e procedimentos com a paginação da v2', async () => {
+  it('os rankings vêm da mesma resposta, sem outra consulta', async () => {
     const store = useFinanceStore()
-    http.get.mockResolvedValueOnce({ data: { data: { patients: [{ _id: 'a' }], pagination: { pages: 2 } } } })
-    await store.fetchTopClients({})
-    expect(store.topClientsPaginated.data).toHaveLength(1)
-    expect(store.topClientsPaginated.pagination.pages).toBe(2)
+    http.get.mockResolvedValueOnce({ data: { data: {
+      topClients: [{ _id: 'a', proceduresCount: 2 }],
+      revenueByProcedure: [{ _id: 'Toxina', totalRevenue: 900, count: 1 }, { _id: 'Limpeza', totalRevenue: 300, count: 4 }],
+    } } })
+    await store.fetchDashboardData('custom', '2030-01-01', '2030-01-31')
+    expect(http.get).toHaveBeenCalledOnce()
+    expect(store.topClients).toHaveLength(1)
+    expect(store.topProcedures.map((item) => item._id)).toEqual(['Limpeza', 'Toxina'])
 
     http.get.mockRejectedValueOnce(new Error('rede'))
-    await store.fetchTopProcedures({})
-    expect(store.topProceduresPaginated.error).not.toBe('')
+    await store.fetchDashboardData('custom', '2030-01-01', '2030-01-31')
+    expect(store.topProcedures).toEqual([])
+    expect(store.error).not.toBe('')
   })
 })

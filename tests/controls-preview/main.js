@@ -5,7 +5,7 @@ import { phoneMask } from '@/directives/phone-mask'
 import { cpfMask } from '@/directives/cpf-mask'
 import { cnpjMask } from '@/directives/cnpj-mask'
 import { cepMask } from '@/directives/cep-mask'
-import Toast from 'vue-toastification'
+import Toast from '@/lib/toast'
 import Preview from './Preview.vue'
 
 const app = createApp(Preview)

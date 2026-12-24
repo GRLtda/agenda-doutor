@@ -59,6 +59,7 @@ import FormInput from '@/components/global/FormInput.vue'
 import VerificationCodeInput from '@/components/global/VerificationCodeInput.vue'
 import StepUpPanel from '@/components/profile/StepUpPanel.vue'
 import SecurityModal from '@/components/global/SecurityModal.vue'
+import { formatDate as formatDay } from '@/utils/format'
 
 const route = useRoute()
 const authStore = useAuthStore()
@@ -452,15 +453,7 @@ async function copySecret() {
   }
 }
 
-function formatDate(value) {
-  if (!value) return ''
-  try {
-    return new Date(value).toLocaleDateString('pt-BR')
-  } catch {
-    return ''
-  }
-}
-
+const formatDate = (value) => formatDay(value, '')
 onMounted(async () => {
   // /me pode ainda não ter o campo (cache local): consulta o status direto.
   try {

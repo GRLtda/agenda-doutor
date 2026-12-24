@@ -1,6 +1,6 @@
 /**
  * Menu lateral por cargo: matriz cargo → itens visíveis, seção vazia some
- * inteira e o filtro de plano continua valendo (plano e permissão se somam).
+ * inteira.
  */
 import { describe, expect, it } from 'vitest'
 import { buildSidebarSections } from '@/components/layout/sidebarSections'
@@ -8,13 +8,13 @@ import type { SidebarSection } from '@/components/layout/sidebarSections'
 import type { PermissionKey } from '@/permissions/catalog'
 import { SYSTEM_ROLE_TEMPLATES } from '../../api-clinic/src/v2/acesso/permissions/permissions.catalog'
 
-const build = (keys: readonly string[], hasAccess: (f: string) => boolean = () => true) =>
-  buildSidebarSections({ hasAccess, can: (k: PermissionKey) => keys.includes(k), canAny: (ks) => ks.some((k) => keys.includes(k)) })
+const build = (keys: readonly string[]) =>
+  buildSidebarSections({ can: (k: PermissionKey) => keys.includes(k), canAny: (ks) => ks.some((k) => keys.includes(k)) })
 const texts = (sections: SidebarSection[]) => sections.flatMap((s) => s.links.flatMap((l) => [l.text, ...(l.children ?? []).map((c) => `${l.text}/${c.text}`)]))
 const keysOf = (role: keyof typeof SYSTEM_ROLE_TEMPLATES) => SYSTEM_ROLE_TEMPLATES[role].permissions.map((p) => p.key)
 
 describe('menu lateral', () => {
-  it('owner vê tudo que o plano libera', () => {
+  it('owner vê tudo', () => {
     const items = texts(build(keysOf('owner')))
     for (const t of ['Resumo', 'Calendário', 'Atendimentos', 'Pacientes', 'Prontuário', 'Financeiro', 'Marketing', 'Workflows', 'Estoque']) expect(items).toContain(t)
   })
@@ -41,11 +41,6 @@ describe('menu lateral', () => {
     const items = texts(build(keys))
     expect(items).toContain('Marketing/Mensagens')
     expect(items).not.toContain('Marketing/Conexão')
-  })
-  it('plano continua limitando por cima da permissão', () => {
-    const items = texts(build(keysOf('owner'), (feature) => feature !== 'finance' && feature !== 'workflows'))
-    expect(items).not.toContain('Financeiro')
-    expect(items).not.toContain('Workflows')
   })
   it('"Médico restrito" sem financeiro não vê Financeiro', () => {
     const keys = keysOf('medico').filter((k) => !k.startsWith('financeiro.'))

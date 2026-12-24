@@ -6,7 +6,9 @@ import StepDrawer from '@/components/global/StepDrawer.vue'
 import FormInput from '@/components/global/FormInput.vue'
 import { useBudgetsStore } from '@/stores/budgets'
 import { BUDGET_STATUS as statusLabels, formatDay, isBudgetExpired } from '@/utils/budgets'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
+import { formatDate as formatShortDate } from '@/utils/format'
+import { formatCurrency as formatMoney } from '@/utils/format'
 
 // Painel de etapa única no padrão das sidebars (StepDrawer, sem barras de etapa).
 // Documentação: docs/sidebar-etapas.md e docs/atendimento.md#aba-procedimentos.
@@ -59,18 +61,9 @@ watch(selectedBudgetId, () => { confirmExpired.value = false })
 const steps = [{ label: 'Orçamento' }]
 
 const { maskMoney } = useMoneyMask()
-function formatCurrency(value) {
-  return maskMoney(value, (v) => new Intl.NumberFormat('pt-BR', {
-    style: 'currency',
-    currency: 'BRL',
-  }).format(Number(v) || 0))
-}
+const formatCurrency = (value) => maskMoney(value, formatMoney)
 
-function formatDate(dateString) {
-  if (!dateString) return ''
-  return new Date(dateString).toLocaleDateString('pt-BR')
-}
-
+const formatDate = (value) => formatShortDate(value, '')
 function selectBudget(budgetId) {
   selectedBudgetId.value = selectedBudgetId.value === budgetId ? null : budgetId
   submitError.value = ''

@@ -13,7 +13,7 @@ import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { RouterView, useRoute } from 'vue-router'
 import SmoothHeight from '@/components/global/SmoothHeight.vue'
 import { Quote } from 'lucide-vue-next'
-import markUrl from '@/assets/logo_brand.svg'
+import { BRAND_MARK as markUrl } from '@/utils/brand'
 
 const route = useRoute()
 

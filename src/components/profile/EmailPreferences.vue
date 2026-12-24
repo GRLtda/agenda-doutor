@@ -10,7 +10,7 @@
  * - Erros de campo vão no controle; toast só para sucesso/falha global.
  */
 import { computed, onMounted, ref } from 'vue'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 import { Info } from 'lucide-vue-next'
 import { getEmailPreferences, updateEmailPreferences } from '@/api/emailPreferences'
 import AppButton from '@/components/global/AppButton.vue'

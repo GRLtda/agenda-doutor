@@ -66,8 +66,10 @@ import {
   CalendarDays,
   Stethoscope,
 } from 'lucide-vue-next'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 
+import EarlyStartDialog from '@/components/pages/atendimentos/EarlyStartDialog.vue'
+import { useEarlyStart } from '@/composables/useEarlyStart'
 import CheckoutModal from '@/components/modals/CheckoutModal.vue'
 import { useBudgetsStore } from '@/stores/budgets'
 import { agreedPayments } from '@/utils/budgets'
@@ -198,6 +200,7 @@ function closeNotesDrawer() {
 
 // ---------- Checkout / retorno ----------
 const showCheckoutModal = ref(false)
+const early = useEarlyStart()
 const isProcessingCheckout = ref(false)
 const checkoutError = ref('')
 const isFinishing = ref(false)
@@ -569,6 +572,12 @@ async function loadAttendance() {
 
     // Marca como iniciado pela rota auditada; a API grava startedAt na primeira vez.
     if (!isViewMode.value && appointment.value.status !== 'Iniciado') {
+      // Marcado para outro dia: só inicia se a pessoa confirmar.
+      if (!(await early.confirmEarly({ ...appointment.value, patient: data.patient }))) {
+        if (!isUnmounted) { session.close(); router.replace('/atendimentos') }
+        return
+      }
+      if (isUnmounted) return
       const { data: updated } = await updateAppointment(appointmentId, { status: 'Iniciado' })
       if (isUnmounted) return
       appointment.value = { ...appointment.value, status: 'Iniciado', startedAt: updated?.startedAt || appointment.value.startedAt }
@@ -822,6 +831,7 @@ function openPatientProfile() {
       @accept="acceptRefinement"
       @reject="rejectRefinement"
     />
+    <EarlyStartDialog :early="early" />
     <CheckoutModal
       v-if="showCheckoutModal"
       :procedures="currentRecord?.procedures || []"

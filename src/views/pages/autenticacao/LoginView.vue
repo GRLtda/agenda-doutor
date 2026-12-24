@@ -11,6 +11,7 @@
  */
 import { ref, computed, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
+import { internalPath } from '@/utils/internalPath'
 import { useAuthStore } from '@/stores/auth'
 import FormInput from '@/components/global/FormInput.vue'
 import VerificationCodeInput from '@/components/global/VerificationCodeInput.vue'
@@ -63,10 +64,7 @@ const countdownLabel = computed(() => `${Math.floor(retryCountdown.value / 60)}:
 const isBlocked = computed(() => retryCountdown.value > 0)
 
 // Caminho interno para voltar depois do login (?redirect=). Só aceita caminho do próprio app.
-const redirectQuery = computed(() => {
-  const redirect = router.currentRoute.value.query.redirect
-  return typeof redirect === 'string' && redirect.startsWith('/') && !redirect.startsWith('//') ? redirect : ''
-})
+const redirectQuery = computed(() => internalPath(router.currentRoute.value.query.redirect))
 const oauthReturnTo = redirectQuery
 // Quem chega aqui por um link protegido vê por que precisa entrar.
 const comingFromProtectedPage = computed(() => Boolean(redirectQuery.value))

@@ -3,7 +3,7 @@ import { usePermissions } from '@/composables/usePermissions'
 import AppDateRangePicker from '@/components/global/AppDateRangePicker.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 import { AlertTriangle, ArrowDownCircle, Ban, CheckCircle2, CircleDashed, Clock3, Pencil, Plus, RotateCcw, SlidersHorizontal, Trash2, Users, X } from 'lucide-vue-next'
 import AppConfirmDialog from '@/components/global/AppConfirmDialog.vue'
 import FormInput from '@/components/global/FormInput.vue'
@@ -89,16 +89,15 @@ const summaryCarouselIndex = ref(0)
 const summaryCarouselDrag = createCarouselDragState()
 let patientSearchTimeout = null
 let accountSearchTimeout = null
-let isUpdatingQuery = false
 
 const isReceivable = computed(() => props.tipo === 'RECEIVABLE')
 const pageTitle = computed(() => isReceivable.value ? 'Contas a receber' : 'Contas a pagar')
 const pageSubtitle = computed(() => isReceivable.value
-  ? 'Controle pagamentos de pacientes, convenios e receitas manuais.'
-  : 'Controle fornecedores, despesas e vencimentos da clinica.'
+  ? 'Controle pagamentos de pacientes, convênios e receitas manuais.'
+  : 'Controle fornecedores, despesas e vencimentos da clínica.'
 )
 const addLabel = computed(() => isReceivable.value ? 'Nova conta' : 'Nova despesa')
-const partyLabel = computed(() => isReceivable.value ? 'Paciente/Convenio' : 'Fornecedor')
+const partyLabel = computed(() => isReceivable.value ? 'Paciente/Convênio' : 'Fornecedor')
 const drawerCategorias = computed(() => isReceivable.value
   ? financeiroStore.categoriasReceita
   : financeiroStore.categoriasDespesa
@@ -136,32 +135,24 @@ const summaryCards = computed(() => [
     key: 'total',
     label: isReceivable.value ? 'Valor previsto' : 'Despesas previstas',
     value: money(summary.value.total),
-    sparkline: buildSparkline(summary.value.total, [0.56, 0.62, 0.6, 0.72, 0.7, 0.82, 0.78, 0.92]),
-    sparklineTone: isReceivable.value ? 'green' : 'red',
   },
   {
     key: 'open',
     label: 'Em aberto',
     value: money(summary.value.open),
     subtext: 'Saldo pendente',
-    sparkline: buildSparkline(summary.value.open, [0.72, 0.7, 0.78, 0.76, 0.84, 0.82, 0.9, 0.88]),
-    sparklineTone: isReceivable.value ? 'green' : 'red',
   },
   {
     key: 'overdue',
     label: isReceivable.value ? 'Recebimentos vencidos' : 'Pagamentos vencidos',
     value: money(summary.value.overdue),
     valueColor: 'red',
-    sparkline: buildSparkline(summary.value.overdue, [0.38, 0.52, 0.46, 0.62, 0.58, 0.7, 0.66, 0.74]),
-    sparklineTone: 'red',
   },
   {
     key: 'today',
     label: 'Vence hoje',
     value: money(summary.value.dueToday),
     subtext: 'Atenção do dia',
-    sparkline: buildSparkline(summary.value.dueToday, [0.5, 0.55, 0.52, 0.6, 0.58, 0.66, 0.62, 0.7]),
-    sparklineTone: 'slate',
   },
 ])
 
@@ -272,18 +263,12 @@ async function syncQueryFromFilters() {
   const query = buildQueryFromFilters()
   if (queriesAreEqual(route.query, query)) return
 
-  isUpdatingQuery = true
   await router.replace({ query })
 }
 
 async function syncQueryAndLoad() {
   await syncQueryFromFilters()
   load()
-}
-
-function buildSparkline(value, multipliers) {
-  const base = Math.max(Math.abs(Number(value || 0)), 1)
-  return multipliers.map((multiplier, index) => Math.round(base * multiplier + index))
 }
 
 function createCarouselDragState() {
@@ -475,7 +460,7 @@ function handlePatientSearch(query) {
   if (!query) {
     selectedPatientId.value = null
     if (patientsStore.allPatients.length === 0 && !patientsStore.isLoading) {
-      patientsStore.fetchAllPatients(1, 100)
+      patientsStore.fetchAllPatients(1, 20)
     }
     return
   }
@@ -505,7 +490,10 @@ function clearFilters() {
   applyFilters()
 }
 
+// Identifica o formulário aberto: um envio repetido não cria a segunda conta.
+let creationKey = ''
 function openCreate() {
+  creationKey = `conta-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`
   editingConta.value = null
   showContaDrawer.value = true
 }
@@ -538,7 +526,7 @@ async function saveConta(payload) {
   contaError.value = ''
   const result = editingConta.value
     ? await financeiroStore.updateConta(editingConta.value._id, payload)
-    : await financeiroStore.createConta(payload)
+    : await financeiroStore.createConta(payload, creationKey)
   if (!result.success) {
     if (result.fields) contaErrors.value = result.fields
     else contaError.value = result.error
@@ -631,17 +619,18 @@ function changePage(page) {
   syncQueryAndLoad()
 }
 
-watch(() => props.tipo, () => {
-  filters.page = 1
-  filters.status = ''
-  filters.search = ''
-  selectedPatientId.value = null
-  patientSearchQuery.value = ''
-  dateRange.value = [startOfMonthDate(), endOfMonthDate()]
-  filters.dueStart = formatDateForApi(dateRange.value[0])
-  filters.dueEnd = formatDateForApi(dateRange.value[1])
-  syncQueryAndLoad()
-  financeiroStore.fetchCategorias({ active: 'true' })
+// Trocar entre receber e pagar muda o tipo e o endereço juntos: um só watcher, uma só busca.
+watch([() => props.tipo, () => route.query], ([tipo], [previousTipo]) => {
+  if (tipo !== previousTipo) {
+    applyQueryToFilters()
+    syncQueryAndLoad()
+    financeiroStore.fetchCategorias({ active: 'true' })
+    return
+  }
+  // Outra tela, ou o próprio filtro que acabou de ir para o endereço.
+  if (!String(route.name).startsWith('financeiro-a-') || queriesAreEqual(route.query, buildQueryFromFilters())) return
+  applyQueryToFilters()
+  load()
 })
 
 watch(selectedPatientId, (patientId) => {
@@ -655,19 +644,7 @@ watch(selectedPatientId, (patientId) => {
 onMounted(() => {
   financeiroStore.fetchCategorias({ active: 'true' })
   applyQueryToFilters()
-  if (isReceivable.value) {
-    patientsStore.fetchAllPatients(1, 100)
-  }
   syncQueryAndLoad()
-})
-
-watch(() => route.query, () => {
-  if (isUpdatingQuery) {
-    isUpdatingQuery = false
-    return
-  }
-  applyQueryToFilters()
-  load()
 })
 </script>
 
@@ -694,8 +671,6 @@ watch(() => route.query, () => {
         :value="card.value"
         :subtext="card.subtext"
         :value-color="card.valueColor"
-        :sparkline="card.sparkline"
-        :sparkline-tone="card.sparklineTone"
         :loading="financeiroStore.loadingContas"
       />
     </div>
@@ -719,8 +694,6 @@ watch(() => route.query, () => {
           :value="card.value"
           :subtext="card.subtext"
           :value-color="card.valueColor"
-          :sparkline="card.sparkline"
-          :sparkline-tone="card.sparklineTone"
           :loading="financeiroStore.loadingContas"
         />
       </div>

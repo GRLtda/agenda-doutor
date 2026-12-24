@@ -32,7 +32,7 @@ vi.mock('@/composables/useWorkflowPolling', async () => {
 })
 vi.mock('@/stores/appointments', () => ({ useAppointmentsStore: () => ({}) }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ user: { clinic: { config: {} } } }) }))
-vi.mock('vue-toastification', () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() }) }))
+vi.mock('@/lib/toast', () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() }) }))
 vi.mock('@/composables/useStatusBadge.js', () => ({ useStatusBadge: () => ({ badgeClass: '', badgeStyle: {}, displayText: 'Agendado' }) }))
 
 const { default: AppointmentDetailsModal } = await import('@/components/pages/dashboard/AppointmentDetailsModal.vue')
@@ -42,6 +42,7 @@ const event = (status = 'Agendado') => ({
   originalEvent: {
     _id: '65a1b2c3d4e5f6a7b8c3b3066'.slice(-24),
     status,
+    startTime: '2026-12-07T13:30:00Z',
     patient: { _id: 'p1', name: 'Gui', phone: '15555555555' },
     timeline: [],
   },
@@ -59,10 +60,11 @@ async function build(props = {}) {
 }
 
 describe('Detalhes do agendamento', () => {
-  it('mostra o ID curto como subtítulo, sob o título', async () => {
+  it('mostra dia e horário sob o título, sem código interno', async () => {
     await build()
     expect(wrapper.find('.sd-title h2').text()).toBe('Detalhes do agendamento')
-    expect(wrapper.find('.sd-title p').text()).toBe('ID #3B3066')
+    expect(wrapper.find('.sd-title p').text()).toMatch(/^07\/12\/2026 às \d{2}:\d{2}$/)
+    expect(wrapper.text()).not.toContain('3B3066')
     expect(wrapper.find('.sd-title p').classes()).toContain('is-badge')
   })
 

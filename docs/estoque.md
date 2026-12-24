@@ -75,6 +75,12 @@ ao passar o mouse. Indicadores reutilizam a aparência do `FinanceSummaryCard`
 também no hover, sem contorno ou sombra adicional exclusiva do estoque;
 a navegação conserva cursor e foco visível por teclado.
 
+## Avisos e regras
+
+As regras são da [API](../../api-clinic/docs/ESTOQUE_V2.md). Excluir um produto pede confirmação; se ele tem saldo ou está
+em kit ativo, uma segunda confirmação mostra o impacto. Lote repetido e quantidade quebrada aparecem no campo.
+Kits só busca os produtos ao abrir o formulário.
+
 ## Dados e navegação
 
 A consulta permanece `GET /v2/estoque/alertas/dashboard?dias=30`, via

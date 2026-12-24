@@ -1,7 +1,6 @@
 /**
- * Itens do menu lateral, filtrados por PLANO (hasAccess) e por PERMISSÃO (can).
- * Plano e permissão se somam: o item só aparece com os dois. Subitem sem
- * permissão some; item cujos subitens sumiram some; seção vazia some inteira.
+ * Itens do menu lateral, filtrados pela PERMISSÃO do cargo (can)
+ * (todos os planos têm as mesmas telas). Subitem sem permissão some; item cujos subitens sumiram some; seção vazia some inteira.
  * Ver docs/permissoes.md#menu-lateral.
  */
 import type { PermissionKey } from '@/permissions/catalog'
@@ -12,7 +11,6 @@ export interface SidebarLink {
   to?: string
   key?: string
   action?: string
-  feature?: string
   hasAlert?: boolean
   permission?: PermissionKey
   permissionsAny?: PermissionKey[]
@@ -22,7 +20,6 @@ export interface SidebarLink {
 export interface SidebarSection { title: string | null; links: SidebarLink[] }
 
 export interface SidebarDeps {
-  hasAccess: (feature: string) => boolean
   can: (key: PermissionKey) => boolean
   canAny: (keys: readonly PermissionKey[]) => boolean
   hasWhatsappAlert?: boolean
@@ -51,7 +48,7 @@ const RAW_SECTIONS = (hasWhatsappAlert: boolean): SidebarSection[] => [
       },
       { icon: 'stethoscope', text: 'Procedimentos', to: '/procedimentos', permission: 'procedimentos.view' },
       {
-        icon: 'dollar', text: 'Financeiro', key: 'financeiro', feature: 'finance',
+        icon: 'dollar', text: 'Financeiro', key: 'financeiro',
         children: [
           { text: 'Resumo', to: '/financeiro', icon: 'dashboard', permission: 'financeiro.view' },
           { text: 'Receber', to: '/financeiro/receber', icon: 'dollar', permission: 'financeiro.view' },
@@ -67,13 +64,13 @@ const RAW_SECTIONS = (hasWhatsappAlert: boolean): SidebarSection[] => [
       {
         icon: 'megaphone', text: 'Marketing', key: 'marketing', hasAlert: hasWhatsappAlert,
         children: [
-          { text: 'Mensagens', to: '/marketing/mensagens', icon: 'message', feature: 'marketing_messages', permission: 'marketing.view' },
-          { text: 'Modelos', to: '/marketing/modelos', icon: 'template', feature: 'marketing_templates', permission: 'marketing.view' },
-          { text: 'Conexão', to: '/marketing/conexao', icon: 'link', feature: 'marketing_connection', permission: 'marketing.conexao' },
-          { text: 'Histórico', to: '/marketing/logs', icon: 'history', feature: 'marketing_logs', permission: 'marketing.view' },
+          { text: 'Mensagens', to: '/marketing/mensagens', icon: 'message', permission: 'marketing.view' },
+          { text: 'Modelos', to: '/marketing/modelos', icon: 'template', permission: 'marketing.view' },
+          { text: 'Conexão', to: '/marketing/conexao', icon: 'link', permission: 'marketing.conexao' },
+          { text: 'Histórico', to: '/marketing/logs', icon: 'history', permission: 'marketing.view' },
         ],
       },
-      { icon: 'workflow', text: 'Workflows', to: '/workflows', feature: 'workflows', permission: 'workflows.view' },
+      { icon: 'workflow', text: 'Workflows', to: '/workflows', permission: 'workflows.view' },
     ],
   },
   {
@@ -82,7 +79,7 @@ const RAW_SECTIONS = (hasWhatsappAlert: boolean): SidebarSection[] => [
       {
         icon: 'inventory', text: 'Estoque', key: 'estoque',
         children: [
-          { text: 'Visão Geral', to: '/estoque', icon: 'dashboard', permission: 'estoque.view' },
+          { text: 'Resumo', to: '/estoque', icon: 'dashboard', permission: 'estoque.view' },
           { text: 'Produtos', to: '/estoque/produtos', icon: 'box', permission: 'estoque.view' },
           { text: 'Lotes', to: '/estoque/lotes', icon: 'layers', permission: 'estoque.view' },
           { text: 'Movimentações', to: '/estoque/movimentacoes', icon: 'history', permission: 'estoque.view' },
@@ -98,7 +95,6 @@ const RAW_SECTIONS = (hasWhatsappAlert: boolean): SidebarSection[] => [
 ]
 
 const allowed = (link: SidebarLink, deps: SidebarDeps): boolean => {
-  if (link.feature && !deps.hasAccess(link.feature)) return false
   if (link.permission && !deps.can(link.permission)) return false
   if (link.permissionsAny?.length && !deps.canAny(link.permissionsAny)) return false
   return true

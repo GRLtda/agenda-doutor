@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { MapPin, Building2 } from 'lucide-vue-next'
-import markUrl from '@/assets/logo_brand.svg'
+import { BRAND_MARK as markUrl } from '@/utils/brand'
 import OnboardingStepper from '@/components/pages/onboarding/OnboardingStepper.vue'
 import '@/assets/css/onboarding.css'
 

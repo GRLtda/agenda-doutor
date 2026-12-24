@@ -1,7 +1,7 @@
 # Membros da Equipe
 
 Aba de Configurações → **Membros da Equipe**. Abre pelo menu da clínica ou direto por
-`/configuracoes?tab=funcionarios`, que redireciona para a Visão Geral com o modal de
+`/configuracoes?tab=funcionarios`, que redireciona para a Resumo com o modal de
 Configurações (`?settings=1&tab=funcionarios`).
 Componente: `src/views/pages/configuracoes/tabs/EmployeesSettings.vue`. Dados:
 `src/stores/employees.js` e `src/api/employees.js`. API:

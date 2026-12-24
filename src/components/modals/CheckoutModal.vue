@@ -23,6 +23,7 @@ import { returnOptions } from '@/utils/appointmentReturn'
 import StepDrawer from '@/components/global/StepDrawer.vue'
 import StepDrawerAction from '@/components/global/StepDrawerAction.vue'
 import Switch from '@/components/global/Switch.vue'
+import { formatCurrency as formatMoney } from '@/utils/format'
 
 const props = defineProps({
   procedures: { type: Array, required: true },
@@ -172,11 +173,13 @@ function getCostAdjustment(proc, index) {
   return costAdjustments.value[key]
 }
 
-const checkoutSteps = computed(() => [
+// Sem nada a cobrar, o atendimento é finalizado na primeira etapa.
+const hasCharge = computed(() => totalAmount.value > 0)
+const checkoutSteps = computed(() => (hasCharge.value ? [
   { id: 1, label: 'Resumo', description: `${props.procedures.length} procedimento${props.procedures.length === 1 ? '' : 's'}` },
   { id: 2, label: 'Recebimento', description: `${formatCurrency(totalPaid.value)} recebido` },
   { id: 3, label: 'Saldo pendente', description: hasPendingBalance.value ? `${formatCurrency(remainingAmount.value)} em A receber` : 'Quitado' },
-])
+] : [{ id: 1, label: 'Resumo' }]))
 
 const cardInstallmentOptions = computed(() => Array.from({ length: 12 }, (_, index) => {
   const count = index + 1
@@ -350,12 +353,7 @@ function handleSubmit() {
 
 // Sem financeiro.valores: todo valor vira "*"; custo e lucro nem existem no DOM.
 const { maskMoney, canSeeValues } = useMoneyMask()
-function formatCurrency(value) {
-  return maskMoney(value, (v) => new Intl.NumberFormat('pt-BR', {
-    style: 'currency',
-    currency: 'BRL',
-  }).format(Number(v) || 0))
-}
+const formatCurrency = (value) => maskMoney(value, formatMoney)
 
 function formatValueForDisplay(value) {
   if (!value && value !== 0) return ''
@@ -475,7 +473,7 @@ watch(
       <section v-if="activeStep === 1" class="co-section">
         <div class="co-heading">
           <h3>Resumo do atendimento</h3>
-          <p>Confira os itens antes de receber.</p>
+          <p>{{ hasCharge ? 'Confira os itens antes de receber.' : 'Não há valor a cobrar. Confira e finalize.' }}</p>
         </div>
 
         <div v-if="proceduresWithCosts.length" class="co-card">
@@ -501,6 +499,11 @@ watch(
           <div><span>Desconto</span><strong :class="{ 'text-red': totalDiscount > 0 }">{{ totalDiscount > 0 ? `-${formatCurrency(totalDiscount)}` : formatCurrency(0) }}</strong></div>
           <div v-if="canSeeValues()"><span>Custo estimado</span><strong>{{ formatCurrency(totalCost) }}</strong></div>
           <div v-if="canSeeValues()"><span>Lucro estimado</span><strong :class="grossProfit < 0 ? 'text-red' : 'text-green'">{{ formatCurrency(grossProfit) }}</strong></div>
+        </div>
+
+        <div v-if="!hasCharge" class="co-field">
+          <label>Retorno recomendado</label>
+          <StyledSelect v-model="returnInDays" :options="returnOptions" />
         </div>
 
         <details v-if="canSeeValues() && proceduresWithCosts.length" class="co-card co-details">

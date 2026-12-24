@@ -12,7 +12,8 @@ import FormInput from '@/components/global/FormInput.vue'
 import { useAppointmentsStore } from '@/stores/appointments'
 import { apiMessage } from '@/utils/apiError'
 import { useScheduleBlocksStore } from '@/stores/scheduleBlocks'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
+import { formatDateTime } from '@/utils/format'
 
 const props = defineProps({
   blockId: {
@@ -132,12 +133,6 @@ function mergeDateAndTime(dateLike, timeStr) {
   const [h, m] = String(timeStr || '00:00').split(':').map(Number)
   date.setHours(h || 0, m || 0, 0, 0)
   return date
-}
-
-function formatDateTime(dateValue) {
-  const d = new Date(dateValue)
-  if (isNaN(d.getTime())) return '-'
-  return format(d, "dd/MM/yyyy 'às' HH:mm", { locale: ptBR })
 }
 
 async function refreshConflicts() {

@@ -136,11 +136,11 @@ export const useFinanceiroStore = defineStore('financeiroV2', () => {
     }
   }
 
-  async function createConta(data) {
+  async function createConta(data, key) {
     loadingAcao.value = true
     error.value = null
     try {
-      const response = await financeiroApi.createConta(data)
+      const response = await financeiroApi.createConta(data, key)
       const conta = normalizeConta(response.data)
       contas.value.unshift(conta)
       return { success: true, data: conta }

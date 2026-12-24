@@ -11,7 +11,7 @@ vi.mock('@/stores/clinic', () => ({ useClinicStore: () => ({ currentClinic: null
 vi.mock('@/stores/patients', () => ({
   usePatientsStore: () => ({ allPatients: [], fetchAllPatients: vi.fn() }),
 }))
-vi.mock('vue-toastification', () => ({ useToast: () => mocks }))
+vi.mock('@/lib/toast', () => ({ useToast: () => mocks }))
 vi.mock('vue-router', () => ({
   useRoute: () => ({ query: {} }),
   useRouter: () => ({ replace: vi.fn().mockResolvedValue() }),

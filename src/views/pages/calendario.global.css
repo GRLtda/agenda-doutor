@@ -1,0 +1,276 @@
+.vuecal__menu,
+.vuecal__title-bar {
+  display: none;
+}
+.vuecal__event {
+  cursor: pointer;
+  border-radius: 8px;
+  padding: 0;
+  box-sizing: border-box;
+  font-family: var(--fonte-principal);
+  transition: all 0.2s ease-in-out;
+  border: 1px solid transparent;
+  position: relative;
+  overflow: hidden;
+  box-shadow: none;
+  --event-status-color: currentColor;
+  --event-border-color: currentColor;
+}
+.vuecal__event::before {
+  content: '';
+  position: absolute;
+  left: 13px;
+  top: 10px;
+  bottom: 10px;
+  width: 5px;
+  background-color: var(--event-status-color);
+  border-radius: 999px;
+  opacity: 1;
+}
+.vuecal__event:hover {
+  transform: scale(0.98);
+  z-index: 10;
+  box-shadow: none;
+}
+.vuecal__event.clinic-event::after {
+  content: '';
+  position: absolute;
+  inset: 2px 3px;
+  border: 1px solid var(--event-border-color);
+  border-radius: 8px;
+  pointer-events: none;
+}
+.vuecal__event.clinic-closed-event {
+  background-color: var(--ds-red-50); /* Vermelho bem claro */
+  color: color-mix(in srgb, var(--ds-red-700) 47%, transparent); /* Vermelho escuro */
+  border: 1px solid var(--ds-red-200);
+  border-radius: 0 !important;
+  opacity: 0.8;
+  cursor: not-allowed;
+  z-index: 1; /* Fica por baixo dos eventos normais */
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent,
+    transparent 5px,
+    rgba(239, 68, 68, 0.1) 5px,
+    rgba(239, 68, 68, 0.1) 10px
+  );
+}
+.vuecal__event.clinic-closed-event:hover {
+  transform: none;
+  box-shadow: none;
+  opacity: 0.8;
+}
+.vuecal__event.clinic-closed-event.clinic-doctor-block-event {
+  cursor: pointer;
+  opacity: 0.95;
+  z-index: 0 !important;
+}
+.vuecal__event.clinic-closed-event.clinic-doctor-block-event:hover {
+  transform: none;
+  box-shadow: none;
+  opacity: 1;
+}
+.vuecal__event.clinic-closed-event::before {
+  display: none; /* Esconde a barra lateral */
+}
+.vuecal__event.clinic-event {
+  background-color: var(--ds-indigo-50);
+  color: var(--ds-blue-500);
+  border-color: var(--ds-brand-100);
+  clip-path: inset(2px 2px 2px 2px round 8px);
+  z-index: 2;
+  --event-status-color: var(--ds-blue-500);
+  --event-border-color: var(--ds-brand-200);
+}
+.vuecal__event.status--confirmado {
+  background-color: var(--ds-yellow-50);
+  color: var(--ds-yellow-700);
+  border-color: var(--ds-amber-200);
+  --event-status-color: var(--ds-yellow-500);
+  --event-border-color: var(--ds-amber-200);
+}
+.vuecal__event.status--realizado {
+  background-color: var(--ds-green-50);
+  color: var(--ds-green-600);
+  border-color: var(--ds-green-200);
+  --event-status-color: var(--ds-green-600);
+  --event-border-color: var(--ds-green-300);
+}
+.vuecal__event.status--iniciado,
+.vuecal__event.status--em-atendimento {
+  background-color: var(--ds-slate-100);
+  color: var(--ds-violet-600);
+  border-color: var(--ds-violet-200);
+  --event-status-color: var(--ds-violet-600);
+  --event-border-color: var(--ds-violet-300);
+}
+
+.vuecal__event.status--cancelado,
+.vuecal__event.status--não-compareceu {
+  background-color: var(--ds-red-50);
+  color: var(--ds-red-600);
+  border-color: var(--ds-red-200);
+  text-decoration: line-through;
+  opacity: 0.8;
+}
+.vuecal__event.status--cancelado {
+  --event-status-color: var(--ds-red-600);
+  --event-border-color: var(--ds-red-200);
+}
+.vuecal__event[class*="compareceu"] {
+  --event-status-color: var(--ds-red-600);
+  --event-border-color: var(--ds-red-200);
+}
+.vuecal--week-view .vuecal__bg .vuecal__time-column {
+  width: 70px;
+}
+:deep(.vuecal__cell-events-count) {
+  display: none;
+}
+.vuecal--overflow-x.vuecal--week-view .vuecal__time-column {
+  margin-top: 4.2em;
+}
+.vuecal--day-view .vuecal__bg .vuecal__time-column {
+  margin-top: 0;
+}
+.vuecal__event-time {
+  display: none;
+}
+/* ==========================================
+   BADGE DE CONTADOR - CANTO SUPERIOR ESQUERDO
+   ========================================== */
+
+/* Garante que a célula pode receber position absolute */
+.vuecal--month-view .vuecal__cell {
+  position: relative;
+}
+
+/* Estilo do badge */
+.vuecal--month-view .vuecal__cell-events-count {
+  position: absolute !important;
+  top: 6px !important;
+  left: 10% !important;
+  z-index: 20 !important;
+
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+
+  min-width: 22px !important;
+  height: 22px !important;
+  padding: 0 6px !important;
+
+  border-radius: 999px !important;
+
+  font-size: 12px !important;
+  font-weight: 700 ;
+  line-height: 1 !important;
+
+  background-color: var(--azul-principal) !important;
+  color: var(--branco) !important;
+
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15) !important;
+
+  /* Remove estilo padrão do vuecal */
+  margin: 0 !important;
+}
+
+/* Remove qualquer layout antigo do contador */
+.vuecal__cell-events-count {
+  float: none !important;
+}
+
+.vuecal__heading {
+  height: auto;
+  padding: 0;
+  border-bottom: 1px solid var(--ds-slate-200);
+}
+.vuecal--day-view .vuecal__heading {
+  display: none;
+}
+.vuecal__time-cell-label {
+  font-size: 0.75rem;
+  color: var(--cinza-texto);
+  transform: translateY(-8px);
+}
+.vuecal__bg .vuecal__time-cell {
+  border-bottom: 1px solid var(--ds-slate-200);
+}
+.custom-weekday-heading {
+  height: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--fonte-principal);
+  padding: 0.75rem 0;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+.custom-weekday-heading:hover {
+  background-color: var(--ds-slate-50);
+}
+.day-name {
+  font-size: 0.7rem;
+  font-weight: 500;
+  color: var(--cinza-texto);
+  text-transform: uppercase;
+  margin-bottom: 0.3rem;
+}
+.day-number {
+  font-size: 1.5rem;
+  font-weight: 500;
+  color: var(--preto);
+  line-height: 1;
+}
+.day-number.is-today {
+  color: var(--azul-principal);
+  font-weight: 700;
+}
+
+@media (max-width: 768px) {
+  .custom-weekday-heading {
+    padding: 0.5rem 0;
+    cursor: default;
+  }
+  .custom-weekday-heading:hover {
+    background-color: transparent;
+  }
+  .day-name {
+    font-size: 0.6rem;
+  }
+  .day-number {
+    font-size: 1.25rem;
+  }
+  .vuecal--week-view .vuecal__bg .vuecal__time-column,
+  .vuecal--day-view .vuecal__bg .vuecal__time-column {
+    width: 55px;
+  }
+  .vuecal__time-cell-label {
+    font-size: 0.75rem;
+  }
+  .event-title-short,
+  .event-title-long {
+    font-size: 0.75rem;
+  }
+  .event-time-short,
+  .event-time-long {
+    font-size: 0.7rem;
+  }
+  .vuecal--month-view .vuecal__cell-events-count {
+    left: 50% !important;
+    top: 80% !important;
+    transform: translate(-50%, -50%) !important;
+  }
+}
+/* O bloco vem do vue-cal: a largura dele decide como o nome aparece (regras em calendario.css). */
+.vuecal__event.clinic-event {
+  container-type: inline-size;
+}
+@container (max-width: 90px) {
+  .vuecal__event.clinic-event::before {
+    left: 7px;
+    width: 3px;
+  }
+}

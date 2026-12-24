@@ -86,8 +86,7 @@
     "vue-cal": "^4.10.2",
     "vue-chartjs": "^5.3.3",
     "vue-router": "^4.5.1",
-    "vue-sonner": "^2.0.9",
-    "vue-toastification": "^2.0.0-rc.5"
+    "vue-sonner": "^2.0.9"
   },
   "devDependencies": {
     "@eslint/js": "^9.31.0",

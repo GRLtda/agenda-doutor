@@ -142,7 +142,7 @@ O texto sempre nomeia o status; a cor só reforça.
 | --- | --- |
 | Dropdown / menu | `--ds-surface`, borda `--ds-border`, raio `--ds-radius-md`, `--ds-shadow-md`, padding 4px; itens com raio `--ds-radius-sm` e hover `--ds-surface-muted`; ação destrutiva em `--ds-text-danger`. |
 | Tooltip | Fundo `#0F172A`, texto branco 12px, raio `--ds-radius-xs`. |
-| Toast | Borda `--ds-border`, raio `--ds-radius-md`, `--ds-shadow-lg`. |
+| Toast | No topo, ao centro. Borda `--ds-border`, raio `--ds-radius-md`, `--ds-shadow-lg`. |
 | Drawer | Raio `--ds-radius-xl` no desktop, `--ds-shadow-lg`. Sempre o `StepDrawer`, com uma ou mais etapas (veja abaixo). |
 | Modal | Raio `--ds-radius-xl`, `--ds-shadow-xl`, sem borda, sobre `--ds-overlay`; rodapé em `--ds-surface-subtle` com as ações à direita. |
 

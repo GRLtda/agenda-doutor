@@ -16,7 +16,7 @@ import {
   getAllAnamneses as apiGetAllAnamneses,
   downloadAnamnesisPdf as apiDownloadPdf,
 } from '@/api/anamnesis'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 import { apiMessage, parseApiError } from '@/utils/apiError'
 import { readBlobError } from '@/utils/blobError'
 

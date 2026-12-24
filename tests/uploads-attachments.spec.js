@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({
   upload: vi.fn(), attach: vi.fn(), start: vi.fn(), update: vi.fn(), success: vi.fn(), error: vi.fn(),
 }))
 vi.mock('@/stores/records', () => ({ useRecordsStore: () => ({ uploadAttachmentImage: mocks.upload, attachGalleryPhotos: mocks.attach }) }))
-vi.mock('vue-toastification', () => ({ useToast: () => ({ upload: mocks.start, success: mocks.success, error: mocks.error }) }))
+vi.mock('@/lib/toast', () => ({ useToast: () => ({ upload: mocks.start, success: mocks.success, error: mocks.error }) }))
 vi.mock('@/components/pages/patients/GalleryFolderSelect.vue', () => ({ default: { template: '<div />' } }))
 vi.mock('@/views/pages/pacientes/components/PatientGalleryWorkspace.vue', () => ({ default: { props: ['maxSelection', 'excludedIds'], emits: ['choose'], template: '<div class="existing-photos" />' } }))
 vi.mock('@/components/pages/appointments/MontageEditor.vue', () => ({ default: { name: 'MontageEditor', emits: ['save'], template: '<div />' } }))

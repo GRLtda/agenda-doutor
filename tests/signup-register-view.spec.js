@@ -12,7 +12,7 @@ vi.mock('vue-router', () => ({ useRoute: () => mocks.route, useRouter: () => ({ 
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ register: mocks.register }) }))
 vi.mock('@/api/auth', () => ({ verifyInvitationToken: vi.fn(), getSignupCampaign: (...args) => mocks.getSignupCampaign(...args) }))
 vi.mock('@/api/employees', () => ({ getInvitationDetails: vi.fn() }))
-vi.mock('vue-toastification', () => ({ useToast: () => ({ info: vi.fn(), error: vi.fn() }) }))
+vi.mock('@/lib/toast', () => ({ useToast: () => ({ info: vi.fn(), error: vi.fn() }) }))
 vi.mock('canvas-confetti', () => ({ default: vi.fn() }))
 
 const field = (name) => ({
@@ -153,4 +153,15 @@ it("conta criada: Ir agora segue imediatamente", async () => {
   await fillAndSubmit(wrapper)
   await wrapper.find(".go-now").trigger("click")
   expect(mocks.push).toHaveBeenCalledWith("/onboarding/clinic")
+})
+
+it('formulário vazio mostra o que falta em cada campo, tudo de uma vez', async () => {
+  const wrapper = mount(RegisterView, { global: { stubs } })
+  await flushPromises()
+  await wrapper.find('form').trigger('submit')
+  await flushPromises()
+  for (const label of ['Nome completo', 'E-mail', 'Telefone', 'Senha', 'Confirmar senha']) expect(errorOf(wrapper, label), label).not.toBe('')
+  expect(wrapper.text()).toContain('Você deve aceitar os termos')
+  expect(wrapper.text()).not.toContain('Entrar com este e-mail')
+  expect(mocks.register).not.toHaveBeenCalled()
 })

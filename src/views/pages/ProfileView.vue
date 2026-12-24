@@ -46,7 +46,7 @@ import StatusPill from '@/components/global/StatusPill.vue'
 import FormAlert from '@/components/global/FormAlert.vue'
 import AppButton from '@/components/global/AppButton.vue'
 import { usePasskeyStatus } from '@/composables/usePasskeys'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 
 const props = defineProps({
   activeTab: {
@@ -141,7 +141,7 @@ const isSavingFinancialAlerts = ref(false)
 const roleLabels = {
   owner: 'Proprietário',
   admin: 'Administrador',
-  employee: 'Funcionário',
+  employee: 'Membro da equipe',
   staff: 'Equipe'
 }
 

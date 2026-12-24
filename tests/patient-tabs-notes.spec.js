@@ -8,7 +8,7 @@ vi.mock('@/stores/permissions', async () => (await import('./helpers/permissions
 vi.mock('@/stores/patientNotes', () => ({ usePatientNotesStore: () => mocks.store }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ user: { name: 'Ana' } }) }))
 vi.mock('@/stores/clinic', () => ({ useClinicStore: () => ({ currentClinic: null }) }))
-vi.mock('vue-toastification', () => ({ useToast: () => mocks.toast }))
+vi.mock('@/lib/toast', () => ({ useToast: () => mocks.toast }))
 vi.mock('@tiptap/vue-3', async () => {
   const { shallowRef } = await import('vue')
   return {
