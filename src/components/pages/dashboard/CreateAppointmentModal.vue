@@ -959,7 +959,7 @@ async function handleSubmit() {
             </div>
             <div v-if="doctorBusy" class="warning-message overlap-warning" role="status">
               <Info :size="16" aria-hidden="true" />
-              <span v-if="overlapAccepted">Encaixe confirmado: o profissional terá dois pacientes nesse horário.</span>
+              <span v-if="overlapAccepted">Encaixe confirmado. O profissional terá dois pacientes nesse horário.</span>
               <template v-else>
                 <span>O profissional já tem um paciente nesse horário.</span>
                 <button type="button" class="overlap-button" @click="acceptOverlap">Marcar mesmo assim</button>
