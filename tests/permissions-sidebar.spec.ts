@@ -16,7 +16,7 @@ const keysOf = (role: keyof typeof SYSTEM_ROLE_TEMPLATES) => SYSTEM_ROLE_TEMPLAT
 describe('menu lateral', () => {
   it('owner vê tudo', () => {
     const items = texts(build(keysOf('owner')))
-    for (const t of ['Resumo', 'Calendário', 'Atendimentos', 'Pacientes', 'Prontuário', 'Financeiro', 'Chat', 'Funil', 'Mensagens', 'Workflows', 'Estoque']) expect(items).toContain(t)
+    for (const t of ['Resumo', 'Calendário', 'Atendimentos', 'Pacientes', 'Prontuário', 'Financeiro', 'Marketing', 'Workflows', 'Estoque']) expect(items).toContain(t)
   })
   it('matriz dos cargos modelo: cada item aparece só com a permissão do item', () => {
     for (const role of ['gerente', 'medico', 'recepcionista'] as const) {
@@ -36,17 +36,11 @@ describe('menu lateral', () => {
     const keys = keysOf('owner').filter((k) => !['anamneses.view', 'termos.view', 'galeria.view'].includes(k))
     expect(texts(build(keys))).not.toContain('Prontuário')
   })
-  it('áreas: CRM reúne o WhatsApp da clínica e some para quem não tem nenhuma tela dele', () => {
-    const all = build(keysOf('owner'))
-    expect(texts(all.filter((s) => s.area === 'crm'))).toEqual(['Chat', 'Funil', 'Mensagens', 'Modelos', 'Workflows', 'Conexão', 'Histórico'])
-    const keys = keysOf('owner').filter((k) => !/^(chat|funil|marketing|workflows)\./.test(k))
-    expect(build(keys).some((s) => s.area === 'crm')).toBe(false)
-  })
   it('subitem some sozinho e o grupo fica com o resto', () => {
     const keys = keysOf('owner').filter((k) => k !== 'marketing.conexao')
     const items = texts(build(keys))
-    expect(items).toContain('Mensagens')
-    expect(items).not.toContain('Conexão')
+    expect(items).toContain('Marketing/Mensagens')
+    expect(items).not.toContain('Marketing/Conexão')
   })
   it('"Médico restrito" sem financeiro não vê Financeiro', () => {
     const keys = keysOf('medico').filter((k) => !k.startsWith('financeiro.'))

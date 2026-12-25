@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// CRM → Funil, com o topo, as colunas e os cartões de Atendimentos (AppointmentsView).
+// Marketing → Funil, com o topo, as colunas e os cartões de Atendimentos (AppointmentsView).
 // ?card=<id> abre um cartão. Docs: docs/funil.md
 import { computed, defineAsyncComponent, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'

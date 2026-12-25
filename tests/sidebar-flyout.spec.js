@@ -18,7 +18,7 @@ const { useAuthStore } = await import('@/stores/auth')
 const paths = [
   '/', '/calendario', '/atendimentos', '/pacientes', '/anamneses', '/termos', '/galeria',
   '/procedimentos', '/financeiro', '/financeiro/receber', '/financeiro/pagar', '/financeiro/caixa',
-  '/marketing/chat', '/marketing/funil', '/marketing/mensagens', '/marketing/modelos', '/marketing/conexao', '/marketing/logs',
+  '/marketing/mensagens', '/marketing/modelos', '/marketing/conexao', '/marketing/logs',
   '/workflows', '/estoque', '/estoque/produtos', '/estoque/lotes', '/estoque/movimentacoes',
   '/estoque/kits', '/suporte',
 ]
@@ -106,7 +106,7 @@ describe('Sidebar recolhida: submenu flutuante', () => {
 
   it('Enter abre o painel e Escape fecha devolvendo o foco ao item', async () => {
     await build()
-    const trigger = parent('Financeiro')
+    const trigger = parent('Marketing')
     trigger.element.focus()
     await trigger.trigger('keydown', { key: 'Enter' })
     await nextTick()
@@ -141,7 +141,7 @@ describe('Sidebar recolhida: submenu flutuante', () => {
 
   it('não abre painel para categoria sem subitens liberados', async () => {
     await build()
-    // Os filhos são filtrados pela permissão; sem acesso a nenhum, não há o que mostrar.
+    // Marketing filtra os filhos pelo plano; sem acesso a nenhum, não há o que mostrar.
     wrapper.vm.openFlyout({ key: 'vazio', children: [] }, { currentTarget: document.body })
     await nextTick()
     expect(flyout()).toBeNull()

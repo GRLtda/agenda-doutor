@@ -115,11 +115,6 @@ export const useChatStore = defineStore('chat', () => {
       if ([403, 404].includes(error?.response?.status)) { enabled.value = false; denied.value = true }
     }
   }
-  // Contador do menu: só o resumo, sem ligar tempo real nem som. Com o tempo real ativo ele já se atualiza.
-  async function refreshUnread() {
-    if (denied.value || (initialized.value && realtimeState.value === 'connected')) return
-    await loadSummary()
-  }
   function refreshSummarySoon() {
     clearTimeout(summaryTimer)
     summaryTimer = setTimeout(loadSummary, 1200)
@@ -147,7 +142,7 @@ export const useChatStore = defineStore('chat', () => {
   }
 
   // Saiu da conta: fecha o tempo real e limpa conversas, contatos e notas da memória.
-  watch(() => auth.isAuthenticated, ok => { if (!ok && (initialized.value || summary.value || denied.value)) teardown() })
+  watch(() => auth.isAuthenticated, ok => { if (!ok && initialized.value) teardown() })
 
   function teardown() {
     disconnectChatRealtime()
@@ -890,7 +885,7 @@ export const useChatStore = defineStore('chat', () => {
   return {
     // estado
     summary, enabled, denied, initialized, permissions, teamMode, whatsappConnected, realtimeState, filters, list, conversations,
-    activeId, active, threads, contacts, notes, typing, incoming, soundOn, tags, quickReplies, unreadBadge, refreshUnread, meId,
+    activeId, active, threads, contacts, notes, typing, incoming, soundOn, tags, quickReplies, unreadBadge, meId,
     // leitura
     can, thread,
     // ciclo

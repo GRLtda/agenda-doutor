@@ -1,8 +1,9 @@
 <script setup>
 import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useAuthStore } from '@/stores/auth'
+import { useCrmStore } from '@/stores/crm'
 import { usePermissionsStore } from '@/stores/permissions'
-import { useSidebarSections } from './useSidebarSections'
+import { buildSidebarSections } from './sidebarSections'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import UserDropdown from '@/components/global/UserDropdown.vue'
 import SecurityAlertDot from '@/components/auth/SecurityAlertDot.vue'
@@ -20,23 +21,16 @@ const props = defineProps({
   isCollapsed: {
     type: Boolean,
     default: false
-  },
-  // Área da faixa lateral (AppMenu). Sem ela, lista tudo.
-  area: {
-    type: String,
-    default: ''
   }
 })
 
 const emit = defineEmits(['close', 'toggle-collapse'])
 
 const authStore = useAuthStore()
+const crmStore = useCrmStore()
 const route = useRoute()
 const router = useRouter()
 const permissionsStore = usePermissionsStore()
-// Menu filtrado pela permissão do cargo; seção vazia some (docs/permissoes.md).
-const { sections } = useSidebarSections()
-const sidebarSections = computed(() => sections.value.filter(section => !props.area || section.area === props.area))
 const isUserDropdownOpen = ref(false)
 const isClinicDropdownOpen = ref(false)
 
@@ -49,6 +43,16 @@ const showTrialAlert = computed(() => {
     trial?.isActive &&
     Number(trial.daysRemaining || 0) > 0 &&
     !['active', 'lifetime'].includes(subscriptionStatus)
+  )
+})
+
+const hasWhatsappConnectionError = computed(() => {
+  if (crmStore.status === 'connected') return false
+
+  return (
+    crmStore.status === 'api_error' ||
+    Boolean(crmStore.connectionError) ||
+    Boolean(authStore.user?.telemetry?.whatsapp?.requiresAttention)
   )
 })
 
@@ -205,6 +209,13 @@ watch(() => route.path, () => {
   closeFlyout()
   closeSidebarOnMobile()
 }, { immediate: true })
+
+// Menu filtrado por plano E por permissão do cargo; seção vazia some (docs/permissoes.md).
+const sidebarSections = computed(() => buildSidebarSections({
+  can: (key) => permissionsStore.can(key),
+  canAny: (keys) => permissionsStore.canAny(keys),
+  hasWhatsappAlert: hasWhatsappConnectionError.value,
+}))
 
 </script>
 

@@ -17,11 +17,7 @@ export interface SidebarLink {
   children?: SidebarLink[]
 }
 
-/** Áreas da faixa lateral. O CRM reúne tudo o que passa pelo WhatsApp da clínica. */
-export type SidebarArea = 'clinica' | 'crm'
-export interface SidebarSection { area: SidebarArea; title: string | null; links: SidebarLink[] }
-
-export const areaOfPath = (path: string): SidebarArea => (/^\/(marketing|workflows)(\/|$)/.test(path) ? 'crm' : 'clinica')
+export interface SidebarSection { title: string | null; links: SidebarLink[] }
 
 export interface SidebarDeps {
   can: (key: PermissionKey) => boolean
@@ -31,7 +27,6 @@ export interface SidebarDeps {
 
 const RAW_SECTIONS = (hasWhatsappAlert: boolean): SidebarSection[] => [
   {
-    area: 'clinica',
     title: null,
     links: [
       { icon: 'dashboard', text: 'Resumo', to: '/', permission: 'resumo.view' },
@@ -40,7 +35,6 @@ const RAW_SECTIONS = (hasWhatsappAlert: boolean): SidebarSection[] => [
     ],
   },
   {
-    area: 'clinica',
     title: 'Gestão',
     links: [
       { icon: 'users', text: 'Pacientes', to: '/pacientes', permission: 'pacientes.view' },
@@ -65,7 +59,23 @@ const RAW_SECTIONS = (hasWhatsappAlert: boolean): SidebarSection[] => [
     ],
   },
   {
-    area: 'clinica',
+    title: 'Automação',
+    links: [
+      {
+        icon: 'megaphone', text: 'Marketing', key: 'marketing', hasAlert: hasWhatsappAlert,
+        children: [
+          { text: 'Chat', to: '/marketing/chat', icon: 'chat', permission: 'chat.read' },
+          { text: 'Funil', to: '/marketing/funil', icon: 'funnel', permission: 'funil.view' },
+          { text: 'Mensagens', to: '/marketing/mensagens', icon: 'message', permission: 'marketing.view' },
+          { text: 'Modelos', to: '/marketing/modelos', icon: 'template', permission: 'marketing.view' },
+          { text: 'Conexão', to: '/marketing/conexao', icon: 'link', permission: 'marketing.conexao' },
+          { text: 'Histórico', to: '/marketing/logs', icon: 'history', permission: 'marketing.view' },
+        ],
+      },
+      { icon: 'workflow', text: 'Workflows', to: '/workflows', permission: 'workflows.view' },
+    ],
+  },
+  {
     title: 'Operações',
     links: [
       {
@@ -81,34 +91,8 @@ const RAW_SECTIONS = (hasWhatsappAlert: boolean): SidebarSection[] => [
     ],
   },
   {
-    area: 'clinica',
     title: 'Aprender',
     links: [{ icon: 'video', text: 'Tutoriais', to: '/ajuda' }], // anyMember: sem permissão de módulo
-  },
-  {
-    area: 'crm',
-    title: null,
-    links: [
-      { icon: 'chat', text: 'Chat', to: '/marketing/chat', permission: 'chat.read' },
-      { icon: 'funnel', text: 'Funil', to: '/marketing/funil', permission: 'funil.view' },
-    ],
-  },
-  {
-    area: 'crm',
-    title: 'Automação',
-    links: [
-      { icon: 'message', text: 'Mensagens', to: '/marketing/mensagens', permission: 'marketing.view' },
-      { icon: 'template', text: 'Modelos', to: '/marketing/modelos', permission: 'marketing.view' },
-      { icon: 'workflow', text: 'Workflows', to: '/workflows', permission: 'workflows.view' },
-    ],
-  },
-  {
-    area: 'crm',
-    title: 'WhatsApp',
-    links: [
-      { icon: 'link', text: 'Conexão', to: '/marketing/conexao', permission: 'marketing.conexao', hasAlert: hasWhatsappAlert },
-      { icon: 'history', text: 'Histórico', to: '/marketing/logs', permission: 'marketing.view' },
-    ],
   },
 ]
 

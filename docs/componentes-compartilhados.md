@@ -333,7 +333,7 @@ MessageTemplateSelect reutiliza StyledSelect, decora opções com ícones e padr
 o rodapé fixo Criar novo modelo, inclusive com opções vazias. Preserva v-model,
 labels/erros/required/placeholder e encaminha a marketing-modelos?novo=1. O evento
 create permite ao catálogo fechar seu painel. Usado nos campos de mensagem de
-workflows e CRM → Mensagens; não cria templates automaticamente.
+workflows e Marketing → Mensagens; não cria templates automaticamente.
 WorkflowLoading usa AppSkeleton e estado acessível para o carregamento do canvas.
 
 ## SideDrawer com painel secundário

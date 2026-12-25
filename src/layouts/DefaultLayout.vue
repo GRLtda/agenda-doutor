@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterView, useRoute, useRouter } from 'vue-router'
-import AppMenu from '@/components/layout/AppMenu.vue'
+import Sidebar from '@/components/layout/Sidebar.vue'
 import TopBar from '@/components/layout/TopBar.vue'
 import CreateAppointmentModal from '@/components/pages/dashboard/CreateAppointmentModal.vue'
 import SubscriptionModal from '@/components/global/SubscriptionModal.vue'
@@ -172,13 +172,13 @@ watch(
     />
 
     <div class="unified-container">
-      <AppMenu
+      <Sidebar
         v-if="!route.meta.layout?.fullscreen"
         class="sidebar-component"
-        :class="{ 'is-mobile-open': isMobileSidebarOpen }"
-        :collapsed="layoutStore.isSidebarCollapsed"
-        :mobile-open="isMobileSidebarOpen"
+        :class="{ 'is-mobile-open': isMobileSidebarOpen, 'is-collapsed': layoutStore.isSidebarCollapsed }"
+        :is-collapsed="layoutStore.isSidebarCollapsed"
         @close="isMobileSidebarOpen = false"
+        @toggle-collapse="layoutStore.toggleSidebar()"
       />
 
       <div class="main-panel">

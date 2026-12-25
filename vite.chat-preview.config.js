@@ -10,7 +10,7 @@ const at = path => fileURLToPath(new URL(path, import.meta.url))
 //   ?papel=recepcionista  perfil sem transferir/gerenciar   ?wa=off  WhatsApp desconectado
 //   ?erro=1  envio falha com o motivo da API                 ?vazio=1 nenhuma conversa   ?equipe=1 modo equipe
 //   #/marketing/funil  quadro do funil (?funil=off mostra desligado)
-//   ?menu=1  com o menu do sistema (faixa Clínica/CRM); ?menu=0 minimizado
+//   ?menu=1  com o menu do sistema (a sidebar); ?menu=0 minimizado
 //   ?papel=dono#/marketing/chat/depuracao  tela de depuração (?erro-debug=1 simula falha da API)
 export default defineConfig({
   root: at('./tests/chat-preview/'),

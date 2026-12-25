@@ -31,7 +31,7 @@ const toast = useToast()
 const showBudgetModal = ref(false)
 const editingBudget = ref(null)
 const sendingBudgetId = ref(null)
-const whatsappUnavailableMessage = 'Não pode ser enviado agora. Vá em CRM > Conexão e confira a conexão do WhatsApp.'
+const whatsappUnavailableMessage = 'Não pode ser enviado agora. Vá em Marketing > Conexão e confira a conexão do WhatsApp.'
 const canSendWhatsapp = computed(() => crmStore.status === 'connected')
 
 onMounted(() => {

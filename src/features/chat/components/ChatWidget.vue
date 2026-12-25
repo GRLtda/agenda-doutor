@@ -1,5 +1,5 @@
 <script setup>
-// Balão flutuante do chat (todas as telas, menos CRM → Chat). Fechado: botão com badge de
+// Balão flutuante do chat (todas as telas, menos Marketing → Chat). Fechado: botão com badge de
 // não lidas e pulso suave. Aberto: painel compacto com lista → conversa. O painel só é baixado
 // quando abre (componentes assíncronos), para não pesar a primeira carga do CRM.
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
@@ -129,7 +129,7 @@ onBeforeUnmount(() => {
           <div v-if="!chat.whatsappConnected" class="chat-widget__warn" role="status">
             <WifiOff :size="16" aria-hidden="true" />
             <span>O WhatsApp da clínica está desconectado.</span>
-            <RouterLink to="/marketing/conexao" @click="open = false">Conectar em CRM → Conexão</RouterLink>
+            <RouterLink to="/marketing/conexao" @click="open = false">Conectar em Marketing → Conexão</RouterLink>
           </div>
           <ChatConversationList compact class="chat-widget__list" @select="select" />
         </template>

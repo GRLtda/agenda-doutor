@@ -225,8 +225,6 @@ Para criar ou alterar estados vazios, siga [docs/estados-vazios.md](docs/estados
 
 ## Sidebar de navegação (menu principal)
 
-O menu tem duas áreas, Clínica e CRM (`src/components/layout/AppMenu.vue`): item novo em
-`sidebarSections.ts` precisa de `area`. Veja [Menu em duas áreas](docs/Design%20System/componentes.md#menu-em-duas-areas).
 A sidebar principal (`src/components/layout/Sidebar.vue`) está descrita em
 [Componentes → Sidebar](docs/Design%20System/componentes.md#sidebar), incluindo o
 [submenu flutuante da barra recolhida](docs/Design%20System/componentes.md#submenu-flutuante-sidebar-recolhida).

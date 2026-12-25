@@ -1,4 +1,4 @@
-# Funil (CRM → Funil)
+# Funil (Marketing → Funil)
 
 Quadro de quem chamou a clínica. Regras e rotas: `api-agendadoutor/docs/FUNIL.md`.
 

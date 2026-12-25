@@ -1,6 +1,6 @@
 <script setup>
 // Coluna de conversas: busca, abas, filtros, lista com teclado (↑/↓/Enter) e rolagem infinita.
-// Usada na tela CRM → Chat e, compacta, no balão flutuante.
+// Usada na tela Marketing → Chat e, compacta, no balão flutuante.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RefreshCw, SearchX, Filter } from 'lucide-vue-next'
 import AppSearchInput from '@/components/global/AppSearchInput.vue'

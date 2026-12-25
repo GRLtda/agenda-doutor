@@ -764,7 +764,7 @@ onUnmounted(() => { disposed = true; stopSimulation(); clearTimeout(fitTimer); c
             <WorkflowMessageVariableWarning :template="selectedMessageTemplate" :events="selectedMessageEvents" :support="workflowsStore.catalog?.messageVariableSupport" />
             <div class="field-hint">
               <span class="hint-icon" aria-hidden="true"><AlertCircle :size="14" /></span>
-              <span>Os modelos são criados em <strong>CRM → Modelos</strong>. Eles podem conter variáveis como {paciente}, {data_consulta}, etc.</span>
+              <span>Os modelos são criados em <strong>Marketing → Modelos</strong>. Eles podem conter variáveis como {paciente}, {data_consulta}, etc.</span>
             </div>
           </div>
 

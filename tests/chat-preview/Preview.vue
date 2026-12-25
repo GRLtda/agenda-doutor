@@ -2,7 +2,7 @@
 import { ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import AppToaster from '@/components/global/AppToaster.vue'
-import AppMenu from '@/components/layout/AppMenu.vue'
+import Sidebar from '@/components/layout/Sidebar.vue'
 import ChatWidget from '@/features/chat/components/ChatWidget.vue'
 
 // ?menu=1 troca os links do topo pelo menu do sistema; ?menu=0 já abre minimizado.
@@ -31,7 +31,7 @@ watch(() => route.fullPath, () => { open.value = false })
       </template>
     </nav>
     <div class="preview__body">
-      <AppMenu v-if="menu" class="preview__side" :class="{ 'is-open': open }" :collapsed="collapsed" :mobile-open="open" @close="open = false" />
+      <Sidebar v-if="menu" class="preview__side" :class="{ 'is-open': open }" :is-collapsed="collapsed" @close="open = false" />
       <main class="preview__main" :class="{ 'is-padded': $route.meta.padded, 'has-side': menu }"><RouterView /></main>
     </div>
     <div v-if="!menu" class="lia-launcher-area"><button type="button">Fale com a Lia</button></div>
@@ -48,6 +48,7 @@ watch(() => route.fullPath, () => { open.value = false })
 .preview__nav a { color: var(--azul-principal); }
 .preview__idea, .preview__menu { padding: 0.25rem 0.75rem; border: 1px solid var(--ds-border); border-radius: 999px; background: var(--ds-surface); cursor: pointer; }
 .preview__menu { display: none; }
+.preview__side { height: 100%; }
 .preview__body { display: flex; flex: 1; min-height: 0; background: var(--ds-surface); }
 .preview__main { flex: 1; min-width: 0; min-height: 0; overflow: auto; background: var(--ds-surface-subtle); }
 .preview__main.has-side { border: 1px solid var(--ds-slate-200); border-radius: 1rem 0 0 0; }
