@@ -125,7 +125,7 @@ watch([period, () => props.loading], async () => { await nextTick(); if (!props.
 @keyframes calendar-slide { from { opacity: 0; transform: translateX(calc(var(--dir, 0) * 36px)); } }
 .column, .head { animation: calendar-slide var(--ds-duration-slow) var(--ds-ease-out); }
 /* Grade branca, de linhas quase invisíveis: sobre cinza, o fundo claro dos atendimentos fica encardido. Rola sem barra à mostra. */
-.grid { --gutter: 64px; --today: color-mix(in srgb, var(--azul-principal) 4%, var(--ds-surface)); --line: color-mix(in srgb, var(--ds-border) 60%, transparent); flex: 1; min-width: 0; min-height: 0; overflow: auto; scrollbar-width: none; border: 1px solid var(--ds-border); border-radius: 16px; background: var(--ds-surface); }
+.grid { --gutter: 64px; --today: color-mix(in srgb, var(--azul-principal) 4%, var(--ds-surface)); --line: color-mix(in srgb, var(--ds-border) 60%, transparent); flex: 1; min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: none; border: 1px solid var(--ds-border); border-radius: 16px; background: var(--ds-surface); }
 .inner { min-width: calc(var(--gutter) + var(--columns) * 108px); }
 
 .heads { position: sticky; top: -1px; z-index: 6; display: grid; padding-top: 1px; grid-template-columns: var(--gutter) repeat(var(--columns), minmax(0, 1fr)); background: var(--ds-surface); box-shadow: 0 1px 0 var(--line); }

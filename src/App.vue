@@ -52,9 +52,15 @@ async function retryConnection() {
   <RouterView v-else />
   <LazyLoadError v-if="routeLoadFailed" overlay @close="routeLoadFailed = false" />
   <AppToaster />
+  <!-- O iPhone pinta a faixa da hora com a cor deste elemento (docs/barra-celular.md#topo). -->
+  <div class="status-strip" aria-hidden="true" />
 </template>
 
 <style scoped>
+.status-strip { display: none; }
+@media (display-mode: standalone) and (max-width: 1024px) {
+  .status-strip { position: fixed; z-index: 900; top: 0; left: 0; display: block; width: 100%; height: max(12px, var(--safe-top)); background-color: var(--branco); }
+}
 .session-recovery { max-width: 620px; margin: 130px auto 32px; padding: 24px; font-family: var(--fonte-principal); }
 .session-recovery h1 { color: var(--ds-slate-800); font-size: 22px; font-weight: 600; }
 .session-recovery p { color: var(--ds-slate-500); font-size: 14px; line-height: 1.5; }

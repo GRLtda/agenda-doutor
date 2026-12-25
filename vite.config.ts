@@ -77,8 +77,8 @@ export default defineConfig({
         background_color: '#ffffff',
         theme_color: '#ffffff',
         icons: [
-          { src: './logo_brand.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
-          { src: './logo_brand.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: './icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: './icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
         screenshots: [
           {

@@ -34,7 +34,7 @@ const shown = day => day.events.slice(0, day.events.length === 3 ? 3 : 2)
 /* Ao passar o período, o conteúdo novo entra pelo lado para onde se foi (--dir: 1 frente, -1 volta). */
 @keyframes calendar-slide { from { opacity: 0; transform: translateX(calc(var(--dir, 0) * 36px)); } }
 .days { animation: calendar-slide var(--ds-duration-slow) var(--ds-ease-out); }
-.month { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden auto; scrollbar-width: none; padding: var(--ds-space-2); border-radius: 16px; background: var(--ds-surface-subtle); }
+.month { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; padding: var(--ds-space-2); border-radius: 16px; background: var(--ds-surface-subtle); }
 .week, .days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
 .week span { padding: var(--ds-space-2) 10px 10px; font-size: var(--ds-font-xs); color: var(--ds-text-muted); }
 .days { flex: 1; grid-auto-rows: minmax(112px, 1fr); }

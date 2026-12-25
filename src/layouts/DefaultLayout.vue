@@ -183,7 +183,7 @@ watch(
 </script>
 
 <template>
-  <div class="app-layout">
+  <div class="app-layout" :class="{ 'with-tab-bar': hasTabBar }">
     <PaymentErrorBanner
       v-if="shouldShowPaymentErrorBanner"
       :loading="isOpeningPaymentPortal"
@@ -363,6 +363,13 @@ watch(
     box-shadow: 0 28px 60px rgba(15, 23, 42, 0.2);
   }
 
+}
+
+@media (max-width: 1024px) {
+  .app-layout { height: calc(100dvh - var(--safe-top)); padding-bottom: var(--safe-bottom); }
+  /* Com a barra de vidro, a página vai até o fim da tela, por trás dela. */
+  .app-layout.with-tab-bar { padding-bottom: 0; }
+  .main-content { overscroll-behavior: contain; }
 }
 
 @media (max-width: 768px) {

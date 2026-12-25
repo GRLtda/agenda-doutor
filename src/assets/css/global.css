@@ -69,8 +69,23 @@ body {
   background-color: var(--branco);
   position: relative;
   z-index: 1;
-  padding-top: env(safe-area-inset-top);
-  padding-bottom: env(safe-area-inset-bottom);
+  padding-top: var(--safe-top);
+  padding-bottom: var(--safe-bottom);
+}
+
+/* Celular e tablet com cara de aplicativo (docs/barra-celular.md#tela-presa). */
+:root { --safe-top: env(safe-area-inset-top, 0px); --safe-bottom: env(safe-area-inset-bottom, 0px); }
+@media (max-width: 1024px) {
+  /* A tela não sai do lugar: quem rola é o conteúdo de dentro. */
+  html:has(.app-layout), body:has(.app-layout) { overflow: hidden; overscroll-behavior: none; }
+  body:has(.app-layout) { padding-bottom: 0; }
+}
+@layer base {
+  @media (max-width: 1024px) {
+    /* Sem zoom no toque duplo. A pinça continua, para quem precisa ampliar. */
+    * { touch-action: manipulation; }
+    button { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+  }
 }
 
 /* Botão de criar que, no celular, mora no "+" da barra de vidro (docs/barra-celular.md). */

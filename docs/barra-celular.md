@@ -26,7 +26,21 @@ Camada: `z-index` 950, acima da página e abaixo de menus (1000+), Lia e chat (3
 
 Não há barra em cima: a tela começa no título. A busca e o sino ficam ao lado da saudação do Resumo ([MobileHomeActions.vue](../src/components/layout/MobileHomeActions.vue)). A `TopBar` continua montada, escondida, porque a janela de busca é dela (`provide('openSearch')`).
 
-**App instalado:** a faixa da hora e da bateria é branca com letra escura, em todas as telas. No iPhone vem de `apple-mobile-web-app-status-bar-style` = `default` com `theme-color` branco (`index.html`); no Android, do manifesto (`vite.config.ts`). Não voltar para `black-translucent`: a letra fica sempre branca e some no fundo claro. A cor da clínica não pinta essa faixa. Quem já instalou pode precisar fechar o app ou instalar de novo.
+**App instalado:** a faixa da hora e da bateria é branca com letra escura.
+
+- **iPhone (iOS 26 ou mais novo):** ignora `theme-color` e pinta a faixa com a cor de um elemento preso no topo. É o `.status-strip`, no `App.vue`: precisa ser um elemento de verdade (não `::before`), `position: fixed`, largura toda, mais de 10px de altura e fundo opaco. Só existe no app instalado. Sem ele, no modo escuro a faixa fica cinza.
+- **iPhone antigo:** `apple-mobile-web-app-status-bar-style` = `default` e `theme-color` branco, no `index.html`.
+- **Android:** `theme_color` do manifesto (`vite.config.ts`).
+
+A cor da clínica não pinta a faixa. O aparelho guarda ícone e configuração de quem já instalou: para ver a mudança, pode ser preciso remover e adicionar de novo.
+
+**Ícone:** `public/apple-touch-icon.png` (iPhone) e `public/icon-512.png` (Android), logo azul em fundo branco **sem transparência**; com transparência, o aparelho põe fundo preto.
+
+## Tela presa
+
+Até 1024px, com o `DefaultLayout`, a página não rola nem estica: a altura desconta as áreas da câmera e da barra de início (`--safe-top` e `--safe-bottom`) e quem rola é o conteúdo. No Calendário, só a grade; cabeçalho e dias ficam parados. Tela nova usa essas variáveis, não soma `100dvh` com a área segura.
+
+Toque duplo não dá zoom (`touch-action: manipulation`) e segurar um botão não seleciona o texto. A pinça continua, por acessibilidade.
 
 ## Troca de tela
 
