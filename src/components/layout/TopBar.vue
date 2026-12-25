@@ -45,6 +45,7 @@ const openSettingsModal = () => {
 
 const searchQuery = ref('')
 const isSearchFocused = ref(false)
+defineExpose({ openSearch: () => { isSearchFocused.value = true } })
 
 const patientsStore = usePatientsStore()
 const authStore = useAuthStore()
@@ -1192,11 +1193,9 @@ onUnmounted(() => {
 }
 
 @media (max-width: 768px) {
-  .top-bar {
-    padding: 0 1rem;
-    grid-template-columns: auto 1fr auto;
-    gap: 0.75rem;
-  }
+  /* No celular a tela começa no título: o menu fica na barra de vidro (MobileTabBar) e a busca
+     e os avisos, no Resumo (MobileHomeActions). A janela de busca vai para o body e segue daqui. */
+  .top-bar { display: none; }
   .search-container {
     max-width: none;
   }

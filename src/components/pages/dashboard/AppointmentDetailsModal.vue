@@ -35,7 +35,7 @@ import {
   Save,
   Trash2 // ✨ Import Trash2 icon
 } from 'lucide-vue-next'
-import { useStatusBadge } from '@/composables/useStatusBadge.js'
+import { statusOf, statusTones } from '@/utils/appointmentStatus'
 import { formatPhone } from '@/directives/phone-mask.js'
 import AppButton from '@/components/global/AppButton.vue'
 import StepDrawer from '@/components/global/StepDrawer.vue'
@@ -114,8 +114,10 @@ async function loadLocation() {
 }
 watch(() => [appointment.value._id, appointment.value.unitId], loadLocation, { immediate: true })
 
-const badgeInfo = computed(() => {
-  return useStatusBadge(props.event.originalEvent.status)
+// Mesmas cores do quadro de Atendimentos, do Resumo e do Calendário.
+const badge = computed(() => {
+  const status = props.event.originalEvent.status
+  return statusOf(status === 'Em Atendimento' ? 'Iniciado' : status)
 })
 
 const sortedTimeline = computed(() => {
@@ -660,8 +662,8 @@ function handleApprove() {
                </div>
                <div class="booking-item">
                   <span class="label">Status Atual</span>
-                  <div :class="['status-pill', badgeInfo.badgeClass]" :style="badgeInfo.badgeStyle">
-                     {{ badgeInfo.displayText }}
+                  <div class="status-pill" :style="statusTones(badge)">
+                     {{ badge.label }}
                   </div>
                </div>
 
@@ -1187,6 +1189,8 @@ function handleApprove() {
 }
 
 .status-pill {
+  background: var(--status-fill);
+  color: var(--status-text);
   display: inline-flex;
   padding: 0.25rem 0.75rem;
   border-radius: 99px;

@@ -6,7 +6,7 @@ const props = defineProps({
   variant: {
     type: String,
     default: 'default',
-    validator: (value) => ['default', 'primary', 'secondary', 'dangerous', 'warning', 'ghost', 'outline', 'inverse', 'inverse-ghost'].includes(value),
+    validator: (value) => ['default', 'primary', 'secondary', 'dangerous', 'warning', 'progress', 'ghost', 'outline', 'inverse', 'inverse-ghost'].includes(value),
   },
   size: {
     type: String,
@@ -162,28 +162,32 @@ const classes = computed(() => {
   transform: translateY(0);
 }
 
-/* Secondary, Dangerous e Warning: mesma receita do Primary (gradiente vertical do tom 400 para o 500,
+/* Secondary, Dangerous, Warning e Progress: mesma receita do Primary (gradiente vertical do tom 400 para o 500,
    anel, brilho interno e hover que clareia). Só mudam as duas cores. */
 .variant-secondary { --btn-top: var(--ds-emerald-400); --btn-bottom: var(--ds-emerald-500); }
 .variant-dangerous { --btn-top: var(--ds-red-400); --btn-bottom: var(--ds-red-500); }
 .variant-warning { --btn-top: var(--ds-amber-400); --btn-bottom: var(--ds-amber-500); }
+.variant-progress { --btn-top: var(--ds-violet-400); --btn-bottom: var(--ds-violet-500); }
 .variant-secondary,
 .variant-dangerous,
-.variant-warning {
+.variant-warning,
+.variant-progress {
   background: linear-gradient(180deg, var(--btn-top) 0%, var(--btn-bottom) 100%);
   color: var(--branco);
   box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05), 0 0 0 1px color-mix(in srgb, var(--btn-bottom) 10%, transparent), inset 0 1px 0 0 rgba(255, 255, 255, 0.1);
 }
 .variant-secondary:hover:not(.is-disabled),
 .variant-dangerous:hover:not(.is-disabled),
-.variant-warning:hover:not(.is-disabled) {
+.variant-warning:hover:not(.is-disabled),
+.variant-progress:hover:not(.is-disabled) {
   background: linear-gradient(180deg, var(--btn-top) 0%, var(--btn-top) 100%);
   transform: translateY(-1px);
   box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
 }
 .variant-secondary:active:not(.is-disabled),
 .variant-dangerous:active:not(.is-disabled),
-.variant-warning:active:not(.is-disabled) {
+.variant-warning:active:not(.is-disabled),
+.variant-progress:active:not(.is-disabled) {
   transform: translateY(0);
 }
 

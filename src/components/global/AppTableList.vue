@@ -9,9 +9,9 @@
       </div>
     </div>
 
-    <div v-if="loading" class="loading-state">
-      Carregando...
-    </div>
+    <slot v-if="loading" name="loading">
+      <div class="loading-state">Carregando...</div>
+    </slot>
 
     <div v-else-if="isEmpty" class="empty-state">
       <h3>{{ emptyTitle || 'Nenhum resultado encontrado' }}</h3>

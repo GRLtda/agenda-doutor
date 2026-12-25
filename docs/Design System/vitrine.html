@@ -183,6 +183,8 @@ section.block { display: flex; flex-direction: column; gap: 16px; scroll-margin-
 .btn.primary:hover { background: linear-gradient(180deg, #6ba0f9 0%, #468bf7 100%); transform: translateY(-1px); box-shadow: 0 4px 6px -1px rgba(0,0,0,.1), 0 2px 4px -1px rgba(0,0,0,.06); }
 .btn.secondary { background: linear-gradient(180deg, #34d399 0%, #10b981 100%); color: #fff; box-shadow: 0 1px 2px 0 rgba(0,0,0,.05), 0 0 0 1px color-mix(in srgb, #10b981 10%, transparent), inset 0 1px 0 0 rgba(255,255,255,.1); }
 .btn.secondary:hover { background: linear-gradient(180deg, #34d399 0%, #34d399 100%); transform: translateY(-1px); box-shadow: 0 4px 6px -1px rgba(0,0,0,.1), 0 2px 4px -1px rgba(0,0,0,.06); }
+.btn.progress { background: linear-gradient(180deg, #a78bfa 0%, #8b5cf6 100%); color: #fff; box-shadow: 0 1px 2px 0 rgba(0,0,0,.05), 0 0 0 1px color-mix(in srgb, #8b5cf6 10%, transparent), inset 0 1px 0 0 rgba(255,255,255,.1); }
+.btn.progress:hover { background: linear-gradient(180deg, #a78bfa 0%, #a78bfa 100%); transform: translateY(-1px); box-shadow: 0 4px 6px -1px rgba(0,0,0,.1), 0 2px 4px -1px rgba(0,0,0,.06); }
 .btn.dangerous { background: linear-gradient(180deg, #f87171 0%, #ef4444 100%); color: #fff; box-shadow: 0 1px 2px 0 rgba(0,0,0,.05), 0 0 0 1px color-mix(in srgb, #ef4444 10%, transparent), inset 0 1px 0 0 rgba(255,255,255,.1); }
 .btn.dangerous:hover { background: linear-gradient(180deg, #f87171 0%, #f87171 100%); transform: translateY(-1px); box-shadow: 0 4px 6px -1px rgba(0,0,0,.1), 0 2px 4px -1px rgba(0,0,0,.06); }
 .btn.warning { background: linear-gradient(180deg, #fbbf24 0%, #f59e0b 100%); color: #fff; box-shadow: 0 1px 2px 0 rgba(0,0,0,.05), 0 0 0 1px color-mix(in srgb, #f59e0b 10%, transparent), inset 0 1px 0 0 rgba(255,255,255,.1); }
@@ -753,6 +755,7 @@ tbody tr:hover td { background: #f0f4fc; }
             <button class="btn default" type="button">Cancelar</button>
             <button class="btn ghost" type="button">Ver agenda</button>
             <button class="btn warning" type="button">Remarcar</button>
+            <button class="btn progress" type="button">Continuar</button>
             <button class="btn dangerous" type="button">Excluir</button>
           </div>
         </div>

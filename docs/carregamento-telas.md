@@ -10,7 +10,7 @@ Cada tela baixa só quando é aberta. O arquivo de entrada tem apenas o necessá
   [`LazyLoadError`](../src/components/global/LazyLoadError.vue). Em modais e gavetas, passe `{ overlay: true }`.
 - **Animação decorativa** (`LottieAnimation`): `defineAsyncComponent` simples; se não baixar, a mensagem de sucesso aparece sem ela.
 - **Convite da Retrospectiva** (`Banner` do design do ano): opcional; se não baixar, o painel segue sem ele e sem erro.
-- **CSS de biblioteca** (`vue-datepicker`, `vue-cal`, `vue-flow`): importe no próprio componente que usa. Outra tela não o carrega mais.
+- **CSS de biblioteca** (`vue-datepicker`, `vue-flow`): importe no próprio componente que usa. Outra tela não o carrega mais.
 
 - **Bandeiras dos países:** ficam em arquivos próprios (`assetsInlineLimit` em `vite.config.ts`) e só baixam as que aparecem.
 - **Formatadores** (`Intl.NumberFormat`, `Intl.DateTimeFormat`): crie uma vez, fora da função. Criar um a cada chamada travava o Financeiro e o Calendário.

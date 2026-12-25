@@ -1,8 +1,10 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { RouterView, useRoute, useRouter } from 'vue-router'
+import { useMediaQuery } from '@vueuse/core'
 import Sidebar from '@/components/layout/Sidebar.vue'
 import TopBar from '@/components/layout/TopBar.vue'
+import MobileTabBar from '@/components/layout/MobileTabBar.vue'
 import CreateAppointmentModal from '@/components/pages/dashboard/CreateAppointmentModal.vue'
 import SubscriptionModal from '@/components/global/SubscriptionModal.vue'
 import { lazyComponent } from '@/utils/lazyComponent'
@@ -39,6 +41,24 @@ onBeforeUnmount(() => attendanceSession.close())
 const isMobileSidebarOpen = ref(false)
 const isAppointmentModalOpen = ref(false)
 const isOpeningPaymentPortal = ref(false)
+
+// Barra do celular: some na tela cheia e dentro de uma conversa, onde fica o campo de escrever.
+const isPhone = useMediaQuery('(max-width: 768px)')
+const hasTabBar = computed(() => isPhone.value && !route.meta.layout?.fullscreen && !(route.name === 'marketing-chat' && route.query.c))
+// No celular a TopBar some; o Resumo abre a mesma busca por aqui.
+const topBar = ref(null)
+provide('openSearch', () => topBar.value?.openSearch())
+const main = ref(null)
+function animatePage(side) {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  main.value?.animate?.([{ opacity: 0, transform: side ? `translateX(${side * 28}px)` : 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: 300, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' })
+}
+// Estas telas abrem a própria gaveta (com o dia escolhido) e se atualizam depois de salvar.
+const ownSchedule = ['resumo-dashboard', 'calendario', 'atendimentos']
+function openSchedule() {
+  if (ownSchedule.includes(route.name)) router.replace({ query: { ...route.query, create: '1' } })
+  else isAppointmentModalOpen.value = true
+}
 const dismissedUntil = ref(0)
 
 const paymentBannerStorageKey = computed(() => {
@@ -183,6 +203,7 @@ watch(
 
       <div class="main-panel">
         <TopBar
+          ref="topBar"
           v-if="!route.meta.layout?.fullscreen"
           :is-sidebar-collapsed="layoutStore.isSidebarCollapsed"
           @toggle-sidebar="isMobileSidebarOpen = true"
@@ -190,11 +211,13 @@ watch(
           @open-schedule-modal="isAppointmentModalOpen = true"
         />
 
-        <main class="main-content" :class="{ 'no-padding': route.meta.layout?.noPadding, 'has-lia': hasLiaLauncher }">
+        <main ref="main" class="main-content" :class="{ 'no-padding': route.meta.layout?.noPadding, 'has-lia': hasLiaLauncher, 'has-tab-bar': hasTabBar }">
           <RouterView />
         </main>
       </div>
     </div>
+
+    <MobileTabBar v-if="hasTabBar" :menu-open="isMobileSidebarOpen" @menu="isMobileSidebarOpen = true" @schedule="openSchedule" @travel="animatePage" />
 
     <CreateAppointmentModal
       v-if="isAppointmentModalOpen"
@@ -265,6 +288,13 @@ watch(
   display: block;
   height: 4rem;
 }
+/* Com a barra do celular, a página passa por trás do vidro e a folga cresce com ela. */
+.main-content.has-tab-bar:not(.no-padding)::after {
+  content: '';
+  display: block;
+  height: var(--lia-toolbar-offset, 5rem);
+}
+.main-content.has-tab-bar.has-lia:not(.no-padding)::after { height: calc(var(--lia-toolbar-offset, 5rem) + 3.5rem); }
 
 .mobile-header {
   display: none;
@@ -309,6 +339,7 @@ watch(
   .main-content.no-padding {
     padding: 0;
   }
+  .main-content.no-padding.has-tab-bar { padding-bottom: calc(var(--lia-toolbar-offset, 5rem) + 0.5rem); }
 
   .sidebar-component {
     position: fixed;
@@ -331,6 +362,10 @@ watch(
     opacity: 1;
   }
 
+}
+
+@media (max-width: 768px) {
+  .main-content { border: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {

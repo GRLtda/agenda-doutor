@@ -3,6 +3,7 @@ import { computed, onMounted, ref, useId } from 'vue'
 import VueDatePicker from '@vuepic/vue-datepicker'
 import '@vuepic/vue-datepicker/dist/main.css'
 import { CalendarDays, X } from 'lucide-vue-next'
+import AppPeriodCalendar from './AppPeriodCalendar.vue'
 
 const props = defineProps({
   modelValue: { type: Array, default: null },
@@ -12,6 +13,8 @@ const props = defineProps({
   error: { type: String, default: '' },
   // Texto quando não há período (lista sem filtro de data). O seletor nunca fica em branco.
   emptyLabel: { type: String, default: 'Todo o período' },
+  // Botão de 40px com texto curto ("Hoje, 25 de dez") e calendário de um mês (docs/Design System/controles.md).
+  compact: { type: Boolean, default: false },
 })
 const emit = defineEmits(['update:modelValue'])
 const errorId = useId()
@@ -51,7 +54,16 @@ function updateRange(value) {
   <div ref="root" class="app-date-range">
     <span v-if="label" class="range-label">{{ label }}</span>
     <div class="range-controls">
+      <AppPeriodCalendar
+        v-if="compact"
+        :model-value="modelValue"
+        :label="label"
+        :empty-label="emptyLabel"
+        :disabled="disabled"
+        @update:model-value="updateRange"
+      />
       <VueDatePicker
+        v-else
         :model-value="modelValue"
         :range="{ partialRange: false }"
         multi-calendars
@@ -175,6 +187,7 @@ function updateRange(value) {
 @media (max-width: 640px) {
   .app-date-range,
   .range-controls :deep(.dp__main),
+  .range-controls > .period-calendar,
   .period-trigger {
     width: 100%;
     min-width: 0;

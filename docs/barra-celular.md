@@ -1,0 +1,45 @@
+# Celular: barra de vidro, topo e gavetas
+
+Vale até 768px. No computador e no tablet nada muda (barra lateral e barra do topo).
+
+## Barra de vidro (`MobileTabBar`)
+
+[MobileTabBar.vue](../src/components/layout/MobileTabBar.vue) fica no `DefaultLayout`, flutuando embaixo.
+
+- **Abas:** as três primeiras telas do menu que a pessoa pode abrir (normalmente Resumo, Calendário e Atendimentos) e **Menu**, que abre a barra lateral de sempre. Regra em [mobileTabs.ts](../src/components/layout/mobileTabs.ts), a partir de `sidebarSections.ts`. Tela fora da barra acende o Menu.
+- **Lente:** marca a aba aberta e tem a largura do nome dela. Cresce no toque, segue o dedo e abre a aba onde ele soltar.
+- **"+":** Novo agendamento, Novo paciente e Bloquear horário, cada um só com a permissão. Sem nenhuma, o "+" não existe.
+- **Bolinha vermelha:** em Resumo, aviso não lido; em Menu, WhatsApp com erro.
+- **Some** na tela cheia (atendimento, editor de workflow), dentro de uma conversa do chat e enquanto o teclado está aberto.
+
+### Novo agendamento
+
+O "+" é o caminho único no celular. Resumo, Calendário e Atendimentos recebem `?create=1` e abrem a própria gaveta (`useCreateFromQuery`), para se atualizarem ao salvar; nas outras telas abre a do layout. Tela nova com gaveta própria: usar `useCreateFromQuery` e entrar em `ownSchedule`, no `DefaultLayout`.
+O botão da tela que repete o "+" leva a classe `in-tab-bar` e some no celular.
+
+### Espaço embaixo
+
+A barra põe `has-floating-toolbar` e `has-tab-bar` no `body` e mede `--lia-toolbar-offset` (do rodapé até o topo dela). Lia, chat, atendimento minimizado e barra de seleção sobem com isso. A página rola por trás do vidro e ganha a folga no fim da rolagem; tela `noPadding` ganha `padding-bottom`, menos o Calendário, que põe a folga dentro da grade.
+Camada: `z-index` 950, acima da página e abaixo de menus (1000+), Lia e chat (3000) e gavetas (7000).
+
+## Topo
+
+Não há barra em cima: a tela começa no título. A busca e o sino ficam ao lado da saudação do Resumo ([MobileHomeActions.vue](../src/components/layout/MobileHomeActions.vue)). A `TopBar` continua montada, escondida, porque a janela de busca é dela (`provide('openSearch')`).
+
+## Troca de tela
+
+A página entra pelo lado da aba escolhida; nas telas fora da barra, sobe de leve. 300ms, sem animação com `prefers-reduced-motion`.
+
+## Gavetas
+
+`SideDrawer` (e todo `StepDrawer`) sobe de baixo, com cantos de 24px em cima e uma fresta da tela de trás. Conteúdo, etapas e rodapé não mudam.
+
+## Vidro (`LiquidGlass`)
+
+[LiquidGlass.vue](../src/components/global/LiquidGlass.vue), só para o que flutua sobre a página no celular. `radius`, `bend` (quanto a borda puxa o que está atrás) e `frosted` (leitoso, para listas).
+
+A técnica vem do [Liquid Glass UI](https://github.com/bilalgursen/liquid-glass) (MIT), que é feito para React e WebGL; aqui é um filtro SVG no `backdrop-filter`, sem dependência nova. Navegadores Chromium (Android) dobram a imagem na borda. O Safari do iPhone não aceita esse filtro e mostra o vidro fosco, com o mesmo brilho e sombra. Com `prefers-reduced-transparency`, fica branco sólido.
+
+## Testes
+
+`npm run test:sidebar` (`tests/mobile-tab-bar.spec.js`). Prévia: `npm run dev:system-preview`, botão Celular.

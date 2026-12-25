@@ -2,6 +2,8 @@
 
 ## Sidebar
 
+No celular ela abre pelo Menu da [barra de vidro](../barra-celular.md).
+
 Estrutura atual, conforme [Sidebar.vue](../../src/components/layout/Sidebar.vue):
 
 - Largura 240px expandida e 72px recolhida; fundo branco; `border-top-right-radius: 1rem`.
@@ -71,11 +73,12 @@ estilo local. Ao lado de campos, use `size="lg"` (44px, como o campo).
 | `default` | Cinza `#F1F5F9`, borda `#E2E8F0`, texto `#334155` | Cancelar, Voltar |
 | `ghost` | Transparente, texto azul; hover `#EFF6FF` | Ação discreta, link de ação |
 | `warning` | Gradiente âmbar `#FBBF24` → `#F59E0B`, receita do `primary` | Ação que exige atenção |
+| `progress` | Gradiente roxo `#A78BFA` → `#8B5CF6`, receita do `primary` | Retomar o que já está em andamento (Continuar atendimento); começar é `primary` |
 | `dangerous` | Gradiente vermelho `#F87171` → `#EF4444`, receita do `primary` | Excluir, cancelar atendimento |
 | `inverse` | Branco com texto `--ds-brand-700`; hover `--ds-brand-75` | Ação principal **sobre fundo azul** (balão de novidade) |
 | `inverse-ghost` | Transparente com texto branco; hover branco a 14% | Ação discreta sobre fundo azul |
 
-Os quatro botões coloridos (`primary`, `secondary`, `warning`, `dangerous`) usam a mesma
+Os cinco botões coloridos (`primary`, `secondary`, `warning`, `progress`, `dangerous`) usam a mesma
 receita: gradiente vertical do tom 400 para o 500, anel de 1px, brilho interno e hover
 que clareia e sobe 1px. Só mudam as duas cores (`--btn-top`/`--btn-bottom` em
 `AppButton.vue`). Nunca volte a cor sólida em uma variante colorida.

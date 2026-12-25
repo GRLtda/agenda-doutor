@@ -329,10 +329,11 @@ function handleOverlayPointerUp(event) {
   }
   .drawer-content {
     max-width: 100% !important; /* Force full width on mobile */
-    padding-top: env(safe-area-inset-top, 0px);
     padding-bottom: env(safe-area-inset-bottom, 0px);
-    border-radius: 0rem;
+    border-radius: 24px 24px 0 0;
     border: 0;
+    animation-name: sheet-in;
+    animation-duration: 0.42s;
   }
   .drawer-body {
     padding: 1rem;
@@ -341,8 +342,12 @@ function handleOverlayPointerUp(event) {
 }
 
 @media (max-width: 768px) {
+  /* No celular a gaveta sobe de baixo, como nos aplicativos, e deixa ver um pouco da tela de trás. */
   .drawer-overlay {
-    padding: 0rem !important;
+    padding: calc(env(safe-area-inset-top, 0px) + 12px) 0 0 !important;
   }
+  .drawer-overlay.is-leaving .drawer-content { animation-name: sheet-out; }
 }
+@keyframes sheet-in { from { transform: translateY(100%); } }
+@keyframes sheet-out { to { transform: translateY(100%); } }
 </style>

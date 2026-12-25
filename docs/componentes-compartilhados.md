@@ -293,7 +293,7 @@ o padrão. Escolher apenas a primeira data não altera o filtro aplicado.
 | Financeiro → A receber e A pagar | Mantém `dueStart`/`dueEnd`, filtros na URL e recarregamento automático. Limpar filtros mantém o comportamento de retornar ao mês atual. |
 | Financeiro → Caixa | Mantém `startDate`/`endDate` e filtros da URL. |
 | Financeiro → Resumo | Atualiza resumo, gráficos e rankings com o intervalo completo. |
-| Atendimentos | Mostra ambas as datas; preserva filtros da URL e recarrega a listagem. O período ocupa a largura do componente, sem espaço reservado adicional antes do seletor Kanban/Lista; ambos os botões exibem seus ícones. Verificar o espaçamento e a troca de visualização em desktop e celular. |
+| Atendimentos | Usa `compact` (texto curto e calendário de um mês); preserva filtros da URL e recarrega a listagem. O período ocupa a largura do componente, sem espaço reservado adicional antes do seletor Kanban/Lista; ambos os botões exibem seus ícones. Verificar o espaçamento e a troca de visualização em desktop e celular. |
 | Galeria da clínica | Mantém `from`/`to`, volta à primeira página; Limpar período remove as duas datas. |
 | Estoque → Movimentações | Converte datas selecionadas para `dataInicio`/`dataFim` em `YYYY-MM-DD` sem conversão UTC, volta à primeira página e recarrega. Limpar período remove ambas. |
 | Calendário → Criar/editar bloqueio | Um campo Período do bloqueio substitui as datas separadas. Horas de início/fim e Dia inteiro permanecem; erro de datas fica no período e erro de intervalo/horário no campo correspondente. Editar limpa o erro associado. |
@@ -361,3 +361,4 @@ WorkflowActionDialog reutiliza BottomSheet para confirmar ações de workflow, e
 | Pessoas da clínica | Membro da equipe |
 | Quem atende | Profissional. "Médico" só no cargo e nas vagas do plano |
 | Planos | Essencial, Equipe, Clínica e Enterprise Plus |
+- **Celular (até 768px):** `MobileTabBar` (barra de vidro com as telas principais e o "+") e `LiquidGlass` (o vidro). Não crie outra barra embaixo nem repita o botão de criar na tela; ver [Celular](barra-celular.md).

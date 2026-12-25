@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Prévia: antes e depois</title>
+    <link rel="stylesheet" href="./comparar.css" />
+  </head>
+  <body>
+    <iframe id="antes" title="Antes"></iframe>
+    <iframe id="depois" title="Depois"></iframe>
+    <div id="divisor" role="slider" tabindex="0" aria-label="Posição da comparação" aria-valuemin="0" aria-valuemax="100"><b>Antes</b><i></i><b>Depois</b></div>
+    <div id="barra">
+    <nav aria-label="Versão">
+      <button type="button" data-modo="antes" title="Tecla 1">Antes</button>
+      <button type="button" data-modo="depois" title="Tecla 2">Depois</button>
+      <button type="button" data-modo="comparar" title="Tecla 3">Comparar</button>
+    </nav>
+    <nav aria-label="Ver como">
+      <button type="button" id="celular" aria-pressed="false">Celular</button>
+      <button type="button" id="carregamento">Ver carregamento</button>
+      <button type="button" id="esconder" title="Tecla H">Esconder (H)</button>
+    </nav>
+    </div>
+    <p id="aviso" role="status">Aperte H para a barra voltar</p>
+    <script type="module" src="./comparar.js"></script>
+  </body>
+</html>

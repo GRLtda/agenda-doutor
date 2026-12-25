@@ -1,0 +1,55 @@
+import { createServer, defineConfig } from 'vite'
+import vue from '@vitejs/plugin-vue'
+import tailwindcss from '@tailwindcss/vite'
+import { execFileSync } from 'node:child_process'
+import { existsSync, mkdirSync, rmSync } from 'node:fs'
+import { fileURLToPath, URL } from 'node:url'
+const at = path => fileURLToPath(new URL(path, import.meta.url))
+
+// Prévia do sistema inteiro (menu, topo e todas as telas reais) com API simulada em memória
+// (tests/system-preview/). Sem login nem banco: nada sai do PC. Serve para revisão visual.
+// Uso: npm run dev:system-preview -> http://127.0.0.1:5191/#/atendimentos (antes e depois)
+// "Depois" é o código atual (5191); "Antes" é o código do commit abaixo, o último antes do redesenho (5192).
+const BEFORE = 'cbdea0a77b517be235940854b8d3287c27348d9e'
+const beforeDir = `./tests/system-preview/antes-${BEFORE.slice(0, 7)}.local/` // *.local já é ignorado pelo git
+
+function extractBefore() {
+  const dir = at(beforeDir)
+  if (existsSync(`${dir}pronto.local`)) return
+  mkdirSync(dir, { recursive: true })
+  execFileSync('git', ['archive', '--output', `${dir}src.tar`, BEFORE, 'src', 'assets', 'package.json', 'CHANGELOG.md'], { cwd: at('./') })
+  execFileSync('tar', ['-xf', 'src.tar'], { cwd: dir })
+  rmSync(`${dir}src.tar`)
+  mkdirSync(`${dir}pronto.local`)
+}
+
+const beforeServer = {
+  name: 'previa-antes',
+  async configureServer(server) {
+    extractBefore()
+    const before = await createServer({ configFile: false, ...config(`${beforeDir}src`, 5192) })
+    await before.listen()
+    server.httpServer?.once('close', () => before.close())
+  },
+}
+
+function config(src, port, plugins = []) {
+  return {
+    root: at('./tests/system-preview/'),
+    publicDir: at('./public'),
+    cacheDir: at(`./node_modules/.vite-previa-${port}`),
+    plugins: [vue(), tailwindcss(), ...plugins],
+    resolve: {
+      alias: [
+        { find: '@/features/chat/chatRealtime', replacement: at('./tests/chat-preview/realtime.js') },
+        { find: '@/api/chat', replacement: at('./tests/chat-preview/api.js') },
+        { find: '@/api/funnel', replacement: at('./tests/chat-preview/api-funnel.js') },
+        { find: '@', replacement: at(src) },
+      ],
+    },
+    optimizeDeps: { entries: ['app.html'] },
+    server: { host: '127.0.0.1', port, strictPort: true, fs: { allow: [at('./')] } },
+  }
+}
+
+export default defineConfig(config('./src', 5191, [beforeServer]))

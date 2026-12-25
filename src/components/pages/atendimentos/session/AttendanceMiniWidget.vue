@@ -464,6 +464,7 @@ defineExpose({ getRect: () => anchorRef.value?.getBoundingClientRect() ?? null }
 
 @media (max-width: 640px) {
   .corner-bottom-right, .corner-bottom-left { bottom: calc(0.75rem + 64px); }
+  :global(body.has-tab-bar .attendance-widget-anchor:is(.corner-bottom-right, .corner-bottom-left)) { bottom: calc(var(--lia-toolbar-offset, 5rem) + 3.75rem); }
   .corner-bottom-right, .corner-top-right { right: 0.75rem; }
   .corner-bottom-left, .corner-top-left { left: 0.75rem; }
   .corner-top-right, .corner-top-left { top: 0.75rem; }

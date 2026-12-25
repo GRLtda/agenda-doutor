@@ -18,7 +18,7 @@ umas das outras (uma com ícone, outra sem; bolinhas numa, barras na outra).
 
 ## Anatomia
 
-Os números são os mesmos do modelo HTML.
+Os números são os mesmos do modelo HTML. No celular a gaveta sobe de baixo, com cantos arredondados em cima.
 
 | # | Parte | Web | Celular |
 | --- | --- | --- | --- |

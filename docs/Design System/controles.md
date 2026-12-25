@@ -91,6 +91,13 @@ O seletor sempre mostra o que a tela está exibindo: as duas datas ou, sem filtr
 "Todo o período" (`empty-label` troca o texto). Nunca "Início até Fim" em branco. Aceita
 `Date` ou texto (`'2026-12-01'`).
 
+Com `compact`, o botão tem 40px e texto curto ("Hoje, 25 de dez", "10 a 18 de dez", de
+`src/utils/periodLabel.js`), e abre um calendário de um mês
+([AppPeriodCalendar](../../src/components/global/AppPeriodCalendar.vue), feito com `reka-ui`; não use direto na tela):
+pontas no azul da marca, miolo em `--ds-brand-75` e um ponto no dia de hoje. O primeiro clique marca o início e o
+segundo, o fim; repetir o mesmo dia escolhe só ele. O período só muda na segunda escolha. Por enquanto só
+Atendimentos usa; as outras telas migram uma por vez, a pedido do produto.
+
 ### Rolagem das listas flutuantes: `.ds-scroll`
 
 Dropdowns, menus de ações e listas de opções usam `.ds-scroll` (`controls.css`): sem setas nas

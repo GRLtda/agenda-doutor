@@ -73,6 +73,9 @@ body {
   padding-bottom: env(safe-area-inset-bottom);
 }
 
+/* Botão de criar que, no celular, mora no "+" da barra de vidro (docs/barra-celular.md). */
+body.has-tab-bar .in-tab-bar { display: none; }
+
 h1,
 h2,
 h3,

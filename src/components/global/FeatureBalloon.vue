@@ -30,22 +30,28 @@ const ARROW = 14
 
 const titleId = useId()
 const isPlaced = ref(false)
-const side = ref<'right' | 'bottom'>('right')
+const side = ref<'right' | 'bottom' | 'top'>('right')
 const boxStyle = ref<CSSProperties>({})
 const arrowStyle = ref<CSSProperties>({})
 let observer: ResizeObserver | null = null
 
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(value, max))
 
+// O mesmo alvo pode existir em dois lugares (menu do topo e barra do celular): vale o que está à vista.
+function findTarget(): HTMLElement | undefined {
+  const all = [...document.querySelectorAll<HTMLElement>(`[data-notice-anchor="${props.anchor}"]`)]
+  return all.find((element) => element.getBoundingClientRect().width > 0) ?? all[0]
+}
+
 function place(): void {
-  const target = document.querySelector<HTMLElement>(`[data-notice-anchor="${props.anchor}"]`)
+  const target = findTarget()
   const rect = target?.getBoundingClientRect()
   if (!rect || !rect.width || !rect.height || rect.right <= 0 || rect.left >= window.innerWidth) {
     isPlaced.value = false
     return
   }
   const width = Math.min(WIDTH, window.innerWidth - MARGIN * 2)
-  side.value = props.placement === 'right' && rect.right + GAP + width + MARGIN <= window.innerWidth ? 'right' : 'bottom'
+  side.value = props.placement === 'right' && rect.right + GAP + width + MARGIN <= window.innerWidth ? 'right' : rect.top > window.innerHeight / 2 ? 'top' : 'bottom'
   if (side.value === 'right') {
     const center = rect.top + rect.height / 2
     const top = Math.max(MARGIN, center - 36)
@@ -54,15 +60,16 @@ function place(): void {
   } else {
     const center = rect.left + rect.width / 2
     const left = clamp(center - 36, MARGIN, window.innerWidth - width - MARGIN)
-    boxStyle.value = { left: `${left}px`, top: `${rect.bottom + GAP}px`, width: `${width}px` }
-    arrowStyle.value = { top: `${-ARROW / 2 + 1}px`, left: `${clamp(center - left - ARROW / 2, ARROW, width - ARROW * 2)}px` }
+    const edge = side.value === 'top' ? 'bottom' : 'top'
+    boxStyle.value = { left: `${left}px`, [edge]: `${side.value === 'top' ? window.innerHeight - rect.top + GAP : rect.bottom + GAP}px`, width: `${width}px` }
+    arrowStyle.value = { [edge]: `${-ARROW / 2 + 1}px`, left: `${clamp(center - left - ARROW / 2, ARROW, width - ARROW * 2)}px` }
   }
   isPlaced.value = true
 }
 
 function follow(): void {
   observer?.disconnect()
-  const target = document.querySelector(`[data-notice-anchor="${props.anchor}"]`)
+  const target = findTarget()
   if (observer) {
     // O alvo muda ao recolher o menu; o conteúdo, quando uma faixa de aviso empurra a página.
     if (target) observer.observe(target)

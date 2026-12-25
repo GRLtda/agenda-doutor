@@ -35,6 +35,17 @@ Iniciar um atendimento marcado para um dia futuro pede confirmação (`EarlyStar
 paciente, o dia marcado e avisa que o horário na agenda não muda. Vale no quadro de Atendimentos, no detalhe do
 agendamento e ao abrir o atendimento pelo endereço; “Voltar” não inicia nada. Mais tarde no mesmo dia não pergunta.
 
+## Quadro de Atendimentos
+
+Ao mudar de situação, o cartão voa até a coluna nova ([useCardFlight](../src/composables/useCardFlight.js)):
+
+- **Confirmar:** o botão vira a situação nova, na cor dela, com o check desenhado; o cartão levanta, atravessa e pousa no horário certo. O número da coluna dá um pulo.
+- **Cancelar:** a API responde primeiro; a janela fecha e então o cartão vai, com um X vermelho.
+- **Arrastar:** sai de onde a pessoa soltou, sem o aviso no botão.
+- **Erro na API:** o cartão volta voando para a coluna de antes e o aviso aparece.
+
+Quem voa é uma cópia no `body`; o cartão de verdade guarda o lugar, invisível, até ela chegar. A coluna rola para mostrar o lugar novo, a página não. No celular o cartão passa por trás da barra de vidro. Com `prefers-reduced-motion` só troca de coluna. Teste: `tests/card-flight.spec.js` (`npm run test:attendance`).
+
 ## Layout
 
 Mesmo padrão do `DefaultLayout`: sidebar e topbar brancas e contínuas; a borda e o

@@ -54,6 +54,16 @@ O skeleton atual usa shimmer CSS de 1.5s, com background em gradiente e
 Declare `aria-busy` na região correspondente. O componente ainda não declara
 um tratamento próprio de `prefers-reduced-motion`; não assuma que já existe.
 
+## Primeira carga e atualização
+
+- **Primeira carga:** skeleton com o desenho do conteúdo final (mesmas linhas, alturas e colunas), em toda a área que depende
+  da consulta. Mudou o cartão, muda o skeleton dele.
+- **Botão de atualizar:** os dados ficam na tela e o ícone gira. Dá ao menos uma volta inteira, mesmo com resposta rápida, e só
+  para no fim da volta. Modelo: [TodayPanel](../../src/components/pages/resumo/TodayPanel.vue).
+- **Tabela com `AppTableList`:** passe as linhas no slot `loading`. Sem ele aparece o texto "Carregando...", que resta só nas
+  telas ainda não revisadas. Modelo: modo lista de [Atendimentos](../../src/views/pages/atendimentos/AppointmentsView.vue).
+- **Grade do Calendário:** a grade, as horas e os dias aparecem na hora; só os cartões e os totais viram skeleton.
+
 ## Ao concluir
 
 - Sucesso com dados: substituir os placeholders pelo conteúdo real.

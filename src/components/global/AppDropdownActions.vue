@@ -286,4 +286,8 @@ onUnmounted(() => {
 .actions-dropdown :deep(.dropdown-item.primary) {
   color: var(--azul-principal);
 }
+/* Retomar o que está em andamento: par da variante progress do AppButton. */
+.actions-dropdown :deep(.dropdown-item.progress) {
+  color: var(--ds-violet-600);
+}
 </style>

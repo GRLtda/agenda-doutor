@@ -92,6 +92,8 @@ const countText = computed(
   from { opacity: 0; transform: translate(-50%, 12px); }
   to { opacity: 1; transform: translate(-50%, 0); }
 }
+/* No celular fica logo acima da barra de vidro. */
+:global(body.has-tab-bar .selection-bar.is-floating) { bottom: calc(var(--lia-toolbar-offset, 5rem) + 10px); }
 @media (prefers-reduced-motion: reduce) { .is-floating { animation: none; } }
 .selection-info { display: flex; align-items: center; gap: var(--ds-space-3); min-width: 0; flex-wrap: wrap; }
 .selection-count { display: inline-flex; align-items: center; gap: var(--ds-space-2); font-weight: 600; white-space: nowrap; }

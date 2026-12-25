@@ -94,13 +94,18 @@
   --ds-black: #000000;
   --ds-blue-50: #eff6ff;
   --ds-blue-100: #dbeafe;
+  --ds-blue-200: #bfdbfe;
   --ds-blue-300: #93c5fd;
+  --ds-blue-600: #2563eb;
   --ds-blue-900: #1e3a8a;
   --ds-indigo-200: #c7d2fe;
   --ds-indigo-500: #6366f1;
+  --ds-violet-50: #f5f3ff;
   --ds-violet-100: #ede9fe;
   --ds-violet-200: #ddd6fe;
   --ds-violet-300: #c4b5fd;
+  --ds-violet-400: #a78bfa;
+  --ds-violet-500: #8b5cf6;
   --ds-violet-700: #6d28d9;
   --ds-purple-100: #f3e8ff;
   --ds-purple-500: #a855f7;

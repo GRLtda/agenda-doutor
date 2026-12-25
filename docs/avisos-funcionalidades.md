@@ -46,7 +46,7 @@ correção e mudança só de visual não ganham balão. Se o pedido não disser,
    ```
 
 2. **Alvo**: o balão aponta para `data-notice-anchor="<nome>"`. Já existem `clinic-menu` (menu da clínica) e
-   `mobile-menu` (botão de menu no celular). Para outro lugar, coloque o atributo no elemento.
+   `mobile-menu` (Menu da [barra do celular](barra-celular.md); o balão abre acima dele). Para outro lugar, coloque o atributo no elemento.
 3. **Tag "Novo"**: numa aba de Configurações, basta `notice: '<chave>'` em `allTabs` de `SettingsView.vue`; ela
    já some ao abrir. Em outro lugar, use `<NewTag v-if="featureNotices.isNew('<chave>')" />`.
 4. **Tela da novidade fora de Configurações**: ao abrir, chame `featureNotices.open('<chave>')` se `isNew` for verdadeiro.

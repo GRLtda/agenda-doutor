@@ -37,8 +37,8 @@ O mascaramento do Clarity é definido no painel do Clarity, não no código.
 
 Validacao: iniciar npm run dev e conferir ausencia de requisicoes para Sentry e clarity.ms, inclusive ao provocar erro ou clicar em acoes rastreadas. Em build de producao, as integracoes ficam ativas.
 
-Diagnóstico e regressão do `RangeError: Invalid time value` em clique no
-cabeçalho do VueCal: [Calendário](calendario.md#diagnóstico-do-erro-p1).
+O `RangeError: Invalid time value` no clique do cabeçalho do Calendário (16/10/2026) vinha do VueCal, que não é mais usado:
+[Calendário](calendario.md).
 
 Falhas de rede/timeout e HTTP 408/429/5xx ativam o aviso global sem apagar a
 sessão. O interceptor encaminha essas falhas ao Sentry, exceto as da lista acima;

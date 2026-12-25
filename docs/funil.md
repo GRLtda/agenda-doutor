@@ -7,7 +7,7 @@ Quadro de quem chamou a clínica. Regras e rotas: `api-agendadoutor/docs/FUNIL.m
 | `src/features/funnel/funnel.ts` | Tipos, textos, avisos do cartão e busca, sem Vue |
 | `src/features/funnel/useFunnel.ts` | Carrega, atualiza e move com resposta imediata |
 | `src/features/funnel/stages.ts` | Cor e ícone de cada etapa |
-| `src/views/pages/marketing/pages/FunnelView.vue` | Topo, quadro e lista. **Mesmos blocos e medidas de `AppointmentsView.vue`**: mudou lá, mude aqui |
+| `src/views/pages/marketing/pages/FunnelView.vue` | Topo, quadro e lista. **Mesmos blocos e medidas de `AppointmentsView.vue`**: mudou lá, mude aqui. Exceção: o visual novo de Atendimentos (25/12/2026) ainda não veio para o funil |
 | `src/features/funnel/components/` | Cartão, detalhes, adicionar, não fecharam e bloco no chat |
 
 - `funil.view` vê; `funil.edit` liga, move, cria e encerra. `financeiro.valores` mostra dinheiro.
