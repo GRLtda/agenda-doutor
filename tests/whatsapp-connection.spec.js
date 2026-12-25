@@ -19,6 +19,8 @@ beforeEach(() => {
     pairingExpiresAt: null,
     getInitialStatus: vi.fn().mockResolvedValue(),
     stopPolling: vi.fn(),
+    watchStatus: vi.fn(),
+    unwatchStatus: vi.fn(),
     initiateOrResetConnection: vi.fn(),
     logoutConnection: vi.fn(),
     requestPairingCode: vi.fn().mockResolvedValue('ABCD1234'),
@@ -122,6 +124,22 @@ it('valida números internacionais no formulário aberto pelo QR', async () => {
   expect(form.find('.error-text').exists()).toBe(false)
   await form.get('.phone-input').trigger('keyup.enter')
   expect(mocks.store.requestPairingCode).toHaveBeenCalledExactlyOnceWith('12025550142')
+})
+it('queda temporária mostra que está voltando, sem QR Code nem "Conectado"', async () => {
+  mocks.store.status = 'reconnecting'
+  wrapper = mount(Connection)
+  await flushPromises()
+  expect(wrapper.find('.status-badge').text()).toBe('Reconectando')
+  expect(wrapper.text()).toContain('Não é preciso ler o QR Code de novo')
+  expect(wrapper.find('.qr-frame').exists()).toBe(false)
+  expect(wrapper.text()).not.toContain('Conexão estabelecida')
+})
+it('acompanha o status só enquanto a tela está aberta', async () => {
+  wrapper = mount(Connection)
+  await flushPromises()
+  expect(mocks.store.watchStatus).toHaveBeenCalled()
+  wrapper.unmount()
+  expect(mocks.store.unwatchStatus).toHaveBeenCalledOnce()
 })
 it('usa skeleton até terminar a verificação inicial', async () => {
   let finish

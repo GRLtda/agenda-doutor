@@ -5,7 +5,7 @@ import { COOKIE_SESSION } from '@/services/sessionMode'
 let socket = null
 let stopped = true
 
-const EVENTS = ['chat:message.created', 'chat:message.updated', 'chat:message.removed', 'chat:conversation.updated', 'chat:typing']
+const EVENTS = ['chat:message.created', 'chat:message.updated', 'chat:message.removed', 'chat:conversation.updated', 'chat:history.synced', 'chat:typing']
 
 function apiOrigin() {
   const base = import.meta.env.VITE_API_BASE_URL || window.location.origin
