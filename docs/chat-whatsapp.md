@@ -96,6 +96,7 @@ Cache é limpo em `chat.teardown()` (saiu da conta). Nada de conteúdo vai para 
 | `chat:message.created` | Anexa na conversa carregada; troca a otimista com o mesmo `clientMessageId` (mesmo se o evento chegar antes da resposta do POST) |
 | `chat:message.updated` | Substitui pelo `id` (status, mídia pronta, reação, falha); mantém a prévia local até a mídia ficar `stored` |
 | `chat:message.removed` | Remove pelo `messageId` |
+| `chat:history.synced` | Entraram mensagens antigas em pacote: a conversa já carregada busca de novo uma vez (400 ms depois do último aviso), sem perder o que está na tela |
 | `chat:conversation.updated` | Atualiza ou insere (fixadas no topo, depois `lastMessageAt`); some da lista se saiu do filtro, exceto a conversa aberta; durante uma busca só atualiza as que já estão na lista. Resumo recarregado com espera de 1,2 s |
 | `chat:typing` | "Bia está digitando…" por 4 s na lista e na conversa, ignorando o próprio usuário. Aceita também `{ conversationId, contact: { name? } }` para o **cliente** digitando no WhatsApp (mesmo visual, estado `typing[id].contact`); a API ainda não emite esse formato, ver [Limitações](#limitações-conhecidas) |
 | `chat:message.created` (recebida) | Além de anexar: som e aviso animado, ver [Avisos de mensagem nova](#avisos-de-mensagem-nova) |

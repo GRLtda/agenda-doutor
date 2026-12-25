@@ -1,6 +1,6 @@
 // Store do chat: lista, envio otimista com clientMessageId, falha com Reenviar e eventos em tempo real.
 // Documentação: docs/chat-whatsapp.md
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 
 vi.mock('@/services/firebase', () => ({ messaging: null, getToken: vi.fn(), onMessage: vi.fn() }))
@@ -329,6 +329,57 @@ describe('chat store', () => {
       expect(chat.thread('c1').items.map(m => m.id)).toEqual(['m5'])
       await chat.askPhone('c1')
       expect(api.requestOlderMessages).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('mensagens antigas em pacote', () => {
+    const msg = (id, seq, minute, extra = {}) => ({ id, seq, sentAt: new Date(Date.UTC(2026, 11, 1, 10, minute)).toISOString(), direction: 'inbound', status: 'received', type: 'text', text: id, ...extra })
+    const ids = () => chat.thread('c1').items.map(m => m.id)
+    beforeEach(() => { vi.useFakeTimers() })
+    afterEach(() => { vi.useRealTimers() })
+
+    it('vários pacotes seguidos: a conversa aberta busca uma vez só e mostra tudo em ordem', async () => {
+      api.listMessages.mockResolvedValueOnce({ data: { data: [msg('b', 2, 30)], nextBefore: null } })
+      await chat.loadThread('c1')
+      api.listMessages.mockClear()
+      api.listMessages.mockResolvedValue({ data: { data: [msg('a', 3, 10), msg('b', 2, 30), msg('c', 4, 40)], nextBefore: null } })
+      for (let i = 0; i < 5; i += 1) chat.handleEvent('chat:history.synced', { conversationId: 'c1', messages: 50 })
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(api.listMessages).toHaveBeenCalledTimes(1)
+      expect(ids()).toEqual(['a', 'b', 'c'])
+    })
+
+    it('conversa que ninguém abriu não busca nada', async () => {
+      chat.handleEvent('chat:history.synced', { conversationId: 'c9', messages: 50 })
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(api.listMessages).not.toHaveBeenCalled()
+    })
+
+    it('quem já subiu a conversa não perde o que está lendo, nem o que chegou enquanto buscava', async () => {
+      api.listMessages.mockResolvedValueOnce({ data: { data: [msg('a', 1, 1), msg('z', 9, 50)], nextBefore: null } })
+      await chat.loadThread('c1')
+      api.listMessages.mockClear()
+      api.listMessages.mockImplementationOnce(async () => {
+        chat.handleEvent('chat:message.created', { conversationId: 'c1', message: msg('nova', 20, 59) })
+        return { data: { data: [msg('m', 11, 20), msg('z', 9, 50)], nextBefore: 11 } }
+      }).mockResolvedValueOnce({ data: { data: [msg('a', 1, 1), msg('k', 10, 15)], nextBefore: null } })
+      chat.handleEvent('chat:history.synced', { conversationId: 'c1', messages: 2 })
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(api.listMessages).toHaveBeenLastCalledWith('c1', { limit: 100, before: 11 })
+      expect(ids()).toEqual(['a', 'k', 'm', 'z', 'nova'])
+    })
+
+    it('mensagens pedidas ao celular chegam pelo pacote e o "Buscando" termina', async () => {
+      api.listMessages.mockResolvedValueOnce({ data: { data: [msg('b', 2, 30)], nextBefore: null } })
+      await chat.loadThread('c1')
+      api.requestOlderMessages.mockResolvedValueOnce({ data: { requested: true } })
+      await chat.askPhone('c1')
+      expect(chat.thread('c1').phone).toBe('asking')
+      api.listMessages.mockResolvedValueOnce({ data: { data: [msg('a', 3, 10), msg('b', 2, 30)], nextBefore: null } })
+      chat.handleEvent('chat:history.synced', { conversationId: 'c1', messages: 1 })
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(chat.thread('c1').phone).toBe('idle')
+      expect(ids()).toEqual(['a', 'b'])
     })
   })
 })
