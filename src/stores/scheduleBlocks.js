@@ -46,6 +46,17 @@ export const useScheduleBlocksStore = defineStore('scheduleBlocks', () => {
     return { success: true, data: blocks.value }
   }
 
+  /** O período aberto, sem mexer na tela (docs/tempo-real.md#agenda). */
+  function peekBlocks() {
+    const [startDate, endDate, doctor] = [currentStartDate.value, currentEndDate.value, currentDoctorFilter.value]
+    if (!startDate) return null
+    return blocksRequest.peek(
+      () => apiGetScheduleBlocks({ startDate, endDate, doctor: doctor || undefined }),
+      () => !isLoading.value && currentStartDate.value === startDate && currentEndDate.value === endDate && currentDoctorFilter.value === doctor,
+    )
+  }
+  function showBlocks(list) { blocks.value = list }
+
   async function refreshCurrentWindow() {
     if (!currentStartDate.value) return
     await fetchBlocksByDate(currentStartDate.value, currentEndDate.value, currentDoctorFilter.value)
@@ -120,6 +131,8 @@ export const useScheduleBlocksStore = defineStore('scheduleBlocks', () => {
     blocks,
     isLoading,
     fetchBlocksByDate,
+    peekBlocks,
+    showBlocks,
     createBlock,
     previewBlockConflicts,
     updateBlock,

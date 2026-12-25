@@ -18,7 +18,8 @@ async function load() {
     appointments.value = (await getAppointments({ startDate: iso(dates[0]), endDate: iso(dates[dates.length - 1]) })).data
     state.value = 'ready'
   } catch {
-    state.value = 'failed'
+    // Já tinha os dias na tela: uma falha ao atualizar não apaga.
+    if (state.value !== 'ready') state.value = 'failed'
   }
 }
 onMounted(load)

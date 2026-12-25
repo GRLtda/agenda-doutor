@@ -25,6 +25,7 @@ import PatientPhoneDisplay from '@/components/global/PatientPhoneDisplay.vue'
 import { formatTime } from '@/utils/format'
 import { APPOINTMENT_STATUSES } from '@/utils/appointmentStatus'
 import { useCreateFromQuery } from '@/composables/useCreateFromQuery'
+import { useAgendaLive } from '@/composables/useAgendaLive'
 import { useCardFlight } from '@/composables/useCardFlight'
 
 // Ações aparecem só com a permissão do cargo (docs/permissoes.md).
@@ -323,6 +324,22 @@ async function persistStatusChange(appointment, newStatus, { successMessage = nu
     setStatusPending(appointment._id, false)
   }
 }
+
+// Alguém da equipe (ou o paciente, pelo WhatsApp) mudou a agenda: o cartão anda sozinho aqui também.
+const isActing = () => Boolean(draggedAppointment.value || pendingStatusUpdates.value.size)
+useAgendaLive(async () => {
+  const fresh = await appointmentsStore.peekAppointments()
+  if (!fresh) return fresh === null
+  if (isActing()) return false
+  const before = new Map(appointmentsStore.appointments.map(({ _id, status }) => [_id, status]))
+  const moved = fresh.list.filter(({ _id, status }) => before.has(_id) && before.get(_id) !== status)
+  // Muitos de uma vez (voltou de uma queda, por exemplo): troca direto, sem revoada.
+  if (viewMode.value === 'kanban' && moved.length <= 3) {
+    await Promise.all(moved.map(appointment => moveCard(appointment, appointment.status, { stamp: stampFor(appointment.status) })))
+    if (!fresh.isCurrent() || isActing()) return false
+  }
+  appointmentsStore.showAppointments(fresh.list)
+}, { busy: isActing })
 
 async function handleStatusChange(appointment, newStatus) {
   await persistStatusChange(appointment, newStatus)

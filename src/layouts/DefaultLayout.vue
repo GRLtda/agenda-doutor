@@ -17,6 +17,7 @@ import RetrospectiveOverlay from '@/features/retrospective/components/Retrospect
 import AttendanceHost from '@/components/pages/atendimentos/session/AttendanceHost.vue'
 import FeatureNoticeHost from '@/features/feature-notices/FeatureNoticeHost.vue'
 import { useAttendanceSessionStore } from '@/stores/attendanceSession'
+import { useRealtimeSession } from '@/composables/useRealtimeSession'
 import { useRetrospectiveOpener } from '@/features/retrospective/composables/useRetrospectiveOpener'
 import { useLayoutStore } from '@/stores/layout'
 import { useAuthStore } from '@/stores/auth'
@@ -25,6 +26,7 @@ import { useClinicStore } from '@/stores/clinic'
 import { useLiaStore } from '@/stores/lia'
 import { useToast } from '@/lib/toast'
 
+useRealtimeSession()
 const route = useRoute()
 const router = useRouter()
 const layoutStore = useLayoutStore()

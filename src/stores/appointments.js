@@ -1,6 +1,7 @@
 import { usePermissionsStore } from '@/stores/permissions'
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
+import { format } from 'date-fns'
 import {
   createAppointment as apiCreateAppointment,
   updateAppointment as apiUpdateAppointment,
@@ -60,6 +61,23 @@ export const useAppointmentsStore = defineStore('appointments', () => {
       if (isLatest()) isLoading.value = false
     }
   }
+
+  /** O período aberto, sem mexer na tela (docs/tempo-real.md#agenda). Quem chama mostra com `showAppointments`. */
+  function peekAppointments() {
+    const [startDate, endDate] = [currentStartDate.value, currentEndDate.value]
+    if (!startDate) return null
+    return agendaRequest.peek(
+      async () => (await apiGetAppointments({ startDate, endDate: endDate || startDate })).data,
+      () => !isLoading.value && currentStartDate.value === startDate && currentEndDate.value === endDate,
+    )
+  }
+  function showAppointments(list) { appointments.value = list }
+
+  function peekToday() {
+    const day = format(new Date(), 'yyyy-MM-dd')
+    return agendaRequest.peek(async () => (await apiGetAppointments({ startDate: day, endDate: day })).data, () => !isTodayLoading.value)
+  }
+  function showToday(list) { todayAppointments.value = list }
 
   // Função dedicada para buscar apenas os agendamentos de hoje
   async function fetchTodayAppointments() {
@@ -244,6 +262,10 @@ export const useAppointmentsStore = defineStore('appointments', () => {
     todayAppointments,
     isTodayLoading,
     fetchTodayAppointments,
+    peekAppointments,
+    showAppointments,
+    peekToday,
+    showToday,
     // Funções existentes
     fetchAppointmentsByDate,
     fetchAppointmentById,

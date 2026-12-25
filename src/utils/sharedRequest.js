@@ -10,6 +10,22 @@ export function createSharedRequest() {
 
   return {
     changed() { revision += 1 },
+    /**
+     * Busca sem avisar a tela (docs/tempo-real.md#agenda). Devolve `{ list, isCurrent }`, `false` se a pessoa
+     * gravou ou abriu outro período no meio do caminho, ou `null` se falhou. Confira `isCurrent()` antes de mostrar.
+     */
+    async peek(fetchList, isSame) {
+      const before = revision
+      const isCurrent = () => revision === before && isSame()
+      if (!isCurrent()) return false
+      try {
+        const list = await fetchList()
+        if (!isCurrent()) return false
+        return Array.isArray(list) ? { list, isCurrent } : null
+      } catch {
+        return null
+      }
+    },
     /** `load(isLatest)`: use `isLatest()` antes de gravar o resultado, para uma busca antiga não sobrescrever a nova. */
     run(key, load) {
       if (current && current.key === key && current.revision === revision) return current.promise

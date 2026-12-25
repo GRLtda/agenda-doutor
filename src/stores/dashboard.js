@@ -35,5 +35,13 @@ export const useDashboardStore = defineStore('dashboard', () => {
     }
   }
 
-  return { summary, isLoading, error, fetchDashboardStats };
+  /** Atualiza os números sem carregamento nem aviso de erro (docs/tempo-real.md#agenda). */
+  async function refreshDashboardStats() {
+    try {
+      const response = await getDashboardSummary();
+      summary.value = response.data || response;
+    } catch { /* fica o que já estava na tela */ }
+  }
+
+  return { summary, isLoading, error, fetchDashboardStats, refreshDashboardStats };
 });

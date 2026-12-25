@@ -19,6 +19,7 @@ import ScheduleBlockConflictResolutionDrawer from '@/components/pages/calendario
 import ScheduleBlockModal from '@/components/pages/calendario/ScheduleBlockModal.vue'
 import AppointmentDetailsModal from '@/components/pages/dashboard/AppointmentDetailsModal.vue'
 import CreateAppointmentModal from '@/components/pages/dashboard/CreateAppointmentModal.vue'
+import { useAgendaLive } from '@/composables/useAgendaLive'
 import { useCreateFromQuery } from '@/composables/useCreateFromQuery'
 import { useFormerProfessionals, withFormer } from '@/composables/useFormerProfessionals'
 import { usePermissions } from '@/composables/usePermissions'
@@ -104,6 +105,18 @@ async function fetchDataForView() {
   if (key === periodKey.value) loadedPeriod.value = key
 }
 watch(periodKey, fetchDataForView)
+
+// Alguém da equipe marcou, remarcou ou bloqueou: aparece aqui sem recarregar.
+useAgendaLive(async () => {
+  const [events, blocks] = await Promise.all([
+    appointmentsStore.peekAppointments(),
+    can('agenda.bloqueios_view') ? scheduleBlocksStore.peekBlocks() : null,
+  ])
+  if (isConfirming.value) return false
+  if (events && events.isCurrent()) appointmentsStore.showAppointments(events.list)
+  if (blocks && blocks.isCurrent()) scheduleBlocksStore.showBlocks(blocks.list)
+  return events !== false && blocks !== false
+}, { busy: () => isConfirming.value || isLoading.value })
 
 function move(direction) {
   const date = selectedDate.value

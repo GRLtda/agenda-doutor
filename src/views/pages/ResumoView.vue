@@ -21,6 +21,7 @@ import TodayPanel from '@/components/pages/resumo/TodayPanel.vue'
 import RetrospectiveBanner from '@/features/retrospective/components/RetrospectiveBanner.vue'
 import { usePermissions } from '@/composables/usePermissions'
 import { useToast } from '@/lib/toast'
+import { useAgendaLive } from '@/composables/useAgendaLive'
 import { useAppointmentsStore } from '@/stores/appointments'
 import { useAuthStore } from '@/stores/auth'
 import { useDashboardStore } from '@/stores/dashboard'
@@ -109,6 +110,15 @@ async function confirm(appointment) {
   }
   pendingIds.value.delete(id)
 }
+// Alguém da equipe mudou a agenda: os números se acertam sozinhos.
+useAgendaLive(async () => {
+  void dashboardStore.refreshDashboardStats()
+  if (!canSeeDay.value) return
+  void nextDays.value?.load()
+  const fresh = await appointmentsStore.peekToday()
+  if (fresh?.isCurrent() && !pendingIds.value.size) appointmentsStore.showToday(fresh.list)
+  else return fresh === null
+}, { busy: () => pendingIds.value.size > 0 })
 const attend = appointment => router.push({ name: 'atendimento-em-andamento', params: { appointmentId: appointment._id, patientId: appointment.patient._id } })
 const open = appointment => router.push({ name: 'atendimentos', query: { appointment: appointment._id } })
 
