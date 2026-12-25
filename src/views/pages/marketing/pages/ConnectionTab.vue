@@ -29,6 +29,7 @@ const { can } = usePermissions()
 const checking = ref(true)
 const busy = computed(() => checking.value || crm.isLoading)
 const connected = computed(() => crm.status === 'connected')
+const reconnecting = computed(() => crm.status === 'reconnecting')
 const pairing = computed(() =>
   ['creating_qr', 'initializing', 'qrcode_pending', 'qrcode'].includes(crm.status),
 )
@@ -140,6 +141,7 @@ const phone = computed(() => {
 const stateLabel = computed(() => {
   if (checking.value) return 'Verificando conexão'
   if (connected.value) return 'Conectado'
+  if (reconnecting.value) return 'Reconectando'
   if (crm.status === 'api_error') return 'Verificação indisponível'
   if (crm.status === 'creating_qr') return 'Preparando QR Code'
   if (crm.status === 'initializing') return 'Conectando'
@@ -156,10 +158,15 @@ async function refresh() {
     await crm.getInitialStatus({ showToast: false })
   } finally {
     checking.value = false
+    if (mounted) crm.watchStatus()
   }
 }
+let mounted = true
 onMounted(refresh)
-onUnmounted(() => crm.stopPolling())
+onUnmounted(() => {
+  mounted = false
+  crm.unwatchStatus()
+})
 </script>
 
 <template>
@@ -178,18 +185,20 @@ onUnmounted(() => crm.stopPolling())
       <section class="panel connection-panel" :aria-busy="busy">
         <div class="panel-heading">
           <div>
-            <h2>{{ connected ? 'WhatsApp da clínica' : 'Conectar uma conta' }}</h2>
+            <h2>{{ connected || reconnecting ? 'WhatsApp da clínica' : 'Conectar uma conta' }}</h2>
             <p>
               {{
                 connected
                   ? 'Dados da conta retornados pelo WhatsApp.'
-                  : 'Use o celular com o número que deseja vincular.'
+                  : reconnecting
+                    ? 'O número continua vinculado.'
+                    : 'Use o celular com o número que deseja vincular.'
               }}
             </p>
           </div>
           <span
             class="status-badge"
-            :class="{ connected, error: crm.status === 'api_error' && !checking }"
+            :class="{ connected, error: ['api_error', 'reconnecting'].includes(crm.status) && !checking }"
             role="status"
             ><span class="status-dot" />{{ stateLabel }}</span
           >
@@ -219,6 +228,18 @@ onUnmounted(() => crm.stopPolling())
           </p>
           <AppButton variant="outline" :disabled="busy" @click="refresh"
             ><RefreshCw :size="16" />Tentar novamente</AppButton
+          >
+        </div>
+
+        <div v-else-if="reconnecting" class="connection-state" role="status">
+          <span class="state-icon"><Wifi :size="28" /></span>
+          <h3>A conexão caiu e está voltando</h3>
+          <p>
+            Não é preciso ler o QR Code de novo. As mensagens automáticas esperam e saem quando o WhatsApp voltar.
+          </p>
+          <span class="qr-hint">Se demorar, confira se o celular da clínica está com internet.</span>
+          <AppButton variant="outline" :loading="crm.isLoading" @click="crm.logoutConnection"
+            ><LogOut :size="16" />Desconectar</AppButton
           >
         </div>
 

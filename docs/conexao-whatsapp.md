@@ -14,6 +14,8 @@ A aba de conexão do Marketing apresenta o estado retornado pela API e orienta o
   e o total com DDI precisa ter entre 10 e 15, como exige a API. Voltar a editar
   o número ou o DDI limpa o erro anterior.
 - Durante preparação e pareamento, mostra skeleton até receber a imagem real. O QR desaparece quando a conta conecta; não é retido para animações. A store mantém polling e expiração de 60 segundos; ao expirar, permite gerar novamente. Sair da aba interrompe o polling.
+- Reconectando: a conta já foi pareada e a conexão caiu, mas volta sozinha (`reconnecting: true` na API). Mostra “A conexão caiu e está voltando” e o selo “Reconectando”, sem pedir QR Code.
+- Com a aba aberta e visível, a store consulta o status a cada 30 segundos (`watchStatus`), para a tela não continuar mostrando “conectado” depois de uma queda. Sair da aba interrompe.
 - Conectado: apresenta foto, nome, número formatado, tipo de conta e biografia. Nome prioriza `profile.verifiedName`, `pushName`, `name` e o nome da conexão. Foto usa `profile.profilePictureUrl`, com iniciais dos dois primeiros nomes quando ausente ou após falha de carregamento; uma nova URL permite nova tentativa. A imagem não envia o referer da página. A biografia vem de `profile.status.message`, preserva quebras de linha e é renderizada como texto, sem HTML; se ausente, mostra “Biografia não informada”. A descrição comercial não substitui a biografia.
 - O número prioriza `profile.phoneNumber`, `phoneNumber` da conexão, `profile.jid` e `number` legado. A normalização remove o sufixo do dispositivo (`:56`) e o domínio de JIDs telefônicos (`s.whatsapp.net`/`c.us`), evitando o falso “Número não informado” para contas multidispositivo. JIDs `@lid` não são tratados como telefone. Números ausentes ou inválidos mantêm “Número não informado”.
 - Tipo de conta: `profile.business` preenchido identifica “Conta comercial”. Flags booleanas explícitas `isBusiness` também são preservadas; somente `false` explícito identifica “Conta pessoal”. Perfil comercial nulo ou ausente mostra “Não informado pelo WhatsApp”, pois não confirma o tipo da conta.
@@ -64,7 +66,7 @@ animação, seguindo [Estados vazios](estados-vazios.md).
 
 ## Verificação
 
-Execute `npm run test:whatsapp` e `npm run build`. A fixture [whatsapp-connection-preview.html](../tests/fixtures/whatsapp-connection-preview.html) permite revisar desconectado, preparação, QR, conectado, erro e carregamento, incluindo celular. Usa dados explicitamente fictícios e ações locais, sem consultar a API, enviar mensagens ou vincular contas reais. Para o teste integrado, consulte o [Whatszu local](../../api-clinic/docs/WHATSZU_LOCAL.md).
+Execute `npm run test:whatsapp` e `npm run build`. A fixture [whatsapp-connection-preview.html](../tests/fixtures/whatsapp-connection-preview.html) permite revisar desconectado, reconectando, preparação, QR, conectado, erro e carregamento, incluindo celular. Usa dados explicitamente fictícios e ações locais, sem consultar a API, enviar mensagens ou vincular contas reais. Para o teste integrado, consulte o [Whatszu local](../../api-clinic/docs/WHATSZU_LOCAL.md).
 
 A suíte cobre o contrato v2 com JID multidispositivo, precedência do telefone,
 foto, biografia, conta comercial confirmada, flag pessoal explícita e tipo

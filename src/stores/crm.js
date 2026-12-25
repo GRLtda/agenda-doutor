@@ -34,7 +34,8 @@ function normalizeResponse(payload) {
   const qrCode = qrFromObject || raw.qrcodeImage || (typeof raw.qr === 'string' ? raw.qr : null) || null
   const profile = raw.profile?.profile || raw.profile || null
   const business = profile?.business || null
-  const internalStatus = normalizeProviderStatus(raw.status)
+  // Caiu e está voltando sozinha: não é hora de pedir QR Code.
+  const internalStatus = raw.reconnecting === true ? 'reconnecting' : normalizeProviderStatus(raw.status)
   const displayName =
     profile?.verifiedName ||
     profile?.pushName ||
@@ -94,6 +95,8 @@ function isWhatsAppConnectionProcessingError(error) {
 }
 
 const QR_CODE_TTL_MS = 60_000
+/** Com a tela de conexão aberta, percebe uma queda (ou a volta) sem ninguém atualizar a página. */
+const WATCH_INTERVAL_MS = 30_000
 
 export const useCrmStore = defineStore('crm', () => {
   const toast = useToast()
@@ -107,6 +110,7 @@ export const useCrmStore = defineStore('crm', () => {
   const connectionError = ref(null)
 
   let statusPollingInterval = null
+  let watching = false
   let currentPollingIntervalDuration = 0
   let initializingDisconnectRetryCount = 0
   let isFetchingQrCodeApi = false
@@ -149,7 +153,7 @@ export const useCrmStore = defineStore('crm', () => {
     clearQrCode()
     isLoadingQrImage.value = false
     connections.value = []
-    stopPolling()
+    settlePolling()
   }
 
   function scheduleQrAttemptTimeout() {
@@ -204,6 +208,27 @@ export const useCrmStore = defineStore('crm', () => {
     currentPollingIntervalDuration = 0
   }
 
+  /** Consulta espaçada enquanto a tela de conexão estiver aberta. Parada com a aba em segundo plano. */
+  function watchStatus() {
+    watching = true
+    if (statusPollingInterval) return
+    currentPollingIntervalDuration = WATCH_INTERVAL_MS
+    statusPollingInterval = setInterval(() => {
+      if (!document.hidden && !isLoading.value) checkStatus()
+    }, WATCH_INTERVAL_MS)
+  }
+
+  function unwatchStatus() {
+    watching = false
+    stopPolling()
+  }
+
+  /** Fim da consulta rápida: volta para a espaçada se a tela segue aberta. */
+  function settlePolling() {
+    stopPolling()
+    if (watching) watchStatus()
+  }
+
   function startPolling(interval = 5000) {
     stopPolling()
     if (interval <= 0) return
@@ -221,7 +246,7 @@ export const useCrmStore = defineStore('crm', () => {
     isLoadingQrImage.value = false
     connections.value = [state.connection]
     initializingDisconnectRetryCount = 0
-    stopPolling()
+    settlePolling()
 
     if (showToast && previousStatus !== 'connected') {
       toast.success(state.message || 'WhatsApp conectado!')
@@ -234,7 +259,7 @@ export const useCrmStore = defineStore('crm', () => {
     clearQrCode()
     isLoadingQrImage.value = false
     connections.value = []
-    stopPolling()
+    settlePolling()
     initializingDisconnectRetryCount = 0
 
     if (showToast && previousStatus !== 'disconnected') {
@@ -303,6 +328,15 @@ export const useCrmStore = defineStore('crm', () => {
           }
           break
 
+        case 'reconnecting':
+          status.value = 'reconnecting'
+          clearQrCode()
+          isLoadingQrImage.value = false
+          connections.value = [state.connection]
+          initializingDisconnectRetryCount = 0
+          if (currentPollingIntervalDuration !== 5000) startPolling(5000)
+          break
+
         case 'creating_qr':
         case 'initializing':
           status.value = state.status
@@ -361,6 +395,13 @@ export const useCrmStore = defineStore('crm', () => {
       if (currentState.status === 'connected') {
         applyConnectedState(currentState, status.value, false)
         toast.info('WhatsApp ja esta conectado.')
+        return
+      }
+
+      if (currentState.status === 'reconnecting') {
+        status.value = 'reconnecting'
+        connections.value = [currentState.connection]
+        startPolling(5000)
         return
       }
 
@@ -469,7 +510,8 @@ export const useCrmStore = defineStore('crm', () => {
     try {
       isLoading.value = true
       const response = await sendMessage(payload)
-      toast.success('Mensagem enviada com sucesso!')
+      if (response.data?.pendingConnection) toast.info('O WhatsApp está fora do ar agora. A mensagem será enviada assim que ele voltar.')
+      else toast.success('Mensagem enviada com sucesso!')
       return response.data
     } catch (error) {
       toast.error(getApiErrorMessage(error, 'Erro ao enviar mensagem.'))
@@ -545,6 +587,8 @@ export const useCrmStore = defineStore('crm', () => {
     logoutConnection,
     getInitialStatus,
     stopPolling,
+    watchStatus,
+    unwatchStatus,
     sendWhatsappMessage,
     sendWhatsappTestMessage,
     pairingCode,

@@ -1,7 +1,8 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { useCrmStore } from '@/stores/crm'
-import { checkWhatsAppStatus } from '@/api/crm'
+import { checkWhatsAppStatus, getWhatsAppQrCode, sendMessage } from '@/api/crm'
+const toast = vi.hoisted(() => ({ success: vi.fn(), info: vi.fn(), error: vi.fn(), warning: vi.fn() }))
 vi.mock('@/api/crm', () => ({
   checkWhatsAppStatus: vi.fn(),
   initiateWhatsAppConnection: vi.fn(),
@@ -11,7 +12,7 @@ vi.mock('@/api/crm', () => ({
   sendTestMessage: vi.fn(),
 }))
 vi.mock('@/lib/toast', () => ({
-  useToast: () => ({ success: vi.fn(), info: vi.fn(), error: vi.fn(), warning: vi.fn() }),
+  useToast: () => toast,
 }))
 beforeEach(() => {
   setActivePinia(createPinia())
@@ -93,4 +94,46 @@ it.each([
   await store.getInitialStatus({ showToast: false })
   expect(store.connections[0].instance.isBusiness).toBe(expected)
   expect(store.connections[0].bio).toBeNull()
+})
+
+it('com a tela aberta, percebe a queda, a reconexão e uma falha de consulta passageira', async () => {
+  vi.useFakeTimers()
+  try {
+    const reply = (data) => checkWhatsAppStatus.mockResolvedValueOnce({ data })
+    const store = useCrmStore()
+    reply({ status: 'ACTIVE' })
+    await store.getInitialStatus({ showToast: false })
+    store.watchStatus()
+    reply({ status: 'PENDING', reconnecting: true })
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(store.status).toBe('reconnecting')
+    expect(getWhatsAppQrCode).not.toHaveBeenCalled()
+    reply({ status: 'ACTIVE' })
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(store.status).toBe('connected')
+    checkWhatsAppStatus.mockRejectedValueOnce(new Error('Network Error'))
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(store.status).toBe('api_error')
+    reply({ status: 'DISCONNECTED' })
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(store.status).toBe('disconnected')
+    store.unwatchStatus()
+    const calls = checkWhatsAppStatus.mock.calls.length
+    await vi.advanceTimersByTimeAsync(120_000)
+    expect(checkWhatsAppStatus.mock.calls.length).toBe(calls)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('mensagem que ficou na fila não aparece como enviada', async () => {
+  const store = useCrmStore()
+  vi.clearAllMocks()
+  sendMessage.mockResolvedValueOnce({ data: { success: true, pendingConnection: true } })
+  await store.sendWhatsappMessage({})
+  expect(toast.success).not.toHaveBeenCalled()
+  expect(toast.info).toHaveBeenCalledWith(expect.stringContaining('será enviada assim que ele voltar'))
+  sendMessage.mockResolvedValueOnce({ data: { success: true } })
+  await store.sendWhatsappMessage({})
+  expect(toast.success).toHaveBeenCalledOnce()
 })
