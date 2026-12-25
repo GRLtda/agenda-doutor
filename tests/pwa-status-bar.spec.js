@@ -5,7 +5,9 @@ import { expect, it } from 'vitest'
 it('app instalado: topo branco com letra escura', () => {
   const doc = new DOMParser().parseFromString(readFileSync('index.html', 'utf8'), 'text/html')
   const meta = name => doc.querySelector(`meta[name="${name}"]`)?.content
-  expect(meta('apple-mobile-web-app-status-bar-style')).toBe('default')
+  // Com a etiqueta, o iPhone usa a cor do sistema (cinza no modo escuro) em vez da cor da página.
+  expect(meta('apple-mobile-web-app-status-bar-style')).toBeUndefined()
+  expect(doc.querySelector('style').textContent).toContain('html, body { background-color: #ffffff; color-scheme: light; }')
   expect(meta('theme-color')).toBe('#ffffff')
   const manifest = readFileSync('vite.config.ts', 'utf8')
   expect(manifest).toContain("theme_color: '#ffffff'")

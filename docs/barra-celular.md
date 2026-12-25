@@ -29,8 +29,8 @@ Não há barra em cima: a tela começa no título. A busca e o sino ficam ao lad
 **App instalado:** a faixa da hora e da bateria é branca com letra escura.
 
 - **iPhone (iOS 26 ou mais novo):** ignora `theme-color` e pinta a faixa com a cor de um elemento preso no topo. É o `.status-strip`, no `App.vue`: precisa ser um elemento de verdade (não `::before`), `position: fixed`, largura toda, mais de 10px de altura e fundo opaco. Só existe no app instalado e fica atrás da página (`z-index: -1`), para nunca aparecer como uma barra.
-- **iPhone com iOS 26.1:** o próprio sistema desenha a faixa, fora do alcance da página ([defeito 301994 do WebKit](https://bugs.webkit.org/show_bug.cgi?id=301994)). Ela segue o aparelho: escura no modo escuro, branca no claro. Só atualizar o iOS resolve.
-- **iPhone antigo:** `apple-mobile-web-app-status-bar-style` = `default` e `theme-color` branco, no `index.html`.
+- **iPhone com iOS 26.1:** o próprio sistema desenha a faixa, fora do alcance da página ([defeito 301994 do WebKit](https://bugs.webkit.org/show_bug.cgi?id=301994)). Conteúdo atrás dela (transparente) não é possível nessa versão. A cor sem a etiqueta ainda precisa ser confirmada em aparelho.
+- **Sem `apple-mobile-web-app-status-bar-style`:** a Apple mandou tirar essa etiqueta; sem ela a faixa pega a cor da página ([WebKit 317153](https://bugs.webkit.org/show_bug.cgi?id=317153)). Não recolocar. O fundo branco de `html` e `body` vem no `index.html`, antes do CSS.
 - **Android:** `theme_color` do manifesto (`vite.config.ts`).
 
 A cor da clínica não pinta a faixa. O aparelho guarda ícone e configuração de quem já instalou: para ver a mudança, pode ser preciso remover e adicionar de novo.
