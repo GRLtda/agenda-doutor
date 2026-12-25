@@ -34,6 +34,7 @@ const EVENT_LABELS = {
   'chat:message.created': 'Aviso: mensagem nova',
   'chat:message.updated': 'Aviso: mensagem atualizada',
   'chat:conversation.updated': 'Aviso: conversa atualizada',
+  'message.history_batch': 'Pacote de mensagens antigas',
 }
 export const eventLabel = event => EVENT_LABELS[event] || event || '—'
 

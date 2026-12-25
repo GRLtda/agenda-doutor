@@ -459,6 +459,7 @@ export const useChatStore = defineStore('chat', () => {
     if (name === 'chat:conversation.updated') return onConversationUpdated(payload?.conversation)
     if (name === 'chat:message.created' || name === 'chat:message.updated') return onMessage(payload)
     if (name === 'chat:message.removed') return onMessageRemoved(payload)
+    if (name === 'chat:history.synced') return onHistorySynced(payload?.conversationId)
     if (name === 'chat:typing') return onTyping(payload)
   }
 
@@ -507,6 +508,45 @@ export const useChatStore = defineStore('chat', () => {
     }
     setThread(id, { items: items.sort(compareMessages) })
     if (message.direction === 'inbound') clearTyping(id)
+  }
+
+  // Mensagens antigas entraram de uma vez (pacote de histórico). Só a conversa já carregada busca de novo;
+  // vários pacotes seguidos viram uma busca.
+  const HISTORY_SETTLE_MS = 400
+  const HISTORY_PAGE = 100
+  const HISTORY_MAX_PAGES = 5
+  const historyTimers = new Map()
+  function onHistorySynced(id) {
+    const t = threads.value[id]
+    if (!t || (!t.loaded && !t.loading)) return
+    clearTimeout(historyTimers.get(id))
+    historyTimers.set(id, setTimeout(() => {
+      historyTimers.delete(id)
+      // Ainda abrindo: a primeira página pode ter sido montada antes do pacote.
+      if (threads.value[id]?.loading) return onHistorySynced(id)
+      syncThread(id)
+    }, HISTORY_SETTLE_MS))
+  }
+
+  /** Relê do fim até o ponto que a pessoa já tinha aberto, sem tirar da tela o que ela está lendo. */
+  async function syncThread(id) {
+    const oldest = thread(id).items.find(m => !m._local)
+    try {
+      let items = []
+      let before
+      for (let page = 0; page < HISTORY_MAX_PAGES; page += 1) {
+        const { data } = await api.listMessages(id, { limit: HISTORY_PAGE, ...(before ? { before } : {}) })
+        items = [...(data?.data || []), ...items]
+        before = data?.nextBefore ?? null
+        if (!before || !oldest || compareMessages(items[0], oldest) <= 0) break
+      }
+      const current = thread(id)
+      // O que chegou enquanto buscava continua. O que ficou antes do trecho relido volta ao subir a conversa.
+      const recent = current.items.filter(m => m._local || !items.length || compareMessages(m, items[0]) >= 0)
+      const older = items.some(m => oldest && compareMessages(m, oldest) < 0)
+      setThread(id, { items: mergeMessages(items, recent), nextBefore: before })
+      if ((older || before) && thread(id).phone !== 'idle') phoneState(id, 'idle')
+    } catch { /* a conversa continua como estava; o próximo pacote ou a reconexão atualiza */ }
   }
 
   function onMessageRemoved(payload) {
