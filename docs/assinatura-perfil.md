@@ -10,6 +10,8 @@ Aba **Assinatura** do perfil do usuário (`/app/assinatura` redireciona para `?p
 - **Últimos pagamentos**: `GET /subscriptions/payments`, carregado separadamente com estados de carregamento, vazio e erro; link para o comprovante hospedado.
 - **Forma de pagamento**: cartão vinculado ou estado vazio. Este card e o de pagamentos têm a mesma altura (`align-items: stretch`).
 
+Os planos aparecem em ordem de preço, com “Plano maior que o atual” ou “Plano menor que o atual”.
+
 ## Observações
 
 - Nenhum preço, benefício ou prazo é fixo no frontend. Plano vitalício mostra "Vitalício" no lugar do preço.

@@ -15,7 +15,6 @@ export default defineConfig({
       { find: /^@\/api\/anamnesis$/, replacement: at('./tests/patient-tabs-preview/anamnesis-api.js') },
       { find: /^@\/api\/consent-terms$/, replacement: at('./tests/patient-tabs-preview/consent-api.js') },
       { find: /^@\/api$/, replacement: at('./tests/patient-tabs-preview/api.js') },
-      { find: 'vue-toastification', replacement: at('./src/lib/sonnerToastification.js') },
       { find: '@', replacement: at('./src') },
     ],
   },

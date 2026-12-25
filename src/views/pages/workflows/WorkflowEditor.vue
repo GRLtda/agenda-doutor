@@ -20,7 +20,7 @@ import StyledSelect from '@/components/global/StyledSelect.vue'
 import { layoutWorkflow } from '@/utils/workflowLayout'
 import { ArrowLeft, Save, Play, Plus, Trash2, X, MessageSquare, Zap, Clock, GitBranch, Search, Check, AlertCircle, CalendarDays, CalendarCheck, CalendarX, MousePointerClick, FileText, Stethoscope, CheckCircle2, Circle, ArrowRight, SlidersHorizontal, Copy, Network, Undo2, Unplug } from 'lucide-vue-next'
 import AppButton from '@/components/global/AppButton.vue'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 
 // Import styles
 import '@vue-flow/core/dist/style.css'
@@ -764,7 +764,7 @@ onUnmounted(() => { disposed = true; stopSimulation(); clearTimeout(fitTimer); c
             <WorkflowMessageVariableWarning :template="selectedMessageTemplate" :events="selectedMessageEvents" :support="workflowsStore.catalog?.messageVariableSupport" />
             <div class="field-hint">
               <span class="hint-icon" aria-hidden="true"><AlertCircle :size="14" /></span>
-              <span>Os modelos são criados em <strong>Marketing → Modelos</strong>. Eles podem conter variáveis como {paciente}, {data_consulta}, etc.</span>
+              <span>Os modelos são criados em <strong>CRM → Modelos</strong>. Eles podem conter variáveis como {paciente}, {data_consulta}, etc.</span>
             </div>
           </div>
 

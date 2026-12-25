@@ -3,7 +3,7 @@ import { procedureLabel } from '@/utils/procedureCatalog'
 import { ref, onMounted, onBeforeUnmount, computed, watch } from 'vue'
 import { useConsentTermsStore } from '@/stores/consent-terms'
 import { apiMessage } from '@/utils/apiError'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 import StepDrawer from '@/components/global/StepDrawer.vue'
 import FormInput from '@/components/global/FormInput.vue'
 import StyledMultiSelect from '@/components/global/StyledMultiSelect.vue'
@@ -91,7 +91,7 @@ const availableTags = [
   { tag: '{data_nascimento}', label: 'Data de Nascimento' },
   { tag: '{data_atual}', label: 'Data Atual' },
   { tag: '{clinica}', label: 'Nome da Clínica' },
-  { tag: '{nome_medico}', label: 'Nome do Médico' },
+  { tag: '{nome_medico}', label: 'Nome do Profissional' },
 ]
 
 // Formato de tag para exibir no editor (estilizado como highlight)

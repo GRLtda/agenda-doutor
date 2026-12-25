@@ -30,7 +30,7 @@ vi.mock('@/api/gallery', async (original) => ({
   listGalleryTags: mocks.tags,
   deleteGalleryFile: mocks.removeFile,
 }))
-vi.mock('vue-toastification', () => ({
+vi.mock('@/lib/toast', () => ({
   useToast: () => ({ upload: vi.fn(), success: vi.fn(), error: vi.fn() }),
 }))
 vi.mock('@/components/pages/appointments/PhotoViewerUpload.vue', () => ({

@@ -11,7 +11,7 @@ vi.mock('vue-router', () => ({
   // O cartão "Chaves de acesso" usa useRoute para voltar depois da confirmação pelo provedor.
   useRoute: () => ({ fullPath: '/perfil?tab=security' }),
 }))
-vi.mock('vue-toastification', () => ({ useToast: () => ({ error: vi.fn(), success: vi.fn() }) }))
+vi.mock('@/lib/toast', () => ({ useToast: () => ({ error: vi.fn(), success: vi.fn() }) }))
 
 const field = (password = false) => ({
   props: ['modelValue', 'label', 'error', 'name', 'autocomplete', 'inputAttrs'],

@@ -11,7 +11,7 @@ vi.mock('@/stores/permissions', async () => (await import('./helpers/permissions
 vi.mock('@/api/appointments', () => ({ getAppointmentById: mocks.get }))
 vi.mock('@/stores/appointments', () => ({ useAppointmentsStore: () => mocks.store }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ user: { role: 'medico' } }) }))
-vi.mock('vue-toastification', () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn() }) }))
+vi.mock('@/lib/toast', () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn() }) }))
 const id = number => String(number).padStart(24, '0')
 const appointment = number => ({ _id: id(number), patient: { _id: id(100), name: 'Paciente QA' }, status: 'Agendado', startTime: '2026-11-01T12:00:00Z', endTime: '2026-11-01T12:30:00Z' })
 let wrapper, router

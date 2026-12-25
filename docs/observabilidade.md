@@ -14,6 +14,18 @@ escondidos (CPF, telefone, e-mail, prontuário, `propsData`, `modelValue` etc.).
 O monitor "Agenda Doutor - API no ar" consulta `https://api.agendadoutor.com/health` a cada minuto e abre um aviso após
 3 falhas seguidas. Se o endereço da API mudar, atualize o monitor.
 
+## O que não vai para o Sentry
+
+As regras ficam em `src/services/sentryPolicy.js`. Só sai da lista o que não tem correção no código:
+
+- **Prévias da Vercel** (`*.vercel.app`): o Sentry nem inicia. Só o robô de captura de tela as abre, e a API recusa esse endereço.
+- **HTTP 409:** resposta prevista, com aviso na própria tela (termo já assinado, arquivo do chat ainda a caminho).
+- **Aparelho sem internet** (`navigator.onLine` falso).
+- **Arquivo do app que não baixou, quando a página recarrega sozinha.** Se falhar de novo, a pessoa vê o aviso e o erro é enviado.
+
+"Login mestre usado" (`security: master-login`, projeto da API) **não é defeito**: é o alerta de segurança de cada uso do login
+mestre. Confirme quem entrou antes de resolver.
+
 ## Gravação de tela do Sentry (dado de saúde)
 
 O replay grava **só quando há erro** (`replaysSessionSampleRate: 0`, `replaysOnErrorSampleRate: 1`), com textos, campos e imagens
@@ -29,6 +41,6 @@ Diagnóstico e regressão do `RangeError: Invalid time value` em clique no
 cabeçalho do VueCal: [Calendário](calendario.md#diagnóstico-do-erro-p1).
 
 Falhas de rede/timeout e HTTP 408/429/5xx ativam o aviso global sem apagar a
-sessão. O interceptor continua encaminhando falhas ao Sentry; cancelamentos
-intencionais não geram esse aviso nem captura nesse interceptor. Contrato,
+sessão. O interceptor encaminha essas falhas ao Sentry, exceto as da lista acima;
+cancelamentos intencionais não geram esse aviso nem captura nesse interceptor. Contrato,
 limitações e testes: [Autenticação e indisponibilidade](autenticacao.md).

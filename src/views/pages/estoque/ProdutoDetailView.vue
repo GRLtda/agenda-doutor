@@ -4,7 +4,7 @@ import { ref, onMounted, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useEstoqueStore } from '@/stores/estoque'
 import { usePermissions } from '@/composables/usePermissions'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 import {
   ChevronLeft, Plus, Package, Layers, AlertTriangle,
   Trash2,
@@ -114,6 +114,8 @@ async function salvarLote() {
       toast.success('Entrada de lote registrada!')
       await store.fetchLotes({ produtoId })
       fecharDrawer()
+    } else if (res.fields) {
+      formLoteRef.value?.setErrors(res.fields)
     } else {
       submitError.value = res.error || 'A entrada não foi registrada porque a conexão caiu. Tente de novo.'
     }

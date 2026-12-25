@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Funil dentro dos dados do cliente, no chat. Some quando o funil está desligado ou sem permissão.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 import { Filter } from 'lucide-vue-next'
 import AppButton from '@/components/global/AppButton.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'

@@ -2,7 +2,7 @@
 import { ref, watch, nextTick, computed } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { useClinicStore } from '@/stores/clinic'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 import { UploadCloud, Building, MapPin, Save, ArrowRight } from 'lucide-vue-next'
 import FormInput from '@/components/global/FormInput.vue'
 import AppButton from '@/components/global/AppButton.vue'
@@ -198,7 +198,7 @@ onBeforeRouteLeave((to, from, next) => {
                 <UploadCloud :size="16" />
                 <span>Alterar logo</span>
               </AppButton>
-              <span v-if="canEdit" class="logo-hint">PNG ou JPG, máx 2MB</span>
+              <span v-if="canEdit" class="logo-hint">JPG, PNG ou WebP, até 5 MB</span>
             </div>
 
             <!-- Campos de Texto -->

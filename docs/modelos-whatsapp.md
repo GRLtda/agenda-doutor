@@ -1,7 +1,7 @@
 # Modelos de WhatsApp: ação de confirmar consulta
 
 > Conexão por código de pareamento: desde a Etapa 4 do plano de melhorias
-> (`geral/PLANO-MELHORIAS-WHATSAPP.md`), a aba **Marketing → Conexão WhatsApp**
+> (`geral/PLANO-MELHORIAS-WHATSAPP.md`), a aba **CRM → Conexão WhatsApp**
 > oferece, além do QR Code, a opção **Conectar com o número do telefone** — o
 > código de 8 caracteres (`XXXX-XXXX`) é gerado na tela e digitado no celular em
 > WhatsApp → Aparelhos conectados → Conectar aparelho → **Vincular com o número

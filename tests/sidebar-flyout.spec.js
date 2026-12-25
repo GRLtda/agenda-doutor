@@ -18,7 +18,7 @@ const { useAuthStore } = await import('@/stores/auth')
 const paths = [
   '/', '/calendario', '/atendimentos', '/pacientes', '/anamneses', '/termos', '/galeria',
   '/procedimentos', '/financeiro', '/financeiro/receber', '/financeiro/pagar', '/financeiro/caixa',
-  '/marketing/mensagens', '/marketing/modelos', '/marketing/conexao', '/marketing/logs',
+  '/marketing/chat', '/marketing/funil', '/marketing/mensagens', '/marketing/modelos', '/marketing/conexao', '/marketing/logs',
   '/workflows', '/estoque', '/estoque/produtos', '/estoque/lotes', '/estoque/movimentacoes',
   '/estoque/kits', '/suporte',
 ]
@@ -101,12 +101,12 @@ describe('Sidebar recolhida: submenu flutuante', () => {
     await nextTick()
 
     const items = [...flyout().querySelectorAll('.flyout-link')].map((node) => node.textContent.trim())
-    expect(items).toEqual(['Visão Geral', 'Produtos', 'Lotes', 'Movimentações', 'Kits'])
+    expect(items).toEqual(['Resumo', 'Produtos', 'Lotes', 'Movimentações', 'Kits'])
   })
 
   it('Enter abre o painel e Escape fecha devolvendo o foco ao item', async () => {
     await build()
-    const trigger = parent('Marketing')
+    const trigger = parent('Financeiro')
     trigger.element.focus()
     await trigger.trigger('keydown', { key: 'Enter' })
     await nextTick()
@@ -141,7 +141,7 @@ describe('Sidebar recolhida: submenu flutuante', () => {
 
   it('não abre painel para categoria sem subitens liberados', async () => {
     await build()
-    // Marketing filtra os filhos pelo plano; sem acesso a nenhum, não há o que mostrar.
+    // Os filhos são filtrados pela permissão; sem acesso a nenhum, não há o que mostrar.
     wrapper.vm.openFlyout({ key: 'vazio', children: [] }, { currentTarget: document.body })
     await nextTick()
     expect(flyout()).toBeNull()

@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { Calendar, User, Save } from 'lucide-vue-next'
 import AnamnesisQuestionsRenderer from '@/views/public/AnamnesisQuestionsRenderer.vue'
 import { useAnamnesisStore } from '@/stores/anamnesis'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 import StepDrawer from '@/components/global/StepDrawer.vue'
 
 const props = defineProps({

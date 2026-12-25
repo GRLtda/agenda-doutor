@@ -59,5 +59,9 @@ Todas as decisões abaixo foram tomadas em 10/11/2026.
 | Chat do WhatsApp e tags | Tokens `--ds-chat-*` (fundo, balão recebido neutro, balão enviado em `brand-75`, meta e "lido") e `--ds-tag-{cor}-bg/-text` para as 8 cores de `colorKey`, todos com contraste AA; `--ds-pink-700` na paleta. O chat parece o CRM, não o WhatsApp. Definidos com o desenho das telas do chat (08/12/2026); ver [Cores → Chat e tags](cores.md#chat-e-tags). |
 | Textarea compartilhado | `AppTextarea`: `.ds-control`, `resize: none`, cresce até `maxRows` e erro no campo; modo `bare` para barras de digitação. Criado com o chat (08/12/2026); ver [Formulários → AppTextarea](formularios.md#apptextarea). |
 | Fundo sobre fotos | `--ds-chat-scrim` (`rgb(15 23 42 / 0.55)`) atrás de hora, duração e play em fotos e vídeos do chat (08/12/2026). |
+| Posição do aviso | Toast no topo, ao centro: embaixo ele cobria os botões de ação. Correção de 23/12/2026. |
+| Identificação na tela | Nunca ID interno. Detalhe do agendamento mostra dia e horário na etiqueta. Correção de 23/12/2026. |
+| Texto em espaço estreito | Quebra em duas linhas em vez de cortar (cartões do Resumo e agenda). Correção de 23/12/2026. |
+| Versão no menu | A marca com a versão é um link para as novidades (`BrandVersionLink`), com bolinha azul enquanto a pessoa não abrir a versão nova. Pedido do produto em 23/12/2026. |
 
 Registre novas decisões nesta tabela sempre que o Design System mudar.

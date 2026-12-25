@@ -12,8 +12,9 @@ export const getConta = (id) => {
   return apiClient.get(`/v2/financeiro/contas/${id}`)
 }
 
-export const createConta = (data) => {
-  return apiClient.post('/v2/financeiro/contas', data)
+/** `key`: uma por formulário aberto; o mesmo envio repetido devolve a conta já criada. */
+export const createConta = (data, key) => {
+  return apiClient.post('/v2/financeiro/contas', data, key ? { headers: { 'Idempotency-Key': key } } : undefined)
 }
 
 export const updateConta = (id, data) => {

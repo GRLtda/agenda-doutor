@@ -1,8 +1,8 @@
 <script setup lang="ts">
-// Marketing → Mensagens automáticas, no desenho da lista de Workflows. Docs: docs/mensagens-automaticas.md
+// CRM → Mensagens automáticas, no desenho da lista de Workflows. Docs: docs/mensagens-automaticas.md
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 import { ChevronRight, History, MessageSquare, MessageSquareText } from 'lucide-vue-next'
 import AppButton from '@/components/global/AppButton.vue'
 import AppSkeleton from '@/components/global/AppSkeleton.vue'

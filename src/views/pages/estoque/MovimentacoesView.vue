@@ -136,7 +136,7 @@ function prefixoAtendimento(atendimentoId) {
                 <!-- Produto + Lote consolidados numa coluna -->
                 <td><div class="produto-lote-cell">
                   <span class="produto-nome">{{ mov.produto?.nome || mov.produtoId || '—' }}</span>
-                  <span class="lote-num">{{ mov.lote?.numeroLote || (mov.loteId && typeof mov.loteId === 'string' ? mov.loteId.slice(-6) : '—') }}</span>
+                  <span class="lote-num">{{ mov.lote?.numeroLote || '—' }}</span>
                 </div></td>
                 <td class="qtd" :class="mov.tipo === 'ENTRADA' ? 'qtd--entrada' : 'qtd--saida'">
                   {{ mov.tipo === 'ENTRADA' ? '+' : '-' }}{{ mov.quantidade }}

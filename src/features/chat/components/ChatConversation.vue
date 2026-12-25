@@ -2,7 +2,7 @@
 // Conversa aberta: cabeçalho, avisos (WhatsApp, reconexão, finalizada), mensagens e barra de digitação.
 // Usada na coluna do meio da tela cheia e dentro do balão flutuante (compact).
 import { computed, defineAsyncComponent, ref, watch } from 'vue'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 import { WifiOff, Loader2, CheckCircle2 } from 'lucide-vue-next'
 import ChatConversationHeader from './ChatConversationHeader.vue'
 import ChatMessageList from './ChatMessageList.vue'

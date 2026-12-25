@@ -10,11 +10,11 @@
 | Superfície | Onde | Conteúdo |
 |---|---|---|
 | Balão flutuante | [`ChatWidget`](../src/features/chat/components/ChatWidget.vue), montado (assíncrono) no `DefaultLayout` | Botão com badge de `unreadMessages` (99+) e pulso ao chegar mensagem; painel 400×640 com lista compacta → conversa, "Abrir em tela cheia" e aviso de WhatsApp desconectado |
-| Marketing → Chat | Rota `marketing/chat` (`marketing-chat`), [`ChatView`](../src/views/pages/marketing/pages/ChatView.vue), item "Chat" na sidebar de Marketing (recurso de plano `marketing_chat`) | Três colunas: conversas, conversa e dados do cliente |
+| CRM → Chat | Rota `marketing/chat` (`marketing-chat`), [`ChatView`](../src/views/pages/marketing/pages/ChatView.vue), item "Chat" na sidebar de Marketing (recurso de plano `marketing_chat`) | Três colunas: conversas, conversa e dados do cliente |
 | Depuração | Rota `marketing/chat/depuracao` (`marketing-chat-debug`), interna: sem link no CRM e desligada por padrão na API | Eventos, contatos e mensagens da sincronização; ver [Depuração](chat-whatsapp-debug.md) |
 
-- **Balão desligado** (pedido em 24/12/2026): o `ChatWidget` saiu do `DefaultLayout`; o chat abre só em Marketing → Chat. O que segue sobre o balão vale para quando ele voltar.
-- **WhatsApp desconectado:** sem conversa, a lista vira o convite **Conectar o WhatsApp** (Marketing → Conexão); com conversas, elas continuam e uma faixa traz o mesmo botão. Quem não tem `marketing.conexao` lê para pedir ao gerente.
+- **Balão desligado** (pedido em 24/12/2026): o `ChatWidget` saiu do `DefaultLayout`; o chat abre só em CRM → Chat. O que segue sobre o balão vale para quando ele voltar.
+- **WhatsApp desconectado:** sem conversa, a lista vira o convite **Conectar o WhatsApp** (CRM → Conexão); com conversas, elas continuam e uma faixa traz o mesmo botão. Quem não tem `marketing.conexao` lê para pedir ao gerente.
 - O balão fica acima do botão da Lia (mesmo canto) e oculto em `marketing/chat`,
   em telas `fullscreen`, para quem não tem `chat.read` e quando o WhatsApp está
   desconectado e o resumo não tem nenhuma conversa.
@@ -134,7 +134,7 @@ O front envia `chat:typing` no máximo a cada 2 s enquanto a pessoa digita.
 |---|---|---|
 | `assignedTo` é outra pessoa | "Esta conversa está com Ana." | **Transferir para mim** para quem tem `chat.transfer` |
 | Contato bloqueado | Desbloqueie no painel do cliente | — |
-| WhatsApp desconectado | Conecte de novo para enviar | **Conectar** (Marketing → Conexão) |
+| WhatsApp desconectado | Conecte de novo para enviar | **Conectar** (CRM → Conexão) |
 | Sem `chat.send` | O perfil só pode ler | — |
 
 Conversa sem responsável: enviar já assume na API e o front mostra "Você está
@@ -310,7 +310,7 @@ em `tests/chat-preview/`, com digitação e mensagem nova chegando sozinhas). Pa
 `?papel=dono` (libera a [depuração](chat-whatsapp-debug.md), com `?erro-debug=1` para simular falha).
 
 No app real: `npm run dev`, entre com uma clínica que tenha WhatsApp conectado e abra
-Marketing → Chat ou o balão no canto inferior direito.
+CRM → Chat ou o balão no canto inferior direito.
 
 ## Botões e listas
 

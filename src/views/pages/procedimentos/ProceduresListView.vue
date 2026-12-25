@@ -8,12 +8,13 @@ import { useRouter } from 'vue-router'
 import { useCreateFromQuery } from '@/composables/useCreateFromQuery'
 import { useProceduresStore } from '@/stores/procedures'
 import { useEstoqueStore } from '@/stores/estoque'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 import { Plus, Pencil, Trash2, Stethoscope, DollarSign, Tag, SlidersHorizontal, Package } from 'lucide-vue-next'
 import AppButton from '@/components/global/AppButton.vue'
 import StepDrawer from '@/components/global/StepDrawer.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
 import CurrencyInput from '@/components/global/CurrencyInput.vue'
+import { formatCurrency as formatMoney } from '@/utils/format'
 
 // Ações aparecem só com a permissão do cargo (docs/permissoes.md).
 const { can } = usePermissions()
@@ -257,13 +258,8 @@ async function handleSave() {
   }
 }
 
-const formatCurrency = (value) => {
-  if (value === undefined || value === null || value === '' || Number.isNaN(Number(value))) return '*'
-  return new Intl.NumberFormat('pt-BR', {
-    style: 'currency',
-    currency: 'BRL',
-  }).format(value)
-}
+// Sem permissão de valores a API não envia o preço.
+const formatCurrency = (value) => (value === undefined || value === null || value === '' || Number.isNaN(Number(value)) ? '*' : formatMoney(value))
 
 const getPricingTypeInfo = (type) => {
   switch (type) {

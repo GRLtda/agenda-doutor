@@ -5,3 +5,4 @@ dist
 *.log
 vite-dev.log
 /*.png
+public/proposta-comercial.html

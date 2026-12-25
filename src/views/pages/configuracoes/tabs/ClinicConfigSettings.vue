@@ -2,7 +2,7 @@
 import { ref, watch, computed, nextTick } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { useClinicStore } from '@/stores/clinic'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 import { apiMessage } from '@/utils/apiError'
 import { Settings, Save, AlertCircle, ShieldAlert, Clock, PowerOff, Activity } from 'lucide-vue-next'
 import StyledSelect from '@/components/global/StyledSelect.vue'

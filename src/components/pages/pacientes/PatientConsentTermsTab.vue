@@ -2,7 +2,7 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import { usePermissions } from '@/composables/usePermissions'
 import { useConsentTermsStore } from '@/stores/consent-terms'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 import { FileSignature, Plus, Copy, Eye, Clock, CheckCircle2, RefreshCw } from 'lucide-vue-next'
 import AppButton from '@/components/global/AppButton.vue'
 import PatientTabHeader from '@/components/pages/pacientes/PatientTabHeader.vue'
@@ -10,6 +10,7 @@ import PatientRecordsTable from '@/components/pages/pacientes/PatientRecordsTabl
 import PatientStatusBadge from '@/components/pages/pacientes/PatientStatusBadge.vue'
 import AssignConsentTermModal from './modals/AssignConsentTermModal.vue'
 import ViewConsentTermModal from './modals/ViewConsentTermModal.vue'
+import { formatDate } from '@/utils/format'
 
 const props = defineProps({
   patientId: { type: String, required: true },
@@ -96,10 +97,6 @@ async function copyLink(token) {
   }
 }
 
-function formatDate(date) {
-  if (!date) return '-'
-  return new Date(date).toLocaleDateString('pt-BR')
-}
 </script>
 
 <template>

@@ -8,7 +8,7 @@ import * as api from '@/api/crm'
 import MessagesTab from '@/views/pages/marketing/pages/MessagesTab.vue'
 
 const { toast } = vi.hoisted(() => ({ toast: { success: vi.fn(), error: vi.fn() } }))
-vi.mock('vue-toastification', () => ({ useToast: () => toast }))
+vi.mock('@/lib/toast', () => ({ useToast: () => toast }))
 vi.mock('vue-router', async original => ({ ...await original(), useRouter: () => ({ push: vi.fn() }) }))
 vi.mock('@/api/crm', () => ({ listMessageSettings: vi.fn(), upsertMessageSetting: vi.fn(), listMessageTemplates: vi.fn() }))
 

@@ -9,7 +9,7 @@ e contratos da API v2 permanecem existentes; esta mudança não altera o motor.
 O seletor de mensagens usa `MessageTemplateSelect`: menu com largura mínima de
 400 px, limitado à janela com margem de 8 px, e ação centralizada “Criar novo modelo”
 no rodapé, com contorno/fundo/raio iguais ao cadastro de paciente no novo agendamento.
-A criação mantém a navegação existente para Marketing → Modelos e aguarda salvar
+A criação mantém a navegação existente para CRM → Modelos e aguarda salvar
 o rascunho pelo bloqueio de saída do editor.
 
 Ao escolher um modelo, `WorkflowMessageVariableWarning` lista as variáveis sem
@@ -203,7 +203,7 @@ de carregamento, evitando substituir a árvore atual por uma resposta atrasada.
 
 Enviar WhatsApp, pedir mídia e qualquer campo dinâmico template-select usam
 MessageTemplateSelect. Todos oferecem Criar novo modelo fixo no dropdown, inclusive
-sem mensagens cadastradas, com ícone no placeholder. Navega a Marketing → Modelos
+sem mensagens cadastradas, com ícone no placeholder. Navega a CRM → Modelos
 com novo=1, abrindo o editor de criação. A proteção de saída salva o workflow antes
 de navegar. O mesmo seletor é usado no catálogo e nas configurações de mensagens.
 

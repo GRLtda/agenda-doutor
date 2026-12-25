@@ -1,5 +1,5 @@
 <script setup>
-// Marketing → Chat → Depuração: o que acontece por trás da sincronização do WhatsApp.
+// CRM → Chat → Depuração: o que acontece por trás da sincronização do WhatsApp.
 // Só para quem tem `chat.debug` (dono). Docs: docs/chat-whatsapp-debug.md
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'

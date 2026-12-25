@@ -1,9 +1,9 @@
 <script setup lang="ts">
-// Marketing → Funil, com o topo, as colunas e os cartões de Atendimentos (AppointmentsView).
+// CRM → Funil, com o topo, as colunas e os cartões de Atendimentos (AppointmentsView).
 // ?card=<id> abre um cartão. Docs: docs/funil.md
 import { computed, defineAsyncComponent, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 import { Archive, Filter, LayoutGrid, List, Plus, Power } from 'lucide-vue-next'
 import AppButton from '@/components/global/AppButton.vue'
 import AppConfirmDialog from '@/components/global/AppConfirmDialog.vue'

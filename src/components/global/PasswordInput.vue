@@ -1,4 +1,5 @@
 <script setup>
+import { passwordProblem } from '@/utils/passwordPolicy'
 import { ref, computed, useSlots } from 'vue'
 import { Eye, EyeOff, Check, X, Lock, TriangleAlert } from 'lucide-vue-next'
 
@@ -44,9 +45,9 @@ const requirements = computed(() => [
     satisfied: props.modelValue.length >= 8,
   },
   {
-    id: 'special',
-    text: 'Pelo menos 1 caracter especial (ex: @, #, $)',
-    satisfied: /[!@#$%^&*(),.?":{}|<>]/.test(props.modelValue),
+    id: 'uncommon',
+    text: 'Não ser uma senha comum (ex: senha123, 12345678)',
+    satisfied: props.modelValue.length >= 8 && !passwordProblem(props.modelValue),
   },
 ])
 

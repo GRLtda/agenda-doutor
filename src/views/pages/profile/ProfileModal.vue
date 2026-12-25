@@ -2,9 +2,9 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { CreditCard, Monitor, Shield, User, HardDrive, Link2, Mail } from 'lucide-vue-next'
-import { version } from '../../../../package.json'
 import { useAuthStore } from '@/stores/auth'
 import { usePermissionsStore } from '@/stores/permissions'
+import BrandVersionLink from '@/components/global/BrandVersionLink.vue'
 import OptionsModalShell from '@/components/global/OptionsModalShell.vue'
 import ProfileView from '@/views/pages/ProfileView.vue'
 
@@ -217,13 +217,7 @@ watch(
     @select-tab="openTab"
   >
     <template #mobile-menu-footer>
-      <div class="profile-mobile-branding">
-        <img src="@/assets/logo_brand.svg" alt="Agenda Doutor" class="branding-logo" />
-        <div class="branding-info">
-          <span class="brand-name">Agenda Doutor</span>
-          <span class="version-text">v{{ version }}</span>
-        </div>
-      </div>
+      <BrandVersionLink class="profile-mobile-branding" />
     </template>
 
     <ProfileView :active-tab="activeTab" :hide-tabs="true" @update:active-tab="openTab" />
@@ -232,35 +226,10 @@ watch(
 
 <style scoped>
 .profile-mobile-branding {
+  min-height: 44px;
   padding: 0.62rem 0.65rem;
   border-radius: 0.75rem;
   border: 1px solid var(--ds-slate-100);
   background-color: var(--ds-slate-50);
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.branding-logo {
-  height: 24px;
-  width: auto;
-}
-
-.branding-info {
-  display: flex;
-  flex-direction: column;
-}
-
-.brand-name {
-  font-weight: 700;
-  color: var(--ds-slate-700);
-  font-size: 0.85rem;
-  line-height: 1.1;
-}
-
-.version-text {
-  font-size: 0.65rem;
-  color: var(--ds-slate-400);
-  font-weight: 500;
 }
 </style>

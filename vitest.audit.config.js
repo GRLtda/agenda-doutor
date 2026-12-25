@@ -8,7 +8,6 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
-      'vue-toastification': fileURLToPath(new URL('./src/lib/sonnerToastification.js', import.meta.url)),
     },
   },
   test: { environment: 'jsdom', include: ['tests/audit-api-envelope.spec.js', 'tests/audit-log-*.spec.js'], clearMocks: true },

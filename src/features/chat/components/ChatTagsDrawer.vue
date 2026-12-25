@@ -1,7 +1,7 @@
 <script setup>
 // Gerenciar tags do chat: lista com cor, nome e quantos contatos; criar, editar e apagar (chat.tags_manage).
 import { computed, onMounted, ref } from 'vue'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 import { Check, Pencil, Plus, Tag, Trash2 } from 'lucide-vue-next'
 import StepDrawer from '@/components/global/StepDrawer.vue'
 import AppButton from '@/components/global/AppButton.vue'

@@ -3,7 +3,7 @@
 // vinculado, tags, notas internas, mídias trocadas e bloqueio. Escritas exigem chat.assign.
 import { computed, defineAsyncComponent, nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 import { differenceInYears } from 'date-fns'
 import { Ban, CalendarClock, CalendarPlus, Check, Copy, ExternalLink, FileUser, Image as ImageIcon, Link2, Pencil, Plus, StickyNote, Tag, Trash2, UserPlus, UserRound, X } from 'lucide-vue-next'
 import AppButton from '@/components/global/AppButton.vue'

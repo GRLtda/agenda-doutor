@@ -18,7 +18,7 @@ import {
     getPublicConsentTerm as apiGetPublic,
     submitConsentTermSignature as apiSubmitSignature,
 } from '@/api/consent-terms'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 import { apiMessage } from '@/utils/apiError'
 import { readBlobError } from '@/utils/blobError'
   import { consentSignatureError } from '@/utils/consent-signature-error'

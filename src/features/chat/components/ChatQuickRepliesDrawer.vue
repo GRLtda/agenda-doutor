@@ -1,7 +1,7 @@
 <script setup>
 // Respostas rápidas: atalho (/endereco), título e texto. Criar/editar/apagar com chat.quick_replies_manage.
 import { computed, onMounted, ref } from 'vue'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 import { Pencil, Plus, Trash2, Zap } from 'lucide-vue-next'
 import StepDrawer from '@/components/global/StepDrawer.vue'
 import AppButton from '@/components/global/AppButton.vue'

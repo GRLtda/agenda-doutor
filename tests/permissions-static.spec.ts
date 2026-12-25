@@ -56,7 +56,7 @@ describe('telas-chave mantêm as guardas (caso de referência e ações sensíve
     ['views/pages/pacientes/PatientDetailView.vue', [/allowedPatientTabs\(allPatientTabs, permissionsStore\)/, /activeTab === 'history' && can\('prontuarios\.view'\)/, /v-if="can\('pacientes\.edit'\)"/]],
     ['views/pages/calendario.vue', [/if \(!can\('atendimentos\.create'\)\) return/, /v-if="can\('agenda\.bloqueios_manage'\)"/]],
     ['views/pages/configuracoes/SettingsView.vue', [/permission: 'equipe\.view'/, /permission: 'auditoria\.view'/]],
-    ['components/layout/Sidebar.vue', [/buildSidebarSections\(/]],
+    ['components/layout/useSidebarSections.ts', [/buildSidebarSections\(/]],
     ['components/layout/TopBar.vue', [/permissionsStore\.can\('pacientes\.create'\)/]],
   ]
   for (const [file, patterns] of cases) {

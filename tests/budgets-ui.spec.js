@@ -8,7 +8,7 @@ import { createPinia, setActivePinia } from 'pinia'
 const http = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() }))
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() }))
 vi.mock('@/api/index', () => ({ default: http }))
-vi.mock('vue-toastification', () => ({ useToast: () => toast }))
+vi.mock('@/lib/toast', () => ({ useToast: () => toast }))
 vi.mock('@/stores/crm', () => ({ useCrmStore: () => ({ status: 'connected', getInitialStatus: vi.fn() }) }))
 vi.mock('@/stores/procedures', () => ({ useProceduresStore: () => ({ procedures: [{ _id: 'p1', name: 'Toxina', baseValue: 1000, pricingType: 'FIXED' }], fetchProcedures: vi.fn() }) }))
 vi.mock('@/components/global/SideDrawer.vue', () => ({

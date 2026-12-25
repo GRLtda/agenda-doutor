@@ -1,6 +1,6 @@
 # Mensagens automáticas
 
-Marketing → Mensagens Automáticas (`MessagesTab.vue`). Segue o desenho da lista de Workflows
+CRM → Mensagens Automáticas (`MessagesTab.vue`). Segue o desenho da lista de Workflows
 (`WorkflowsListView.vue`): mudou lá, mude aqui.
 
 - Ordem, ícone e quando cada mensagem sai: `src/features/marketing/automaticMessages.ts`.

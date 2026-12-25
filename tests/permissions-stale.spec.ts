@@ -50,7 +50,7 @@ describe('front atrasado', () => {
   it('avisa com o motivo, recarrega e leva para a primeira tela permitida', async () => {
     const store = usePermissionsStore()
     store.applyFromServer(me(['financeiro.view', 'resumo.view']))
-    expect(buildSidebarSections({ hasAccess: () => true, can: (k) => store.can(k), canAny: (k) => store.canAny(k) }).flatMap((s) => s.links.map((l) => l.text))).toContain('Financeiro')
+    expect(buildSidebarSections({ can: (k) => store.can(k), canAny: (k) => store.canAny(k) }).flatMap((s) => s.links.map((l) => l.text))).toContain('Financeiro')
 
     mocks.fetchMyPermissions.mockResolvedValue(me(['resumo.view']))
     const toast = { warning: vi.fn() }
@@ -59,7 +59,7 @@ describe('front atrasado', () => {
     expect(toast.warning).toHaveBeenCalledWith('Seu acesso a Financeiro foi alterado. Atualizamos sua tela.', expect.any(Object))
     expect(store.can('financeiro.view')).toBe(false)
     // Menu já sem Financeiro, sem relogar.
-    expect(buildSidebarSections({ hasAccess: () => true, can: (k) => store.can(k), canAny: (k) => store.canAny(k) }).flatMap((s) => s.links.map((l) => l.text))).not.toContain('Financeiro')
+    expect(buildSidebarSections({ can: (k) => store.can(k), canAny: (k) => store.canAny(k) }).flatMap((s) => s.links.map((l) => l.text))).not.toContain('Financeiro')
     expect(mocks.replace).toHaveBeenCalledWith({ name: 'resumo-dashboard' })
   })
 

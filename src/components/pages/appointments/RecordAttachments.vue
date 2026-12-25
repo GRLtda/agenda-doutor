@@ -7,7 +7,7 @@ import StyledMultiSelect from '@/components/global/StyledMultiSelect.vue'
 import { ref, reactive, computed, watch, onBeforeUnmount } from 'vue'
 import { useRecordsStore } from '@/stores/records'
 import { Images, ImageOff, UploadCloud, X, Calendar, Trash2, LayoutGrid, Loader2, Copy, AlertTriangle, CheckSquare, Download, Check, Plus, ChevronDown, Columns2 } from 'lucide-vue-next'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 import MontageEditor from './MontageEditor.vue'
 import PhotoViewerUpload from './PhotoViewerUpload.vue'
 import MediaViewerModal from '@/views/pages/pacientes/components/MediaViewerModal.vue'
@@ -16,6 +16,7 @@ import { compressImage, MAX_IMAGE_BYTES as MAX_FILE_SIZE_BYTES, IMAGE_ACCEPT, is
 import { getGalleryItem } from '@/api/gallery'
 import { usePermissions } from '@/composables/usePermissions'
 import { applyGalleryDelivery, galleryImageCandidates, recoverGalleryImage, revokeGalleryObjectUrl } from '@/utils/galleryImage'
+import { formatDate } from '@/utils/format'
 
 const props = defineProps({
   record: {
@@ -418,13 +419,6 @@ function stepImageViewer(direction) {
 function patchAttachment(id, patch) {
   const attachment = props.record?.attachments?.find(att => att._id === id)
   if (attachment) Object.assign(attachment, patch)
-}
-function formatDate(dateString) {
-  return new Date(dateString).toLocaleDateString('pt-BR', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  })
 }
 function triggerFileUpload() {
   if (!canUpload.value || hasReachedLimit.value) return

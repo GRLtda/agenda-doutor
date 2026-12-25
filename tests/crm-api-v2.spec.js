@@ -4,7 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 const http = { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() }
 const toast = { error: vi.fn(), success: vi.fn() }
 vi.mock('@/api/index', () => ({ default: http }))
-vi.mock('vue-toastification', () => ({ useToast: () => toast }))
+vi.mock('@/lib/toast', () => ({ useToast: () => toast }))
 
 const api = await import('@/api/crm')
 const { useCrmTemplatesStore } = await import('@/stores/crmTemplates')

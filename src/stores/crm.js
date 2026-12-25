@@ -9,7 +9,7 @@ import {
   sendMessage,
   sendTestMessage,
 } from '@/api/crm'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 
 function normalizeProviderStatus(providerStatus) {
   const status = String(providerStatus || 'DISCONNECTED').toUpperCase()

@@ -14,7 +14,7 @@ function showSuccessToast() {
 }
 
 function showErrorToast() {
-  toast.error('Algo deu errado', {
+  toast.error('O paciente não foi salvo', {
     description: 'Exemplo de toast de erro para comparacao.',
   })
 }

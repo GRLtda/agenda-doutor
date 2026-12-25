@@ -1,7 +1,6 @@
 /**
- * Itens do menu lateral, filtrados por PLANO (hasAccess) e por PERMISSÃO (can).
- * Plano e permissão se somam: o item só aparece com os dois. Subitem sem
- * permissão some; item cujos subitens sumiram some; seção vazia some inteira.
+ * Itens do menu lateral, filtrados pela PERMISSÃO do cargo (can)
+ * (todos os planos têm as mesmas telas). Subitem sem permissão some; item cujos subitens sumiram some; seção vazia some inteira.
  * Ver docs/permissoes.md#menu-lateral.
  */
 import type { PermissionKey } from '@/permissions/catalog'
@@ -12,17 +11,19 @@ export interface SidebarLink {
   to?: string
   key?: string
   action?: string
-  feature?: string
   hasAlert?: boolean
   permission?: PermissionKey
   permissionsAny?: PermissionKey[]
   children?: SidebarLink[]
 }
 
-export interface SidebarSection { title: string | null; links: SidebarLink[] }
+/** Áreas da faixa lateral. O CRM reúne tudo o que passa pelo WhatsApp da clínica. */
+export type SidebarArea = 'clinica' | 'crm'
+export interface SidebarSection { area: SidebarArea; title: string | null; links: SidebarLink[] }
+
+export const areaOfPath = (path: string): SidebarArea => (/^\/(marketing|workflows)(\/|$)/.test(path) ? 'crm' : 'clinica')
 
 export interface SidebarDeps {
-  hasAccess: (feature: string) => boolean
   can: (key: PermissionKey) => boolean
   canAny: (keys: readonly PermissionKey[]) => boolean
   hasWhatsappAlert?: boolean
@@ -30,6 +31,7 @@ export interface SidebarDeps {
 
 const RAW_SECTIONS = (hasWhatsappAlert: boolean): SidebarSection[] => [
   {
+    area: 'clinica',
     title: null,
     links: [
       { icon: 'dashboard', text: 'Resumo', to: '/', permission: 'resumo.view' },
@@ -38,6 +40,7 @@ const RAW_SECTIONS = (hasWhatsappAlert: boolean): SidebarSection[] => [
     ],
   },
   {
+    area: 'clinica',
     title: 'Gestão',
     links: [
       { icon: 'users', text: 'Pacientes', to: '/pacientes', permission: 'pacientes.view' },
@@ -51,7 +54,7 @@ const RAW_SECTIONS = (hasWhatsappAlert: boolean): SidebarSection[] => [
       },
       { icon: 'stethoscope', text: 'Procedimentos', to: '/procedimentos', permission: 'procedimentos.view' },
       {
-        icon: 'dollar', text: 'Financeiro', key: 'financeiro', feature: 'finance',
+        icon: 'dollar', text: 'Financeiro', key: 'financeiro',
         children: [
           { text: 'Resumo', to: '/financeiro', icon: 'dashboard', permission: 'financeiro.view' },
           { text: 'Receber', to: '/financeiro/receber', icon: 'dollar', permission: 'financeiro.view' },
@@ -62,29 +65,13 @@ const RAW_SECTIONS = (hasWhatsappAlert: boolean): SidebarSection[] => [
     ],
   },
   {
-    title: 'Automação',
-    links: [
-      {
-        icon: 'megaphone', text: 'Marketing', key: 'marketing', hasAlert: hasWhatsappAlert,
-        children: [
-          { text: 'Chat', to: '/marketing/chat', icon: 'chat', feature: 'marketing_chat', permission: 'chat.read' },
-          { text: 'Funil', to: '/marketing/funil', icon: 'funnel', feature: 'marketing_chat', permission: 'funil.view' },
-          { text: 'Mensagens', to: '/marketing/mensagens', icon: 'message', feature: 'marketing_messages', permission: 'marketing.view' },
-          { text: 'Modelos', to: '/marketing/modelos', icon: 'template', feature: 'marketing_templates', permission: 'marketing.view' },
-          { text: 'Conexão', to: '/marketing/conexao', icon: 'link', feature: 'marketing_connection', permission: 'marketing.conexao' },
-          { text: 'Histórico', to: '/marketing/logs', icon: 'history', feature: 'marketing_logs', permission: 'marketing.view' },
-        ],
-      },
-      { icon: 'workflow', text: 'Workflows', to: '/workflows', feature: 'workflows', permission: 'workflows.view' },
-    ],
-  },
-  {
+    area: 'clinica',
     title: 'Operações',
     links: [
       {
         icon: 'inventory', text: 'Estoque', key: 'estoque',
         children: [
-          { text: 'Visão Geral', to: '/estoque', icon: 'dashboard', permission: 'estoque.view' },
+          { text: 'Resumo', to: '/estoque', icon: 'dashboard', permission: 'estoque.view' },
           { text: 'Produtos', to: '/estoque/produtos', icon: 'box', permission: 'estoque.view' },
           { text: 'Lotes', to: '/estoque/lotes', icon: 'layers', permission: 'estoque.view' },
           { text: 'Movimentações', to: '/estoque/movimentacoes', icon: 'history', permission: 'estoque.view' },
@@ -94,13 +81,38 @@ const RAW_SECTIONS = (hasWhatsappAlert: boolean): SidebarSection[] => [
     ],
   },
   {
+    area: 'clinica',
     title: 'Aprender',
     links: [{ icon: 'video', text: 'Tutoriais', to: '/ajuda' }], // anyMember: sem permissão de módulo
+  },
+  {
+    area: 'crm',
+    title: null,
+    links: [
+      { icon: 'chat', text: 'Chat', to: '/marketing/chat', permission: 'chat.read' },
+      { icon: 'funnel', text: 'Funil', to: '/marketing/funil', permission: 'funil.view' },
+    ],
+  },
+  {
+    area: 'crm',
+    title: 'Automação',
+    links: [
+      { icon: 'message', text: 'Mensagens', to: '/marketing/mensagens', permission: 'marketing.view' },
+      { icon: 'template', text: 'Modelos', to: '/marketing/modelos', permission: 'marketing.view' },
+      { icon: 'workflow', text: 'Workflows', to: '/workflows', permission: 'workflows.view' },
+    ],
+  },
+  {
+    area: 'crm',
+    title: 'WhatsApp',
+    links: [
+      { icon: 'link', text: 'Conexão', to: '/marketing/conexao', permission: 'marketing.conexao', hasAlert: hasWhatsappAlert },
+      { icon: 'history', text: 'Histórico', to: '/marketing/logs', permission: 'marketing.view' },
+    ],
   },
 ]
 
 const allowed = (link: SidebarLink, deps: SidebarDeps): boolean => {
-  if (link.feature && !deps.hasAccess(link.feature)) return false
   if (link.permission && !deps.can(link.permission)) return false
   if (link.permissionsAny?.length && !deps.canAny(link.permissionsAny)) return false
   return true

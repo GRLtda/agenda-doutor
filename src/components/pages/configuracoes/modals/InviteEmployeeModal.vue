@@ -2,7 +2,7 @@
 import { ref, onMounted, computed } from 'vue'
 import { useEmployeesStore } from '@/stores/employees'
 import { usePlanAccess } from '@/composables/usePlanAccess'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 import FormInput from '@/components/global/FormInput.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
 import AppButton from '@/components/global/AppButton.vue'
@@ -186,7 +186,7 @@ async function shareLink() {
             @update:model-value="validationError = null"
           />
           <div style="margin-top: 1.5rem">
-            <StyledSelect v-model="role" :options="roleOptions" label="Cargo do Funcionário" :error="roleError || false" @update:model-value="roleError = ''" />
+            <StyledSelect v-model="role" :options="roleOptions" label="Cargo do membro" :error="roleError || false" @update:model-value="roleError = ''" />
             <p v-if="roleError" class="role-error" role="alert">{{ roleError }}</p>
           </div>
         </div>

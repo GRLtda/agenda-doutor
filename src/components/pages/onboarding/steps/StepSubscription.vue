@@ -10,6 +10,7 @@ import { describeOnboardingError, openSupportChat } from '@/utils/onboardingErro
 import { useRetryCountdown } from '@/composables/useRetryCountdown'
 import OnboardingNotice from '@/components/pages/onboarding/OnboardingNotice.vue'
 import { useClinicStore } from '@/stores/clinic'
+import { formatCurrency as formatMoney } from '@/utils/format'
 import '@/assets/css/onboarding.css'
 
 // Escolha do plano no onboarding. A cobrança, o checkout e a Stripe continuam
@@ -123,12 +124,7 @@ const totalToday = computed(() => {
   return firstChargeAmount.value
 })
 
-function formatCurrency(value) {
-  return new Intl.NumberFormat('pt-BR', {
-    style: 'currency',
-    currency: 'BRL',
-  }).format(value / 100)
-}
+const formatCurrency = (cents) => formatMoney(cents / 100)
 
 function handleSupport() {
   openSupportChat('Olá! Preciso de ajuda para escolher meu plano.')

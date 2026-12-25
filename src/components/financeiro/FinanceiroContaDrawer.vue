@@ -197,10 +197,10 @@ const paymentOptions = [
 ]
 
 const recurrenceWindowOptions = [
-  { label: 'Proximos 6 meses', value: 6 },
-  { label: 'Proximos 12 meses', value: 12 },
-  { label: 'Proximos 24 meses', value: 24 },
-  { label: 'Proximos 36 meses', value: 36 },
+  { label: 'Próximos 6 meses', value: 6 },
+  { label: 'Próximos 12 meses', value: 12 },
+  { label: 'Próximos 24 meses', value: 24 },
+  { label: 'Próximos 36 meses', value: 36 },
 ]
 
 function dateForInput(value) {
@@ -688,7 +688,7 @@ onMounted(() => {
                 <StyledSelect
                   v-model="form.recurrenceMonthsAhead"
                   :options="recurrenceWindowOptions"
-                  placeholder="Proximos 12 meses"
+                  placeholder="Próximos 12 meses"
                   dropdown-direction="up"
                 />
                 <VueDatePicker

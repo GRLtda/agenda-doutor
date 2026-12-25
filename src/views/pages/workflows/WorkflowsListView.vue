@@ -16,11 +16,12 @@ import workflowsEmpty from '@/assets/illustrations/workflows-empty.svg?raw'
 import { ref, onMounted, computed, watch, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import { useWorkflowsStore } from '@/stores/workflows'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 import { Plus, Workflow, Activity, Pause, Play, Trash2, Clock } from 'lucide-vue-next'
 import AppButton from '@/components/global/AppButton.vue'
 import StepDrawer from '@/components/global/StepDrawer.vue'
 import FormInput from '@/components/global/FormInput.vue'
+import { formatDate } from '@/utils/format'
 
 // Ações aparecem só com a permissão do cargo (docs/permissoes.md).
 const { can } = usePermissions()
@@ -155,10 +156,6 @@ async function handleEdit() {
   }
 }
 
-function formatDate(dateString) {
-  if (!dateString) return '-'
-  return new Date(dateString).toLocaleDateString('pt-BR')
-}
 const search = ref('')
 const status = ref('')
 const page = ref(1)

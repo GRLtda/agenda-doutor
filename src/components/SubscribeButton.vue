@@ -1,7 +1,7 @@
 <script setup>
 import { ref } from 'vue'
 import { useAuthStore } from '@/stores/auth'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 
 const authStore = useAuthStore()
 const toast = useToast()
@@ -12,10 +12,10 @@ async function handleSubscribe() {
   try {
     const result = await authStore.subscribe()
     if (!result.success) {
-      toast.error(result.error || 'Erro ao iniciar assinatura.')
+      toast.error(result.error || 'O pagamento não foi aberto. Tente de novo em instantes.')
     }
   } catch (error) {
-    toast.error('Erro inesperado.')
+    toast.error('O pagamento não foi aberto porque a conexão caiu. Confira a internet e tente de novo.')
   } finally {
     isLoading.value = false
   }

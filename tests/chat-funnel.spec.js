@@ -10,7 +10,7 @@ import FunnelContactSection from '@/features/funnel/components/FunnelContactSect
 import FunnelCardDrawer from '@/features/funnel/components/FunnelCardDrawer.vue'
 
 const { toast, query, replace } = vi.hoisted(() => ({ toast: { success: vi.fn(), error: vi.fn() }, query: {}, replace: vi.fn() }))
-vi.mock('vue-toastification', () => ({ useToast: () => toast }))
+vi.mock('@/lib/toast', () => ({ useToast: () => toast }))
 vi.mock('vue-router', async original => ({ ...await original(), useRoute: () => ({ query }), useRouter: () => ({ replace, push: vi.fn() }) }))
 vi.mock('@/api/funnel', () => ({ getBoard: vi.fn(), setFunnelEnabled: vi.fn(), getLostCards: vi.fn(), getContactCard: vi.fn(), getCard: vi.fn(), createCard: vi.fn(), updateCard: vi.fn(), moveCard: vi.fn(), loseCard: vi.fn(), dismissCard: vi.fn() }))
 

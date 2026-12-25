@@ -6,8 +6,9 @@ import AppDropdownActions from '@/components/global/AppDropdownActions.vue'
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useEstoqueStore } from '@/stores/estoque'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 import { Plus, Package, Eye, Pencil, Trash2, SlidersHorizontal, Check, FlaskConical, Tag, AlertTriangle } from 'lucide-vue-next'
+import AppConfirmDialog from '@/components/global/AppConfirmDialog.vue'
 import AppButton from '@/components/global/AppButton.vue'
 import AppSearchInput from '@/components/global/AppSearchInput.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
@@ -100,14 +101,35 @@ async function salvar() {
   }
 }
 
-async function excluir(id) {
-  if (!confirm('Excluir este produto? Ele não estará mais disponível para novos lotes.')) return
+// Exclusão: a primeira confirmação é simples; se o produto tem saldo ou kit ativo, a API explica o impacto
+// e a pessoa confirma de novo já sabendo o que muda.
+const produtoExcluir = ref(null)
+const impactoExclusao = ref('')
+const isDeleting = ref(false)
+const isExcluirOpen = computed({
+  get: () => Boolean(produtoExcluir.value),
+  set: (open) => { if (!open) produtoExcluir.value = null },
+})
 
-  const result = await store.deleteProduto(id)
-  if (result.success) {
-    toast.success('Produto excluído.')
-  } else {
-    toast.error(result.error)
+function excluir(produto) {
+  impactoExclusao.value = ''
+  produtoExcluir.value = produto
+}
+
+async function confirmarExclusao() {
+  if (isDeleting.value) return
+  isDeleting.value = true
+  try {
+    const result = await store.deleteProduto(produtoExcluir.value._id, { confirmar: Boolean(impactoExclusao.value) })
+    if (result.impacto && !impactoExclusao.value) {
+      impactoExclusao.value = result.impacto
+      return
+    }
+    produtoExcluir.value = null
+    if (result.success) toast.success('Produto excluído.')
+    else toast.error(result.error)
+  } finally {
+    isDeleting.value = false
   }
 }
 
@@ -148,6 +170,15 @@ function irParaPagina(p) {
         <Plus :size="16" /><span>Novo Produto</span>
       </AppButton>
     </header>
+
+    <AppConfirmDialog
+      v-model="isExcluirOpen"
+      :title="impactoExclusao ? 'Este produto está em uso' : `Excluir ${produtoExcluir?.nome || 'produto'}?`"
+      :description="impactoExclusao || 'Ele não estará mais disponível para novos lotes.'"
+      :confirm-label="impactoExclusao ? 'Excluir mesmo assim' : 'Excluir'"
+      :loading="isDeleting"
+      @confirm="confirmarExclusao"
+    />
 
     <StockTableList :loading="store.loadingProdutos" :error="listError" :empty="store.produtos.length === 0" empty-title="Nenhum produto encontrado" :empty-text="temFiltrosAtivos ? 'Tente ajustar os filtros.' : (can('estoque.edit') ? 'Comece cadastrando o primeiro insumo.' : 'Nenhum insumo cadastrado ainda.')" :columns="6" :page="page" :meta="store.produtosMeta" :limit="20" @retry="carregar" @page-change="irParaPagina">
       <template #filters>
@@ -248,7 +279,7 @@ function irParaPagina(p) {
                       <button
                         v-if="can('estoque.edit')"
                         class="dropdown-item delete"
-                        @click.stop="close(), excluir(p._id)"
+                        @click.stop="close(), excluir(p)"
                       >
                         <Trash2 :size="14" />
                         Excluir
@@ -296,7 +327,7 @@ function irParaPagina(p) {
                     <button
                       v-if="can('estoque.edit')"
                       class="dropdown-item delete"
-                      @click.stop="close(), excluir(p._id)"
+                      @click.stop="close(), excluir(p)"
                     >
                       <Trash2 :size="14" />
                       Excluir

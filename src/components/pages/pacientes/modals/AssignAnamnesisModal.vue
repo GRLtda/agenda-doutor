@@ -4,7 +4,7 @@ import { useAnamnesisStore } from '@/stores/anamnesis';
 import { apiMessage } from '@/utils/apiError';
 import { useCrmStore } from '@/stores/crm';
 import { usePermissions } from '@/composables/usePermissions';
-import { useToast } from 'vue-toastification';
+import { useToast } from '@/lib/toast';
 import StyledSelect from '@/components/global/StyledSelect.vue';
 import FormInput from '@/components/global/FormInput.vue';
 import StepLinkCard from '@/components/global/StepLinkCard.vue';

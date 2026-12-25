@@ -1,5 +1,5 @@
 import { computed } from 'vue'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 import { useEmployeesStore } from '@/stores/employees'
 
 /**

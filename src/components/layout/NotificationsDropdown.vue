@@ -1,4 +1,5 @@
 <script setup>
+import { BRAND_MARK } from '@/utils/brand'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
@@ -222,7 +223,7 @@ onUnmounted(() => {
 
         <div v-if="isIPhonePwaNoticeVisible" class="nd-pwa">
           <div class="nd-pwa-icon">
-            <img src="/logo_brand.svg" alt="" aria-hidden="true" />
+            <img :src="BRAND_MARK" alt="" aria-hidden="true" />
           </div>
           <div class="nd-pwa-text">
             <strong>Instale em seu iPhone</strong>

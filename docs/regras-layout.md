@@ -5,7 +5,7 @@ Contratos e checklist: [Componentes compartilhados](componentes-compartilhados.m
 Fundações visuais: [Design System](<Design System/README.md>) — bordas,
 paleta, fontes e carregamento com skeleton.
 
-Marketing → [Conexão WhatsApp](conexao-whatsapp.md) usa estados reais da integração,
+CRM → [Conexão WhatsApp](conexao-whatsapp.md) usa estados reais da integração,
 instruções de pareamento e skeleton; não apresenta histórico ou metadados simulados.
 
 - Reutilizar componentes globais e o padrão da tela equivalente antes de criar CSS próprio.

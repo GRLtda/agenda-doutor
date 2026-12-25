@@ -4,9 +4,12 @@ import { usePermissions } from '@/composables/usePermissions'
 import { computed, ref, onUnmounted, nextTick, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { listUnits, getUnit, formatUnitAddress } from '@/api/units'
+import { formatDateTime } from '@/utils/format'
+import { useEarlyStart } from '@/composables/useEarlyStart'
+import EarlyStartDialog from '@/components/pages/atendimentos/EarlyStartDialog.vue'
 import { useAppointmentsStore } from '@/stores/appointments'
 import { useAuthStore } from '@/stores/auth'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 import { apiMessage } from '@/utils/apiError'
 import {
   Calendar,
@@ -69,11 +72,9 @@ const router = useRouter()
 
 const patient = computed(() => props.event?.originalEvent?.patient || {})
 const appointment = computed(() => props.event?.originalEvent || {})
-// ID curto exibido sob o título ("ID #3B3066"), os 6 últimos caracteres do identificador.
-const appointmentCode = computed(() => {
-  const id = props.event?.originalEvent?._id
-  return id ? `ID #${String(id).slice(-6).toUpperCase()}` : ''
-})
+const early = useEarlyStart()
+// Dia e horário sob o título: identificam o agendamento sem mostrar código interno.
+const whenText = computed(() => (props.loading || props.error ? '' : formatDateTime(appointment.value.startTime, '')))
 // "1 de 0" não faz sentido: sem lista de agendamentos não há contador nem setas.
 const hasList = computed(() => props.totalCount > 0)
 const executionsOpen = ref(false)
@@ -428,7 +429,8 @@ async function handleContinueService() {
     }
 }
 
-function handleFinishService() {
+async function handleFinishService() {
+  if (!(await early.confirmEarly(appointment.value))) return
   updateStatus('Realizado')
 }
 
@@ -442,7 +444,7 @@ function handleApprove() {
   <StepDrawer
     size="md"
     title="Detalhes do agendamento"
-    :subtitle="appointmentCode"
+    :subtitle="whenText"
     subtitle-badge
     actions-footer
     :hide-finish="!primaryAction"
@@ -497,6 +499,7 @@ function handleApprove() {
     </template>
 
     <template #default>
+      <EarlyStartDialog :early="early" />
       <div v-if="loading" class="details-loading" role="status" aria-label="Carregando detalhes do agendamento" aria-busy="true">
         <AppSkeleton width="45%" height="20px" />
         <div class="loading-patient"><AppSkeleton width="48px" height="48px" border-radius="50%" /><div><AppSkeleton width="75%" /><AppSkeleton width="90%" height="12px" /></div></div>

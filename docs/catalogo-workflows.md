@@ -40,7 +40,7 @@ valida que o template pertence à clínica autenticada. O frontend não envia gr
 identidade nem política. Abre o editor após sucesso, sem publicar nem enviar mensagem.
 Erro field=templateId aparece no select; falha geral no painel. O botão impede
 submissão dupla. Fechar durante criação não cancela escrita iniciada nem navega
-ao concluir após desmontagem. Sem templates, orienta Marketing → Modelos.
+ao concluir após desmontagem. Sem templates, orienta CRM → Modelos.
 Backend atualizado é necessário; não há fallback de geração local.
 
 O seletor oferece “Criar novo modelo” no rodapé, com o mesmo estilo do cadastro
@@ -75,7 +75,7 @@ ID de mensagem, sem grafo local, e layout em 1440×900 e 390×844.
 O componente compartilhado MessageTemplateSelect mostra ícone de mensagem também no placeholder Selecione.
 O rodapé fixo do dropdown oferece Criar novo modelo, seguindo a ação de cadastro
 no seletor de pacientes. Leva à rota marketing-modelos com novo=1, fecha o catálogo
-e abre o editor de criação em Marketing → Modelos. A página consome e remove esse
+e abre o editor de criação em CRM → Modelos. A página consome e remove esse
 parâmetro da URL para não reabrir acidentalmente o editor ao navegar.
 
 A miniatura usa cards com cabeçalho colorido por família, ícone, reticências,

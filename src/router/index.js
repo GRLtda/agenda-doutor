@@ -1,9 +1,10 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import { checkPlanAccess, getRouteFeature } from '@/composables/usePlanAccess'
 import { usePermissionsStore } from '@/stores/permissions'
 import { permissionGuard } from '@/permissions/guard'
 import { routeLoadFailed } from '@/services/routeLoadFailure'
+import { isAssetLoadError, refreshFailedAssets } from '@/services/assetRecovery'
+import { internalPath } from '@/utils/internalPath'
 import dashboardRoutes from './dashboard'
 const AuthShell = () => import('../components/auth/AuthShell.vue')
 const LoginView = () => import('../views/pages/autenticacao/LoginView.vue')
@@ -17,10 +18,11 @@ const NotFoundView = () => import('../views/NotFoundView.vue')
 const routes = [
   // Telas de acesso dentro da mesma casca (foto e layout fixos; só o formulário troca com transição suave).
   {
-    path: '',
+    // Caminho próprio: com path '' esta casca casava com '/' antes do painel, e atualizar a página em
+    // `/?settings=1` ou `/?profile=1` passava pelo login e perdia os parâmetros.
+    path: '/acesso',
     component: AuthShell,
     children: [
-      // O pai com path '' também casa com '/', então o redirect precisa ficar aqui dentro.
       { path: '', redirect: { name: 'login' } },
       { path: '/login', name: 'login', component: LoginView, meta: { public: true, title: 'Login' } },
       // Retorno do login com provedor externo (Google...). Ver docs/auth/OAUTH_PROVEDORES.md
@@ -38,19 +40,19 @@ const routes = [
         meta: { public: true, title: 'Cadastro' },
       },
       {
-        // Quem já tem conta aceita ou recusa o convite aqui (pede login na própria tela).
-        path: '/convite/:token',
-        name: 'invitation',
-        component: InvitationView,
-        meta: { public: true, title: 'Convite' },
-      },
-      {
         path: '/e/:token',
         name: 'register-employee',
         component: RegisterView,
         meta: { public: true, title: 'Cadastro' },
       },
     ],
+  },
+  {
+    // Quem já tem conta aceita ou recusa o convite aqui (pede login na própria tela). Usa a casca do onboarding.
+    path: '/convite/:token',
+    name: 'invitation',
+    component: InvitationView,
+    meta: { public: true, title: 'Convite' },
   },
   {
     path: '/onboarding/clinic',
@@ -64,18 +66,13 @@ const routes = [
     component: AnswerAnamnesisView,
     meta: { public: true, title: 'Responder Anamnese' },
   },
-  {
+  // Laboratório interno: não existe na versão publicada.
+  ...(import.meta.env.DEV ? [{
     path: '/componentes',
     name: 'components-lab',
     component: () => import('../views/pages/ComponentesView.vue'),
     meta: { public: true, title: 'Componentes' },
-  },
-  {
-    path: '/termo/:token',
-    name: 'sign-consent-term',
-    component: () => import('../views/public/SignConsentTermView.vue'),
-    meta: { public: true, title: 'Assinar Termo' },
-  },
+  }] : []),
   {
     path: '/termo/:token',
     name: 'sign-consent-term',
@@ -118,6 +115,9 @@ const router = createRouter({
 })
 
 // --- GUARDAS GLOBAIS (afterEach e beforeEach) ---
+
+// Guarda para onde voltar depois do login; na tela inicial sem parâmetros não há o que guardar.
+const loginFor = (to) => ({ name: 'login', ...(to.fullPath === '/' ? {} : { query: { redirect: to.fullPath } }) })
 
 const activeSubscriptionStatuses = ['active', 'trialing', 'lifetime', 'past_due']
 
@@ -164,7 +164,7 @@ router.beforeEach(async (to, from, next) => {
   const isAttendanceToggle = Boolean(authStore.user) && (to.name === 'atendimento-em-andamento' || from.name === 'atendimento-em-andamento')
 
   if ((to.name === 'login' || to.name === 'register') && isAuthenticated) {
-    return next({ name: 'resumo-dashboard' })
+    return next(internalPath(to.query?.redirect) || { name: 'resumo-dashboard' })
   }
 
   if (to.meta.public) {
@@ -172,11 +172,12 @@ router.beforeEach(async (to, from, next) => {
   }
 
   if (to.meta.requiresAuth && !isAuthenticated) {
-    return next({ name: 'login', query: { redirect: to.fullPath } })
+    return next(loginFor(to))
   }
 
   if (to.meta.requiresAuth && !to.meta.public) {
-    if (isAuthenticated && !isSamePageQueryChange && !isAttendanceToggle) {
+    // A conta conferida há pouco vale por alguns minutos; mudança de acesso ou de assinatura a invalida antes.
+    if (isAuthenticated && !isSamePageQueryChange && !isAttendanceToggle && !authStore.isUserFresh()) {
       // Baixa a tela enquanto confere a conta, em vez de uma coisa depois da outra.
       preloadRouteViews(to)
       await authStore.fetchUser()
@@ -184,7 +185,7 @@ router.beforeEach(async (to, from, next) => {
       hasClinic = authStore.hasClinic
     }
 
-    if (!isAuthenticated) return next({ name: 'login', query: { redirect: to.fullPath } })
+    if (!isAuthenticated) return next(loginFor(to))
 
     // Sem perfil em cache não é possível decidir onboarding/plano durante uma falha.
     // App.vue mostra a recuperação sem montar conteúdo protegido até obter a identidade.
@@ -212,20 +213,7 @@ router.beforeEach(async (to, from, next) => {
         return next({ name: 'clinic-wizard' })
       }
 
-      const requiredFeature = getRouteFeature(to.name)
-      if (requiredFeature) {
-        const clinicPlan = authStore.user?.clinic?.plan || 'basic'
-        const hasAccess = checkPlanAccess(clinicPlan, requiredFeature)
-
-        if (!hasAccess) {
-          if (from.name && from.name !== to.name) {
-            return next(false)
-          }
-          return next({ name: 'resumo-dashboard' })
-        }
-      }
-
-      // Permissão do cargo (soma-se ao plano: precisa dos dois). Ver docs/permissoes.md.
+      // Permissão do cargo. Todos os planos têm as mesmas telas. Ver docs/permissoes.md.
       const decision = await permissionGuard(to, router, usePermissionsStore())
       if (decision !== true) {
         if (from.name && from.name !== to.name && typeof decision === 'object' && 'name' in decision && decision.name === from.name) return next(false)
@@ -236,11 +224,6 @@ router.beforeEach(async (to, from, next) => {
 
   next()
 })
-
-
-
-
-
 
 // Depois da primeira tela, baixa em segundo plano as mais usadas do menu, uma por vez,
 // para a troca de tela continuar imediata. Respeita economia de dados e conexão muito lenta.
@@ -265,12 +248,9 @@ router.afterEach((to, _from, failure) => {
 })
 
 router.onError((error, to) => {
-  if (
-    // Chrome, Firefox, Safari e folha de estilo da tela, nesta ordem.
-    /Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed|Unable to preload CSS/.test(error?.message || '')
-  ) {
+  if (isAssetLoadError(error)) {
     if (!to?.path) {
-      window.location.reload()
+      refreshFailedAssets(error).then(() => window.location.reload())
       return
     }
 
@@ -282,7 +262,7 @@ router.onError((error, to) => {
 
     if (!lastReload || now - parseInt(lastReload) > 10000) {
       sessionStorage.setItem(storageKey, now.toString())
-      window.location.assign(targetPath)
+      refreshFailedAssets(error).then(() => window.location.assign(targetPath))
     } else {
       console.error('Too many reloads detected for path:', targetPath)
       routeLoadFailed.value = true

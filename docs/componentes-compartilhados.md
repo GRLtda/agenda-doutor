@@ -53,7 +53,7 @@ As fundações de bordas, cores, fontes e skeleton ficam no
   `StockDashboardEmpty` adapta `AppEmptyState` para os painéis compactos de
   estoque com uma ilustração local; veja [Estados vazios](estados-vazios.md).
 
-- `AppToaster` mantém uma única pilha Sonner no canto inferior direito, com
+- `AppToaster` mantém uma única pilha Sonner no topo, ao centro (embaixo cobria os botões de ação), com
   até quatro notificações visíveis. `useToast().upload({ title, description,
   progress })` usa um toast nativo Sonner de carregamento na mesma pilha,
   com `AppUploadToast` apenas como conteúdo: título curto com peso 500,
@@ -333,7 +333,7 @@ MessageTemplateSelect reutiliza StyledSelect, decora opções com ícones e padr
 o rodapé fixo Criar novo modelo, inclusive com opções vazias. Preserva v-model,
 labels/erros/required/placeholder e encaminha a marketing-modelos?novo=1. O evento
 create permite ao catálogo fechar seu painel. Usado nos campos de mensagem de
-workflows e Marketing → Mensagens; não cria templates automaticamente.
+workflows e CRM → Mensagens; não cria templates automaticamente.
 WorkflowLoading usa AppSkeleton e estado acessível para o carregamento do canvas.
 
 ## SideDrawer com painel secundário
@@ -344,3 +344,20 @@ WorkflowActionDialog reutiliza BottomSheet para confirmar ações de workflow, e
 
 
 - `StyledSelect` oferece `overlay` para o acionador transparente sobre vídeo, mantendo a lista clara padrão; aceita `aria-label` para nomear o controle sem rótulo visível e emite `update:open` ao abrir ou fechar e posiciona a lista dentro do elemento em tela cheia quando usado nele, mantendo as opções acessíveis no player.
+
+## Funções e aliases compartilhados
+
+- **Aviso (toast):** importe `useToast` de `@/lib/toast`. O pacote `vue-toastification` foi removido.
+- **Datas e valores:** `src/utils/format.js` (`formatDate`, `formatTime`, `formatDateTime`, `formatCurrency`). Só crie função
+  local para formato especial, como mês por extenso.
+- **Marca:** `BRAND_MARK` de `src/utils/brand.js` aponta para `public/logo_brand.svg`, a única cópia no CRM.
+
+## Um nome para cada coisa
+
+| Assunto | Nome na tela |
+| --- | --- |
+| Tela inicial | Resumo |
+| Marcação | Agendamento antes; Atendimento durante e depois. Para o paciente, consulta |
+| Pessoas da clínica | Membro da equipe |
+| Quem atende | Profissional. "Médico" só no cargo e nas vagas do plano |
+| Planos | Essencial, Equipe, Clínica e Enterprise Plus |

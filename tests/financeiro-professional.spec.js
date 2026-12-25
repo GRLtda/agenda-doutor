@@ -13,7 +13,7 @@ vi.mock('@/stores/financeiro', () => ({ useFinanceiroStore: () => mocks.store })
 vi.mock('@/stores/finance', () => ({ useFinanceStore: () => mocks.analytics }))
 vi.mock('@/stores/patients', () => ({ usePatientsStore: () => ({ allPatients: [], fetchAllPatients: vi.fn() }) }))
 vi.mock('vue-router', () => ({ useRoute: () => mocks.route, useRouter: () => ({ replace: mocks.replace }) }))
-vi.mock('vue-toastification', () => ({ useToast: () => ({}) }))
+vi.mock('@/lib/toast', () => ({ useToast: () => ({}) }))
 
 let wrapper
 const owner = { _id: 'owner', name: 'Dra. Ana', role: 'owner' }
@@ -30,9 +30,8 @@ beforeEach(() => {
     fetchResumo: vi.fn(), fetchLucratividadeProcedimentos: vi.fn(),
   }
   mocks.analytics = {
-    revenueSummary: {}, kpi: {}, comparison: {}, revenueByProcedure: [], dailyRevenue: [], previousDailyRevenue: [],
-    topClientsPaginated: { data: [] }, topProceduresPaginated: { data: [] },
-    fetchDashboardData: vi.fn(), fetchTopClients: vi.fn(), fetchTopProcedures: vi.fn(),
+    revenueSummary: {}, kpi: {}, comparison: {}, revenueByProcedure: [], topClients: [], topProcedures: [], dailyRevenue: [], previousDailyRevenue: [],
+    fetchDashboardData: vi.fn(),
   }
 })
 afterEach(() => wrapper?.unmount())
@@ -94,9 +93,6 @@ it('atualiza todas as consultas do resumo com o mesmo profissional', async () =>
     expect(mocks.store[method]).toHaveBeenLastCalledWith(expect.objectContaining({ professionalId: 'doctor' }))
   }
   expect(mocks.analytics.fetchDashboardData).toHaveBeenLastCalledWith('custom', expect.any(String), expect.any(String), 'doctor')
-  for (const method of ['fetchTopClients', 'fetchTopProcedures']) {
-    expect(mocks.analytics[method]).toHaveBeenLastCalledWith(expect.objectContaining({ professionalId: 'doctor' }))
-  }
   select.vm.$emit('update:modelValue', '')
   await flushPromises()
   expect(mocks.store.fetchResumo.mock.lastCall[0]).not.toHaveProperty('professionalId')

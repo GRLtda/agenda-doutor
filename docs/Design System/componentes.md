@@ -18,17 +18,42 @@ Estrutura atual, conforme [Sidebar.vue](../../src/components/layout/Sidebar.vue)
 - Submenu com linha guia vertical e item ativo com borda esquerda azul.
 - Rodapé com a marca Agenda Doutor e a versão.
 
+### Menu em duas áreas
+
+O layout usa o [AppMenu](../../src/components/layout/AppMenu.vue): uma faixa fixa de 60px com as
+áreas **Clínica** e **CRM** e, ao lado, a `Sidebar` só com os itens da área (`area` em
+`sidebarSections.ts`). O CRM reúne o que passa pelo WhatsApp da clínica: Chat, Funil, Mensagens,
+Modelos, Workflows, Conexão e Histórico. As rotas continuam `/marketing/*` e `/workflows`.
+
+- **Faixa:** nunca minimiza. Botões de 40px, ativo em `--ds-indigo-50` com ícone azul. Área sem
+  nenhum item liberado para o cargo não aparece.
+- **Trocar de área:** volta para a última tela aberta nela ou, na primeira vez, para o primeiro item liberado.
+- **Minimizar:** é o botão da TopBar (`layoutStore.isSidebarCollapsed`). O menu some e o conteúdo
+  ocupa o lugar. Com o mouse na faixa (100ms) ou no clique, ele abre por cima da tela; fecha 200ms
+  depois de o mouse sair, com Esc, clique fora ou ao escolher um item. Passar o mouse mostra a
+  outra área sem trocar de tela.
+- **Celular (até 1024px):** a faixa aparece dentro do menu em tela cheia; tocar na área só troca a lista.
+- **Avisos no CRM:** número de mensagens não lidas (precisa de `chat.read`) ou, sem não lidas, a
+  bolinha vermelha de WhatsApp com problema. O número vem de `chat.refreshUnread()` ao abrir, ao
+  voltar para a aba e a cada 60 segundos com a aba visível; não liga o tempo real nem o som do chat.
+
+Testes em `tests/sidebar-areas.spec.js`. Para ver: `npm run dev:chat-preview` com `?menu=1`
+(ou `?menu=0`, já minimizado).
+
 ### Submenu flutuante (sidebar recolhida)
 
+> O layout não usa mais a sidebar recolhida em ícones: ao minimizar, o `AppMenu` a esconde.
+> O comportamento abaixo continua no componente e vale só quando `isCollapsed` é passado direto.
+
 Recolhida (72px), a lista não tem espaço para abrir os subitens embaixo do pai
-(Prontuário, Financeiro, Marketing, Estoque). Nesse estado, o item com subitens abre
+(Prontuário, Financeiro, Estoque). Nesse estado, o item com subitens abre
 um **painel flutuante ao lado da sidebar**, com o nome da categoria em caixa alta
 (11px, cinza) e os subitens com ícone de 18px e texto, no mesmo desenho do item da lista
 (14px peso 500; hover cinza claro com texto azul; rota atual em azul claro, peso 600).
 O painel é branco, com borda `--ds-slate-200`, raio `--ds-radius-md`, sombra
 `--ds-shadow-lg` e entrada de 150ms (fade com 6px de deslocamento; sem animação com
-`prefers-reduced-motion`). Se a categoria tiver alerta (bolinha vermelha do WhatsApp em
-Marketing), a bolinha aparece também no título do painel.
+`prefers-reduced-motion`). Se a categoria tiver alerta, a bolinha vermelha aparece
+também no título do painel.
 
 Comportamento:
 
@@ -52,7 +77,7 @@ Comportamento:
 
 Como testar: `npm run test:sidebar` (comportamento) e `npm run dev:sidebar-preview`
 (prévia isolada em `http://127.0.0.1:5188/`, com a sidebar real e rotas simuladas;
-`?recolhida=0` abre expandida e `?erro-whatsapp=1` mostra o alerta em Marketing).
+`?recolhida=0` abre expandida, `?erro-whatsapp=1` mostra o alerta em Conexão e `?nova=1` a bolinha de versão nova).
 
 Quando o conteúdo usar o canvas `--ds-canvas`, a sidebar ganha
 `border-right: 1px solid var(--ds-border)` para manter um limite nítido.
@@ -142,7 +167,7 @@ O texto sempre nomeia o status; a cor só reforça.
 | --- | --- |
 | Dropdown / menu | `--ds-surface`, borda `--ds-border`, raio `--ds-radius-md`, `--ds-shadow-md`, padding 4px; itens com raio `--ds-radius-sm` e hover `--ds-surface-muted`; ação destrutiva em `--ds-text-danger`. |
 | Tooltip | Fundo `#0F172A`, texto branco 12px, raio `--ds-radius-xs`. |
-| Toast | Borda `--ds-border`, raio `--ds-radius-md`, `--ds-shadow-lg`. |
+| Toast | No topo, ao centro. Borda `--ds-border`, raio `--ds-radius-md`, `--ds-shadow-lg`. |
 | Drawer | Raio `--ds-radius-xl` no desktop, `--ds-shadow-lg`. Sempre o `StepDrawer`, com uma ou mais etapas (veja abaixo). |
 | Modal | Raio `--ds-radius-xl`, `--ds-shadow-xl`, sem borda, sobre `--ds-overlay`; rodapé em `--ds-surface-subtle` com as ações à direita. |
 
@@ -158,6 +183,14 @@ Quando usar e como criar: [Avisos de novas funcionalidades](../avisos-funcionali
 - **Camada:** `z-index` 900, acima da página e abaixo de menus, drawers e modais.
 - **Tag:** pílula `--azul-principal` com "Novo" em branco, 11px/600, à direita do item (no celular, ao lado do nome).
 - É a única superfície azul cheia do sistema. Não use o balão para erro, cobrança ou confirmação.
+
+### Versão e bolinha de novidade
+
+[BrandVersionLink](../../src/components/global/BrandVersionLink.vue): símbolo, nome e versão num só link para as novidades
+do site, na sidebar e no perfil do celular. Com versão ainda não aberta, mostra uma bolinha de 8px em
+`--azul-principal` ao lado do número (sidebar recolhida: no canto do símbolo, com anel `--ds-surface`). O texto do link
+também avisa, para não depender da cor. Azul é novidade; amarelo é pendência de segurança (`SecurityAlertDot`).
+Funcionamento: [Versão no menu](../avisos-funcionalidades.md#versão-no-menu-e-bolinha-de-novidade).
 
 ### Notificações (sino da TopBar)
 

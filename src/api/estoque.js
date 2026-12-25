@@ -43,8 +43,8 @@ export const updateProduto = (id, data) => {
  * Soft delete de produto (deletedAt + ativo: false)
  * @param {string} id - ID do produto
  */
-export const deleteProduto = (id) => {
-    return apiClient.delete(`/v2/estoque/produtos/${id}`)
+export const deleteProduto = (id, { confirmar = false } = {}) => {
+    return apiClient.delete(`/v2/estoque/produtos/${id}`, confirmar ? { params: { confirmar: true } } : undefined)
 }
 
 // ─────────────────────────────────────────────

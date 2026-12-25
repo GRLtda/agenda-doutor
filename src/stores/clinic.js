@@ -149,7 +149,7 @@ export const useClinicStore = defineStore('clinic', () => {
 
   async function fetchSubscriptionStatus() {
     try {
-      const response = await api.get('/subscriptions/status')
+      const response = await api.get('/v2/subscriptions/status')
       subscriptionStatus.value = response.data
       return { success: true, data: response.data }
     } catch (error) {
@@ -160,23 +160,23 @@ export const useClinicStore = defineStore('clinic', () => {
 
   async function cancelSubscription() {
     try {
-      const response = await api.post('/subscriptions/cancel')
+      const response = await api.post('/v2/subscriptions/cancel')
       subscriptionStatusRequest = null // a consulta em andamento é de antes do cancelamento
       return { success: true, data: response.data }
     } catch (error) {
       console.error('Erro ao cancelar assinatura:', error)
-      return { success: false, error: error.response?.data?.message || 'Erro ao cancelar assinatura' }
+      return { success: false, error: error.response?.data?.message || 'A assinatura não foi cancelada porque a conexão caiu. Tente de novo.' }
     }
   }
 
   async function createPortalSession() {
     try {
-      const response = await api.post('/subscriptions/portal')
+      const response = await api.post('/v2/subscriptions/portal')
       return { success: true, data: response.data }
     } catch (error) {
       console.error('Erro ao criar sessão do portal:', error)
       // `rawError` permite à tela usar o contrato de erros (src/utils/onboardingErrors.js).
-      return { success: false, error: error.response?.data?.message || 'Erro ao acessar portal', rawError: error }
+      return { success: false, error: error.response?.data?.message || 'O portal de pagamento não abriu porque a conexão caiu. Tente de novo.', rawError: error }
     }
   }
 
@@ -187,21 +187,21 @@ export const useClinicStore = defineStore('clinic', () => {
 
   async function getSubscriptionPayments() {
     try {
-      const response = await api.get('/subscriptions/payments')
+      const response = await api.get('/v2/subscriptions/payments')
       return { success: true, data: response.data.payments || [] }
     } catch (error) {
       console.error('Erro ao buscar pagamentos:', error)
-      return { success: false, error: error.response?.data?.message || 'Erro ao buscar pagamentos' }
+      return { success: false, error: error.response?.data?.message || 'Os pagamentos não foram carregados porque a conexão caiu. Tente de novo.' }
     }
   }
 
   async function getLatestInvoice() {
     try {
-      const response = await api.get('/subscriptions/latest-invoice')
+      const response = await api.get('/v2/subscriptions/latest-invoice')
       return { success: true, data: response.data }
     } catch (error) {
       console.error('Erro ao buscar comprovante:', error)
-      return { success: false, error: error.response?.data?.message || 'Erro ao buscar comprovante' }
+      return { success: false, error: error.response?.data?.message || 'O comprovante não foi carregado porque a conexão caiu. Tente de novo.' }
     }
   }
 

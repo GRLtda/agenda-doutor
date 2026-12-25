@@ -156,11 +156,11 @@ export function diagnose(overview) {
   const { connection, environment, webhook24h: webhook, queue, totals, traces24h: traces } = overview
 
   if (!connection) {
-    add('error', 'Nenhum WhatsApp conectado', 'Esta clínica não tem conexão ativa. Conecte em Marketing → Conexão para receber e enviar mensagens.')
+    add('error', 'Nenhum WhatsApp conectado', 'Esta clínica não tem conexão ativa. Conecte em CRM → Conexão para receber e enviar mensagens.')
   } else if (connection.status === 'PENDING') {
     add('warning', 'Aguardando a leitura do QR code', 'O WhatsApp só começa a sincronizar depois que o QR code for lido no celular da clínica.')
   } else if (connection.status !== 'ACTIVE') {
-    add('error', 'WhatsApp desconectado', 'Mensagens novas não chegam e as enviadas ficam como não enviadas. Reconecte em Marketing → Conexão.')
+    add('error', 'WhatsApp desconectado', 'Mensagens novas não chegam e as enviadas ficam como não enviadas. Reconecte em CRM → Conexão.')
   }
 
   if (environment && !environment.webhookSecretConfigured) {

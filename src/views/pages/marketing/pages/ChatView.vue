@@ -1,5 +1,5 @@
 <script setup>
-// Marketing → Chat: 3 colunas (conversas · conversa · dados do cliente). No celular: lista → conversa
+// CRM → Chat: 3 colunas (conversas · conversa · dados do cliente). No celular: lista → conversa
 // em tela cheia → dados do cliente em BottomSheet. ?c=<id> abre uma conversa (vindo do balão).
 // Docs: docs/chat-whatsapp.md
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
