@@ -3,6 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import tailwindcss from '@tailwindcss/vite'
 import vue from '@vitejs/plugin-vue'
 import path from 'path'
+import { rmSync } from 'node:fs'
 import vueDevTools from 'vite-plugin-vue-devtools'
 import { createHash } from 'node:crypto'
 import { VitePWA } from 'vite-plugin-pwa'
@@ -24,9 +25,32 @@ const healthEndpoint = (): Plugin => {
   }
 }
 
+// Arquivo interno que pode existir na pasta local `public`: nunca vai para a versão publicada.
+const dropInternalFiles = (): Plugin => {
+  let outDir = 'dist'
+  return {
+    name: 'drop-internal-files',
+    apply: 'build',
+    configResolved(config) { outDir = path.resolve(config.root, config.build.outDir) },
+    closeBundle() { rmSync(path.join(outDir, 'proposta-comercial.html'), { force: true }) },
+  }
+}
+
+// Data e hora da geração, enviada à API em X-App-Version. Fica no index.html, e não no código, para uma nova
+// publicação não mudar o nome de todos os arquivos e derrubar o cache. Ver docs/autenticacao.md.
+const appVersion = (): Plugin => ({
+  name: 'app-version',
+  apply: 'build',
+  transformIndexHtml: () => [
+    { tag: 'meta', attrs: { name: 'app-version', content: `${new Date().toISOString().slice(0, 16)}Z` }, injectTo: 'head' },
+  ],
+})
+
 export default defineConfig({
   plugins: [
     healthEndpoint(),
+    dropInternalFiles(),
+    appVersion(),
     vue({
       template: {
         compilerOptions: {},
@@ -40,7 +64,8 @@ export default defineConfig({
     vueDevTools(),
     VitePWA({
       registerType: 'autoUpdate',
-      injectRegister: 'auto',
+      // O registro fica em src/services/serviceWorker.js, que trata a falha.
+      injectRegister: null,
       includeAssets: ['logo_brand.png', 'logo_brand.svg'],
       manifest: {
         name: 'Agenda Doutor',
@@ -84,7 +109,6 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
-      'vue-toastification': path.resolve(__dirname, './src/lib/sonnerToastification.js'),
     },
   },
   // Dependências usadas só dentro de telas carregadas sob demanda (ex.: atendimento em andamento).

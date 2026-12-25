@@ -541,22 +541,22 @@ async function handleSubmit() {
           <p v-if="signatureError" class="signature-error" role="alert">{{ signatureError }}</p>
           <!-- Confirmations -->
           <div class="confirmations">
-            <label class="checkbox-item" @click.prevent="acceptedTerms = !acceptedTerms">
+            <div class="checkbox-item" role="checkbox" tabindex="0" :aria-checked="acceptedTerms" @click="acceptedTerms = !acceptedTerms" @keydown.space.prevent="acceptedTerms = !acceptedTerms">
               <div class="custom-checkbox" :class="{ checked: acceptedTerms }">
                 <svg v-if="acceptedTerms" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
                   <polyline points="20 6 9 17 4 12"></polyline>
                 </svg>
               </div>
               <span>Li e concordo com todos os termos descritos acima.</span>
-            </label>
-            <label class="checkbox-item" @click.prevent="identityConfirmation = !identityConfirmation">
+            </div>
+            <div class="checkbox-item" role="checkbox" tabindex="0" :aria-checked="identityConfirmation" @click="identityConfirmation = !identityConfirmation" @keydown.space.prevent="identityConfirmation = !identityConfirmation">
               <div class="custom-checkbox" :class="{ checked: identityConfirmation }">
                 <svg v-if="identityConfirmation" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
                   <polyline points="20 6 9 17 4 12"></polyline>
                 </svg>
               </div>
               <span>Confirmo que sou o(a) paciente identificado(a) neste documento.</span>
-            </label>
+            </div>
           </div>
 
           <!-- Submit -->

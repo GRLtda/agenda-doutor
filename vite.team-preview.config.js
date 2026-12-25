@@ -15,7 +15,6 @@ export default defineConfig({
       { find: '@/api/employees', replacement: at('./tests/team-preview/api.js') },
       { find: '@/api/permissions', replacement: at('./tests/team-preview/permissions-api.js') },
       { find: '@/api/units', replacement: at('./tests/team-preview/units-api.js') },
-      { find: 'vue-toastification', replacement: at('./src/lib/sonnerToastification.js') },
       { find: '@', replacement: at('./src') },
     ],
   },

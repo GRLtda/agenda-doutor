@@ -34,7 +34,7 @@ vi.mock('@/api/gallery', async (original) => ({
   deleteGalleryFile: mocks.removeFile,
   uploadPatientPhoto: mocks.uploadPhoto,
 }))
-vi.mock('vue-toastification', () => ({
+vi.mock('@/lib/toast', () => ({
   useToast: () => ({ upload: mocks.start, success: mocks.success, error: mocks.error }),
 }))
 vi.mock('@/components/pages/appointments/PhotoViewerUpload.vue', () => ({

@@ -4,7 +4,7 @@ import { useAuthStore } from '@/stores/auth'
 import {
   Monitor, Smartphone, Globe, Clock, Shield, AlertTriangle, LogOut, XCircle
 } from 'lucide-vue-next'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 import { useRouter } from 'vue-router'
 
 const authStore = useAuthStore()

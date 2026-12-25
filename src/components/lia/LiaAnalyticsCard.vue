@@ -3,6 +3,8 @@ import { computed, ref, useId } from 'vue'
 import { BarChart3, CalendarDays, ChevronDown, TrendingDown, TrendingUp, Users } from 'lucide-vue-next'
 import { buildLiaChart } from './liaChart'
 import LiaPatientReport from './LiaPatientReport.vue'
+import LiaClinicReport from './LiaClinicReport.vue'
+import LiaReportFiles from './LiaReportFiles.vue'
 import { useMoneyMask } from '@/composables/useMoneyMask'
 const props = defineProps({ card: { type: Object, required: true }, conversationId: String, loadPage: Function })
 const emit = defineEmits(['navigate', 'navigate-appointment'])
@@ -35,7 +37,8 @@ const comparisonMaximum = computed(() => Math.max(1, Math.abs(props.card.compari
 </script>
 
 <template>
-  <LiaPatientReport v-if="card.report && card.entityType === 'patient'" :card="card" :conversation-id="conversationId" :load-page="loadPage" @navigate="emit('navigate', $event)" @navigate-appointment="emit('navigate-appointment', $event)" />
+  <LiaClinicReport v-if="card.type === 'clinic_report'" :card="card" :conversation-id="conversationId" />
+  <LiaPatientReport v-else-if="card.report && card.entityType === 'patient'" :card="card" :conversation-id="conversationId" :load-page="loadPage" @navigate="emit('navigate', $event)" @navigate-appointment="emit('navigate-appointment', $event)" />
   <section v-else class="analytics-card" :class="card.type" :aria-label="card.title">
     <header><span class="card-icon"><Users v-if="card.type === 'patient_list'" :size="15" /><BarChart3 v-else :size="15" /></span><strong>{{ card.title }}</strong><span v-if="card.period" class="period"><CalendarDays :size="11" />{{ periodLabel(card.period) }}</span></header>
     <template v-if="card.type === 'ranking'">
@@ -65,6 +68,7 @@ const comparisonMaximum = computed(() => Math.max(1, Math.abs(props.card.compari
         <p v-if="!hideMoney" class="chart-note">Período anterior: {{ periodLabel(card.comparison.period) }}</p>
       </template>
     </template>
+    <LiaReportFiles v-if="card.exportId" :report-id="card.exportId" :conversation-id="conversationId" :title="card.title" />
     <details v-if="card.definition || card.source" class="data-details"><summary>Sobre estes dados <ChevronDown :size="12" /></summary><p v-if="card.definition">{{ card.definition }}</p><p v-if="card.source">{{ card.source }}</p></details>
   </section>
 </template>

@@ -1,7 +1,7 @@
 <script setup>
 // Vincular o contato do WhatsApp a um paciente já cadastrado.
 import { ref } from 'vue'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 import { Link2 } from 'lucide-vue-next'
 import StepDrawer from '@/components/global/StepDrawer.vue'
 import ChatPatientPicker from './ChatPatientPicker.vue'

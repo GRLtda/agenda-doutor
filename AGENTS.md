@@ -20,6 +20,18 @@ Regras obrigatórias:
 - Permissão nova: catálogo da API + espelho em `crm-clinica/src/permissions/catalog.ts` + cargos modelo + docs.
 - Rode `npm run test:permissions` na API e no CRM.
 
+## Módulos novos só na v2 (obrigatório)
+
+Todo módulo novo usa só a v2, na API e no CRM. Siga
+[Criar um módulo novo](../api-clinic/docs/ESTRUTURA_V2.md#criar-um-módulo-novo) e o
+[Padrão da v2](../api-clinic/docs/PADRAO_V2.md).
+
+- **Nunca** crie módulo, rota ou coleção nova na v1 (`api-clinic/src/api`, `src/admin`, `/v1` ou raiz).
+- No CRM, `src/api/<módulo>.js` chama sempre `/v2/...` por extenso: sem o prefixo, o pedido vai para a `/v1`.
+  Leia `data` e `error` do formato padrão da v2.
+- **Sem testes não está pronto.** API e CRM ganham testes do módulo na mesma entrega, incluídos em um script
+  `test:*` do `package.json` de cada projeto.
+
 ## Onde fica cada módulo da API v2
 
 Consulte [Estrutura da v2](../api-clinic/docs/ESTRUTURA_V2.md) para achar a pasta de cada recurso em `api-clinic/src/v2`.
@@ -306,6 +318,11 @@ Consulte [Onboarding: visual](docs/onboarding-visual.md), [Onboarding: contrato 
 ## Membros da Equipe
 
 Consulte [docs/equipe.md](docs/equipe.md) para a tabela da equipe ativa, convites pendentes, cancelamento, permissões, segurança do token do convite e testes. Rode `npm run test:team` no CRM e `npm run test:employees` na API.
+
+## Novidades a cada commit (obrigatório)
+
+Todo commit do CRM também passa pela avaliação de novidade, sem perguntar. Siga [Novidades do produto](../api-clinic/docs/NOVIDADES.md):
+o texto é gravado na `api-clinic` e a mensagem do commit termina com `Novidade: sim` ou `Novidade: nao`.
 
 ## Avisos de novas funcionalidades
 

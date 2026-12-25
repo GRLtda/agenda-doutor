@@ -5,7 +5,7 @@ import { reactive } from 'vue'
 const mocks = vi.hoisted(() => ({ store: null, proc: null, toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }))
 vi.mock('@/stores/estoque', () => ({ useEstoqueStore: () => mocks.store }))
 vi.mock('@/stores/procedures', () => ({ useProceduresStore: () => mocks.proc }))
-vi.mock('vue-toastification', () => ({ useToast: () => mocks.toast }))
+vi.mock('@/lib/toast', () => ({ useToast: () => mocks.toast }))
 
 import KitsListView from '@/views/pages/estoque/KitsListView.vue'
 import { grantAllPermissions } from './helpers/grantAllPermissions'

@@ -9,7 +9,6 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
-      'vue-toastification': fileURLToPath(new URL('./src/lib/sonnerToastification.js', import.meta.url)),
     },
   },
   test: { environment: 'jsdom', include: ['tests/step-drawer*.spec.js'], clearMocks: true },

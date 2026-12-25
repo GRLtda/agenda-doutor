@@ -4,7 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 const http = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() }))
 const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }))
 vi.mock('@/api/index', () => ({ default: http }))
-vi.mock('vue-toastification', () => ({ useToast: () => toast }))
+vi.mock('@/lib/toast', () => ({ useToast: () => toast }))
 
 const { useAnamnesisStore } = await import('@/stores/anamnesis')
 

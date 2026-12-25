@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { CalendarDays, FileDown, MapPin, Sparkles } from 'lucide-vue-next'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 import StepDrawer from '@/components/global/StepDrawer.vue'
 import TeamAvatar from '@/components/global/TeamAvatar.vue'
 import {
@@ -9,6 +9,7 @@ import {
   listImportableFacialPlannings,
 } from '@/api/facial-plannings'
 import { apiMessage } from '@/utils/apiError'
+import { formatDate } from '@/utils/format'
 
 const props = defineProps({
   patientId: { type: String, required: true },
@@ -28,10 +29,6 @@ const loadError = ref('')
 const selectedPlanning = computed(
   () => plannings.value.find((planning) => planning._id === selectedId.value) || null,
 )
-
-function formatDate(value) {
-  return value ? new Date(value).toLocaleDateString('pt-BR') : '-'
-}
 
 async function loadPlannings() {
   isLoading.value = true

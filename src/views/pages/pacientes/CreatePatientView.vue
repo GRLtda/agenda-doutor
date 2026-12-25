@@ -2,7 +2,7 @@
 import { nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { usePatientsStore } from '@/stores/patients'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 import Stepper from '@/components/pages/onboarding/Stepper.vue'
 import StepPersonalData from '@/components/pages/pacientes/steps/StepPersonalData.vue'
 import StepAddressData from '@/components/pages/pacientes/steps/StepAddressData.vue'
@@ -211,7 +211,7 @@ async function submitForm() {
       }
     }
   } catch (e) {
-    toast.error('Ocorreu um erro inesperado. Tente novamente.')
+    toast.error('O paciente não foi cadastrado porque a conexão caiu. Seus dados continuam aqui; tente de novo.')
   } finally {
     isSubmitting.value = false
   }
@@ -267,7 +267,7 @@ watch(
     </div>
 
     <footer class="form-actions">
-      <AppButton v-if="currentStep > 1" @click="prevStep" type="button" variant="secondary">
+      <AppButton v-if="currentStep > 1" @click="prevStep" type="button" variant="outline">
         Voltar
       </AppButton>
       <AppButton v-if="currentStep < steps.length" @click="nextStep" type="button" variant="primary">

@@ -9,6 +9,7 @@ import { lazyComponent } from '@/utils/lazyComponent'
 const CreateConsentTermModal = lazyComponent(() => import('@/components/pages/configuracoes/modals/CreateConsentTermModal.vue'), { overlay: true })
 import { format } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
+import { formatDateTime } from '@/utils/format'
 
 const consentTermsStore = useConsentTermsStore()
 const templates = computed(() => consentTermsStore.templates)
@@ -68,14 +69,7 @@ async function deleteTemplates(ids) {
   return { deleted, failed }
 }
 
-function formatDate(dateString) {
-  if (!dateString) return '-'
-  try {
-    return format(new Date(dateString), "dd/MM/yyyy 'às' HH:mm", { locale: ptBR })
-  } catch (error) {
-    return dateString
-  }
-}
+const formatDate = (value) => formatDateTime(value, '-')
 </script>
 
 <template>

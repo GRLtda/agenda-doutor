@@ -9,7 +9,7 @@ vi.mock('@/api/crm', () => ({ getAppointmentConfirmationAccess: () => mocks.acce
 vi.mock('@/stores/crmTemplates', () => ({ useCrmTemplatesStore: () => mocks.store }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ user: {} }) }))
 vi.mock('@/stores/clinic', () => ({ useClinicStore: () => ({ currentClinic: { _id: 'preview-clinic', name: 'Clínica de teste' } }) }))
-vi.mock('vue-toastification', () => ({ useToast: () => mocks.toast }))
+vi.mock('@/lib/toast', () => ({ useToast: () => mocks.toast }))
 let wrapper
 const fixture = (button) => ({ name: 'Lembrete de amanhã', content: 'Olá, confirme sua consulta.',
   interactive: { enabled: true, type: 'buttons', buttons: [button] } })

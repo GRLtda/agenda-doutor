@@ -10,9 +10,10 @@ import {
   deleteAppointment as apiDeleteAppointment,
   getPatientAppointments as apiGetPatientAppointments,
 } from '@/api/appointments'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 import { apiMessage } from '@/utils/apiError'
 import { useDashboardStore } from './dashboard'
+import { createSharedRequest } from '@/utils/sharedRequest'
 
 export const useAppointmentsStore = defineStore('appointments', () => {
   // Falha ao carregar não pode parecer agenda vazia.
@@ -28,15 +29,21 @@ export const useAppointmentsStore = defineStore('appointments', () => {
   const currentStartDate = ref(null)
   const currentEndDate = ref(null)
 
-  async function fetchAppointmentsByDate(startDate, endDate) {
-    isLoading.value = true
+  // A tela e a loja pedem a agenda depois de gravar: as duas usam a mesma busca.
+  const agendaRequest = createSharedRequest()
 
+  function fetchAppointmentsByDate(startDate, endDate) {
     currentStartDate.value = startDate
     currentEndDate.value = endDate
+    return agendaRequest.run(`${startDate}|${endDate || startDate}`, (isLatest) => loadAppointments(startDate, endDate, isLatest))
+  }
 
+  async function loadAppointments(startDate, endDate, isLatest) {
+    isLoading.value = true
     try {
       const params = { startDate, endDate: endDate || startDate }
       const response = await apiGetAppointments(params)
+      if (!isLatest()) return
 
       if (Array.isArray(response.data)) {
         appointments.value = response.data
@@ -45,11 +52,12 @@ export const useAppointmentsStore = defineStore('appointments', () => {
         appointments.value = []
       }
     } catch (error) {
+      if (!isLatest()) return
       console.error('Erro ao buscar agendamentos:', error)
       appointments.value = []
       warn(error, 'Não foi possível carregar a agenda. Confira a internet e atualize a página.')
     } finally {
-      isLoading.value = false
+      if (isLatest()) isLoading.value = false
     }
   }
 
@@ -98,6 +106,7 @@ export const useAppointmentsStore = defineStore('appointments', () => {
     isLoading.value = true
     try {
       await apiCreateAppointment(appointmentData)
+      agendaRequest.changed()
       const dashboardStore = useDashboardStore()
       dashboardStore.fetchDashboardStats()
 
@@ -120,6 +129,7 @@ export const useAppointmentsStore = defineStore('appointments', () => {
     }
     try {
       await apiUpdateAppointment(appointmentId, appointmentData)
+      agendaRequest.changed()
 
       if (options.refetch !== false && currentStartDate.value) {
         await fetchAppointmentsByDate(currentStartDate.value, currentEndDate.value)
@@ -140,6 +150,7 @@ export const useAppointmentsStore = defineStore('appointments', () => {
     isLoading.value = true
     try {
       await apiRescheduleAppointment(appointmentId, appointmentData)
+      agendaRequest.changed()
 
       if (currentStartDate.value) {
         fetchAppointmentsByDate(currentStartDate.value, currentEndDate.value)
@@ -169,6 +180,7 @@ export const useAppointmentsStore = defineStore('appointments', () => {
   async function updateAppointmentStatus(appointmentId, status, options = {}) {
     try {
       await apiUpdateAppointment(appointmentId, { status })
+      agendaRequest.changed()
       const dashboardStore = useDashboardStore()
       dashboardStore.fetchDashboardStats()
 
@@ -207,6 +219,7 @@ export const useAppointmentsStore = defineStore('appointments', () => {
     isLoading.value = true
     try {
       await apiDeleteAppointment(appointmentId)
+      agendaRequest.changed()
 
       // Remove from lists
       todayAppointments.value = todayAppointments.value.filter(a => a._id !== appointmentId)

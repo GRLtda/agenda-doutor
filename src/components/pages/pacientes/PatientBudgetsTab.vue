@@ -8,10 +8,12 @@ import { usePermissions } from '@/composables/usePermissions'
 import { useMoneyMask } from '@/composables/useMoneyMask'
 import { useBudgetsStore } from '@/stores/budgets'
 import { useCrmStore } from '@/stores/crm'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 import BudgetModal from '@/components/modals/BudgetModal.vue'
 import BudgetDetailDrawer from '@/components/pages/orcamentos/BudgetDetailDrawer.vue'
 import { BUDGET_STATUS as statusLabels, isBudgetExpired } from '@/utils/budgets'
+import { formatDate as formatDay } from '@/utils/format'
+import { formatCurrency as formatMoney } from '@/utils/format'
 
 const props = defineProps({
   patientId: {
@@ -69,18 +71,9 @@ function handleDecided(status) {
 }
 
 // Sem financeiro.valores: "*" no lugar do valor.
-function formatCurrency(value) {
-  return maskMoney(value, (v) => new Intl.NumberFormat('pt-BR', {
-    style: 'currency',
-    currency: 'BRL',
-  }).format(Number(v) || 0))
-}
+const formatCurrency = (value) => maskMoney(value, formatMoney)
 
-function formatDate(dateString) {
-  if (!dateString) return ''
-  return new Date(dateString).toLocaleDateString('pt-BR')
-}
-
+const formatDate = (value) => formatDay(value, '')
 function handleCreateBudget() {
   editingBudget.value = null
   showBudgetModal.value = true

@@ -2,7 +2,7 @@
 // Detalhes do cartão, com os blocos de Detalhes do agendamento (AppointmentDetailsModal).
 import { computed, defineAsyncComponent, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 import { Bell, CalendarPlus, Check, ExternalLink, MessageCircle, Pencil, Phone, Tag, Undo2, UserPlus, UserX, Wallet, XCircle } from 'lucide-vue-next'
 import StepDrawer from '@/components/global/StepDrawer.vue'
 import StepDrawerAction from '@/components/global/StepDrawerAction.vue'

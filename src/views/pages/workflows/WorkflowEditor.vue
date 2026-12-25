@@ -20,7 +20,7 @@ import StyledSelect from '@/components/global/StyledSelect.vue'
 import { layoutWorkflow } from '@/utils/workflowLayout'
 import { ArrowLeft, Save, Play, Plus, Trash2, X, MessageSquare, Zap, Clock, GitBranch, Search, Check, AlertCircle, CalendarDays, CalendarCheck, CalendarX, MousePointerClick, FileText, Stethoscope, CheckCircle2, Circle, ArrowRight, SlidersHorizontal, Copy, Network, Undo2, Unplug } from 'lucide-vue-next'
 import AppButton from '@/components/global/AppButton.vue'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 
 // Import styles
 import '@vue-flow/core/dist/style.css'

@@ -1,7 +1,7 @@
 <script setup>
 import { ref, onMounted, computed } from 'vue'
 import { useAnamnesisStore } from '@/stores/anamnesis'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 import { FilePlus2 } from 'lucide-vue-next'
 import CreateAnamnesisModal from '@/components/pages/configuracoes/modals/CreateAnamnesisModal.vue'
 import AppButton from '@/components/global/AppButton.vue'

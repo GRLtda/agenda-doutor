@@ -14,7 +14,7 @@ import {
   Trash2,
   ZoomIn,
 } from 'lucide-vue-next'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 import { usePermissions } from '@/composables/usePermissions'
 import AppButton from '@/components/global/AppButton.vue'
 import PatientTabHeader from '@/components/pages/pacientes/PatientTabHeader.vue'

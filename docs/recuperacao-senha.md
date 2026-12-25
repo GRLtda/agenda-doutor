@@ -1,6 +1,6 @@
 # Recuperação de senha por e-mail
 
-API e configuração: [serviço transacional Resend](../../api-agendadoutor/docs/EMAIL.md).
+API e configuração: [serviço transacional Resend](../../api-clinic/docs/EMAIL.md).
 Login social: [LOGIN_SOCIAL.md](auth/LOGIN_SOCIAL.md).
 
 ## Login
@@ -92,3 +92,8 @@ senha e saída da sessão após redefinição. Não envia e-mails reais.
 Prévia do componente sem API: com `npm run dev`, abra
 `/tests/fixtures/verification-code-preview.html`. Os testes específicos de
 digitação, colagem, foco e acessibilidade estão em `auth-access-code-input.spec.js`.
+
+## Regra de senha
+
+A mesma no cadastro, na redefinição e na conta criada pelo Google: 8 a 128 caracteres, sem senha comum e diferente do
+e-mail. Definida na [API](../../api-clinic/docs/EMAIL.md#regra-de-senha) e repetida em `src/utils/passwordPolicy.js`.

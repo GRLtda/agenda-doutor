@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 import {
   AlertTriangle,
   ArrowDownCircle,

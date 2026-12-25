@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Colocar alguém no funil à mão: paciente da clínica ou pessoa nova pelo celular.
 import { ref } from 'vue'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 import StepDrawer from '@/components/global/StepDrawer.vue'
 import AppTabs from '@/components/global/AppTabs.vue'
 import CurrencyInput from '@/components/global/CurrencyInput.vue'

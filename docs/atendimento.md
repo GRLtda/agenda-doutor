@@ -29,6 +29,12 @@ Iniciar continua sendo uma escrita separada na rota auditada `PATCH /v2/appointm
 `finishedAt`; atendimentos realizados mostram “Finalizado às HH:MM · N min” no lugar
 do cronômetro. Atendimentos antigos sem `startedAt` contam a partir da abertura.
 
+### Atendimento marcado para outro dia
+
+Iniciar um atendimento marcado para um dia futuro pede confirmação (`EarlyStartDialog`, `useEarlyStart`): mostra o
+paciente, o dia marcado e avisa que o horário na agenda não muda. Vale no quadro de Atendimentos, no detalhe do
+agendamento e ao abrir o atendimento pelo endereço; “Voltar” não inicia nada. Mais tarde no mesmo dia não pergunta.
+
 ## Layout
 
 Mesmo padrão do `DefaultLayout`: sidebar e topbar brancas e contínuas; a borda e o
@@ -197,6 +203,7 @@ das etapas é da tela:
   O botão de fechar é o círculo de fora na web e o X de dentro só no celular. Abaixo, três etapas
   em barras de 4px (verde concluída, azul atual) com
   resumo vivo: “N procedimentos”, “R$ X recebido”, “R$ X em A receber” ou “Quitado”.
+- **Sem valor a cobrar** há uma etapa só: resumo, retorno recomendado e Finalizar.
 - Resumo: itens com preço original riscado e desconto, métricas (Desconto, Custo
   estimado, Lucro estimado) e “Ajustar custos deste atendimento” recolhível.
 - Recebimento: chave “Receber agora”, cartões Total recebido / Falta receber, novo

@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 import { useClinicStore } from '@/stores/clinic'
 import { useAuthStore } from '@/stores/auth'
 import {
@@ -45,7 +45,7 @@ const statusMap = {
   trialing: { label: 'Período de teste', tone: 'info', icon: Clock },
   trial: { label: 'Período de teste', tone: 'info', icon: Clock },
   free: { label: 'Sem assinatura', tone: 'neutral', icon: Package },
-  enterprise: { label: 'Enterprise', tone: 'brand', icon: Shield },
+  enterprise: { label: 'Clínica', tone: 'brand', icon: Shield },
   enterprise_plus: { label: 'Enterprise Plus', tone: 'brand', icon: Shield },
   lifetime: { label: 'Vitalício', tone: 'brand', icon: CheckCircle },
 }
@@ -59,7 +59,8 @@ const paymentStatusMap = {
 
 const actions = computed(() => subscription.value?.actions || {})
 const accessWarning = computed(() => subscription.value?.accessWarning || null)
-const plans = computed(() => subscription.value?.plans || [])
+// Do mais barato para o mais caro; plano sem preço (sob consulta) fica no fim.
+const plans = computed(() => [...(subscription.value?.plans || [])].sort((a, b) => (a.monthlyAmount ?? Infinity) - (b.monthlyAmount ?? Infinity) || 0))
 const currentPlan = computed(() => plans.value.find((plan) => plan.isCurrent) || null)
 
 const currentStatus = computed(() => {
@@ -124,8 +125,8 @@ function planButton(plan) {
   const currentAmount = currentPlan.value?.monthlyAmount
   if (currentAmount != null && plan.monthlyAmount != null) {
     return plan.monthlyAmount > currentAmount
-      ? { label: 'Fazer upgrade', disabled: true }
-      : { label: 'Fazer downgrade', disabled: true }
+      ? { label: 'Plano maior que o atual', disabled: true }
+      : { label: 'Plano menor que o atual', disabled: true }
   }
   return { label: 'Indisponível', disabled: true }
 }

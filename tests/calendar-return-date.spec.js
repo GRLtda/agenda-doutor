@@ -5,7 +5,7 @@ import { flushPromises, shallowMount } from '@vue/test-utils'
 const mocks = vi.hoisted(() => ({ create: vi.fn().mockResolvedValue({ success: true }) }))
 vi.mock('@/stores/permissions', async () => (await import('./helpers/permissions-mock.js')).default)
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }), useRoute: () => ({ query: {} }) }))
-vi.mock('vue-toastification', () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn() }) }))
+vi.mock('@/lib/toast', () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn() }) }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ user: { _id: 'd1', role: 'owner' } }) }))
 vi.mock('@/stores/patients', () => ({ usePatientsStore: () => ({ allPatients: [{ _id: 'p1', name: 'Ana' }], searchResults: [], fetchAllPatients: vi.fn() }) }))
 vi.mock('@/stores/clinic', () => ({ useClinicStore: () => ({ currentClinic: { staff: [], workingHours: [] }, fetchClinic: vi.fn(), fetchUnits: vi.fn() }) }))

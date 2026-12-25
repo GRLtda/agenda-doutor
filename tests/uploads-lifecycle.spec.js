@@ -3,7 +3,7 @@ import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import { toast as sonner } from 'vue-sonner'
 import AppToaster from '@/components/global/AppToaster.vue'
-import { useToast } from '@/lib/sonnerToastification'
+import { useToast } from '@/lib/toast'
 
 let wrapper
 beforeEach(() => {

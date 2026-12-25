@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ArrowLeft, ArrowRight, Crosshair, Download, Image as ImageIcon, LayoutGrid, Loader2, Minus, Plus, Trash2, Upload, X } from 'lucide-vue-next'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 import { useAuthStore } from '@/stores/auth'
 import { IMAGE_ACCEPT, isSupportedPhoto, tooLargeHeif, HEIF_LIMIT_ERROR, isHeif, previewHeif } from '@/utils/imageUpload'
 import { MONTAGE_GAP, MONTAGE_LAYOUTS, MONTAGE_RATIOS, cellRects, clamp, cropRect, layoutFor, montageCaption, panOffset, previewImageStyle } from '@/utils/montage'

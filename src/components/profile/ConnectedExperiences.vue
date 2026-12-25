@@ -22,6 +22,7 @@ import AppButton from '@/components/global/AppButton.vue'
 import FormInput from '@/components/global/FormInput.vue'
 import AppSkeleton from '@/components/global/AppSkeleton.vue'
 import AppEmptyState from '@/components/global/AppEmptyState.vue'
+import { formatDate as formatDay } from '@/utils/format'
 
 const emit = defineEmits(['go-security'])
 
@@ -65,15 +66,7 @@ const items = computed(() => {
 
 const currentPath = () => route.fullPath || '/'
 
-function formatDate(value) {
-  if (!value) return ''
-  try {
-    return new Date(value).toLocaleDateString('pt-BR')
-  } catch {
-    return ''
-  }
-}
-
+const formatDate = (value) => formatDay(value, '')
 function setError(error) {
   const parsed = typeof error?.message === 'string' && error.code ? error : parseOAuthApiError(error)
   message.value = { type: 'error', text: parsed.message, code: parsed.code }

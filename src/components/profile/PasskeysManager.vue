@@ -40,6 +40,7 @@ import SecurityRow from '@/components/profile/SecurityRow.vue'
 import StatusPill from '@/components/global/StatusPill.vue'
 import FormAlert from '@/components/global/FormAlert.vue'
 import AppSkeleton from '@/components/global/AppSkeleton.vue'
+import { formatDate as formatDay } from '@/utils/format'
 
 const PENDING_KEY = 'passkey_pending_action'
 const RESULT_KEY = 'oauth_result' // mesma chave escrita pelo retorno do provedor (/auth/callback)
@@ -67,15 +68,7 @@ const hasPassword = computed(() => authStore.hasPassword)
 const identities = computed(() => authStore.connectedIdentities)
 const showCard = computed(() => webauthnStatus.value.enabled)
 
-function formatDate(value) {
-  if (!value) return ''
-  try {
-    return new Date(value).toLocaleDateString('pt-BR')
-  } catch {
-    return ''
-  }
-}
-
+const formatDate = (value) => formatDay(value, '')
 function setFeedback(type, title, text) {
   feedback.value = { type, title, text }
 }

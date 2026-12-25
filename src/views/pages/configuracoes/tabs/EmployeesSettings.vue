@@ -4,7 +4,7 @@
 import { ref, onMounted, onBeforeUnmount, computed, watch } from 'vue'
 import { format } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 import { UserPlus, Trash2, UserCog, UserCheck, Mail, Users, XCircle, Copy, RotateCw, Clock, Stethoscope } from 'lucide-vue-next'
 import { formatPhone } from '@/directives/phone-mask'
 import { useEmployeesStore } from '@/stores/employees'
@@ -24,6 +24,7 @@ import { usePermissionsStore } from '@/stores/permissions'
 import { changeMemberRole, fetchMembers, fetchRoles } from '@/api/permissions'
 import { getPlanLimits } from '@/api/employees'
 import { MEMBER_CATEGORY_LABELS } from '@/permissions/memberCategory'
+import { formatDate as formatDay } from '@/utils/format'
 
 const employeesStore = useEmployeesStore()
 const authStore = useAuthStore()
@@ -175,13 +176,7 @@ function photoFailed(url) {
   failedPhotos.value = new Set([...failedPhotos.value, url])
 }
 
-function formatDate(value) {
-  if (!value) return '—'
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return '—'
-  return format(date, 'dd/MM/yyyy', { locale: ptBR })
-}
-
+const formatDate = (value) => formatDay(value, '—')
 const isDeclined = (invite) => invite.status === 'declined'
 
 function isExpired(invite) {
@@ -287,7 +282,7 @@ async function copyInviteLink(token) {
     <Teleport to="#tab-actions">
       <AppButton v-if="canInvite" variant="primary" @click="isModalOpen = true">
         <UserPlus :size="16" />
-        Convidar Funcionário
+        Convidar membro
       </AppButton>
     </Teleport>
 
@@ -359,7 +354,7 @@ async function copyInviteLink(token) {
                     :icon="Users"
                   />
                   <div v-if="canInvite" class="empty-action">
-                    <AppButton variant="primary" @click="isModalOpen = true"><UserPlus :size="16" />Convidar Funcionário</AppButton>
+                    <AppButton variant="primary" @click="isModalOpen = true"><UserPlus :size="16" />Convidar membro</AppButton>
                   </div>
                 </td>
               </tr>

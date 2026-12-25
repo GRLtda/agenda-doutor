@@ -101,7 +101,7 @@ describe('Sidebar recolhida: submenu flutuante', () => {
     await nextTick()
 
     const items = [...flyout().querySelectorAll('.flyout-link')].map((node) => node.textContent.trim())
-    expect(items).toEqual(['Visão Geral', 'Produtos', 'Lotes', 'Movimentações', 'Kits'])
+    expect(items).toEqual(['Resumo', 'Produtos', 'Lotes', 'Movimentações', 'Kits'])
   })
 
   it('Enter abre o painel e Escape fecha devolvendo o foco ao item', async () => {

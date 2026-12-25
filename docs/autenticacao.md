@@ -117,7 +117,11 @@ Credenciais erradas usam a mensagem da API ("E-mail ou senha incorretos...").
 
 Não há polling, recarga automática da página nem repetição automática de
 escritas por causa desse aviso. O refresh após 401 mantém a repetição já
-existente da chamada autenticada; indisponibilidade não aciona essa repetição.
+existente da chamada autenticada; HTTP 5xx e timeout não acionam repetição.
+
+Só consulta (`GET`) que cai com `ERR_NETWORK` é repetida, uma única vez, após 1 segundo: o iPhone derruba a conexão
+quando o app volta do segundo plano. O aviso e o registro da falha só acontecem se a segunda tentativa também falhar.
+Envio (`POST`, `PUT`, `PATCH`, `DELETE`) nunca é repetido, para não gravar em dobro.
 O usuário precisa repetir uma ação que falhou depois da recuperação. O banner
 não afirma que um salvamento falho foi concluído e não cria fila offline.
 
@@ -223,7 +227,20 @@ O modo cookie é o padrão; `VITE_AUTH_COOKIES=false` desliga (contrato e prote�
 - Os tokens ficam em cookies HttpOnly. O `localStorage` guarda só `{ session: "cookie", expires_at }`.
 - Toda chamada (menos as `skipAuth`) vai com `withCredentials` e `X-Auth-Mode: cookie`, sem `Authorization`.
 - Quem já estava logado troca os tokens por cookie na primeira chamada, sem entrar de novo.
-- Sem a variável, tudo segue como antes (Bearer).
+- Com `VITE_AUTH_COOKIES=false`, tudo segue como antes (Bearer).
+- **Só no `npm run dev`:** o cookie é usado quando a API está no mesmo endereço da página e em `https`, `localhost` ou `127.0.0.1`.
+  Com a API pelo IP da rede (`http://192.168.x.x:3001`, para testar no celular) ou em outro site, o navegador descarta o cookie
+  `Secure` sem avisar: o login dava certo e a tela voltava com "Sua sessão terminou". Nesses casos o app usa token sozinho
+  (`services/sessionMode.js`). A versão publicada sempre usa cookie.
+
+## Versão do app nas requisições
+
+Toda requisição da área logada leva `X-App-Version`, com a data e hora (UTC) em que o app foi gerado (`dev` em
+desenvolvimento). O build grava o valor em `<meta name="app-version">` no `index.html`, `src/utils/appVersion.ts` lê e
+`src/api/index.js` envia. Rotas públicas (`skipAuth`), como anamnese e termo do paciente, não levam.
+
+A API guarda no perfil só quando muda: [Versão do app (API)](../../api-clinic/docs/auth/CONTA_V2.md#versão-do-app).
+É diferente da versão mostrada no menu, que é a do [histórico de novidades](avisos-funcionalidades.md#versão-no-menu-e-bolinha-de-novidade).
 
 ## Erros da v2
 

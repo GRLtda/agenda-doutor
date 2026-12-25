@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 import AppButton from '@/components/global/AppButton.vue'
 import WorkflowActionDialog from '@/components/pages/workflows/WorkflowActionDialog.vue'
 import WorkflowAppointmentPreview from '@/components/pages/workflows/WorkflowAppointmentPreview.vue'

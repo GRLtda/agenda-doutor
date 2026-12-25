@@ -52,7 +52,7 @@ Comportamento:
 
 Como testar: `npm run test:sidebar` (comportamento) e `npm run dev:sidebar-preview`
 (prévia isolada em `http://127.0.0.1:5188/`, com a sidebar real e rotas simuladas;
-`?recolhida=0` abre expandida e `?erro-whatsapp=1` mostra o alerta em Marketing).
+`?recolhida=0` abre expandida, `?erro-whatsapp=1` mostra o alerta em Marketing e `?nova=1` a bolinha de versão nova).
 
 Quando o conteúdo usar o canvas `--ds-canvas`, a sidebar ganha
 `border-right: 1px solid var(--ds-border)` para manter um limite nítido.
@@ -142,7 +142,7 @@ O texto sempre nomeia o status; a cor só reforça.
 | --- | --- |
 | Dropdown / menu | `--ds-surface`, borda `--ds-border`, raio `--ds-radius-md`, `--ds-shadow-md`, padding 4px; itens com raio `--ds-radius-sm` e hover `--ds-surface-muted`; ação destrutiva em `--ds-text-danger`. |
 | Tooltip | Fundo `#0F172A`, texto branco 12px, raio `--ds-radius-xs`. |
-| Toast | Borda `--ds-border`, raio `--ds-radius-md`, `--ds-shadow-lg`. |
+| Toast | No topo, ao centro. Borda `--ds-border`, raio `--ds-radius-md`, `--ds-shadow-lg`. |
 | Drawer | Raio `--ds-radius-xl` no desktop, `--ds-shadow-lg`. Sempre o `StepDrawer`, com uma ou mais etapas (veja abaixo). |
 | Modal | Raio `--ds-radius-xl`, `--ds-shadow-xl`, sem borda, sobre `--ds-overlay`; rodapé em `--ds-surface-subtle` com as ações à direita. |
 
@@ -158,6 +158,14 @@ Quando usar e como criar: [Avisos de novas funcionalidades](../avisos-funcionali
 - **Camada:** `z-index` 900, acima da página e abaixo de menus, drawers e modais.
 - **Tag:** pílula `--azul-principal` com "Novo" em branco, 11px/600, à direita do item (no celular, ao lado do nome).
 - É a única superfície azul cheia do sistema. Não use o balão para erro, cobrança ou confirmação.
+
+### Versão e bolinha de novidade
+
+[BrandVersionLink](../../src/components/global/BrandVersionLink.vue): símbolo, nome e versão num só link para as novidades
+do site, na sidebar e no perfil do celular. Com versão ainda não aberta, mostra uma bolinha de 8px em
+`--azul-principal` ao lado do número (sidebar recolhida: no canto do símbolo, com anel `--ds-surface`). O texto do link
+também avisa, para não depender da cor. Azul é novidade; amarelo é pendência de segurança (`SecurityAlertDot`).
+Funcionamento: [Versão no menu](../avisos-funcionalidades.md#versão-no-menu-e-bolinha-de-novidade).
 
 ### Notificações (sino da TopBar)
 

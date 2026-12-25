@@ -2,7 +2,7 @@
 // Tabela de modelos (termos de consentimento e anamnese) com seleção em lote.
 // Documentação: docs/termos-e-anamneses.md
 import { computed, ref, watch } from 'vue'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 import { Copy, FilePlus2, Pencil, Trash2 } from 'lucide-vue-next'
 import AppTableList from '@/components/global/AppTableList.vue'
 import AppDropdownActions from '@/components/global/AppDropdownActions.vue'

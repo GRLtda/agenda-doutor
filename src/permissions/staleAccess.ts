@@ -34,7 +34,7 @@ export const staleAccessMessage = (moduleLabel?: string | null): string =>
 
 async function defaultToast(): Promise<ToastLike | null> {
   try {
-    const { useToast } = await import('vue-toastification')
+    const { useToast } = await import('@/lib/toast')
     return useToast() as unknown as ToastLike
   } catch {
     return null
@@ -54,6 +54,8 @@ export async function handleStalePermission(error: unknown, deps: { toast?: Toas
     const { usePermissionsStore } = await import('@/stores/permissions')
     const store = usePermissionsStore()
     await store.load()
+    const { useAuthStore } = await import('@/stores/auth')
+    useAuthStore().markUserStale()
     const { default: router } = await import('@/router')
     const current = router.currentRoute.value
     if (current.meta.public || current.meta.skipPermissionGuard) return

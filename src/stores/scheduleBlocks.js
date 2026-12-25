@@ -8,6 +8,7 @@ import {
   getScheduleBlockConflicts as apiGetScheduleBlockConflicts,
   deleteScheduleBlock as apiDeleteScheduleBlock,
 } from '@/api/schedule-blocks'
+import { createSharedRequest } from '@/utils/sharedRequest'
 
 export const useScheduleBlocksStore = defineStore('scheduleBlocks', () => {
   const blocks = ref([])
@@ -16,24 +17,30 @@ export const useScheduleBlocksStore = defineStore('scheduleBlocks', () => {
   const currentEndDate = ref(null)
   const currentDoctorFilter = ref(null)
 
-  async function fetchBlocksByDate(startDate, endDate, doctor = null) {
-    isLoading.value = true
+  const blocksRequest = createSharedRequest()
+
+  function fetchBlocksByDate(startDate, endDate, doctor = null) {
     currentStartDate.value = startDate
     currentEndDate.value = endDate || startDate
     currentDoctorFilter.value = doctor || null
+    return blocksRequest.run(`${startDate}|${endDate || startDate}|${doctor || ''}`, (isLatest) => loadBlocks(startDate, endDate, doctor, isLatest))
+  }
 
+  async function loadBlocks(startDate, endDate, doctor, isLatest) {
+    isLoading.value = true
     try {
-      blocks.value = await apiGetScheduleBlocks({
+      const list = await apiGetScheduleBlocks({
         startDate,
         endDate: endDate || startDate,
         doctor: doctor || undefined,
       })
+      if (isLatest()) blocks.value = list
     } catch (error) {
       console.error('Erro ao buscar bloqueios de agenda:', error)
-      blocks.value = []
+      if (isLatest()) blocks.value = []
       return { success: false, error }
     } finally {
-      isLoading.value = false
+      if (isLatest()) isLoading.value = false
     }
 
     return { success: true, data: blocks.value }
@@ -48,6 +55,7 @@ export const useScheduleBlocksStore = defineStore('scheduleBlocks', () => {
     isLoading.value = true
     try {
       const data = await apiCreateScheduleBlock(payload)
+      blocksRequest.changed()
       await refreshCurrentWindow()
       return { success: true, data }
     } catch (error) {
@@ -72,6 +80,7 @@ export const useScheduleBlocksStore = defineStore('scheduleBlocks', () => {
     isLoading.value = true
     try {
       const data = await apiUpdateScheduleBlock(blockId, payload)
+      blocksRequest.changed()
       await refreshCurrentWindow()
       return { success: true, data }
     } catch (error) {
@@ -86,6 +95,7 @@ export const useScheduleBlocksStore = defineStore('scheduleBlocks', () => {
     isLoading.value = true
     try {
       await apiDeleteScheduleBlock(blockId)
+      blocksRequest.changed()
       blocks.value = blocks.value.filter((block) => block._id !== blockId)
       return { success: true }
     } catch (error) {

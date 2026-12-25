@@ -6,7 +6,7 @@ import {
   upsertMessageSetting,
   deleteMessageSetting,
 } from '@/api/crm'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 import { apiMessage } from '@/utils/apiError'
 import { useCrmTemplatesStore } from './crmTemplates' // Importa a store de templates
 

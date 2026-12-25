@@ -22,7 +22,6 @@ export default defineConfig({
       { find: '@/api/patients', replacement: at('./tests/chat-preview/api-patients.js') },
       { find: '@/features/chat/chatRealtime', replacement: at('./tests/chat-preview/realtime.js') },
       { find: '@/stores/lia', replacement: at('./tests/chat-preview/lia.js') },
-      { find: 'vue-toastification', replacement: at('./src/lib/sonnerToastification.js') },
       { find: '@', replacement: at('./src') },
     ],
   },

@@ -30,6 +30,15 @@ Clarity** (`src/main.ts` e `src/services/clarity.js` só os ligam fora dos modos
 rotas do SPA: `no-store`, para que um deploy novo apareça sem limpar o cache. `/health` devolve
 `health.json`.
 
+Arquivo inexistente em `/assets/` **não pode ficar em cache**. Durante uma publicação, alguém pode pedir um arquivo que ainda não
+chegou; guardado por 1 ano, o "não encontrado" quebra a tela para todos, mesmo depois de o arquivo existir.
+
+- **nginx:** o cache longo vale só para arquivo existente (sem `always`); o 404 responde `no-store`.
+- **Vercel:** o cabeçalho vale para o caminho, exista ou não o arquivo. Por isso `Cloudflare-CDN-Cache-Control: no-store` impede o
+  Cloudflare de guardar `/assets/*`. A Vercel e o navegador continuam com o cache longo.
+
+Se uma tela ficar quebrada após publicar, limpe o cache do Cloudflare (Purge Cache) em vez de renomear o arquivo.
+
 ## Testar localmente
 
 ```powershell

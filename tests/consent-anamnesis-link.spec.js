@@ -6,7 +6,7 @@ import Answer from '@/views/public/AnswerAnamnesisView.vue'
 const mocks = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn(), token: '' }))
 vi.mock('@/api/index', () => ({ default: mocks }))
 vi.mock('vue-router', () => ({ useRoute: () => ({ params: { token: mocks.token } }) }))
-vi.mock('vue-toastification', () => ({ useToast: () => ({ error: vi.fn(), success: vi.fn() }) }))
+vi.mock('@/lib/toast', () => ({ useToast: () => ({ error: vi.fn(), success: vi.fn() }) }))
 vi.mock('canvas-confetti', () => ({ default: vi.fn() }))
 
 const token = 'AbCd-12_3456'

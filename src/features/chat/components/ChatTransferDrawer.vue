@@ -1,7 +1,7 @@
 <script setup>
 // Transferir conversa (StepDrawer de uma etapa): busca na equipe ativa e escolhe quem vai atender.
 import { computed, onMounted, ref } from 'vue'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 import { Check, Users } from 'lucide-vue-next'
 import StepDrawer from '@/components/global/StepDrawer.vue'
 import AppSearchInput from '@/components/global/AppSearchInput.vue'

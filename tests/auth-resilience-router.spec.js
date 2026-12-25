@@ -8,7 +8,6 @@ vi.mock('vue-router', () => ({
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => mocks.auth }))
 // O guard de permissão roda depois destas guardas; aqui ele libera tudo (docs/permissoes.md).
 vi.mock('@/stores/permissions', () => ({ usePermissionsStore: () => ({ ensureLoaded: async () => true, can: () => true, canAny: () => true }) }))
-vi.mock('@/composables/usePlanAccess', () => ({ checkPlanAccess: () => true, getRouteFeature: () => null }))
 vi.mock('@/router/dashboard', () => ({ default: [] }))
 vi.mock('@/views/pages/autenticacao/LoginView.vue', () => ({ default: {} }))
 vi.mock('@/views/pages/autenticacao/RegisterView.vue', () => ({ default: {} }))
@@ -21,7 +20,7 @@ const target = { name: 'calendario', path: '/calendario', fullPath: '/calendario
 beforeEach(() => {
   mocks.auth = {
     isAuthenticated: true, hasClinic: true, user: { clinic: { subscriptionStatus: 'active', plan: 'basic' } },
-    sessionValidationUnavailable: true, fetchUser: vi.fn().mockResolvedValue(null),
+    sessionValidationUnavailable: true, isUserFresh: () => false, fetchUser: vi.fn().mockResolvedValue(null),
   }
 })
 it('recarregar rota com perfil em cache e API fora do ar não redireciona', async () => {

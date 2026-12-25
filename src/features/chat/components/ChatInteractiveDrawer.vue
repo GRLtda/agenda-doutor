@@ -2,7 +2,7 @@
 // Enviar botões ou lista (StepDrawer de uma etapa). O que cada botão faz quando o paciente toca é decidido aqui
 // e guardado no servidor; o WhatsApp só devolve qual opção foi escolhida. Contrato: api-clinic/docs/chat/BOTOES.md
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 import { ImagePlus, Plus, Send, Trash2 } from 'lucide-vue-next'
 import StepDrawer from '@/components/global/StepDrawer.vue'
 import FormInput from '@/components/global/FormInput.vue'

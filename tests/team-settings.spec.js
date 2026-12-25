@@ -17,7 +17,7 @@ vi.mock('@/stores/auth', () => ({ useAuthStore: () => mocks.auth }))
 vi.mock('@/composables/usePlanAccess', () => ({ usePlanAccess: () => ({ currentPlan: { value: 'premium' } }) }))
 vi.mock('@/api/permissions', () => ({ fetchMembers: vi.fn().mockResolvedValue([]), fetchRoles: vi.fn().mockResolvedValue([]), changeMemberRole: vi.fn() }))
 vi.mock('@/api/employees', () => ({ getPlanLimits: vi.fn().mockResolvedValue({ includedDoctors: 3, currentDoctors: 0, pendingInvites: 1, availableSlots: 1 }) }))
-vi.mock('vue-toastification', () => ({ useToast: () => mocks.toast }))
+vi.mock('@/lib/toast', () => ({ useToast: () => mocks.toast }))
 
 const day = 24 * 60 * 60 * 1000
 const ownerPhoto = 'https://cdn.exemplo.test/foto-owner.jpg'

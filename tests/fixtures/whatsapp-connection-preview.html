@@ -41,7 +41,7 @@
   <body>
     <nav>
       Prévia com dados fictícios <a href="?state=disconnected">Desconectado</a
-      ><a href="?state=loading">Carregando</a><a href="?state=initializing">Preparação</a
+      ><a href="?state=reconnecting">Reconectando</a><a href="?state=loading">Carregando</a><a href="?state=initializing">Preparação</a
       ><a href="?state=qrcode_pending">QR</a><a href="?state=connected">Conectado</a
       ><a href="?state=connected&missing=1">Dados ausentes</a><a href="?state=connected&long=1">Biografia longa</a><a href="?state=api_error">Erro</a><a href="?mobile=1&state=connected">Celular</a><a href="?desktop=1&state=connected">Desktop</a>
     </nav>
@@ -51,6 +51,7 @@
       import { createApp } from 'vue'
       import { createPinia } from 'pinia'
       import { useCrmStore } from '/src/stores/crm.js'
+      import { usePermissionsStore } from '/src/stores/permissions'
       import Connection from '/src/views/pages/marketing/pages/ConnectionTab.vue'
       const query = new URLSearchParams(location.search)
       if (query.has('mobile') || query.has('desktop')) {
@@ -69,6 +70,7 @@
         const app = createApp(Connection),
           pinia = createPinia()
         app.use(pinia)
+        usePermissionsStore(pinia).can = () => true
         const store = useCrmStore(pinia)
         function apply(state) {
           store.status = state
@@ -102,6 +104,8 @@
         store.initiateOrResetConnection = async () => apply('qrcode_pending')
         store.logoutConnection = async () => apply('disconnected')
         store.stopPolling = () => {}
+        store.watchStatus = () => {}
+        store.unwatchStatus = () => {}
         app.mount('#app')
       }
     </script>

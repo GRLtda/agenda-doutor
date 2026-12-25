@@ -57,6 +57,15 @@ it('rotas públicas não enviam cookie nem header', async () => {
   const request = await sent({ skipAuth: true })
   expect(request.withCredentials).toBeFalsy()
   expect(request.headers['X-Auth-Mode']).toBeUndefined()
+  expect(request.headers['X-App-Version']).toBeUndefined()
+})
+
+it('toda requisição da área logada diz qual app está em uso', async () => {
+  expect((await sent()).headers['X-App-Version']).toBe('dev')
+  document.head.innerHTML = '<meta name="app-version" content="2026-12-23T22:41Z">'
+  vi.resetModules()
+  expect((await import('@/utils/appVersion')).APP_VERSION).toBe('2026-12-23T22:41Z')
+  document.head.innerHTML = ''
 })
 
 it('quem já estava logado troca os tokens por cookie na primeira chamada', async () => {
@@ -83,4 +92,31 @@ it('erro da v2: campos viram { campo: mensagem } e a mensagem chega na raiz', ()
   exposeErrorMessage({ response: { data } })
   expect(data.message).toBe('Confira os campos.')
   expect(data.code).toBe('VALIDATION_ERROR')
+})
+
+it.each([
+  ['http://localhost:3001/', true],
+  ['http://192.168.10.222:3001/', false],
+  ['https://api-dev.agendadoutor.com', false],
+])('em desenvolvimento, API em %s usa cookie: %s', async (url, cookie) => {
+  vi.stubEnv('VITE_API_BASE_URL', url)
+  const request = await sent()
+  expect(request.headers['X-Auth-Mode']).toBe(cookie ? 'cookie' : undefined)
+  expect(Boolean(request.withCredentials)).toBe(cookie)
+})
+
+it('API por IP da rede: descarta a marca de cookie antiga e o login segue com token', async () => {
+  vi.stubEnv('VITE_API_BASE_URL', 'http://192.168.10.222:3001/')
+  localStorage.setItem('auth_tokens', JSON.stringify({ session: 'cookie', expires_at: Date.now() + 600000 }))
+  mocks.login.mockResolvedValue({ data: { data: { token_type: 'Bearer', access_token: 'a', refresh_token: 'r', expires_in: 900 } } })
+  const store = useAuthStore()
+  expect(store.isAuthenticated).toBe(false)
+  expect((await store.login({ email: 'a@b.c', password: 'x' })).success).toBe(true)
+  expect((await sent()).headers.Authorization).toBe('Bearer a')
+})
+
+it('na versão publicada o cookie não depende do endereço da API', async () => {
+  vi.stubEnv('DEV', false)
+  vi.stubEnv('VITE_API_BASE_URL', 'https://api.agendadoutor.com')
+  expect((await sent()).headers['X-Auth-Mode']).toBe('cookie')
 })

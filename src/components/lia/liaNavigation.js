@@ -2,10 +2,11 @@ const paths = new Set([
   '/', '/perfil', '/ajuda', '/calendario', '/atendimentos', '/pacientes', '/pacientes/novo',
   '/procedimentos', '/anamneses', '/termos', '/galeria', '/aniversariantes',
   '/financeiro', '/financeiro/receber', '/financeiro/pagar', '/financeiro/caixa',
-  '/marketing/conexao', '/marketing/mensagens', '/marketing/modelos', '/marketing/logs',
+  '/marketing/conexao', '/marketing/chat', '/marketing/mensagens', '/marketing/modelos', '/marketing/logs',
   '/workflows', '/workflows/execucoes', '/estoque', '/estoque/produtos', '/estoque/lotes',
   '/estoque/movimentacoes', '/estoque/kits',
 ])
+const patientPage = /^\/pacientes\/[a-f0-9]{24}$/i
 const settingsTabs = new Set(['unidades', 'identidade', 'horario', 'configuracoes', 'funcionarios', 'auditoria', 'anamnese', 'termos'])
 const profileTabs = new Set(['personal', 'security', 'connected', 'devices', 'storage', 'subscription', 'email'])
 const creationTabs = new Set(['termos', 'anamnese', 'unidades'])
@@ -43,10 +44,10 @@ export function safeProductNavigation(targets) {
     if (!target.to.startsWith('/') || target.to.startsWith('//') || /[\\\u0000-\u001f]/.test(target.to)) return false
     let url
     try { url = new URL(target.to, 'https://agenda.invalid') } catch { return false }
-    if (url.origin !== 'https://agenda.invalid' || !paths.has(url.pathname) || url.hash) return false
+    if (url.origin !== 'https://agenda.invalid' || !(paths.has(url.pathname) || patientPage.test(url.pathname)) || url.hash) return false
     const keys = [...url.searchParams.keys()]
     if (new Set(keys).size !== keys.length) return false
-    if (!keys.length) return url.pathname !== '/'
+    if (!keys.length) return true
     if (url.pathname === '/atendimentos') return validAppointmentFilters(url.searchParams)
     if (url.pathname === '/') {
       if (keys.length === 3) return url.searchParams.get('settings') === '1' && creationTabs.has(url.searchParams.get('tab')) && url.searchParams.get('create') === '1'

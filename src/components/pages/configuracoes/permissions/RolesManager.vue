@@ -7,7 +7,7 @@
  * Ver docs/permissoes.md#tela-de-gestão.
  */
 import { computed, onMounted, ref } from 'vue'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 import { Shield, ShieldPlus, Pencil, Copy, Trash2, Eye, Check, X, Info, AlertTriangle } from 'lucide-vue-next'
 import AppButton from '@/components/global/AppButton.vue'
 import AppEmptyState from '@/components/global/AppEmptyState.vue'

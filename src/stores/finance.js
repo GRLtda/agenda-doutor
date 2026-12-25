@@ -49,7 +49,8 @@ async function fetchDashboardData(period = 'month', startDate = null, endDate = 
     topClients.value = data.topClients || []
     kpi.value = data.kpi || { averageTicket: 0, proceduresCount: 0, appointmentsCount: 0 }
     comparison.value = data.comparison || { current: 0, previous: 0 }
-    topProcedures.value = data.topProcedures || []
+    // Mais realizados primeiro. Vem de `revenueByProcedure`, que já traz receita e quantidade de todos.
+    topProcedures.value = [...revenueByProcedure.value].sort((a, b) => b.count - a.count).slice(0, 5)
     lastSynced.value = data.lastSynced || null
 
   } catch (err) {
@@ -60,71 +61,12 @@ async function fetchDashboardData(period = 'month', startDate = null, endDate = 
     revenueByProcedure.value = []
     dailyRevenue.value = []
     previousDailyRevenue.value = []
+    topClients.value = []
+    topProcedures.value = []
     kpi.value = { averageTicket: 0, proceduresCount: 0, appointmentsCount: 0 }
     comparison.value = { current: 0, previous: 0 }
   } finally {
     isLoading.value = false
-  }
-}
-
-// Pagination State
-const topClientsPaginated = ref({
-  data: [],
-  pagination: {
-    total: 0,
-    page: 1,
-    pages: 1,
-    limit: 5
-  },
-  isLoading: false,
-  error: ''
-})
-
-async function fetchTopClients({ period = 'month', startDate = null, endDate = null, page = 1, search = '', professionalId = null } = {}) {
-  topClientsPaginated.value.isLoading = true
-  topClientsPaginated.value.error = ''
-  try {
-    const response = await apiClient.get('/v2/financeiro/analise/pacientes', {
-      params: { period, startDate, endDate, page, search, professionalId }
-    })
-    topClientsPaginated.value.data = response.data.data.patients
-    topClientsPaginated.value.pagination = response.data.data.pagination
-  } catch (err) {
-    console.error('Error fetching top clients:', err)
-    topClientsPaginated.value.data = []
-    topClientsPaginated.value.error = apiMessage(err, 'Não foi possível carregar os pacientes agora. Tente de novo em instantes.')
-  } finally {
-    topClientsPaginated.value.isLoading = false
-  }
-}
-
-const topProceduresPaginated = ref({
-  data: [],
-  pagination: {
-    total: 0,
-    page: 1,
-    pages: 1,
-    limit: 5
-  },
-  isLoading: false,
-  error: ''
-})
-
-async function fetchTopProcedures({ period = 'month', startDate = null, endDate = null, page = 1, search = '', professionalId = null } = {}) {
-  topProceduresPaginated.value.isLoading = true
-  topProceduresPaginated.value.error = ''
-  try {
-    const response = await apiClient.get('/v2/financeiro/analise/procedimentos', {
-      params: { period, startDate, endDate, page, search, professionalId }
-    })
-    topProceduresPaginated.value.data = response.data.data.procedures
-    topProceduresPaginated.value.pagination = response.data.data.pagination
-  } catch (err) {
-    console.error('Error fetching top procedures:', err)
-    topProceduresPaginated.value.data = []
-    topProceduresPaginated.value.error = apiMessage(err, 'Não foi possível carregar os procedimentos agora. Tente de novo em instantes.')
-  } finally {
-    topProceduresPaginated.value.isLoading = false
   }
 }
 
@@ -143,12 +85,6 @@ return {
   kpi,
   comparison,
   lastSynced,
-  fetchDashboardData,
-
-  // Pagination
-  topClientsPaginated,
-  fetchTopClients,
-  topProceduresPaginated,
-  fetchTopProcedures
+  fetchDashboardData
 }
 })

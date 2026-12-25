@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 import AppDropdownActions from '@/components/global/AppDropdownActions.vue'
 import WorkflowActionDialog from '@/components/pages/workflows/WorkflowActionDialog.vue'
 import { Workflow, ChevronRight, Clock3, CalendarDays, Activity } from 'lucide-vue-next'

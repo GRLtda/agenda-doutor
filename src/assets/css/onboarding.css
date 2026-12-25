@@ -104,6 +104,8 @@
   transform: translateX(-160%) skewX(-20deg);
   animation: ob-shine 3.6s 1.2s infinite;
 }
+/* Espera antes de confirmar: o texto conta os segundos */
+.ob-cta.is-waiting:disabled { background: var(--ds-brand-100); color: var(--ds-brand-700); box-shadow: none; opacity: 1; font-variant-numeric: tabular-nums; }
 .ob-cta.is-busy { pointer-events: none; }
 .ob-cta.is-busy::after, .ob-cta:disabled::after { display: none; }
 .ob-cta-arrow { display: flex; transition: transform 0.2s; }

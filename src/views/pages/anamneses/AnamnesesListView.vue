@@ -5,7 +5,7 @@ import { storeToRefs } from 'pinia'
 import { useAnamnesisStore } from '@/stores/anamnesis'
 import { format } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 import { useDebounceFn } from '@vueuse/core'
 import { Phone, Link as LinkIcon, CheckCircle, XCircle, LoaderCircle, AlertCircle, Download, Filter } from 'lucide-vue-next'
 import PatientPhoneDisplay from '@/components/global/PatientPhoneDisplay.vue'
@@ -13,6 +13,7 @@ import AppSearchInput from '@/components/global/AppSearchInput.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
 
 import { useRouter, useRoute } from 'vue-router'
+import { formatDateTime } from '@/utils/format'
 
 const router = useRouter()
 const route = useRoute()
@@ -64,15 +65,7 @@ onMounted(() => {
   loadData()
 })
 
-function formatDate(dateString) {
-  if (!dateString) return '--'
-  try {
-    return format(new Date(dateString), "dd/MM/yyyy 'às' HH:mm", { locale: ptBR })
-  } catch (e) {
-    return dateString
-  }
-}
-
+const formatDate = (value) => formatDateTime(value, '--')
 function copyLink(link) {
   if (navigator.clipboard && link) {
     navigator.clipboard.writeText(link)

@@ -1,5 +1,6 @@
 <script setup>
 import { ref, watch, onMounted } from 'vue'
+import { formatCurrency as formatMoney } from '@/utils/format'
 
 const props = defineProps({
   modelValue: {
@@ -17,13 +18,7 @@ const emit = defineEmits(['update:modelValue'])
 const inputRef = ref(null)
 const displayValue = ref('')
 
-const formatCurrency = (value) => {
-  if (value === undefined || value === null) return ''
-  return new Intl.NumberFormat('pt-BR', {
-    style: 'currency',
-    currency: 'BRL',
-  }).format(value)
-}
+const formatCurrency = (value) => (value === undefined || value === null ? '' : formatMoney(value))
 
 const parseCurrency = (value) => {
   return Number(value.replace(/[^0-9]/g, '')) / 100

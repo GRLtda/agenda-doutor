@@ -116,6 +116,10 @@ watch(
         clinicData.value.address.district = address.neighborhood
         clinicData.value.address.city = address.city
         clinicData.value.address.state = address.state
+        // Campo preenchido pelo CEP deixa de estar em erro.
+        for (const key of ['street', 'district', 'city', 'state']) {
+          if (clinicData.value.address[key]?.trim()) delete errors.value['address.' + key]
+        }
       }
     }
   },

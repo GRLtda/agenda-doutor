@@ -111,7 +111,7 @@ const steps = computed(() => [
 | --- | --- | --- |
 | `title` (obrigatória) | | Título. Sem ícone. |
 | `subtitle` | `''` | Linha de apoio abaixo do título. |
-| `subtitle-badge` | `false` | Mostra o subtítulo como etiqueta cinza (fundo `--ds-slate-100`, raio 4px, 12px). Usado no “ID #3B3066” de Detalhes do agendamento. |
+| `subtitle-badge` | `false` | Mostra o subtítulo como etiqueta cinza (fundo `--ds-slate-100`, raio 4px, 12px). Usado no dia e horário de Detalhes do agendamento. |
 | `steps` | uma etapa sem nome | `[{ label, description? }]`. Sem `steps` (ou com um item) o painel é de **etapa única**: sem barras. |
 | `step` (`v-model:step`) | `1` | Etapa atual, de 1 até `steps.length`. |
 | `first-step` | `1` | Primeira etapa disponível. Em edições que pulam etapas iniciais, ela mostra Cancelar no lugar de Voltar e as anteriores ficam como concluídas, sem clique. |
@@ -176,7 +176,7 @@ altere o `step` para a primeira etapa inválida e mostre o erro no campo.
 | Modelo de anamnese / Modelo de termo | `CreateAnamnesisModal.vue`, `CreateConsentTermModal.vue` (`configuracoes/modals`) | `size="xl"`. Falha ao salvar na faixa. |
 | Convidar membro | `src/components/pages/configuracoes/modals/InviteEmployeeModal.vue` | Dois estados na mesma etapa: gerar convite e “Convite criado” com a celebração da anamnese anexada (check Lottie, “Tudo pronto”, botões que viram “Copiado”; Compartilhar no meio). Ver [Equipe](equipe.md). |
 | Responder / Respostas da anamnese | `src/components/pages/dashboard/AnamnesisAnswersModal.vue` | Edição com “Responder”; leitura com `hide-finish`. |
-| Detalhes do agendamento | `src/components/pages/dashboard/AppointmentDetailsModal.vue` | `actions-footer`: ação principal à esquerda (Confirmar, Iniciar atendimento ou Continuar), depois Cancelar e Excluir (só ícone, vermelho; pede confirmação com um segundo toque). Subtítulo com o ID curto (“ID #3B3066”) como etiqueta cinza (`subtitle-badge`). No `aside`, “N de M”, anterior, próximo e, por último, ver execuções, lado a lado; sem lista de agendamentos (`totalCount` 0) o contador e as setas não aparecem. Painel secundário de execuções e folha de cancelamento no slot `overlay`. |
+| Detalhes do agendamento | `src/components/pages/dashboard/AppointmentDetailsModal.vue` | `actions-footer`: ação principal à esquerda (Confirmar, Iniciar atendimento ou Continuar), depois Cancelar e Excluir (só ícone, vermelho; pede confirmação com um segundo toque). Subtítulo com o dia e o horário (“07/12/2026 às 10:30”) como etiqueta cinza (`subtitle-badge`). No `aside`, “N de M”, anterior, próximo e, por último, ver execuções, lado a lado; sem lista de agendamentos (`totalCount` 0) o contador e as setas não aparecem. Painel secundário de execuções e folha de cancelamento no slot `overlay`. |
 | Aplicar anamnese / Aplicar termo | `AssignAnamnesisModal.vue`, `AssignConsentTermModal.vue` (`pacientes/modals`) | Dois estados: aplicar e “anexada/aplicado”, ambos com a celebração (`success`, `StepSuccess`, `StepLinkCard`). Falha ao gerar o link na faixa. |
 | Termo de consentimento (leitura) | `src/components/pages/pacientes/modals/ViewConsentTermModal.vue` | Baixar PDF (ação final) e Enviar ao paciente (meio), só se assinado. |
 | Catálogo de workflows | `src/components/pages/workflows/WorkflowCatalog.vue` | Lista de modelos e detalhe na mesma etapa; “Usar workflow” só com um modelo aberto. |

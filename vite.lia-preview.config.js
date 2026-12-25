@@ -11,6 +11,7 @@ export default defineConfig({
     { find: '@/api/lia', replacement: at('./tests/lia-preview/state.js') },
     { find: '@/stores/lia', replacement: at('./tests/lia-preview/state.js') },
     { find: '@/stores/auth', replacement: at('./tests/lia-preview/state.js') },
+    { find: '@/stores/permissions', replacement: at('./tests/lia-preview/state.js') },
     { find: '@/composables/useLiaPageContext', replacement: at('./tests/lia-preview/state.js') },
     { find: '@', replacement: at('./src') },
   ] },

@@ -96,7 +96,7 @@ defineExpose({ focusField })
       :ref="fieldRefs.nickname"
       v-model="patientData.nickname"
       label="Apelido"
-      placeholder="Como o paciente prefere ser chamado"
+      placeholder="Como prefere ser chamado"
     />
     <FormInput
       :ref="fieldRefs.email"

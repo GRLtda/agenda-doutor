@@ -49,3 +49,8 @@ Sem `financeiro.valores`, a API não manda valores, descontos nem formas de paga
 ## Testes
 
 `npm run test:attendance` (inclui `tests/budgets-ui.spec.js`) e, na API, `npm run test:budgets-v2`.
+
+## Preço e desconto
+
+O preço cheio vem da API, não da tela. Um valor combinado menor é aceito na edição e fica registrado como desconto;
+maior que o preço cheio aparece como erro no campo. Regras em [Orçamentos na v2](../../api-clinic/docs/ORCAMENTOS_V2.md#regras).

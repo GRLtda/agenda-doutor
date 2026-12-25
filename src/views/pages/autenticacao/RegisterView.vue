@@ -6,7 +6,8 @@ import { useAuthStore } from '@/stores/auth'
 import { getInvitationDetails } from '@/api/employees' // Convite de funcionário
 import { apiMessage } from '@/utils/apiError'
 import { verifyInvitationToken, getSignupCampaign } from '@/api/auth' // Convite de registro e campanha
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
+import { passwordProblem } from '@/utils/passwordPolicy'
 import AuthHeader from '@/components/auth/AuthHeader.vue'
 import AuthBanner from '@/components/auth/AuthBanner.vue'
 import AuthPromo from '@/components/auth/AuthPromo.vue'
@@ -62,6 +63,7 @@ function goToLogin() {
   router.push({ name: 'login' })
 }
 const emailError = ref('')
+const emailInUse = ref(false) // só então faz sentido oferecer "Entrar com este e-mail"
 // Erros por campo devolvidos pela API (details.fields)
 const nameError = ref('')
 const phoneError = ref('')
@@ -220,6 +222,7 @@ onBeforeUnmount(() => {
 async function handleRegister() {
   notice.value = null
   emailError.value = ''
+  emailInUse.value = false
   nameError.value = ''
   phoneError.value = ''
   passwordError.value = ''
@@ -227,14 +230,16 @@ async function handleRegister() {
   invitationError.value = ''
   passwordConfirmError.value = ''
 
-  // Confirmação da senha: evita criar a conta com a senha digitada errada.
-  if (password.value !== passwordConfirmation.value) {
-    passwordConfirmError.value =
-      passwordConfirmation.value === ''
-        ? 'Repita a senha para confirmar.'
-        : 'As senhas não conferem. Digite a mesma senha nos dois campos.'
-    return
-  }
+  // Mostra tudo o que falta de uma vez, cada aviso no seu campo.
+  if (!name.value?.trim()) nameError.value = 'Informe seu nome completo.'
+  if (!email.value?.trim()) emailError.value = 'Informe seu e-mail.'
+  else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim())) emailError.value = 'Confira o e-mail. Ele deve ficar assim: nome@exemplo.com.'
+  if (!phone.value?.trim()) phoneError.value = 'Informe seu celular com DDD.'
+  passwordError.value = passwordProblem(password.value, { email: email.value }) || ''
+  if (!passwordConfirmation.value) passwordConfirmError.value = 'Repita a senha para confirmar.'
+  else if (password.value !== passwordConfirmation.value) passwordConfirmError.value = 'As senhas não conferem. Digite a mesma senha nos dois campos.'
+  if (!termsAccepted.value) termsError.value = 'Você deve aceitar os termos e condições para criar a conta.'
+  if ([nameError, emailError, phoneError, passwordError, passwordConfirmError, termsError].some((field) => field.value)) return
   isLoading.value = true
 
   const payload = {
@@ -244,12 +249,6 @@ async function handleRegister() {
     password: password.value,
     termsAccepted: true,
     termsVersion: 'v1.0-2025-12-19'
-  }
-
-  if (!termsAccepted.value) {
-    termsError.value = 'Você deve aceitar os termos e condições para criar a conta.'
-    isLoading.value = false
-    return
   }
 
   // Envia o token apenas quando o cadastro veio de convite.
@@ -278,6 +277,7 @@ async function handleRegister() {
         break
       case 'AUTH_USER_EXISTS':
         emailError.value = message
+        emailInUse.value = true
         break
       case 'AUTH_INVALID_INVITATION':
         invitationError.value = message
@@ -415,7 +415,7 @@ function handleRegistrationComplete() {
           :error="emailError"
           @update:model-value="emailError = ''"
         />
-        <a v-if="emailError && !emailIsDisabled" class="exists-link" href="#" @click.prevent="goToLogin">
+        <a v-if="emailError && emailInUse && !emailIsDisabled" class="exists-link" href="#" @click.prevent="goToLogin">
           Entrar com este e-mail <ArrowRight :size="15" aria-hidden="true" />
         </a>
         <FormInput

@@ -2,7 +2,7 @@
 /** Criar e editar orçamento. Regras e erros: docs/orcamentos.md. */
 import { computed, onMounted, ref, watch } from 'vue'
 import { Pencil, Plus, Save, Trash2 } from 'lucide-vue-next'
-import { useToast } from 'vue-toastification'
+import { useToast } from '@/lib/toast'
 import AppButton from '@/components/global/AppButton.vue'
 import AppTextarea from '@/components/global/AppTextarea.vue'
 import CurrencyInput from '@/components/global/CurrencyInput.vue'

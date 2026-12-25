@@ -221,7 +221,7 @@ import TeamAvatar from '@/components/global/TeamAvatar.vue';
 import { getGalleryItem, galleryError, moveGalleryFiles, updateGalleryFileDetails } from '@/api/gallery';
 import { useRouter } from 'vue-router';
 import { usePermissions } from '@/composables/usePermissions';
-import { useToast } from 'vue-toastification';
+import { useToast } from '@/lib/toast';
 import { visibleGalleryTags } from '@/utils/galleryTags';
 import { ANGLE_TAGS, MOMENT_TAGS, angleTagOf, compareSuggestions, daysBetween, formatBytes, normalizeCustomTag, tagLabel } from '@/utils/galleryPhoto';
 import { galleryImageCandidates, recoverGalleryImage, revokeGalleryObjectUrl } from '@/utils/galleryImage';
