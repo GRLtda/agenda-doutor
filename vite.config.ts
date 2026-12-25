@@ -71,10 +71,11 @@ export default defineConfig({
         name: 'Agenda Doutor',
         short_name: 'Agenda Doutor',
         description: 'Agenda Doutor - Agendamentos e consultas.',
+        lang: 'pt-BR',
         start_url: '/',
         display: 'standalone',
-        background_color: '#ede9e9ff',
-        theme_color: '#ede9e9ff',
+        background_color: '#ffffff',
+        theme_color: '#ffffff',
         icons: [
           { src: './logo_brand.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
           { src: './logo_brand.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },

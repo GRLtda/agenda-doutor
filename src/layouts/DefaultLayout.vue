@@ -354,12 +354,13 @@ watch(
       opacity 0.34s cubic-bezier(0.22, 1, 0.36, 1);
     z-index: 5000;
     will-change: transform, opacity;
-    box-shadow: 0 28px 60px rgba(15, 23, 42, 0.2);
   }
 
   .sidebar-component.is-mobile-open {
     transform: translate3d(0, 0, 0) scale(1);
     opacity: 1;
+    /* Só aberta: fechada, a sombra vazava na borda esquerda da tela. */
+    box-shadow: 0 28px 60px rgba(15, 23, 42, 0.2);
   }
 
 }

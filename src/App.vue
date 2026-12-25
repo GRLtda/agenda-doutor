@@ -1,9 +1,8 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { RouterView, useRoute } from 'vue-router'
 import AppToaster from '@/components/global/AppToaster.vue'
 import { useAuthStore } from '@/stores/auth'
-import { useSeoStore } from '@/stores/seo'
 // Banner de instabilidade desativado temporariamente (ver template).
 // import ApiAvailabilityBanner from '@/components/layout/ApiAvailabilityBanner.vue'
 import AppSkeleton from '@/components/global/AppSkeleton.vue'
@@ -15,7 +14,6 @@ import { usePermissionsStore } from '@/stores/permissions'
 import PermissoesIndisponiveisView from '@/views/pages/permissoes/PermissoesIndisponiveisView.vue'
 
 const authStore = useAuthStore()
-const seoStore = useSeoStore()
 const route = useRoute()
 const isRetryingConnection = ref(false)
 const isRecoveringIdentity = ref(false)
@@ -38,17 +36,6 @@ async function retryConnection() {
   }
 }
 
-watch(
-  () => authStore.user?.clinic,
-  (newClinic) => {
-    if (newClinic && newClinic.themeColor) {
-      seoStore.setThemeColor(newClinic.themeColor)
-    } else {
-      seoStore.setThemeColor('#FFFFFF')
-    }
-  },
-  { immediate: true }
-)
 </script>
 
 <template>

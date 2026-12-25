@@ -26,6 +26,8 @@ Camada: `z-index` 950, acima da página e abaixo de menus (1000+), Lia e chat (3
 
 Não há barra em cima: a tela começa no título. A busca e o sino ficam ao lado da saudação do Resumo ([MobileHomeActions.vue](../src/components/layout/MobileHomeActions.vue)). A `TopBar` continua montada, escondida, porque a janela de busca é dela (`provide('openSearch')`).
 
+**App instalado:** a faixa da hora e da bateria é branca com letra escura, em todas as telas. No iPhone vem de `apple-mobile-web-app-status-bar-style` = `default` com `theme-color` branco (`index.html`); no Android, do manifesto (`vite.config.ts`). Não voltar para `black-translucent`: a letra fica sempre branca e some no fundo claro. A cor da clínica não pinta essa faixa. Quem já instalou pode precisar fechar o app ou instalar de novo.
+
 ## Troca de tela
 
 A página entra pelo lado da aba escolhida; nas telas fora da barra, sobe de leve. 300ms, sem animação com `prefers-reduced-motion`.
