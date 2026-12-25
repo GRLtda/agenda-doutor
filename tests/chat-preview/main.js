@@ -4,6 +4,7 @@ import { createRouter, createWebHashHistory } from 'vue-router'
 import '@/assets/css/global.css'
 import { useAuthStore } from '@/stores/auth'
 import { usePermissionsStore } from '@/stores/permissions'
+import { ALL_PERMISSION_KEYS } from '@/permissions/catalog'
 import { useClinicStore } from '@/stores/clinic'
 import apiClient from '@/api'
 import { clickOutside } from '@/directives/click-outside'
@@ -34,11 +35,11 @@ app.use(router)
 app.directive('click-outside', clickOutside)
 
 const auth = useAuthStore()
-auth.user = { id: 'me', _id: 'me', name: 'Ana Souza', role: 'owner', clinic: { plan: 'premium' } }
+auth.user = { id: 'me', _id: 'me', name: 'Ana Souza', role: 'owner', clinic: { name: 'Clínica da prévia', plan: 'premium' } }
 auth.accessToken = 'preview'
 auth.isTokenExpiringSoon = () => false // sessão falsa nunca vence
 // Perfil dono: libera Agendar e Cadastrar paciente na prévia.
-usePermissionsStore().applyFromServer({ isOwner: true, permissions: ['atendimentos.create', 'atendimentos.view', 'atendimentos.edit', 'atendimentos.cancelar', 'atendimentos.iniciar', 'marketing.conexao', 'marketing.view', 'marketing.edit', 'workflows.view', 'workflows.edit', 'pacientes.create', 'pacientes.view', 'funil.view', 'funil.edit', 'financeiro.valores', 'chat.read'] })
+usePermissionsStore().applyFromServer({ isOwner: true, permissions: ALL_PERMISSION_KEYS })
 // Nada sai do PC: toda chamada fora do chat (ex.: tela de agendamento) recebe uma resposta vazia.
 // ?encaixe=1: todo horário aparece com o profissional ocupado, para ver o aviso de encaixe.
 const busy = new URLSearchParams(location.search).has('encaixe')

@@ -60,7 +60,7 @@ const action = computed(() => {
 .patient-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .patient-details { display: flex; flex-direction: column; min-width: 0; }
 .patient-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.75rem; font-weight: 600; line-height: 1.2; color: var(--ds-slate-800); }
-.patient-phone { font-size: 0.65rem; color: var(--ds-slate-500); }
+.patient-phone { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.65rem; color: var(--ds-slate-500); }
 .card-body { display: flex; flex-direction: column; align-items: flex-start; gap: 0.4rem; min-width: 0; }
 .tag-pill { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.15rem 0.4rem; border: 1px solid var(--ds-amber-200); border-radius: 4px; background-color: var(--ds-amber-50); font-size: 0.65rem; font-weight: 500; color: var(--ds-amber-700); }
 .time-badge { display: inline-flex; align-items: center; gap: 0.35rem; max-width: 100%; padding: 0.25rem 0.4rem; border: 1px solid var(--ds-slate-200); border-radius: 4px; background-color: var(--ds-slate-50); font-size: 0.7rem; font-weight: 500; color: var(--ds-slate-600); }
