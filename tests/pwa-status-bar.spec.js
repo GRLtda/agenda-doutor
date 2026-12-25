@@ -15,7 +15,7 @@ it('app instalado: topo branco com letra escura', () => {
 it('iPhone novo: a faixa pega a cor de um elemento fixo no topo', () => {
   const app = readFileSync('src/App.vue', 'utf8')
   expect(app).toContain('<div class="status-strip" aria-hidden="true" />')
-  expect(app).toMatch(/\.status-strip \{ position: fixed;[^}]*width: 100%; height: max\(12px[^}]*background-color: var\(--branco\)/)
+  expect(app).toMatch(/\.status-strip \{ position: fixed; z-index: -1;[^}]*width: 100%; height: max\(12px[^}]*background-color: var\(--branco\)/)
 })
 
 it('ícones do app não têm transparência (o aparelho poria fundo preto)', () => {

@@ -59,7 +59,8 @@ async function retryConnection() {
 <style scoped>
 .status-strip { display: none; }
 @media (display-mode: standalone) and (max-width: 1024px) {
-  .status-strip { position: fixed; z-index: 900; top: 0; left: 0; display: block; width: 100%; height: max(12px, var(--safe-top)); background-color: var(--branco); }
+  /* Atrás da página (z-index negativo): o iPhone lê a cor, a pessoa nunca vê a tira. */
+  .status-strip { position: fixed; z-index: -1; top: 0; left: 0; display: block; width: 100%; height: max(12px, var(--safe-top)); background-color: var(--branco); }
 }
 .session-recovery { max-width: 620px; margin: 130px auto 32px; padding: 24px; font-family: var(--fonte-principal); }
 .session-recovery h1 { color: var(--ds-slate-800); font-size: 22px; font-weight: 600; }
