@@ -144,7 +144,7 @@ const attention = computed(() => {
   return [
     { key: 'late', title: 'Atrasados', value: late.length, detail: late.length ? people(late) : 'Ninguém atrasado', parts: [{ count: late.length, color: 'var(--ds-red-500)' }], total: list.length, to: { name: 'atendimentos' }, show: canSeeDay.value },
     { key: 'confirm', title: 'Sem confirmação', value: toConfirm.length, detail: toConfirm.length ? people(toConfirm) : 'Tudo confirmado', parts: [{ count: toConfirm.length, color: 'var(--ds-blue-500)' }], total: list.length, to: { name: 'atendimentos' }, show: canSeeDay.value },
-    { key: 'anamneses', title: 'Anamneses', value: pending, detail: expiring ? `${expiring} ${expiring === 1 ? 'vence' : 'vencem'} em 2 dias` : pending ? 'Esperando resposta' : 'Tudo respondido', parts: [{ count: expiring, color: 'var(--ds-red-500)' }, { count: pending - expiring, color: 'var(--ds-amber-500)' }].filter(({ count }) => count > 0), total: pending, to: anamneses, show: can('anamneses.view') },
+    { key: 'anamneses', title: 'Anamneses', value: pending, detail: expiring ? `${expiring} ${expiring === 1 ? 'vence' : 'vencem'} em 2 dias` : pending ? 'Esperando resposta' : 'Nenhuma pendente', parts: [{ count: expiring, color: 'var(--ds-red-500)' }, { count: pending - expiring, color: 'var(--ds-amber-500)' }].filter(({ count }) => count > 0), total: pending, to: anamneses, show: can('anamneses.view') },
   ].filter(({ show }) => show)
 })
 const birthdays = computed(() => (can('pacientes.view') && summary.value.stats.birthdaysMonth) || 0)
