@@ -14,11 +14,13 @@ import router from './router'
 import { initClarity } from './services/clarity'
 import { beforeSend, isMonitoredHost } from './services/sentryPolicy'
 import { registerServiceWorker } from './services/serviceWorker'
+import { lockAppZoom } from './services/appZoom'
 
 // Estilos
 import './assets/css/normalize.css'
 import './assets/css/global.css'
 
+lockAppZoom()
 const app = createApp(App)
 initClarity()
 

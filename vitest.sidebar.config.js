@@ -11,5 +11,5 @@ export default defineConfig({
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },
-  test: { environment: 'jsdom', include: ['tests/sidebar*.spec.js', 'tests/mobile-tab-bar.spec.js', 'tests/pwa-status-bar.spec.js'], clearMocks: true },
+  test: { environment: 'jsdom', include: ['tests/sidebar*.spec.js', 'tests/mobile-tab-bar.spec.js', 'tests/pwa-status-bar.spec.js', 'tests/app-zoom.spec.js'], clearMocks: true },
 })

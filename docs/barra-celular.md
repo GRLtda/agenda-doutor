@@ -41,7 +41,9 @@ A cor da clínica não pinta a faixa. O aparelho guarda ícone e configuração 
 
 Até 1024px, com o `DefaultLayout`, a página não rola nem estica: a altura desconta as áreas da câmera e da barra de início (`--safe-top` e `--safe-bottom`) e quem rola é o conteúdo. No Calendário, só a grade; cabeçalho e dias ficam parados. Tela nova usa essas variáveis, não soma `100dvh` com a área segura.
 
-Toque duplo não dá zoom (`touch-action: manipulation`) e segurar um botão não seleciona o texto. A pinça continua, por acessibilidade.
+Toque duplo não dá zoom (`touch-action: manipulation`) e segurar um botão não seleciona o texto. No navegador a pinça continua, por acessibilidade.
+
+**No app instalado não há zoom nenhum** ([appZoom.js](../src/services/appZoom.js)): `viewport` sem escala, `touch-action` só de rolagem e bloqueio da pinça e do toque duplo fora de botões. Fotos e montagens têm zoom próprio e continuam. Quem precisa ampliar usa o Zoom do aparelho (Ajustes → Acessibilidade).
 
 ## Troca de tela
 
