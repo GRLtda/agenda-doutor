@@ -1,5 +1,6 @@
 <script setup>
 // Botão "Filtrar" da galeria: tags, quando e tipo num lugar só. No computador abre um menu; no celular, uma gaveta.
+// Só a galeria da clínica usa categoria, "qualquer/todas" as tags e o limite de tags à vista.
 import { computed, ref, Teleport, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import { PopoverAnchor, PopoverContent, PopoverPortal, PopoverRoot } from 'reka-ui'
@@ -7,16 +8,20 @@ import AnimatedIcon from '@/components/global/AnimatedIcon.vue'
 import AppButton from '@/components/global/AppButton.vue'
 import AppPeriodMonth from '@/components/global/AppPeriodMonth.vue'
 import BottomSheet from '@/components/global/BottomSheet.vue'
-import { periodLabel } from '@/utils/periodLabel'
+import { periodLabel, periodShortcut, periodShortcuts } from '@/utils/periodLabel'
 
 const props = defineProps({
-  tagOptions: { type: Array, default: () => [] }, // { value, label }
+  tagOptions: { type: Array, default: () => [] }, // { value, label, count? }
+  tagLimit: { type: Number, default: 0 }, // acima disso, o resto das tags fica atrás de "Mais"; 0 mostra todas
+  categoryOptions: { type: Array, default: () => [] }, // { value, label }; vazio esconde a parte
   typeOptions: { type: Array, default: () => [] }, // { value, label }; vazio esconde a parte
   count: { type: Number, default: 0 },
   disabled: Boolean,
 })
 const emit = defineEmits(['clear'])
 const tags = defineModel('tags', { type: Array, default: () => [] })
+const tagMode = defineModel('tagMode', { type: String, default: '' }) // 'or' | 'and'; vazio não pergunta
+const category = defineModel('category', { type: String, default: '' })
 const type = defineModel('type', { type: String, default: 'all' })
 const period = defineModel('period', { type: Array, default: null })
 
@@ -24,21 +29,15 @@ const open = ref(false)
 const isPhone = useMediaQuery('(max-width: 768px)')
 const surface = computed(() => (isPhone.value ? BottomSheet : 'div'))
 const picking = ref(false)
-watch(open, () => { picking.value = false })
+const allTags = ref(false)
+watch(open, () => { picking.value = false; allTags.value = false })
+const shownTags = computed(() => (allTags.value || !props.tagLimit ? props.tagOptions : props.tagOptions.filter(({ value }, i) => i < props.tagLimit || tags.value.includes(value))))
+const hiddenTags = computed(() => props.tagOptions.length - shownTags.value.length)
+const MODES = [{ value: 'or', label: 'Qualquer uma' }, { value: 'and', label: 'Todas juntas' }]
 
-const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString()
-const periods = computed(() => {
-  const now = new Date()
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
-  return [
-    { label: 'Qualquer data', value: null },
-    { label: 'Hoje', value: [today, today] },
-    { label: 'Últimos 30 dias', value: [new Date(now.getFullYear(), now.getMonth(), now.getDate() - 29), today] },
-    { label: 'Este ano', value: [new Date(now.getFullYear(), 0, 1), today] },
-  ]
-})
-const isPeriod = ({ value }) => (value && period.value ? sameDay(value[0], period.value[0]) && sameDay(value[1], period.value[1]) : !value && !period.value)
-const isCustom = computed(() => Boolean(period.value) && !periods.value.some(isPeriod))
+const periods = computed(() => [{ label: 'Qualquer data', value: null }, ...periodShortcuts()])
+const isPeriod = ({ label, value }) => (value ? periodShortcut(period.value) === label : !period.value)
+const isCustom = computed(() => Boolean(period.value) && !periodShortcut(period.value))
 function toggleTag(tag) { tags.value = tags.value.includes(tag) ? tags.value.filter((item) => item !== tag) : [...tags.value, tag] }
 function choosePeriod(value) { period.value = value; picking.value = false }
 // O menu fica fora do botão: clicar no botão com ele aberto só fecha.
@@ -68,7 +67,8 @@ function keepTrigger(event) { if (trigger.value?.$el.contains(event.target)) eve
             <template v-else>
               <div v-if="tagOptions.length" role="group" aria-label="Tags">
                 <p>Tags</p>
-                <div class="chips"><button v-for="tag in tagOptions" :key="tag.value" type="button" :aria-pressed="tags.includes(tag.value)" @click="toggleTag(tag.value)">{{ tag.label }}</button></div>
+                <div class="chips"><button v-for="tag in shownTags" :key="tag.value" type="button" :aria-pressed="tags.includes(tag.value)" @click="toggleTag(tag.value)">{{ tag.label }}<small v-if="tag.count">{{ tag.count }}</small></button><button v-if="hiddenTags" type="button" @click="allTags = true">Mais {{ hiddenTags }}</button></div>
+                <div v-if="tagMode && tags.length > 1" class="chips mode" role="group" aria-label="Fotos com"><span>Fotos com</span><button v-for="option in MODES" :key="option.value" type="button" :aria-pressed="tagMode === option.value" @click="tagMode = option.value">{{ option.label }}</button></div>
               </div>
               <div role="group" aria-label="Quando">
                 <p>Quando</p>
@@ -76,6 +76,10 @@ function keepTrigger(event) { if (trigger.value?.$el.contains(event.target)) eve
                   <button v-for="option in periods" :key="option.label" type="button" :aria-pressed="isPeriod(option)" @click="choosePeriod(option.value)">{{ option.label }}</button>
                   <button type="button" :aria-pressed="isCustom" @click="picking = true"><AnimatedIcon name="calendar" :size="16" />{{ isCustom ? periodLabel(period) : 'Escolher datas' }}</button>
                 </div>
+              </div>
+              <div v-if="categoryOptions.length" role="group" aria-label="Categoria">
+                <p>Categoria</p>
+                <div class="chips"><button v-for="option in categoryOptions" :key="option.value" type="button" :aria-pressed="category === option.value" @click="category = option.value">{{ option.label }}</button></div>
               </div>
               <div v-if="typeOptions.length" role="group" aria-label="Tipo">
                 <p>Tipo</p>
@@ -96,11 +100,14 @@ function keepTrigger(event) { if (trigger.value?.$el.contains(event.target)) eve
 .trigger.is-on, .trigger.is-on:hover { border-color: var(--azul-principal); background: var(--ds-surface-brand); color: var(--azul-principal); }
 .body button { border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
 .body button:focus-visible { outline: 2px solid var(--ds-border-focus); outline-offset: 1px; }
-.menu { width: 432px; max-width: calc(100vw - 24px); padding: var(--ds-space-4); border: 1px solid var(--ds-border); border-radius: 16px; background: var(--ds-surface); box-shadow: var(--ds-shadow-xl); animation: menu-in var(--ds-duration-fast) var(--ds-ease-out); }
+.menu { overflow-y: auto; max-height: var(--reka-popover-content-available-height); width: 432px; max-width: calc(100vw - 24px); padding: var(--ds-space-4); border: 1px solid var(--ds-border); border-radius: 16px; background: var(--ds-surface); box-shadow: var(--ds-shadow-xl); animation: menu-in var(--ds-duration-fast) var(--ds-ease-out); }
 @keyframes menu-in { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
 .body { display: grid; gap: var(--ds-space-4); font-family: var(--fonte-principal); font-size: var(--ds-font-sm); color: var(--ds-text); }
 p { margin: 0 0 var(--ds-space-2); font-weight: 600; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips small { font-size: var(--ds-font-xs); color: var(--ds-text-muted); }
+.mode { align-items: center; margin-top: var(--ds-space-3); }
+.mode span { margin-right: 2px; color: var(--ds-text-muted); }
 /* Mesma forma do AppChoice e dos botões: cantos do sistema e borda. */
 .body .chips button { display: inline-flex; align-items: center; gap: 6px; height: var(--ds-control-height-sm); padding: 0 var(--ds-space-3); border: 1px solid var(--ds-border-control); border-radius: var(--ds-radius-control); background: var(--ds-control-bg); color: var(--ds-text-secondary); transition: border-color var(--ds-duration-base) ease, background-color var(--ds-duration-base) ease, color var(--ds-duration-base) ease; }
 .body .chips button:hover { border-color: var(--ds-border-control-hover); }

@@ -51,6 +51,19 @@ export function galleryDateRange(from, to) {
   return params
 }
 
+/**
+ * Período da galeria da clínica. O servidor completa o último dia até o fim, no horário de Brasília:
+ * o meio-dia cai no dia certo em qualquer fuso do Brasil. Se o período chega a hoje, não precisa de fim.
+ */
+export function clinicDateRange(period, now = new Date()) {
+  if (!period?.[0] || !period[1]) return {}
+  const [from, last] = period.map((day) => new Date(day))
+  from.setHours(0, 0, 0, 0)
+  last.setHours(12, 0, 0, 0)
+  const today = new Date(now).setHours(0, 0, 0, 0)
+  return { from: from.toISOString(), ...(last < today && { to: last.toISOString() }) }
+}
+
 export function uploadPatientPhoto(patientId, photo, folderId, onUploadProgress) {
   const body = new FormData()
   body.append('image', photo.file)

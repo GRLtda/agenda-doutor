@@ -1,10 +1,11 @@
 <template>
-  <div class="clinic-gallery-page">
+  <div ref="root" class="clinic-gallery-page">
     <MediaViewerModal
       :show="!!selectedFile"
       :file="selectedFile"
       :files="viewerFiles"
       strip-label="Galeria da clínica"
+      :total="fileType === 'image' ? pagination.total : 0"
       :has-previous="viewerIndex > 0"
       :has-next="viewerIndex >= 0 && viewerIndex < viewerFiles.length - 1"
       @close="selectedFile = null"
@@ -13,108 +14,53 @@
       @select="openFile"
     />
 
-    <header class="gallery-header">
-      <div>
-        <h1 class="page-title">Galeria</h1>
-        <p class="page-subtitle">Fotos e arquivos dos atendimentos da clínica</p>
-      </div>
-
-      <div class="result-summary">
-        <Images :size="18" />
-        <span>{{ pagination.total }} itens</span>
+    <header class="page-header">
+      <h1>Galeria <small v-if="showTotal">{{ pagination.total }} {{ pagination.total === 1 ? 'item' : 'itens' }}</small></h1>
+      <p>Fotos e arquivos dos atendimentos da clínica.</p>
+      <div class="tools">
+        <PatientSearch v-model="search" title="Buscar na galeria" label="Buscar por paciente, tag ou descrição" placeholder="Paciente ou tag" />
+        <GalleryFilter
+          v-model:tags="tags" v-model:tag-mode="tagMode" v-model:period="period" v-model:category="category" v-model:type="fileType"
+          :tag-options="tagOptions" :tag-limit="8" :category-options="CATEGORIES" :type-options="FILE_TYPES" :count="applied.length" @clear="clearFilters"
+        />
       </div>
     </header>
 
-    <section class="filter-bar">
-      <AppSearchInput
-        v-model="searchFilter"
-        class="search-box"
-        placeholder="Buscar paciente, tag ou descrição..."
-        @update:model-value="handleSearchInput"
-      />
-
-      <StyledSelect v-model="selectedCategory" :options="categoryOptions" class="compact-select" prefix="Categoria:" :prefix-icon="FolderOpen" />
-
-      <StyledSelect v-model="selectedFileType" :options="fileTypeOptions" class="compact-select" prefix="Tipo:" :prefix-icon="FileImage" />
-
-      <AppDateRangePicker
-        class="period-picker"
-        :model-value="dateRange"
-        clearable
-        @update:model-value="onDateRangeChange"
-      />
-
-      <div class="tag-filter" v-click-outside="() => (isTagMenuOpen = false)">
-        <button
-          type="button"
-          class="tag-filter-button ds-control"
-          :class="{ active: selectedTags.length > 0, 'is-open': isTagMenuOpen }"
-          @click="isTagMenuOpen = !isTagMenuOpen"
-        >
-          <Filter :size="16" />
-          <span>Tags</span>
-          <span v-if="selectedTags.length" class="tag-count">{{ selectedTags.length }}</span>
-          <ChevronDown :size="14" :class="{ rotated: isTagMenuOpen }" />
-        </button>
-
-        <div v-if="isTagMenuOpen" class="tag-menu">
-          <div class="tag-menu-header">
-            <span>Tags</span>
-            <button v-if="selectedTags.length" type="button" @click="clearTags">Limpar</button>
-          </div>
-
-          <div class="tag-mode" v-if="selectedTags.length > 1">
-            <button :class="{ active: tagMode === 'or' }" @click="setTagMode('or')">Qualquer</button>
-            <button :class="{ active: tagMode === 'and' }" @click="setTagMode('and')">Todas</button>
-          </div>
-
-          <div class="tag-list">
-            <label
-              v-for="tag in visibleFilterTags"
-              :key="tag.name"
-              class="tag-option"
-              :class="{ selected: selectedTags.includes(tag.name) }"
-            >
-              <input v-model="selectedTags" type="checkbox" :value="tag.name" @change="reloadFirstPage" />
-              <span>{{ tag.name }}</span>
-              <small>{{ tag.count }}</small>
-            </label>
-
-            <div v-if="visibleFilterTags.length === 0" class="empty-tags">
-              Nenhuma tag encontrada
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
+    <AppliedFilters v-if="applied.length" class="applied" :items="applied" @remove="removeFilter" @clear="clearFilters" />
 
     <main class="gallery-content">
       <!-- Carregamento: esqueleto na mesma distribuição dos cartões finais -->
-      <div v-if="store.loading && files.length === 0" class="skeleton-grid" aria-busy="true" aria-label="Carregando galeria">
-        <div v-for="n in 12" :key="n" class="skeleton-card">
-          <div class="skeleton-thumb"><AppSkeleton width="100%" height="100%" border-radius="0" /></div>
+      <div v-if="isWaiting" aria-busy="true" aria-label="Carregando galeria">
+        <div class="month-title"><AppSkeleton width="168px" height="1.25em" /></div>
+        <div class="skeleton-grid">
+          <div v-for="n in 12" :key="n" class="skeleton-thumb"><AppSkeleton width="100%" height="100%" border-radius="0" /></div>
         </div>
       </div>
 
-      <AppEmptyState
-        v-else-if="!store.loading && files.length === 0"
-        class="gallery-empty"
-        title="Nenhuma foto encontrada"
-        text="Altere os filtros acima para ampliar a busca."
-      >
-        <template #illustration><AttachmentsEmptyIllustration /></template>
-      </AppEmptyState>
+      <div v-else-if="error && !files.length" class="note" role="alert">
+        <strong>Não carregou</strong>
+        <p>{{ error }}</p>
+        <AppButton size="sm" variant="outline" @click="load()">Tentar de novo</AppButton>
+      </div>
+
+      <div v-else-if="!files.length" class="note">
+        <AppEmptyState class="empty" :title="emptyText.title" :text="emptyText.text">
+          <template #illustration><AttachmentsEmptyIllustration /></template>
+        </AppEmptyState>
+        <AppButton v-if="isFiltered" size="sm" variant="outline" @click="clearAll">Limpar {{ applied.length ? 'filtros' : 'busca' }}</AppButton>
+      </div>
 
       <!-- Arquivos agrupados por mês (ordem da API preservada): a grade vira
            uma linha do tempo visual, como uma galeria de verdade. -->
       <template v-else>
-        <section v-for="group in groupedFiles" :key="group.key" class="month-group">
+        <section v-for="(group, index) in groupedFiles" :key="group.key" class="month-group">
           <h2 class="month-title">
             {{ group.label }}
-            <span class="month-count">{{ group.files.length }} {{ group.files.length === 1 ? 'item' : 'itens' }}</span>
+            <!-- O último mês ainda pode ter mais fotos por vir: só mostra o total quando ele está completo. -->
+            <span v-if="!hasMore || index < groupedFiles.length - 1" class="month-count">{{ group.files.length }} {{ group.files.length === 1 ? 'item' : 'itens' }}</span>
           </h2>
 
-          <div class="media-grid" :class="{ muted: store.loading }">
+          <div class="media-grid" :class="{ muted: isReplacing }">
             <article
               v-for="file in group.files"
               :key="file._id"
@@ -159,7 +105,7 @@
                         :key="tag"
                         type="button"
                         class="mini-tag"
-                        @click.stop="toggleTag(tag)"
+                        @click.stop="toggleTag(tag.toLowerCase())"
                       >
                         {{ tag }}
                       </button>
@@ -176,49 +122,53 @@
             </article>
           </div>
         </section>
+
+        <!-- A galeria cresce ao descer; o marcador fica acima do fim para a próxima parte chegar antes. -->
+        <div v-if="hasMore" class="more">
+          <span ref="end" class="marker" aria-hidden="true" />
+          <AppButton v-if="error" size="sm" variant="outline" @click="load('more')">Não carregou. Tentar de novo</AppButton>
+          <AppSkeleton v-else width="140px" height="14px" />
+        </div>
       </template>
     </main>
-
-    <AppPagination
-      v-if="pagination.totalPages > 1"
-      :current-page="pagination.page"
-      :total-pages="pagination.totalPages"
-      :total-items="pagination.total"
-      :limit="pagination.limit"
-      @page-change="changePage"
-    />
   </div>
 </template>
 
 <script setup>
-import AppDateRangePicker from '@/components/global/AppDateRangePicker.vue'
-import AppPagination from '@/components/global/AppPagination.vue'
-import AppSearchInput from '@/components/global/AppSearchInput.vue'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { useDebounceFn } from '@vueuse/core'
-import { ChevronDown, FileImage, FileText, Filter, FolderOpen, ImageOff, Images, Maximize2 } from 'lucide-vue-next'
+import { useElementVisibility } from '@vueuse/core'
+import { FileText, ImageOff, Maximize2 } from 'lucide-vue-next'
+import AppButton from '@/components/global/AppButton.vue'
 import AppEmptyState from '@/components/global/AppEmptyState.vue'
+import AppliedFilters from '@/components/global/AppliedFilters.vue'
 import AppSkeleton from '@/components/global/AppSkeleton.vue'
+import PatientSearch from '@/components/pages/pacientes/PatientSearch.vue'
+import GalleryFilter from '@/components/pages/patients/GalleryFilter.vue'
+import { clinicDateRange } from '@/api/gallery'
 import AttachmentsEmptyIllustration from '@/components/pages/appointments/AttachmentsEmptyIllustration.vue'
 import { useGalleryStore } from '@/stores/gallery'
 import { usePermissions } from '@/composables/usePermissions'
-import StyledSelect from '@/components/global/StyledSelect.vue'
 import MediaViewerModal from '@/views/pages/pacientes/components/MediaViewerModal.vue'
 import { isAutomaticGalleryTag, visibleGalleryTags } from '@/utils/galleryTags'
+import { tagLabel } from '@/utils/galleryPhoto'
+import { periodLabel, periodShortcut } from '@/utils/periodLabel'
 import { applyGalleryDelivery, galleryImageCandidates, recoverGalleryImage, revokeGalleryObjectUrl } from '@/utils/galleryImage'
 
 const router = useRouter()
 const { can } = usePermissions()
 const store = useGalleryStore()
 
-const searchFilter = ref('')
-const selectedCategory = ref('imagens')
-const selectedFileType = ref('image')
-const selectedTags = ref([])
+const CATEGORIES = [{ value: 'imagens', label: 'Imagens' }, { value: 'documentos', label: 'Documentos' }, { value: 'all', label: 'Tudo' }]
+const FILE_TYPES = [{ value: 'image', label: 'Fotos' }, { value: 'pdf', label: 'PDFs' }, { value: 'document', label: 'Documentos' }, { value: 'all', label: 'Todos' }]
+
+const root = ref(null)
+const search = ref('')
+const category = ref('imagens')
+const fileType = ref('image')
+const tags = ref([])
 const tagMode = ref('or')
-const dateRange = ref(null)
-const isTagMenuOpen = ref(false)
+const period = ref(null)
 const selectedFile = ref(null)
 const thumbSrc = ref({})
 // Miniaturas que falharam mesmo após a recuperação: viram placeholder com
@@ -227,30 +177,17 @@ const thumbUnavailable = ref({})
 const thumbFailed = new Map()
 const thumbBusy = new Set()
 
-const categoryOptions = [
-  { value: 'imagens', label: 'Imagens' },
-  { value: 'documentos', label: 'Documentos' },
-  { value: 'all', label: 'Tudo' },
-]
-
-const fileTypeOptions = [
-  { value: 'image', label: 'Fotos' },
-  { value: 'pdf', label: 'PDFs' },
-  { value: 'document', label: 'Documentos' },
-  { value: 'all', label: 'Todos' },
-]
-
 const files = computed(() => store.clinicGallery.files || [])
 
-// Fotos da página atual para a tira de miniaturas do visualizador: mesma
+// Fotos já carregadas para a tira de miniaturas do visualizador: mesma
 // lista do mosaico, na mesma ordem — dá para deslizar/setas/teclado entre
-// vizinhas e tocar numa miniatura para saltar. A navegação fica dentro da
-// página carregada (30 itens), como na galeria do paciente.
+// vizinhas e tocar numa miniatura para saltar. Perto do fim, a próxima parte
+// é buscada sozinha.
 const viewerFiles = computed(() => files.value.filter((file) => file.fileType === 'image'))
 const viewerIndex = computed(() => viewerFiles.value.findIndex((file) => file._id === selectedFile.value?._id))
 let viewerRequestSeq = 0
 
-// Agrupa a página por mês do envio (a API já devolve do mais recente para o
+// Agrupa por mês do envio (a API já devolve do mais recente para o
 // mais antigo; o grupo preserva essa ordem).
 const monthFormatter = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' })
 const groupedFiles = computed(() => {
@@ -271,94 +208,88 @@ const groupedFiles = computed(() => {
   }
   return groups
 })
-const availableTags = computed(() => store.clinicGallery.tags || [])
-const visibleFilterTags = computed(() => availableTags.value.filter((tag) => !isAutomaticGalleryTag(tag.name)))
-const pagination = computed(() => store.clinicGallery.pagination || {
-  total: 0,
-  page: 1,
-  limit: 30,
-  totalPages: 1,
+const pagination = computed(() => store.clinicGallery.pagination)
+const hasMore = computed(() => pagination.value.page < pagination.value.totalPages)
+
+// ---- Filtros ----
+const tagOptions = computed(() => store.clinicGallery.tags.filter(({ name }) => !isAutomaticGalleryTag(name)).map(({ name, count }) => ({ value: name, label: tagLabel(name), count })))
+// Só em Imagens a tela começa pelas fotos; nas outras categorias, mostra todos os tipos.
+const usualType = computed(() => (category.value === 'imagens' ? 'image' : 'all'))
+const labelIn = (options, value) => options.find((option) => option.value === value)?.label
+const applied = computed(() => [
+  ...(category.value !== 'imagens' ? [{ key: 'category', label: `Categoria: ${labelIn(CATEGORIES, category.value)}` }] : []),
+  ...(fileType.value !== usualType.value ? [{ key: 'type', label: `Tipo: ${labelIn(FILE_TYPES, fileType.value)}` }] : []),
+  ...(period.value ? [{ key: 'period', label: periodShortcut(period.value) || periodLabel(period.value) }] : []),
+  ...tags.value.map((tag, i) => ({ key: `tag:${tag}`, label: tagLabel(tag), before: i ? (tagMode.value === 'and' ? 'e' : 'ou') : '' })),
+])
+const isFiltered = computed(() => Boolean(search.value.trim() || applied.value.length))
+function removeFilter(key) {
+  if (key === 'category') category.value = 'imagens'
+  else if (key === 'type') fileType.value = usualType.value
+  else if (key === 'period') period.value = null
+  else toggleTag(key.slice('tag:'.length))
+}
+function clearFilters() {
+  category.value = 'imagens'
+  fileType.value = 'image'
+  tags.value = []
+  tagMode.value = 'or'
+  period.value = null
+}
+function clearAll() { search.value = ''; clearFilters() }
+function toggleTag(tag) { tags.value = tags.value.includes(tag) ? tags.value.filter((item) => item !== tag) : [...tags.value, tag] }
+
+// ---- Carregar ---- 'new' troca o mosaico; 'more' junta a próxima parte embaixo.
+const mode = ref('new')
+const error = ref('')
+const busy = ref(false)
+const isReplacing = computed(() => busy.value && mode.value === 'new')
+const isWaiting = computed(() => isReplacing.value && !files.value.length)
+const showTotal = computed(() => !isWaiting.value && files.value.length > 0)
+const emptyText = computed(() => {
+  const term = search.value.trim()
+  if (term) return { title: 'Nada encontrado', text: `Nada com “${term}”. Confira o nome do paciente, a tag ou a descrição.` }
+  if (applied.value.length) return { title: 'Nada com esses filtros', text: 'Tire um filtro para ver mais.' }
+  return { title: 'Nenhuma foto ainda', text: 'As fotos dos atendimentos aparecem aqui, separadas por mês.' }
 })
-
-function formatFilterDate(date) {
-  if (!date) return ''
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
-
-function onDateRangeChange(value) {
-  dateRange.value = value
-  if (!value || (value[0] && value[1])) loadGallery(1)
-}
-
-function currentParams(page = pagination.value.page || 1) {
-  return {
-    page,
+let searchTimer = 0
+function stopSearch() { clearTimeout(searchTimer); searchTimer = 0 }
+async function load(next = 'new') {
+  if (next === 'new') stopSearch()
+  mode.value = next
+  error.value = ''
+  busy.value = true
+  if (next === 'new' && root.value?.getBoundingClientRect().top < 0) root.value.scrollIntoView({ block: 'start' })
+  const result = await store.fetchClinicGallery({
+    page: next === 'more' ? pagination.value.page + 1 : 1,
     limit: pagination.value.limit || 30,
-    search: searchFilter.value.trim(),
-    tags: selectedTags.value,
+    search: search.value.trim().slice(0, 80),
+    tags: tags.value,
     tagMode: tagMode.value,
-    category: selectedCategory.value,
-    fileType: selectedFileType.value,
-    from: dateRange.value?.[1] ? formatFilterDate(dateRange.value[0]) : '',
-    to: dateRange.value?.[0] ? formatFilterDate(dateRange.value?.[1]) : '',
-  }
+    category: category.value,
+    fileType: fileType.value,
+    ...clinicDateRange(period.value),
+  }, { append: next === 'more' })
+  if (result.stale) return
+  if (!result.success) error.value = result.error
+  busy.value = false
 }
+const loadTags = () => store.fetchClinicTags({ category: category.value, fileType: fileType.value })
+const canLoadMore = () => hasMore.value && !busy.value && !searchTimer && !error.value
 
-function loadGallery(page = 1) {
-  store.fetchClinicGallery(currentParams(page))
-}
-
-function loadTags() {
-  store.fetchClinicTags({
-    category: selectedCategory.value,
-    fileType: selectedFileType.value,
-  })
-}
-
-const handleSearchInput = useDebounceFn(() => {
-  loadGallery(1)
-}, 450)
-
-function reloadFirstPage() {
-  loadGallery(1)
-}
-
-watch([selectedCategory, selectedFileType], () => {
-  selectedTags.value = []
-  tagMode.value = 'or'
-  loadTags()
-  loadGallery(1)
-})
-
-onMounted(() => {
-  loadTags()
-  loadGallery(1)
-})
-
-function clearTags() {
-  selectedTags.value = []
-  tagMode.value = 'or'
-  loadGallery(1)
-}
-
-function setTagMode(mode) {
-  tagMode.value = mode
-  loadGallery(1)
-}
-
-function toggleTag(tag) {
-  const normalized = String(tag || '').toLowerCase()
-  if (!normalized) return
-  if (selectedTags.value.includes(normalized)) {
-    selectedTags.value = selectedTags.value.filter((item) => item !== normalized)
-  } else {
-    selectedTags.value = [...selectedTags.value, normalized]
-  }
-  loadGallery(1)
-}
+watch(search, () => { stopSearch(); searchTimer = setTimeout(load, 300) })
+watch(category, () => { fileType.value = usualType.value })
+// Cada categoria e tipo tem as próprias tags.
+watch([category, fileType], () => { tags.value = []; tagMode.value = 'or'; loadTags() })
+watch([category, fileType, tags, tagMode, period], () => load())
+const end = ref(null)
+const endVisible = useElementVisibility(end)
+// O aviso de "visível" chega depois da parte nova entrar; medir na hora evita puxar tudo de uma vez.
+const isNearEnd = () => end.value?.getBoundingClientRect().top < window.innerHeight
+watch([endVisible, busy], () => { if (isNearEnd() && canLoadMore()) load('more') }, { flush: 'post' })
+watch(viewerIndex, (index) => { if (index >= viewerFiles.value.length - 5 && index >= 0 && canLoadMore()) load('more') })
+onMounted(() => { loadTags(); load() })
+onUnmounted(stopSearch)
 
 async function openFile(file) {
   const requestId = ++viewerRequestSeq
@@ -385,12 +316,6 @@ function goToPatient(patientId) {
   if (patientId) {
     router.push({ name: 'detalhes-paciente', params: { id: patientId } })
   }
-}
-
-function changePage(page) {
-  if (page < 1 || page > pagination.value.totalPages) return
-  loadGallery(page)
-  window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
 function formatShortDate(dateString) {
@@ -453,256 +378,21 @@ async function onThumbError(file, event) {
 </script>
 
 <style scoped>
-.clinic-gallery-page {
-  min-width: 0;
-}
-
-.gallery-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  margin-bottom: 1.5rem;
-}
-
-.page-title {
-  font-size: 2rem;
-  line-height: 1.2;
-  font-weight: 700;
-  color: var(--ds-slate-800);
-  margin: 0;
-}
-
-.page-subtitle {
-  margin: 0.25rem 0 0;
-  color: var(--ds-slate-500);
-  font-size: 0.95rem;
-}
-
-.result-summary {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-height: 38px;
-  padding: 0 0.75rem;
-  border: 1px solid var(--ds-slate-200);
-  border-radius: 0.5rem;
-  background: var(--branco);
-  color: var(--ds-slate-600);
-  font-weight: 600;
-  font-size: 0.875rem;
-}
-
-.filter-bar {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 1rem;
-  background: var(--ds-surface);
-  border: 1px solid var(--ds-border);
-  border-radius: var(--ds-radius-lg);
-  flex-wrap: nowrap;
-  margin-bottom: 1.5rem;
-}
-
-.search-box {
-  flex: 1 1 300px;
-  min-width: 180px;
-  max-width: 460px;
-}
-
-.compact-select {
-  width: 150px;
-  flex: 0 0 150px;
-}
-
-.period-picker {
-  width: max-content;
-  flex: 0 0 auto;
-}
-
-.select-prefix {
-  color: var(--ds-slate-500);
-  margin-right: 0.25rem;
-}
-
-.tag-filter {
-  position: relative;
-  flex: 0 0 auto;
-}
-
-.tag-filter-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  padding: 0 var(--ds-control-padding-x);
-  /* Borda, raio, altura, hover e foco: .ds-control (mesmo visual dos selects ao lado). */
-  color: var(--ds-slate-600);
-  font-weight: 500;
-  font-size: 0.875rem;
-  cursor: pointer;
-}
-
-.tag-filter-button.active {
-  border-color: var(--ds-brand-200);
-  background: var(--ds-brand-75);
-  color: var(--azul-principal);
-}
-
-.tag-count {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 0.35rem;
-  border-radius: 999px;
-  background: var(--azul-principal);
-  color: var(--branco);
-  font-size: 0.7rem;
-}
-
-.rotated {
-  transform: rotate(180deg);
-}
-
-.tag-menu {
-  position: absolute;
-  top: calc(100% + 0.5rem);
-  right: 0;
-  width: 280px;
-  max-width: calc(100vw - 24px);
-  border: 1px solid var(--ds-border);
-  border-radius: var(--ds-radius-md);
-  background: var(--ds-surface);
-  box-shadow: var(--ds-shadow-md);
-  z-index: 50;
-  overflow: hidden;
-}
-
-.tag-menu-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 42px;
-  padding: 0 0.9rem;
-  border-bottom: 1px solid var(--ds-slate-100);
-  color: var(--ds-slate-600);
-  font-size: 0.75rem;
-  font-weight: 700;
-  text-transform: uppercase;
-}
-
-.tag-menu-header button {
-  border: 0;
-  background: transparent;
-  color: var(--ds-red-500);
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.tag-mode {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.4rem;
-  padding: 0.75rem;
-  border-bottom: 1px solid var(--ds-slate-100);
-}
-
-.tag-mode button {
-  min-height: 32px;
-  border: 1px solid var(--ds-slate-200);
-  border-radius: 0.4rem;
-  background: var(--branco);
-  color: var(--ds-slate-500);
-  cursor: pointer;
-}
-
-.tag-mode button.active {
-  background: var(--azul-principal);
-  color: var(--branco);
-  border-color: var(--azul-principal);
-}
-
-.tag-list {
-  max-height: 300px;
-  overflow-y: auto;
-  padding: 0.4rem 0;
-}
-
-.tag-option {
-  display: grid;
-  grid-template-columns: 20px 1fr auto;
-  align-items: center;
-  gap: 0.6rem;
-  min-height: 38px;
-  padding: 0 0.9rem;
-  cursor: pointer;
-  color: var(--ds-slate-700);
-  font-size: 0.875rem;
-}
-
-.tag-option:hover,
-.tag-option.selected {
-  background: var(--ds-slate-50);
-}
-
-.tag-option input[type='checkbox'] {
-  appearance: none;
-  -webkit-appearance: none;
-  width: 16px;
-  height: 16px;
-  margin: 0;
-  border: 1px solid var(--ds-slate-300);
-  border-radius: 4px;
-  background: var(--branco);
-  display: grid;
-  place-content: center;
-  cursor: pointer;
-  flex-shrink: 0;
-}
-
-.tag-option input[type='checkbox']::before {
-  content: '';
-  width: 10px;
-  height: 10px;
-  background: var(--branco);
-  clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
-  transform: scale(0);
-}
-
-.tag-option input[type='checkbox']:checked {
-  background: var(--azul-principal);
-  border-color: var(--azul-principal);
-}
-
-.tag-option input[type='checkbox']:checked::before {
-  transform: scale(1);
-}
-
-.tag-option input[type='checkbox']:focus-visible {
-  outline: 2px solid var(--azul-principal);
-  outline-offset: 2px;
-}
-
-.tag-option small {
-  color: var(--ds-slate-400);
-}
-
-.empty-tags {
-  padding: 1rem;
-  color: var(--ds-slate-400);
-  font-size: 0.875rem;
-  text-align: center;
-}
-
-.gallery-content {
-  min-height: 320px;
-}
-
-.gallery-empty :deep(.state-cell) {
-  padding: 2.5rem 1rem;
-}
+:global(.app-layout .main-content:has(.clinic-gallery-page)) { background-color: var(--ds-surface); }
+.clinic-gallery-page { min-width: 0; font-family: var(--fonte-principal); color: var(--ds-text); }
+.page-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--ds-space-4); margin-bottom: var(--ds-space-5); }
+h1 { margin-bottom: 2px; font-size: 1.5rem; font-weight: 600; letter-spacing: -0.02em; line-height: 1.25; }
+h1 small { margin-left: var(--ds-space-1); font-size: var(--ds-font-sm); font-weight: 500; letter-spacing: 0; font-variant-numeric: tabular-nums; color: var(--ds-text-muted); }
+.page-header p { margin: 0; font-size: var(--ds-font-base); color: var(--ds-text-muted); }
+.tools { display: flex; grid-area: 1 / 2 / span 2; align-items: center; gap: var(--ds-space-2); }
+.applied { margin: calc(var(--ds-space-2) * -1) 0 var(--ds-space-4); }
+.gallery-content { min-height: 320px; }
+.note { display: flex; flex-direction: column; align-items: center; gap: var(--ds-space-3); padding: var(--ds-space-8, 2rem) var(--ds-space-4); text-align: center; }
+.note strong { font-size: var(--ds-font-base); font-weight: 600; }
+.note > p { max-width: 340px; margin: 0; font-size: var(--ds-font-base); line-height: 1.5; color: var(--ds-text-muted); }
+.note .empty { padding: 0; }
+.more { position: relative; display: grid; place-items: center; min-height: 48px; }
+.marker { position: absolute; bottom: 0; width: 1px; height: 900px; pointer-events: none; }
 
 /* Mosaico estilo galeria de fotos: quadrados encostados, sem moldura de
    cartão nem texto embaixo. A informação mora no hover (desktop) e no
@@ -918,19 +608,6 @@ async function onThumbError(file, event) {
   }
 }
 
-/* Filtros: uma linha no desktop largo; quebra organizada até virar grade
-   2×2 no celular (nada em largura cheia empilhado). */
-@media (max-width: 1100px) {
-  .filter-bar {
-    flex-wrap: wrap;
-  }
-
-  .search-box {
-    flex: 1 1 260px;
-    max-width: none;
-  }
-}
-
 @media (max-width: 900px) {
   .media-grid,
   .skeleton-grid {
@@ -939,43 +616,12 @@ async function onThumbError(file, event) {
 }
 
 @media (max-width: 768px) {
-  .gallery-header {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .result-summary {
-    align-self: flex-start;
-  }
-
-  .filter-bar {
-    display: grid;
-    gap: 0.6rem;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    padding: 0.85rem;
-  }
-
-  .search-box {
-    flex: none;
-    grid-column: 1 / -1;
-    max-width: none;
-    min-width: 0;
-    width: 100%;
-  }
-
-  .compact-select {
-    flex: none;
-    width: 100%;
-  }
-
-  .period-picker {
-    width: 100%;
-  }
-
-  .tag-filter,
-  .tag-filter-button {
-    width: 100%;
-  }
+  /* A frase desce para a linha de baixo; a busca aberta fica com a linha do título. */
+  .page-header { column-gap: var(--ds-space-2); margin-bottom: var(--ds-space-4); }
+  .page-header p { grid-column: 1 / -1; margin-top: var(--ds-space-1); }
+  .tools { grid-area: 1 / 2; }
+  .page-header:has(.search) h1 { display: none; }
+  .page-header:has(.search) .tools { grid-column: 1 / -1; }
 
   .month-group {
     margin-bottom: 1.25rem;
@@ -988,6 +634,8 @@ async function onThumbError(file, event) {
 }
 
 @media (max-width: 640px) {
+  .media-card { contain-intrinsic-size: auto 118px; }
+
   .media-grid,
   .skeleton-grid {
     gap: 2px;

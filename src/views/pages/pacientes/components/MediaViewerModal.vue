@@ -242,6 +242,7 @@ const props = defineProps({
   // Fotos da tira (pasta ou lista atual) e base das sugestões de comparar.
   files: { type: Array, default: () => [] },
   stripLabel: { type: String, default: 'Nesta lista' },
+  total: { type: Number, default: 0 }, // total da busca, quando a lista ainda está chegando aos poucos
   // Com paciente: busca detalhes, edita descrição/tags e move de pasta.
   patientId: { type: String, default: '' },
   readonly: Boolean,
@@ -368,7 +369,7 @@ const stripIndex = computed(() => strip.value.findIndex((f) => f._id === props.f
 const title = computed(() => (compare.value ? `${tagLabel(angle.value) || 'Foto'} · antes e depois` : (description.value || props.file?.metadata?.originalName || 'Foto')));
 const subtitle = computed(() => {
   if (compare.value && beforeFile.value) return `${fullDate(beforeFile.value.createdAt)} e ${fullDate(props.file.createdAt)} · ${daysBetween(beforeFile.value.createdAt, props.file.createdAt)}`;
-  return [stripIndex.value >= 0 && strip.value.length > 1 ? `${stripIndex.value + 1} de ${strip.value.length}` : null, fullDate(props.file?.createdAt), props.stripLabel !== 'Nesta lista' ? props.stripLabel : null].filter(Boolean).join(' · ');
+  return [stripIndex.value >= 0 && strip.value.length > 1 ? `${stripIndex.value + 1} de ${Math.max(props.total, strip.value.length)}` : null, fullDate(props.file?.createdAt), props.stripLabel !== 'Nesta lista' ? props.stripLabel : null].filter(Boolean).join(' · ');
 });
 
 async function loadDetail() {

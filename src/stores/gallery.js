@@ -2,6 +2,8 @@ import { defineStore } from 'pinia';
 import { getGalleryItem, listClinicGallery, listClinicTags } from '@/api/gallery';
 import { apiMessage } from '@/utils/apiError';
 
+let lastRequest = 0; // só a busca mais nova vale: filtro trocado no meio descarta a anterior
+
 /** Galeria geral da clínica. A galeria do paciente usa `@/api/gallery` direto. */
 export const useGalleryStore = defineStore('gallery', {
     state: () => ({
@@ -21,7 +23,9 @@ export const useGalleryStore = defineStore('gallery', {
     }),
 
     actions: {
-        async fetchClinicGallery(params = {}) {
+        /** `append` junta a próxima parte ao que já está na tela; se ela falhar, o que havia continua. */
+        async fetchClinicGallery(params = {}, { append = false } = {}) {
+            const request = ++lastRequest;
             this.loading = true;
             this.error = null;
             try {
@@ -38,16 +42,21 @@ export const useGalleryStore = defineStore('gallery', {
                     to: params.to || '',
                 });
 
-                this.clinicGallery.files = data.files;
+                if (request !== lastRequest) return { success: false, stale: true };
+                if (append) {
+                    const known = new Set(this.clinicGallery.files.map(({ _id }) => _id));
+                    this.clinicGallery.files.push(...data.files.filter(({ _id }) => !known.has(_id)));
+                } else this.clinicGallery.files = data.files;
                 this.clinicGallery.pagination = data.pagination;
                 this.clinicGallery.filters = data.filters || {};
                 return { success: true, data };
             } catch (err) {
+                if (request !== lastRequest) return { success: false, stale: true };
                 this.error = apiMessage(err, 'Não foi possível carregar a galeria. Confira a conexão e tente de novo.');
-                this.clinicGallery.files = [];
+                if (!append) this.clinicGallery.files = [];
                 return { success: false, error: this.error };
             } finally {
-                this.loading = false;
+                if (request === lastRequest) this.loading = false;
             }
         },
 
