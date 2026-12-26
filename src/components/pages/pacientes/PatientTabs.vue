@@ -41,9 +41,10 @@ function pick(value) { isOpen.value = false; active.value = value }
     <button v-if="isPhone" type="button" class="all" aria-label="Ver todas as partes da ficha" aria-haspopup="dialog" @click="isOpen = true"><AnimatedIcon name="grid" :size="18" /></button>
     <!-- No body para ficar por cima da barra de baixo. -->
     <Teleport to="body">
-      <BottomSheet v-if="isOpen" title="Ficha do paciente" @close="isOpen = false">
-        <div class="grid">
-          <button v-for="tab in tabs" :key="tab.value" type="button" :aria-current="active === tab.value ? 'page' : undefined" @click="pick(tab.value)"><AnimatedIcon :name="tab.icon" :size="24" />{{ tab.label }}</button>
+      <BottomSheet v-if="isOpen" title="Ir para" @close="isOpen = false">
+        <div v-for="group in groups" :key="group.name" class="part" role="group" :aria-label="group.name">
+          <h4>{{ group.name }}</h4>
+          <button v-for="tab in group.tabs" :key="tab.value" type="button" :aria-current="active === tab.value ? 'page' : undefined" @click="pick(tab.value)"><AnimatedIcon :name="tab.icon" :size="20" /><span>{{ tab.label }}</span><small v-if="counts[tab.value]">{{ counts[tab.value] }}</small></button>
         </div>
       </BottomSheet>
     </Teleport>
@@ -74,9 +75,17 @@ small { margin-left: auto; font-size: var(--ds-font-xs); font-weight: 500; font-
 }
 @media (min-width: 769px) and (max-height: 640px) { .group button { height: 28px; } }
 
-.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--ds-space-2); }
-.grid button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 84px; padding: var(--ds-space-1); border-radius: 14px; background: var(--ds-surface-subtle); font-size: var(--ds-font-xs); line-height: 1.2; text-align: center; }
-.grid [aria-current] { background: var(--ds-surface-brand); font-weight: 600; color: var(--azul-principal); }
+/* Lista de partes no celular: um cartão por assunto, com a linha separadora começando no nome. */
+.part + .part { margin-top: var(--ds-space-4); }
+.part h4 { margin: 0 0 6px 14px; font-size: var(--ds-font-xs); font-weight: 500; color: var(--ds-text-muted); }
+.part button { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; height: 46px; padding: 0 14px; background: var(--ds-surface-subtle); font-size: var(--ds-font-md); text-align: left; color: var(--ds-text); }
+.part button :deep(svg) { flex: none; color: var(--ds-text-secondary); }
+.part button:active { background: var(--ds-surface-brand); }
+.part button:first-of-type { border-radius: 14px 14px 0 0; }
+.part button:last-of-type { border-radius: 0 0 14px 14px; }
+.part button:only-of-type { border-radius: 14px; }
+.part button + button::before { content: ''; position: absolute; top: 0; right: 0; left: 46px; height: 1px; background: var(--ds-border); }
+.part [aria-current], .part [aria-current] :deep(svg) { font-weight: 600; color: var(--azul-principal); }
 
 @media (max-width: 768px) {
   /* Desconta o respiro da área que rola, para nada aparecer por cima da barra. */
