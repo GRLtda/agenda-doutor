@@ -38,10 +38,6 @@ export const getComprovante = (settlementId) => {
   return apiClient.get(`/v2/financeiro/baixas/${settlementId}/comprovante`)
 }
 
-export const getBaixas = (accountId, params = {}) => {
-  return apiClient.get(`/v2/financeiro/contas/${accountId}/baixas`, { params })
-}
-
 export const createBaixa = (accountId, data) => {
   return apiClient.post(`/v2/financeiro/contas/${accountId}/baixas`, data)
 }
@@ -72,4 +68,9 @@ export const deleteCategoria = (id) => {
 
 export const getLucratividadeProcedimentos = (params = {}) => {
   return apiClient.get('/v2/financeiro/lucratividade/procedimentos', { params })
+}
+
+/** Atendimentos, ticket médio, procedimentos e pacientes que mais trouxeram no período. */
+export const getAnalise = (params = {}) => {
+  return apiClient.get('/v2/financeiro/analise', { params: { period: 'custom', ...params } })
 }

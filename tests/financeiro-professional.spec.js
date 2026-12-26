@@ -1,100 +1,70 @@
+// Filtro por profissional em Contas e Caixa. O da visão geral está em financeiro-visao-geral.spec.js.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { shallowMount, flushPromises } from '@vue/test-utils'
+import { flushPromises } from '@vue/test-utils'
 import { reactive } from 'vue'
-vi.mock('@/stores/permissions', async () => (await import('./helpers/permissions-mock.js')).default)
-import Contas from '@/views/pages/financeiro/FinanceiroContasView.vue'
-import Caixa from '@/views/pages/financeiro/FinanceiroCaixaView.vue'
-import Resumo from '@/views/pages/financeiro/FinanceiroResumoView.vue'
+import { answer, doctor, fakeRouter, openScreen, owner, prepareBrowser } from './helpers/finance-screen.js'
 
-const mocks = vi.hoisted(() => ({ clinic: null, store: null, analytics: null, route: null, replace: vi.fn(), employees: null }))
+const api = vi.hoisted(() => ({ getContas: vi.fn(), getConta: vi.fn(), getCaixa: vi.fn(), getResumo: vi.fn() }))
+const mocks = vi.hoisted(() => ({ clinic: null, router: null, employees: null }))
+vi.mock('@/api/financeiro', () => api)
+vi.mock('@/stores/permissions', async () => (await import('./helpers/permissions-mock.js')).default)
 vi.mock('@/stores/employees', () => ({ useEmployeesStore: () => mocks.employees }))
 vi.mock('@/stores/clinic', () => ({ useClinicStore: () => mocks.clinic }))
-vi.mock('@/stores/financeiro', () => ({ useFinanceiroStore: () => mocks.store }))
-vi.mock('@/stores/finance', () => ({ useFinanceStore: () => mocks.analytics }))
-vi.mock('@/stores/patients', () => ({ usePatientsStore: () => ({ allPatients: [], fetchAllPatients: vi.fn() }) }))
-vi.mock('vue-router', () => ({ useRoute: () => mocks.route, useRouter: () => ({ replace: mocks.replace }) }))
+vi.mock('@/stores/financeiro', () => ({ useFinanceiroStore: () => ({ fetchCategorias: vi.fn() }) }))
 vi.mock('@/lib/toast', () => ({ useToast: () => ({}) }))
+vi.mock('vue-router', () => ({ useRoute: () => mocks.router.route, useRouter: () => mocks.router }))
+import Contas from '@/views/pages/financeiro/FinanceiroContasView.vue'
+import Caixa from '@/views/pages/financeiro/FinanceiroCaixaView.vue'
 
 let wrapper
-const owner = { _id: 'owner', name: 'Dra. Ana', role: 'owner' }
-const doctor = { _id: 'doctor', name: 'Dr. Bruno', role: 'medico' }
 beforeEach(() => {
+  prepareBrowser()
   mocks.clinic = reactive({ currentClinic: { owner, staff: [owner, doctor, { _id: 'admin', role: 'admin' }] } })
   mocks.employees = reactive({ formerProfessionals: [], fetchFormerProfessionals: vi.fn().mockResolvedValue({ success: true }) })
-  mocks.route = { query: {} }
-  mocks.replace.mockResolvedValue()
-  mocks.store = {
-    contas: [], movimentosCaixa: [], lucratividadeProcedimentos: [],
-    contasMeta: { total: 0, totalPages: 1 }, caixaMeta: { total: 0, totalPages: 1 },
-    fetchCategorias: vi.fn(), fetchContas: vi.fn(), fetchCaixa: vi.fn(),
-    fetchResumo: vi.fn(), fetchLucratividadeProcedimentos: vi.fn(),
-  }
-  mocks.analytics = {
-    revenueSummary: {}, kpi: {}, comparison: {}, revenueByProcedure: [], topClients: [], topProcedures: [], dailyRevenue: [], previousDailyRevenue: [],
-    fetchDashboardData: vi.fn(),
-  }
+  api.getContas.mockImplementation(async () => answer({ contas: [], totals: {}, pagination: { pages: 1 } }))
+  api.getCaixa.mockImplementation(async () => answer({ movimentos: [], pagination: { total: 0 } }))
+  api.getResumo.mockImplementation(async () => answer({ cash: { balanceCents: 0, daily: [] } }))
 })
-afterEach(() => wrapper?.unmount())
+afterEach(() => { wrapper?.unmount(); vi.useRealTimers() })
 
-async function render(component, props = {}) {
-  wrapper = shallowMount(component, { props, global: { directives: { 'auto-animate': {} } } })
-  await flushPromises()
-  return wrapper.findComponent('.professional-filter')
+const SCREENS = [['receber', Contas, { tipo: 'RECEIVABLE' }, 'financeiro-a-receber', api.getContas], ['pagar', Contas, { tipo: 'PAYABLE' }, 'financeiro-a-pagar', api.getContas], ['caixa', Caixa, {}, 'financeiro-caixa', api.getCaixa]]
+async function open(component, props, name, query) {
+  mocks.router = fakeRouter(name, query)
+  wrapper = await openScreen(component, props)
+  await wrapper.find('.trigger').trigger('click')
 }
+const names = () => wrapper.findAll('.professionals button').map(item => item.text())
+const choose = async name => { await wrapper.findAll('.professionals button').find(item => item.text() === name).trigger('click'); await flushPromises() }
 
-it.each([['receber', Contas, { tipo: 'RECEIVABLE' }], ['pagar', Contas, { tipo: 'PAYABLE' }], ['caixa', Caixa, {}], ['resumo', Resumo, {}]])(
-  'mostra profissionais sem duplicar o proprietário em %s e oculta com apenas um', async (_, component, props) => {
-    const select = await render(component, props)
-    expect(select.props('options')).toEqual([
-      { value: '', label: 'Todos os profissionais' },
-      { value: 'owner', label: 'Dra. Ana', person: owner }, { value: 'doctor', label: 'Dr. Bruno', person: doctor },
-    ])
-    mocks.clinic.currentClinic.staff = [owner, { _id: 'admin', role: 'admin' }]
-    await flushPromises()
-    expect(wrapper.find('.professional-filter').exists()).toBe(false)
-  }
-)
+it.each(SCREENS)('mostra profissionais sem repetir o proprietário em %s e some com um só', async (_, component, props, name) => {
+  await open(component, props, name)
+  expect(names()).toEqual(['Todos', 'Dra. Ana', 'Dr. Bruno'])
+  mocks.clinic.currentClinic.staff = [owner, { _id: 'admin', role: 'admin' }]
+  await flushPromises()
+  expect(wrapper.find('.professionals').exists()).toBe(false)
+})
 
 it('quem já saiu entra no filtro sem repetir a equipe atual', async () => {
   mocks.employees.formerProfessionals = [{ _id: 'doctor', name: 'Dr. Bruno', photoUrl: null, isFormer: false }, { _id: 'old', name: 'Dra. Carla', photoUrl: null, isFormer: true }]
-  const select = await render(Caixa)
-  expect(select.props('options').map((o) => [o.value, Boolean(o.person?.isFormer)])).toEqual([['', false], ['owner', false], ['doctor', false], ['old', true]])
+  await open(Caixa, {}, 'financeiro-caixa')
+  expect(names().filter(name => name.startsWith('Dr. Bruno'))).toHaveLength(1)
+  expect(names().some(name => name.startsWith('Dra. Carla'))).toBe(true)
 })
 
-it.each([['RECEIVABLE'], ['PAYABLE']])('filtra contas %s, reinicia página e permite limpar', async tipo => {
-  mocks.route.query = { page: '3', status: 'OPEN', search: 'Consulta' }
-  const select = await render(Contas, { tipo })
-  select.vm.$emit('update:modelValue', 'doctor')
-  await flushPromises()
-  expect(mocks.store.fetchContas).toHaveBeenLastCalledWith(expect.objectContaining({ professionalId: 'doctor', page: '1', status: 'OPEN', search: 'Consulta', type: tipo }))
-  expect(mocks.replace).toHaveBeenLastCalledWith({ query: expect.objectContaining({ professionalId: 'doctor' }) })
-  await wrapper.find('.btn-clear').trigger('click')
-  await flushPromises()
-  expect(mocks.store.fetchContas.mock.lastCall[0]).not.toHaveProperty('professionalId')
+it.each(SCREENS)('escolher vale para %s, fica no endereço com o resto e sai em Todos', async (_, component, props, name, request) => {
+  const dates = name === 'financeiro-caixa' ? { startDate: '2026-01-01', endDate: '2026-01-31' } : { dueStart: '2026-01-01', dueEnd: '2026-01-31', status: 'PAID', search: 'Consulta' }
+  await open(component, props, name, dates)
+  await choose('Dr. Bruno')
+  expect(mocks.router.route.query).toEqual({ ...dates, professionalId: 'doctor' })
+  expect(request.mock.lastCall[0]).toMatchObject({ professionalId: 'doctor' })
+  await wrapper.find('.trigger').trigger('click')
+  await choose('Todos')
+  expect(mocks.router.route.query).toEqual(dates)
+  expect(request.mock.lastCall[0]).not.toHaveProperty('professionalId')
 })
 
-it('restaura o profissional da URL no caixa e mantém o período ao trocar', async () => {
-  mocks.route.query = { professionalId: 'owner', startDate: '2026-01-01', endDate: '2026-01-31', page: '2' }
-  const select = await render(Caixa)
-  expect(select.props('modelValue')).toBe('owner')
-  select.vm.$emit('update:modelValue', 'doctor')
-  await flushPromises()
-  expect(mocks.store.fetchCaixa).toHaveBeenLastCalledWith(expect.objectContaining({ professionalId: 'doctor', page: '1', startDate: '2026-01-01', endDate: '2026-01-31' }))
-  select.vm.$emit('update:modelValue', '')
-  await flushPromises()
-  expect(mocks.store.fetchCaixa.mock.lastCall[0]).not.toHaveProperty('professionalId')
-})
-
-it('atualiza todas as consultas do resumo com o mesmo profissional', async () => {
-  const select = await render(Resumo)
-  select.vm.$emit('update:modelValue', 'doctor')
-  await flushPromises()
-  for (const method of ['fetchResumo', 'fetchCaixa', 'fetchLucratividadeProcedimentos']) {
-    expect(mocks.store[method]).toHaveBeenLastCalledWith(expect.objectContaining({ professionalId: 'doctor' }))
-  }
-  expect(mocks.analytics.fetchDashboardData).toHaveBeenLastCalledWith('custom', expect.any(String), expect.any(String), 'doctor')
-  select.vm.$emit('update:modelValue', '')
-  await flushPromises()
-  expect(mocks.store.fetchResumo.mock.lastCall[0]).not.toHaveProperty('professionalId')
-  expect(mocks.analytics.fetchDashboardData.mock.lastCall[3]).toBe(null)
+it('restaura o profissional do endereço', async () => {
+  await open(Caixa, {}, 'financeiro-caixa', { professionalId: 'owner', startDate: '2026-01-01', endDate: '2026-01-31' })
+  expect(wrapper.find('.professionals [aria-pressed="true"]').text()).toBe('Dra. Ana')
+  expect(api.getCaixa.mock.calls[0][0]).toMatchObject({ professionalId: 'owner', page: 1 })
 })

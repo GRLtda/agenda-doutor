@@ -1,5 +1,6 @@
 <script setup>
-// Topo das listas: total, barra colorida e um número por situação, que filtra a lista ao clicar. Usado em Pacientes e nas listas da clínica.
+// Topo das listas: total, barra colorida e um número por situação, que filtra a lista ao clicar. Usado em Pacientes, nas listas da clínica e nas contas.
+// Espaço opcional "value" ({ value }): escreve o número de outro jeito, como dinheiro, em letra menor.
 import { computed } from 'vue'
 import AppSkeleton from '@/components/global/AppSkeleton.vue'
 
@@ -16,16 +17,16 @@ const toggle = key => { selected.value = selected.value === key ? '' : key }
 </script>
 
 <template>
-  <section class="overview" :class="{ 'is-short': items.length < 4 }" :aria-label="label">
+  <section class="overview" :class="{ 'is-short': items.length < 4, 'is-money': $slots.value }" :aria-label="label">
     <div class="numbers">
-      <p v-if="counts" class="total"><strong>{{ isKnown ? total : '–' }}</strong> {{ total === 1 ? nouns[0] : nouns[1] }}</p>
+      <p v-if="counts" class="total"><strong><slot v-if="isKnown" name="value" :value="total">{{ total }}</slot><template v-else>–</template></strong> {{ total === 1 ? nouns[0] : nouns[1] }}</p>
       <p v-else class="total"><AppSkeleton width="72px" height="48px" /><AppSkeleton width="80px" height="16px" /></p>
       <div v-if="counts" class="bar" aria-hidden="true"><i v-for="item in items" :key="item.key" :class="{ 'is-off': selected && selected !== item.key }" :style="{ flexGrow: counts[item.key] || 0, background: item.color }" /></div>
       <AppSkeleton v-else height="10px" border-radius="99px" />
     </div>
     <div class="groups" :style="{ '--columns': items.length }">
       <button v-for="item in items" :key="item.key" type="button" :style="{ '--tone': item.color }" :aria-pressed="selected === item.key" @click="toggle(item.key)">
-        <AppSkeleton v-if="!counts" width="34px" height="24px" /><strong v-else>{{ counts[item.key] ?? '–' }}</strong>
+        <AppSkeleton v-if="!counts" width="34px" height="24px" /><strong v-else><slot v-if="counts[item.key] !== undefined" name="value" :value="counts[item.key]">{{ counts[item.key] }}</slot><template v-else>–</template></strong>
         <span><i /><em class="full">{{ item.label }}</em><em class="short">{{ item.short }}</em></span>
       </button>
     </div>
@@ -50,6 +51,9 @@ button span { display: flex; align-items: baseline; gap: 6px; font-size: var(--d
 button span i { flex-shrink: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--tone); }
 /* Mesma letra da legenda do Resumo: número forte, nome leve. */
 em { font-style: normal; font-weight: 400; }
+.is-money .total { display: grid; gap: 4px; font-size: var(--ds-font-sm); }
+.is-money .total strong { font-size: 2.25rem; }
+.is-money button strong { font-size: 1.375rem; }
 .short { display: none; }
 @media (max-width: 1180px) {
   .overview:not(.is-short) { grid-template-columns: minmax(0, 1fr); }
@@ -66,6 +70,12 @@ em { font-style: normal; font-weight: 400; }
   button { position: relative; gap: 4px; }
   button span { font-size: var(--ds-font-xs); white-space: nowrap; }
   button span i { position: absolute; top: 12px; right: 8px; }
+}
+@media (max-width: 768px) {
+  .is-money .groups { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .is-money .full { display: inline; }
+  .is-money .short { display: none; }
+  .is-money button { padding: 10px var(--ds-space-3); }
 }
 @media (max-width: 350px) { .groups { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (prefers-reduced-motion: reduce) { .bar i, button { transition: none; } }

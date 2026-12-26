@@ -1,974 +1,160 @@
 <script setup>
-import AppDateRangePicker from '@/components/global/AppDateRangePicker.vue'
-import StyledSelect from '@/components/global/StyledSelect.vue'
-import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { SearchX } from 'lucide-vue-next'
-import AppPagination from '@/components/global/AppPagination.vue'
-import AppEmptyState from '@/components/global/AppEmptyState.vue'
+// Caixa: o que entrou e saiu, dia por dia, com o movimento aberto ao lado. Regras: docs/financeiro-contas.md
+import { computed, ref, watch } from 'vue'
+import { useElementSize } from '@vueuse/core'
+import AnimatedIcon from '@/components/global/AnimatedIcon.vue'
 import AppSkeleton from '@/components/global/AppSkeleton.vue'
-import FinanceSummaryCard from '@/components/financeiro/FinanceSummaryCard.vue'
-import { useFinanceiroStore } from '@/stores/financeiro'
+import CashMovement from '@/components/financeiro/CashMovement.vue'
+import FinanceList from '@/components/financeiro/FinanceList.vue'
+import FinancePeriod from '@/components/financeiro/FinancePeriod.vue'
+import MoneyValue from '@/components/financeiro/MoneyValue.vue'
+import PatientSplit from '@/components/pages/pacientes/PatientSplit.vue'
+import PatientSplitRow from '@/components/pages/pacientes/PatientSplitRow.vue'
+import { useCashMovements } from '@/composables/useCashMovements'
+import { useFinanceFilters } from '@/composables/useFinanceFilters'
 import { useFinanceiroProfessionals } from '@/composables/useFinanceiroProfessionals'
-import { formatFinancialDate, localDateForApi } from '@/utils/financialDate'
+import { dayOf } from '@/utils/accounts'
+import { flowOf, movementAmount, movementTitle, signedCents } from '@/utils/cashMovements'
+import { formatCents } from '@/utils/cents'
+import { cashTotals, METHOD_LABELS } from '@/utils/financeOverview'
+import { inPeriod, isoDay } from '@/utils/financePeriod'
+import { periodLabel } from '@/utils/periodLabel'
 
-// Criar um formatador é lento; estes são reaproveitados em toda a tela.
-const brlFormat = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
-
-const financeiroStore = useFinanceiroStore()
 const { professionalOptions, showProfessionalFilter } = useFinanceiroProfessionals()
-const route = useRoute()
-const router = useRouter()
+const professionals = computed(() => (showProfessionalFilter.value ? professionalOptions.value : []))
+const { period, professionalId } = useFinanceFilters({ start: 'startDate', end: 'endDate', names: ['financeiro-caixa'] })
+const { records, cash, mode, error, isLoading, hasMore, load } = useCashMovements({ period, professionalId })
+const personName = computed(() => (professionalId.value ? professionals.value.find(({ value }) => value === professionalId.value)?.label || '' : ''))
 
-const filters = reactive({
-  professionalId: '',
-  startDate: '',
-  endDate: '',
-  page: 1,
-  limit: 20,
+// ---- Totais ---- Entrou e Saiu já descontam os estornos, para a conta fechar com o saldo.
+const isKnown = computed(() => cash.value?.balanceCents !== undefined)
+const totals = computed(() => (isKnown.value ? cashTotals(cash.value) : { inCents: 0, outCents: 0 }))
+const days = computed(() => new Map((cash.value?.daily || []).map(day => [day.date, day])))
+
+// ---- Lista por dia ----
+const keyOf = ({ settledAt }) => { const day = dayOf(settledAt); return day ? isoDay(day) : '' }
+const groups = computed(() => {
+  const found = new Map()
+  for (const movement of records.value) {
+    const key = keyOf(movement)
+    if (!found.has(key)) found.set(key, [])
+    found.get(key).push(movement)
+  }
+  return [...found].map(([key, items]) => [key ? periodLabel([key, key]) : 'Sem data', items, days.value.get(key)])
 })
+const dayTotals = computed(() => new Map(groups.value.map(([name, , day]) => [name, day])))
+const empty = computed(() => ({
+  title: `Nenhum movimento ${inPeriod(period.value)}`,
+  text: personName.value ? `Nada de ${personName.value} neste período.` : 'Quando um recebimento ou pagamento for registrado, aparece aqui.',
+}))
+/** Total do dia, um para cada lado que teve movimento. Só com estorno, o lado fica com o sinal e a cor contrários. */
+const dayAmounts = ({ inCents = 0, outCents = 0 } = {}) => [inCents, -outCents].filter(Boolean)
+const detailOf = movement => [movement.accountId?.party?.name && movement.accountId.title, movement.type === 'REVERSAL' ? 'Estorno' : METHOD_LABELS[movement.method]].filter(Boolean).join(' · ')
 
-const dateRange = ref([startOfMonthDate(), endOfMonthDate()])
-const summaryCarouselIndex = ref(0)
-const summaryCarouselDrag = createCarouselDragState()
-let isUpdatingQuery = false
-
-const totals = computed(() => {
-  return financeiroStore.movimentosCaixa.reduce((acc, item) => {
-    if (item.type === 'RECEIPT') acc.receipts += Number(item.amountCents || 0)
-    if (item.type === 'PAYMENT') acc.payments += Number(item.amountCents || 0)
-    if (item.type === 'REVERSAL') acc.reversals += Number(item.amountCents || 0)
-    return acc
-  }, { receipts: 0, payments: 0, reversals: 0 })
+// ---- Aberto ---- No espaço largo o primeiro já vem aberto; no estreito, só no toque.
+const root = ref(null)
+const { width } = useElementSize(root)
+const isNarrow = computed(() => width.value > 0 && width.value <= 620)
+const selectedId = ref('')
+const chosen = computed(() => records.value.find(({ _id }) => _id === selectedId.value))
+const current = computed(() => chosen.value || (isNarrow.value ? null : records.value[0]))
+watch([period, professionalId], () => {
+  selectedId.value = ''
+  const box = root.value?.querySelector('.finance-list > .card')
+  if (box) box.scrollTop = 0
 })
-
-const summaryCards = computed(() => [
-  {
-    key: 'receipts',
-    label: 'Recebimentos',
-    value: money(totals.value.receipts),
-    valueColor: 'green',
-  },
-  {
-    key: 'payments',
-    label: 'Retiradas',
-    value: money(totals.value.payments),
-    valueColor: 'red',
-  },
-  {
-    key: 'reversals',
-    label: 'Estornos',
-    value: money(totals.value.reversals),
-  },
-  {
-    key: 'balance',
-    label: 'Saldo da página',
-    value: money(totals.value.receipts - totals.value.payments - totals.value.reversals),
-    subtext: 'Resultado filtrado',
-  },
-])
-
-function money(cents) {
-  return brlFormat.format(Number(cents || 0) / 100)
-}
-
-function formatDate(value) {
-  return formatFinancialDate(value) || '-'
-}
-
-function typeLabel(type) {
-  const labels = {
-    RECEIPT: 'Recebimento',
-    PAYMENT: 'Retirada',
-    REVERSAL: 'Estorno',
-  }
-  return labels[type] || type
-}
-
-function methodLabel(method) {
-  const labels = {
-    DINHEIRO: 'Dinheiro',
-    PIX: 'PIX',
-    CARTAO_CREDITO: 'Cartão de crédito',
-    CARTAO_DEBITO: 'Cartão de débito',
-    BOLETO: 'Boleto',
-    TRANSFERENCIA: 'Transferência',
-    OUTRO: 'Outro',
-  }
-  return labels[method] || method || '-'
-}
-
-function startOfMonthDate() {
-  const date = new Date()
-  return new Date(date.getFullYear(), date.getMonth(), 1)
-}
-
-function endOfMonthDate() {
-  const date = new Date()
-  return new Date(date.getFullYear(), date.getMonth() + 1, 0)
-}
-
-function formatDateForApi(dateInput) {
-  return localDateForApi(dateInput)
-}
-
-function parseApiDate(value) {
-  if (!value) return null
-  const [year, month, day] = String(value).split('-').map(Number)
-  if (!year || !month || !day) return null
-  return new Date(year, month - 1, day)
-}
-
-function normalizeQueryValue(value) {
-  return Array.isArray(value) ? value[0] : value
-}
-
-function queryStringValue(value, fallback = '') {
-  return normalizeQueryValue(value) || fallback
-}
-
-function positiveNumberQuery(value, fallback) {
-  const number = Number(normalizeQueryValue(value))
-  return Number.isFinite(number) && number > 0 ? number : fallback
-}
-
-function queriesAreEqual(current, next) {
-  const currentKeys = Object.keys(current).filter((key) => current[key] !== undefined)
-  const nextKeys = Object.keys(next).filter((key) => next[key] !== undefined)
-  if (currentKeys.length !== nextKeys.length) return false
-  return nextKeys.every((key) => String(normalizeQueryValue(current[key]) ?? '') === String(next[key] ?? ''))
-}
-
-function applyQueryToFilters() {
-  const query = route.query
-  filters.professionalId = queryStringValue(query.professionalId)
-  const startDate = queryStringValue(query.startDate, formatDateForApi(startOfMonthDate()))
-  const endDate = queryStringValue(query.endDate, formatDateForApi(endOfMonthDate()))
-
-  filters.startDate = startDate
-  filters.endDate = endDate
-  filters.page = positiveNumberQuery(query.page, 1)
-  filters.limit = positiveNumberQuery(query.limit, 20)
-  dateRange.value = [
-    parseApiDate(startDate) || startOfMonthDate(),
-    parseApiDate(endDate) || endOfMonthDate(),
-  ]
-}
-
-function buildQueryFromFilters() {
-  const query = {
-    startDate: filters.startDate,
-    endDate: filters.endDate,
-  }
-
-  if (filters.page > 1) query.page = String(filters.page)
-  if (filters.professionalId) query.professionalId = filters.professionalId
-  if (filters.limit !== 20) query.limit = String(filters.limit)
-
-  return query
-}
-
-async function syncQueryFromFilters() {
-  const query = buildQueryFromFilters()
-  if (queriesAreEqual(route.query, query)) return
-
-  isUpdatingQuery = true
-  await router.replace({ query })
-}
-
-async function syncQueryAndLoad() {
-  await syncQueryFromFilters()
-  load()
-}
-
-function createCarouselDragState() {
-  return {
-    pointerId: null,
-    startX: 0,
-    currentX: 0,
-    offset: 0,
-    isDragging: false,
-    hasChanged: false,
-    suppressClick: false,
-  }
-}
-
-function wrapIndex(current, total, direction) {
-  if (total <= 0) return 0
-  const next = current + direction
-  return (next + total) % total
-}
-
-function activateCarouselCard(nextIndex) {
-  const total = summaryCards.value.length
-  if (total <= 0) return
-  summaryCarouselIndex.value = ((nextIndex % total) + total) % total
-}
-
-function handleCarouselPointerDown(event) {
-  if (event.pointerType === 'mouse' && event.button !== 0) return
-  summaryCarouselDrag.pointerId = event.pointerId
-  summaryCarouselDrag.startX = event.clientX
-  summaryCarouselDrag.currentX = event.clientX
-  summaryCarouselDrag.offset = 0
-  summaryCarouselDrag.isDragging = false
-  summaryCarouselDrag.hasChanged = false
-  summaryCarouselDrag.suppressClick = false
-
-  if (event.currentTarget?.setPointerCapture) {
-    event.currentTarget.setPointerCapture(event.pointerId)
-  }
-}
-
-function handleCarouselPointerMove(event) {
-  if (summaryCarouselDrag.pointerId !== event.pointerId) return
-  summaryCarouselDrag.currentX = event.clientX
-  const delta = summaryCarouselDrag.currentX - summaryCarouselDrag.startX
-  summaryCarouselDrag.offset = delta
-  if (Math.abs(delta) > 6) summaryCarouselDrag.isDragging = true
-
-  if (!summaryCarouselDrag.hasChanged && Math.abs(delta) >= 42 && summaryCards.value.length > 1) {
-    summaryCarouselIndex.value = delta < 0
-      ? wrapIndex(summaryCarouselIndex.value, summaryCards.value.length, 1)
-      : wrapIndex(summaryCarouselIndex.value, summaryCards.value.length, -1)
-    summaryCarouselDrag.hasChanged = true
-    summaryCarouselDrag.startX = event.clientX
-    summaryCarouselDrag.currentX = event.clientX
-    summaryCarouselDrag.offset = 0
-  }
-}
-
-function handleCarouselPointerUp() {
-  if (summaryCarouselDrag.pointerId === null) return
-  const delta = summaryCarouselDrag.currentX - summaryCarouselDrag.startX
-  const total = summaryCards.value.length
-
-  if (!summaryCarouselDrag.hasChanged && Math.abs(delta) >= 42 && total > 1) {
-    summaryCarouselIndex.value = delta < 0
-      ? wrapIndex(summaryCarouselIndex.value, total, 1)
-      : wrapIndex(summaryCarouselIndex.value, total, -1)
-  }
-
-  summaryCarouselDrag.pointerId = null
-  summaryCarouselDrag.startX = 0
-  summaryCarouselDrag.currentX = 0
-  summaryCarouselDrag.offset = 0
-  summaryCarouselDrag.hasChanged = false
-  summaryCarouselDrag.suppressClick = true
-  window.setTimeout(() => {
-    summaryCarouselDrag.suppressClick = false
-    summaryCarouselDrag.isDragging = false
-  }, 0)
-}
-
-function handleCarouselPointerCancel() {
-  summaryCarouselDrag.pointerId = null
-  summaryCarouselDrag.startX = 0
-  summaryCarouselDrag.currentX = 0
-  summaryCarouselDrag.offset = 0
-  summaryCarouselDrag.isDragging = false
-  summaryCarouselDrag.hasChanged = false
-  summaryCarouselDrag.suppressClick = false
-}
-
-function handleCarouselCardClick(index) {
-  if (summaryCarouselDrag.suppressClick || summaryCarouselDrag.isDragging || summaryCards.value.length <= 1) return
-  activateCarouselCard(index)
-}
-
-function getCarouselDistance(index, activeIndex, total) {
-  if (total <= 0) return 0
-  const raw = index - activeIndex
-  const wrapped = ((raw % total) + total) % total
-  return wrapped > total / 2 ? wrapped - total : wrapped
-}
-
-function getCarouselCardState(index, activeIndex, total) {
-  const distance = getCarouselDistance(index, activeIndex, total)
-  if (distance === 0) return 'is-active'
-  if (Math.abs(distance) === 1) return 'is-neighbor'
-  return 'is-far'
-}
-
-function getCarouselCardStyle(index, activeIndex, total, dragOffset = 0) {
-  const distance = getCarouselDistance(index, activeIndex, total)
-  const absDistance = Math.abs(distance)
-  const isNeighbor = absDistance === 1
-  const direction = distance === 0 ? 0 : Math.sign(distance)
-  const dragShift = Math.max(-60, Math.min(60, dragOffset * 0.2))
-
-  let translateX = `${dragShift}px`
-  let scale = 1
-  let opacity = 1
-  let blur = '0px'
-  let zIndex = 5
-
-  if (distance !== 0 && isNeighbor) {
-    translateX = `${direction * 56 + dragShift * 0.35}px`
-    scale = 0.95
-    opacity = 0.74
-    blur = '1.8px'
-    zIndex = 4 - absDistance
-  } else if (distance !== 0) {
-    translateX = `${direction * 82 + dragShift * 0.2}px`
-    scale = 0.9
-    opacity = 0.42
-    blur = '4px'
-    zIndex = 1
-  }
-
-  return {
-    transform: `translateX(${translateX}) scale(${scale})`,
-    opacity,
-    filter: `blur(${blur})`,
-    zIndex,
-  }
-}
-
-function movementValueClass(type) {
-  if (type === 'RECEIPT') return 'text-emerald-600'
-  if (type === 'PAYMENT') return 'text-red-600'
-  return 'text-slate-500'
-}
-
-function load() {
-  const params = {
-    page: String(filters.page),
-    limit: String(filters.limit),
-  }
-  if (filters.startDate) params.startDate = filters.startDate
-  if (filters.professionalId) params.professionalId = filters.professionalId
-  if (filters.endDate) params.endDate = filters.endDate
-  financeiroStore.fetchCaixa(params)
-}
-
-function applyFilters() {
-  filters.page = 1
-  syncQueryAndLoad()
-}
-
-function onRangeChange(value) {
-  if (!Array.isArray(value) || value.length < 2 || !value[0] || !value[1]) return
-  dateRange.value = value
-  filters.startDate = formatDateForApi(value[0])
-  filters.endDate = formatDateForApi(value[1])
-  applyFilters()
-}
-
-function changePage(page) {
-  filters.page = page
-  syncQueryAndLoad()
-}
-
-onMounted(() => {
-  applyQueryToFilters()
-  syncQueryAndLoad()
-})
-
-watch(() => route.query, () => {
-  if (isUpdatingQuery) {
-    isUpdatingQuery = false
-    return
-  }
-  applyQueryToFilters()
-  load()
-})
+function onChanged(movement) { selectedId.value = movement._id; load('quiet') } // um estorno entra no alto da lista: a aberta continua a mesma
 </script>
 
 <template>
-  <div class="finance-page">
-    <div class="page-header">
-      <div class="page-copy">
-        <h1 class="title">Caixa</h1>
-        <p class="subtitle">Movimentações registradas por baixas de contas.</p>
+  <div ref="root" class="finance-cash" :class="{ 'has-open': chosen }">
+    <header class="page-header">
+      <div class="title">
+        <h1>Caixa</h1>
+        <p>Veja o que entrou e saiu em cada dia.</p>
       </div>
-      <div class="header-actions">
-        <StyledSelect
-          v-if="showProfessionalFilter"
-          v-model="filters.professionalId"
-          class="professional-filter"
-          :options="professionalOptions"
-          placeholder="Profissional"
-          prefix="Profissional:"
-          @update:model-value="applyFilters"
-        />
-        <AppDateRangePicker
-          class="period-picker"
-          :model-value="dateRange"
-          @update:model-value="onRangeChange"
-        />
+      <FinancePeriod v-model="period" v-model:professional="professionalId" :professionals="professionals" />
+    </header>
+
+    <section class="overview" aria-label="Totais do período">
+      <div class="balance">
+        <span>Saldo do período<template v-if="cash?.reversalsCents > 0">, já sem {{ formatCents(cash.reversalsCents) }} de estornos</template></span>
+        <AppSkeleton v-if="!cash" width="180px" height="40px" />
+        <strong v-else :class="{ negative: cash.balanceCents < 0 }"><MoneyValue v-if="isKnown" :cents="cash.balanceCents" /><template v-else>–</template></strong>
+        <div class="bar" aria-hidden="true"><i class="in" :style="{ flexGrow: Math.max(0, totals.inCents) }" /><i class="out" :style="{ flexGrow: Math.max(0, totals.outCents) }" /></div>
       </div>
-    </div>
-
-    <div class="summary-grid desktop-grid">
-      <FinanceSummaryCard
-        v-for="card in summaryCards"
-        :key="card.key"
-        :label="card.label"
-        :value="card.value"
-        :subtext="card.subtext"
-        :value-color="card.valueColor"
-        :loading="financeiroStore.loadingCaixa"
-      />
-    </div>
-
-    <div
-      class="carousel-shell mobile-carousel"
-      @pointerdown="handleCarouselPointerDown"
-      @pointermove="handleCarouselPointerMove"
-      @pointerup="handleCarouselPointerUp"
-      @pointercancel="handleCarouselPointerCancel"
-    >
-      <div class="carousel-stack">
-        <FinanceSummaryCard
-          v-for="(card, index) in summaryCards"
-          :key="card.key"
-          class="carousel-card"
-          :class="getCarouselCardState(index, summaryCarouselIndex, summaryCards.length)"
-          :style="getCarouselCardStyle(index, summaryCarouselIndex, summaryCards.length, summaryCarouselDrag.offset)"
-          @click="handleCarouselCardClick(index)"
-          :label="card.label"
-          :value="card.value"
-          :subtext="card.subtext"
-          :value-color="card.valueColor"
-          :loading="financeiroStore.loadingCaixa"
-        />
+      <div v-for="item in [{ key: 'in', label: 'Entrou', cents: totals.inCents }, { key: 'out', label: 'Saiu', cents: totals.outCents }]" :key="item.key" class="figure">
+        <span><i :class="item.key" />{{ item.label }}</span>
+        <AppSkeleton v-if="!cash" width="110px" height="26px" />
+        <strong v-else><MoneyValue v-if="isKnown" :cents="item.cents" /><template v-else>–</template></strong>
       </div>
-    </div>
+    </section>
 
-    <div class="table-wrapper" :class="{ 'is-loading': financeiroStore.loadingCaixa && financeiroStore.movimentosCaixa.length > 0 }">
-      <div class="table-container desktop-only">
-        <table>
-          <thead>
-            <tr>
-              <th>Data</th>
-              <th>Tipo</th>
-              <th>Conta</th>
-              <th>Parte</th>
-              <th>Forma</th>
-              <th>Valor</th>
-            </tr>
-          </thead>
-          <tbody>
-            <template v-if="financeiroStore.loadingCaixa && financeiroStore.movimentosCaixa.length === 0">
-              <tr v-for="n in 5" :key="`skel-${n}`" class="skeleton-row">
-                <td><AppSkeleton width="80%" /></td>
-                <td><AppSkeleton width="70%" /></td>
-                <td><AppSkeleton width="90%" /></td>
-                <td><AppSkeleton width="85%" /></td>
-                <td><AppSkeleton width="60%" /></td>
-                <td><AppSkeleton width="50%" /></td>
-              </tr>
-            </template>
-            <template v-else-if="!financeiroStore.loadingCaixa && financeiroStore.movimentosCaixa.length === 0">
-              <tr>
-                <td colspan="6" style="padding: 0; border: 0;">
-                  <AppEmptyState
-                    title="Nenhuma movimentação"
-                    text="Não há registros que correspondam aos filtros atuais."
-                    :icon="SearchX"
-                  />
-                </td>
-              </tr>
-            </template>
-            <template v-else>
-              <tr v-for="item in financeiroStore.movimentosCaixa" :key="item._id" class="table-row">
-                <td class="whitespace-nowrap table-date">{{ formatDate(item.settledAt) }}</td>
-                <td class="whitespace-nowrap"><span class="type-pill" :class="`type-pill--${item.type?.toLowerCase()}`">{{ typeLabel(item.type) }}</span></td>
-                <td class="account-cell"><strong>{{ item.accountId?.title || '-' }}</strong></td>
-                <td>{{ item.accountId?.party?.name || '-' }}</td>
-                <td class="whitespace-nowrap">{{ methodLabel(item.method) }}</td>
-                <td class="whitespace-nowrap table-money" :class="movementValueClass(item.type)">
-                  {{ money(item.amountCents) }}
-                </td>
-              </tr>
-            </template>
-          </tbody>
-        </table>
-      </div>
-
-      <div class="mobile-list" v-auto-animate>
-        <template v-if="financeiroStore.loadingCaixa && financeiroStore.movimentosCaixa.length === 0">
-          <div v-for="n in 3" :key="`skel-mob-${n}`" class="mobile-card skeleton-card">
-            <AppSkeleton width="60%" style="margin-bottom: 8px;" />
-            <AppSkeleton width="40%" />
-          </div>
-        </template>
-        <template v-else-if="financeiroStore.movimentosCaixa.length > 0">
-          <article v-for="item in financeiroStore.movimentosCaixa" :key="item._id" class="mobile-card">
-            <div class="mobile-card-header">
-              <div>
-                <strong>{{ item.accountId?.title || 'Lançamento' }}</strong>
-                <span>{{ item.accountId?.party?.name || 'Sem parte vinculada' }}</span>
-              </div>
-              <span class="type-pill" :class="`type-pill--${item.type?.toLowerCase()}`">{{ typeLabel(item.type) }}</span>
-            </div>
-            <div class="mobile-card-grid">
-              <span>Data <strong>{{ formatDate(item.settledAt) }}</strong></span>
-              <span>Forma <strong>{{ methodLabel(item.method) }}</strong></span>
-              <span>Valor <strong :class="movementValueClass(item.type)">{{ money(item.amountCents) }}</strong></span>
-            </div>
-          </article>
-        </template>
-        <div v-if="!financeiroStore.loadingCaixa && financeiroStore.movimentosCaixa.length === 0">
-          <AppEmptyState
-            title="Nenhuma movimentação"
-            text="Não há registros que correspondam aos filtros atuais."
-            :icon="SearchX"
-          />
-        </div>
-      </div>
-    </div>
-
-    <AppPagination
-      v-if="financeiroStore.caixaMeta.total > 0"
-      :current-page="financeiroStore.caixaMeta.page"
-      :total-pages="financeiroStore.caixaMeta.totalPages"
-      :total-items="financeiroStore.caixaMeta.total"
-      :limit="financeiroStore.caixaMeta.limit"
-      @page-change="changePage"
-    />
+    <PatientSplit class="split" :is-open="Boolean(chosen)" :is-single="!isLoading && !records.length" back="Todos os movimentos" @back="selectedId = ''">
+      <template #list>
+        <FinanceList title="Movimentos" :hint="personName" :groups="groups" :mode="mode" :has-more="hasMore" :error="error" :empty="empty" :nouns="['movimento', 'movimentos']" @more="load('more')" @retry="load()">
+          <template #aside="{ group }">
+            <span class="day"><em v-for="(cents, index) in dayAmounts(dayTotals.get(group))" :key="index" :class="cents > 0 ? 'is-in' : 'is-out'">{{ signedCents(cents) }}</em></span>
+          </template>
+          <template #row="{ item }">
+            <PatientSplitRow is-one-line :title="movementTitle(item)" :detail="detailOf(item)" :is-current="current?._id === item._id" @click="selectedId = item._id">
+              <template #before><span class="arrow" :class="item.type === 'REVERSAL' ? 'is-back' : `is-${flowOf(item)}`"><AnimatedIcon :name="item.type === 'REVERSAL' ? 'undo' : 'back'" :size="18" /></span></template>
+              <b class="amount" :class="flowOf(item) && `is-${flowOf(item)}`">{{ movementAmount(item) }}</b>
+            </PatientSplitRow>
+          </template>
+        </FinanceList>
+      </template>
+      <CashMovement v-if="current && !isLoading" :key="current._id" :movement="current" @changed="onChanged(current)" />
+    </PatientSplit>
   </div>
 </template>
 
 <style scoped>
-.professional-filter {
-  width: 100%;
-  min-width: 0;
-  margin: 0;
+:global(.app-layout .main-content:has(.finance-cash)) { background-color: var(--ds-surface); }
+.finance-cash { --split-list: max(400px, 46cqi); container-type: inline-size; display: flex; flex-direction: column; gap: var(--ds-space-4); height: 100%; font-family: var(--fonte-principal); color: var(--ds-text); }
+.page-header { display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-4); }
+h1 { margin-bottom: 2px; font-size: 1.5rem; font-weight: 600; letter-spacing: -0.02em; line-height: 1.25; }
+p { margin: 0; }
+.title p { font-size: var(--ds-font-base); color: var(--ds-text-muted); }
+
+.overview { display: grid; grid-template-columns: minmax(280px, 1.4fr) repeat(2, minmax(0, 1fr)); gap: var(--ds-space-2); padding: var(--ds-space-2); border-radius: 16px; background: var(--ds-surface-subtle); }
+.overview > div > span { display: flex; align-items: center; gap: 6px; font-size: var(--ds-font-sm); color: var(--ds-text-secondary); }
+.balance { display: grid; align-content: center; gap: 6px; padding: var(--ds-space-3) var(--ds-space-4); }
+.balance strong { font-size: 2.25rem; font-weight: 600; letter-spacing: -0.03em; line-height: 1.1; }
+.balance .negative { color: var(--ds-red-600); }
+.bar { display: flex; gap: 3px; overflow: hidden; height: 10px; margin-top: 4px; border-radius: 99px; background: var(--ds-surface-muted); }
+.bar i { flex-basis: 0; border-radius: 3px; transition: flex-grow var(--ds-duration-base) ease; }
+.figure { display: grid; align-content: center; gap: 6px; min-width: 0; padding: var(--ds-space-3) var(--ds-space-4); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-md); background: var(--ds-surface); }
+.figure strong { font-size: 1.625rem; font-weight: 600; letter-spacing: -0.03em; line-height: 1.1; }
+.figure > span > i { width: 8px; height: 8px; border-radius: 50%; }
+.in { background: var(--ds-emerald-500); }
+.out { background: var(--ds-red-500); }
+
+.arrow { display: grid; flex: none; place-items: center; width: 40px; height: 40px; border-radius: 50%; }
+.arrow.is-in { background: var(--ds-emerald-50); }
+.arrow.is-in .animated-icon { transform: rotate(-45deg); }
+.arrow.is-out { background: var(--ds-red-50); }
+.arrow.is-out .animated-icon { transform: rotate(135deg); }
+.arrow.is-back { background: var(--ds-slate-100); color: var(--ds-slate-600); }
+.is-in { color: var(--ds-emerald-600); }
+.is-out { color: var(--ds-red-600); }
+.amount { font-size: var(--ds-font-base); font-weight: 600; font-variant-numeric: tabular-nums; }
+.amount:not(.is-in, .is-out) { color: var(--ds-text-muted); }
+.day { display: flex; gap: var(--ds-space-3); }
+.day em { font-style: normal; }
+
+@container (max-width: 860px) { .split { --split-list: clamp(320px, 48cqi, 420px); } }
+@container (max-width: 620px) {
+  .page-header { flex-wrap: wrap; }
+  .title p { display: none; }
+  .finance-period { width: 100%; }
+  .overview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .balance { grid-column: 1 / -1; padding: var(--ds-space-2); }
+  .figure { padding: var(--ds-space-3); }
+  .figure strong { font-size: 1.375rem; }
+  /* Uma coisa por vez: com um movimento aberto, o topo da tela sai. */
+  .has-open > :is(.page-header, .overview) { display: none; }
 }
-
-@media (min-width: 641px) {
-  .professional-filter {
-    width: 300px;
-    max-width: 100%;
-  }
-}
-
-.finance-page {
-  display: flex;
-  flex-direction: column;
-  gap: 0.85rem;
-  min-height: 0;
-  height: calc(100vh - 7.5rem);
-  overflow: hidden;
-  color: var(--ds-slate-900);
-}
-
-.page-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 1rem;
-}
-
-.page-copy {
-  min-width: 260px;
-}
-
-.header-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.6rem;
-  flex: 0 0 auto;
-}
-
-.title {
-  margin: 0;
-  font-family: var(--fonte-titulo);
-  font-size: clamp(1.45rem, 1.3vw + 1rem, 2rem);
-  font-weight: 650;
-  line-height: 1.12;
-  color: var(--ds-slate-900);
-  letter-spacing: 0;
-}
-
-.subtitle {
-  margin: 0.35rem 0 0;
-  color: var(--ds-slate-500);
-  font-size: 0.92rem;
-  font-weight: 400;
-}
-
-.summary-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.75rem;
-}
-
-.summary-grid :deep(.summary-card) {
-  min-height: 92px;
-  padding: 0.85rem 1rem;
-}
-
-.desktop-grid {
-  display: grid;
-}
-
-.mobile-carousel {
-  display: none;
-}
-
-.carousel-shell {
-  position: relative;
-  min-width: 0;
-  touch-action: pan-x;
-  user-select: none;
-  -webkit-user-select: none;
-  cursor: grab;
-  overflow: hidden;
-  contain: layout paint;
-}
-
-.carousel-shell::before,
-.carousel-shell::after {
-  content: '';
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 1.35rem;
-  height: 1.35rem;
-  color: rgba(100, 116, 139, 0.52);
-  font-size: 1.25rem;
-  font-weight: 400;
-  line-height: 1;
-  pointer-events: none;
-  z-index: 6;
-  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.82);
-}
-
-.carousel-shell::before {
-  content: '‹';
-  left: 0.1rem;
-}
-
-.carousel-shell::after {
-  content: '›';
-  right: 0.1rem;
-}
-
-.carousel-shell:active {
-  cursor: grabbing;
-}
-
-.carousel-stack {
-  position: relative;
-  height: 132px;
-  min-width: 0;
-  overflow: hidden;
-  padding-inline: 0;
-}
-
-.carousel-card {
-  position: absolute;
-  inset: 0.15rem 1.45rem 0.55rem;
-  transition:
-    transform 0.34s cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 0.34s cubic-bezier(0.22, 1, 0.36, 1),
-    filter 0.34s cubic-bezier(0.22, 1, 0.36, 1);
-  transform-origin: center;
-  will-change: transform, opacity, filter;
-  cursor: pointer;
-}
-
-.carousel-card.is-active {
-  z-index: 5;
-  opacity: 1;
-  transform: translateX(0) scale(1);
-  filter: none;
-}
-
-.carousel-card.is-neighbor {
-  opacity: 0.74;
-  pointer-events: auto;
-}
-
-.carousel-card.is-far {
-  z-index: 1;
-  opacity: 0.38;
-  filter: blur(4px) saturate(0.9);
-  pointer-events: none;
-}
-
-.period-picker {
-  flex: 0 0 auto;
-  width: auto;
-}
-
-.period-picker :deep(.dp__main) {
-  width: auto;
-}
-
-.table-wrapper {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  flex: 1 1 auto;
-  height: min(100%, calc(100vh - 21.5rem));
-  max-height: calc(100vh - 21.5rem);
-  background-color: var(--branco);
-  border: 1px solid var(--ds-slate-200);
-  border-radius: 0.85rem;
-  overflow: hidden;
-  position: relative;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.025), 0 12px 28px rgba(15, 23, 42, 0.028);
-}
-
-.table-wrapper.is-loading {
-  opacity: 0.62;
-  pointer-events: none;
-}
-
-.table-container {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-}
-
-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-th,
-td {
-  padding: 0.72rem 1.1rem;
-  text-align: left;
-  border-bottom: 1px solid var(--ds-slate-100);
-  vertical-align: middle;
-  white-space: nowrap;
-  font-size: 0.88rem;
-}
-
-tbody tr:last-child td {
-  border-bottom: none;
-}
-
-tbody tr:hover td {
-  background: var(--branco);
-}
-
-th {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  background-color: var(--ds-slate-50);
-  color: var(--ds-slate-500);
-  font-size: 0.7rem;
-  font-weight: 650;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-}
-
-.account-cell strong {
-  color: var(--ds-slate-900);
-  font-weight: 650;
-}
-
-.table-date,
-.table-money {
-  font-variant-numeric: tabular-nums;
-}
-
-.table-date {
-  color: var(--ds-slate-600);
-}
-
-.table-money {
-  font-weight: 700;
-}
-
-.type-pill {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 1.75rem;
-  padding: 0 0.58rem;
-  border-radius: 999px;
-  background: var(--ds-slate-50);
-  color: var(--ds-slate-500);
-  font-size: 0.72rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.type-pill--receipt {
-  background: var(--ds-emerald-50);
-  color: var(--ds-emerald-600);
-}
-
-.type-pill--payment {
-  background: var(--ds-red-50);
-  color: var(--ds-red-600);
-}
-
-.type-pill--reversal {
-  background: var(--ds-slate-100);
-  color: var(--ds-slate-600);
-}
-
-.desktop-only {
-  display: block;
-}
-
-.mobile-list {
-  display: none;
-}
-
-.mobile-card {
-  border: 1px solid var(--ds-slate-200);
-  border-radius: 0.85rem;
-  padding: 0.9rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.85rem;
-  background-color: var(--branco);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.02);
-}
-
-.mobile-card-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 0.8rem;
-  min-width: 0;
-}
-
-.mobile-card-header div {
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-  min-width: 0;
-}
-
-.mobile-card-header strong {
-  min-width: 0;
-  color: var(--ds-slate-900);
-  font-size: 0.94rem;
-  font-weight: 650;
-  line-height: 1.2;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.mobile-card-header span:not(.type-pill) {
-  color: var(--ds-slate-500);
-  font-size: 0.84rem;
-}
-
-.mobile-card-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.7rem;
-}
-
-.mobile-card-grid span {
-  display: flex;
-  flex-direction: column;
-  color: var(--ds-slate-400);
-  font-size: 0.72rem;
-  font-weight: 700;
-  gap: 0.18rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.mobile-card-grid strong {
-  color: var(--ds-slate-900);
-  font-size: 0.9rem;
-  font-weight: 650;
-  text-transform: none;
-  letter-spacing: 0;
-}
-
-.skeleton-row {
-  pointer-events: none;
-}
-
-.skeleton-row:hover td {
-  background-color: var(--branco) !important;
-}
-
-.whitespace-nowrap { white-space: nowrap; }
-.font-medium { font-weight: 500; }
-.text-emerald-600 { color: var(--ds-emerald-600) !important; }
-.text-red-600 { color: var(--ds-red-600) !important; }
-.text-slate-500 { color: var(--ds-slate-500) !important; }
-
-@media (max-width: 1100px) {
-  .summary-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 640px) {
-  .finance-page {
-    height: auto;
-    min-height: 0;
-    overflow: visible;
-  }
-
-  .page-header {
-    flex-direction: column;
-  }
-
-  .header-actions {
-    width: 100%;
-    justify-content: stretch;
-  }
-
-  .summary-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .desktop-grid {
-    display: none !important;
-  }
-
-  .mobile-carousel {
-    display: block;
-    width: 100%;
-    max-width: 100%;
-    margin-inline: -0.15rem;
-  }
-
-  .period-picker {
-    width: 100%;
-    min-width: 0;
-    flex: 0 0 auto;
-  }
-
-  .period-picker :deep(.dp__main) {
-    width: 100%;
-  }
-
-  .table-wrapper {
-    height: auto;
-    max-height: 520px;
-  }
-
-  .table-container {
-    display: none;
-  }
-
-  .mobile-list {
-    display: flex;
-    flex: 1;
-    min-height: 0;
-    flex-direction: column;
-    gap: 0.75rem;
-    overflow: auto;
-    padding: 0.75rem;
-  }
-
-  .mobile-card-header .type-pill {
-    max-width: 34%;
-    flex-shrink: 1;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-}
+@media (max-width: 768px) { .finance-cash { height: auto; } }
+@media (prefers-reduced-motion: reduce) { .bar i { transition: none; } }
 </style>

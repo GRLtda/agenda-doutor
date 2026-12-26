@@ -14,8 +14,6 @@ vi.mock('@/components/global/SideDrawer.vue', () => ({
 }))
 import ContaDrawer from '@/components/financeiro/FinanceiroContaDrawer.vue'
 import BaixaDrawer from '@/components/financeiro/FinanceiroBaixaDrawer.vue'
-import ResumoDrawer from '@/components/financeiro/FinanceiroResumoDrawer.vue'
-import ReceiptPicker from '@/components/financeiro/ReceiptPicker.vue'
 
 const conta = (extra = {}) => ({ _id: 'c1', title: 'Aluguel', type: 'PAYABLE', amountCents: 10000, remainingAmountCents: 10000, status: 'OPEN', dueDate: '2030-01-10T15:00:00.000Z', categoryId: { _id: 'k1', name: 'Limpesa' }, party: { type: 'PROFESSIONAL', userId: 'u1', name: 'Dra. Ana' }, ...extra })
 const render = async (component, props) => { const wrapper = mount(component, { props }); await flushPromises(); return wrapper }
@@ -27,7 +25,7 @@ const pick = async (wrapper, file) => {
 }
 beforeEach(() => {
   vi.clearAllMocks()
-  mocks.store = reactive({ baixas: [], contaAtual: null, loadingCategorias: false, fetchConta: vi.fn(), updateCategoria: vi.fn().mockResolvedValue({ success: true, data: { _id: 'k1' } }), enviarComprovante: vi.fn().mockResolvedValue({ success: true }), abrirComprovante: vi.fn() })
+  mocks.store = reactive({ loadingCategorias: false, updateCategoria: vi.fn().mockResolvedValue({ success: true, data: { _id: 'k1' } }) })
 })
 
 it('editar mantém o profissional, limpa o que foi apagado e pergunta sobre as próximas', async () => {
@@ -78,16 +76,4 @@ it('comprovante: confere tipo e segue junto da baixa', async () => {
   await pick(wrapper, file)
   await finish(wrapper)
   expect(wrapper.emitted('save')[0][1]).toBe(file)
-})
-
-it('detalhes abrem o comprovante pela URL temporária e estorno não recebe anexo', async () => {
-  Object.assign(mocks.store, { contaAtual: conta(), baixas: [{ _id: 'b1', type: 'PAYMENT', amountCents: 1, method: 'PIX', attachments: [{ name: 'nota.pdf' }] }, { _id: 'b2', type: 'REVERSAL', amountCents: 1, method: 'PIX' }] })
-  mocks.store.abrirComprovante.mockResolvedValue({ success: true, data: { signedUrl: 'https://arquivos.test/x' } })
-  const tab = { location: {}, close: vi.fn() }
-  vi.spyOn(window, 'open').mockReturnValue(tab)
-  const wrapper = await render(ResumoDrawer, { contaId: 'c1', tipo: 'PAYABLE' })
-  expect(wrapper.findAllComponents(ReceiptPicker)).toHaveLength(1)
-  await wrapper.find('.timeline-link').trigger('click')
-  await flushPromises()
-  expect(tab.location.href).toBe('https://arquivos.test/x')
 })

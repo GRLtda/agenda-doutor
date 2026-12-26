@@ -1,1519 +1,287 @@
 <script setup>
-import { usePermissions } from '@/composables/usePermissions'
-import AppDateRangePicker from '@/components/global/AppDateRangePicker.vue'
-import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { useToast } from '@/lib/toast'
-import { AlertTriangle, ArrowDownCircle, Ban, CheckCircle2, CircleDashed, Clock3, Pencil, Plus, RotateCcw, SlidersHorizontal, Trash2, Users, X } from 'lucide-vue-next'
+// Contas a receber e a pagar: quanto há em cada situação, a lista por vencimento e a conta aberta ao lado. Regras: docs/financeiro-contas.md
+import { computed, onMounted, ref, toRef, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import { useElementSize } from '@vueuse/core'
+import AnimatedIcon from '@/components/global/AnimatedIcon.vue'
+import AppButton from '@/components/global/AppButton.vue'
 import AppConfirmDialog from '@/components/global/AppConfirmDialog.vue'
 import FormInput from '@/components/global/FormInput.vue'
-import AppButton from '@/components/global/AppButton.vue'
-import AppSearchInput from '@/components/global/AppSearchInput.vue'
-import AppPagination from '@/components/global/AppPagination.vue'
-import StyledSelect from '@/components/global/StyledSelect.vue'
-import SearchableSelect from '@/components/global/SearchableSelect.vue'
-import AppEmptyState from '@/components/global/AppEmptyState.vue'
-import AppDropdownActions from '@/components/global/AppDropdownActions.vue'
-import AppSkeleton from '@/components/global/AppSkeleton.vue'
-import FinanceiroContaDrawer from '@/components/financeiro/FinanceiroContaDrawer.vue'
+import SituationOverview from '@/components/global/SituationOverview.vue'
+import AccountDetail from '@/components/financeiro/AccountDetail.vue'
 import FinanceiroBaixaDrawer from '@/components/financeiro/FinanceiroBaixaDrawer.vue'
-import FinanceiroResumoDrawer from '@/components/financeiro/FinanceiroResumoDrawer.vue'
-import FinanceSummaryCard from '@/components/financeiro/FinanceSummaryCard.vue'
-import { useFinanceiroStore } from '@/stores/financeiro'
+import FinanceiroContaDrawer from '@/components/financeiro/FinanceiroContaDrawer.vue'
+import FinanceList from '@/components/financeiro/FinanceList.vue'
+import FinancePeriod from '@/components/financeiro/FinancePeriod.vue'
+import MoneyValue from '@/components/financeiro/MoneyValue.vue'
+import PatientInitials from '@/components/pages/pacientes/PatientInitials.vue'
+import PatientSearch from '@/components/pages/pacientes/PatientSearch.vue'
+import PatientSplit from '@/components/pages/pacientes/PatientSplit.vue'
+import PatientSplitRow from '@/components/pages/pacientes/PatientSplitRow.vue'
+import { useFinanceAccounts } from '@/composables/useFinanceAccounts'
+import { useFinanceFilters } from '@/composables/useFinanceFilters'
 import { useFinanceiroProfessionals } from '@/composables/useFinanceiroProfessionals'
-import { usePatientsStore } from '@/stores/patients'
-import { formatFinancialDate } from '@/utils/financialDate'
+import { usePermissions } from '@/composables/usePermissions'
+import { useToast } from '@/lib/toast'
+import { useFinanceiroStore } from '@/stores/financeiro'
+import { accountState, COLORS, dueGroup, isOwed, shortDay, situationCents } from '@/utils/accounts'
+import { formatCents } from '@/utils/cents'
+import { inPeriod } from '@/utils/financePeriod'
 
-// Criar um formatador é lento; estes são reaproveitados em toda a tela.
-const brlFormat = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
-
-// Ações aparecem só com a permissão do cargo (docs/permissoes.md).
+const props = defineProps({ tipo: { type: String, required: true } }) // RECEIVABLE | PAYABLE
 const { can } = usePermissions()
-
-function canBaixarConta(conta) {
-  return can('financeiro.baixar') && conta.remainingAmountCents > 0 && conta.status !== 'CANCELED'
-}
-// Cancelada: só reabre ou exclui. Com baixa, o cancelamento pede estorno antes (a API também barra).
-const canEditConta = (conta) => can('financeiro.edit') && conta.status !== 'CANCELED'
-const canCancelConta = (conta) => canEditConta(conta) && !conta.paidAmountCents
-const canReopenConta = (conta) => can('financeiro.edit') && conta.status === 'CANCELED'
-function hasRowActions(conta) {
-  return canBaixarConta(conta) || can('financeiro.edit') || can('financeiro.delete')
-}
-
-const props = defineProps({
-  tipo: {
-    type: String,
-    required: true,
-  },
-})
-
 const toast = useToast()
+const store = useFinanceiroStore()
 const route = useRoute()
-const router = useRouter()
-const financeiroStore = useFinanceiroStore()
 const { professionalOptions, showProfessionalFilter } = useFinanceiroProfessionals()
-const patientsStore = usePatientsStore()
-
-const filters = reactive({
-  professionalId: '',
-  status: '',
-  search: '',
-  dueStart: '',
-  dueEnd: '',
-  page: 1,
-  limit: 20,
-  sort: 'dueDate',
-})
-
-// No celular só a busca fica à vista; o resto abre no botão Filtros, que mostra quantos estão em uso.
-const isFiltersOpen = ref(false)
-const activeFilterCount = computed(() => [filters.professionalId, filters.status].filter(Boolean).length)
-
-const showContaDrawer = ref(false)
-const showBaixaDrawer = ref(false)
-const showResumoDrawer = ref(false)
-const editingConta = ref(null)
-const selectedConta = ref(null)
-const contaErrors = ref({})
-const contaError = ref('')
-const baixaError = ref('')
-// Exclusão ou cancelamento à espera da confirmação: { conta, action }.
-const pending = ref(null)
-const alsoNext = ref(false)
-const resumoContaId = ref(null)
-const selectedPatientId = ref(null)
-const patientSearchQuery = ref('')
-const dateRange = ref([startOfMonthDate(), endOfMonthDate()])
-const summaryCarouselIndex = ref(0)
-const summaryCarouselDrag = createCarouselDragState()
-let patientSearchTimeout = null
-let accountSearchTimeout = null
 
 const isReceivable = computed(() => props.tipo === 'RECEIVABLE')
-const pageTitle = computed(() => isReceivable.value ? 'Contas a receber' : 'Contas a pagar')
-const pageSubtitle = computed(() => isReceivable.value
-  ? 'Controle pagamentos de pacientes, convênios e receitas manuais.'
-  : 'Controle fornecedores, despesas e vencimentos da clínica.'
-)
-const addLabel = computed(() => isReceivable.value ? 'Nova conta' : 'Nova despesa')
-const partyLabel = computed(() => isReceivable.value ? 'Paciente/Convênio' : 'Fornecedor')
-const drawerCategorias = computed(() => isReceivable.value
-  ? financeiroStore.categoriasReceita
-  : financeiroStore.categoriasDespesa
-)
+const words = computed(() => (isReceivable.value
+  ? { title: 'Contas a receber', text: 'Veja quem ainda precisa pagar e o que já entrou.', all: 'Tudo a receber', paid: 'Recebido', search: 'Paciente ou título', total: 'previstos para receber' }
+  : { title: 'Contas a pagar', text: 'Veja o que vence e o que já foi pago.', all: 'Tudo a pagar', paid: 'Pago', search: 'Fornecedor ou título', total: 'previstos para pagar' }))
 
-const statusOptions = [
-  { label: 'Todos os status', value: '', icon: SlidersHorizontal },
-  { label: 'Aberta', value: 'OPEN', icon: CircleDashed },
-  { label: 'Parcial', value: 'PARTIAL', icon: Clock3 },
-  { label: 'Paga', value: 'PAID', icon: CheckCircle2 },
-  { label: 'Atrasada', value: 'OVERDUE', icon: AlertTriangle },
-  { label: 'Cancelada', value: 'CANCELED', icon: Ban },
-]
+// ---- Filtros e lista ----
+const wantedId = String(route.query.conta || '') // link do caixa: já abre esta conta
+const { period, professionalId, status, typed, search } = useFinanceFilters({ start: 'dueStart', end: 'dueEnd', names: ['financeiro-a-receber', 'financeiro-a-pagar'] })
+const { records, totals, mode, error, isLoading, hasMore, load } = useFinanceAccounts({ type: toRef(props, 'tipo'), period, professionalId, status, search })
 
-const patientOptions = computed(() => {
-  const source =
-    patientSearchQuery.value.trim().length > 0
-      ? patientsStore.searchResults
-      : patientsStore.allPatients.slice(0, 5)
-  return (source || []).map((patient) => ({
-    value: patient._id,
-    label: patient.name,
-    image: patient.profilePhotoUrl,
-  }))
-})
-
-// Vem da API: soma o filtro inteiro, não só a página.
-const summary = computed(() => {
-  const { totalCents = 0, openCents = 0, overdueCents = 0, dueTodayCents = 0 } = financeiroStore.contasTotals || {}
-  return { total: totalCents, open: openCents, overdue: overdueCents, dueToday: dueTodayCents }
-})
-
-const summaryCards = computed(() => [
-  {
-    key: 'total',
-    label: isReceivable.value ? 'Valor previsto' : 'Despesas previstas',
-    value: money(summary.value.total),
-  },
-  {
-    key: 'open',
-    label: 'Em aberto',
-    value: money(summary.value.open),
-    subtext: 'Saldo pendente',
-  },
-  {
-    key: 'overdue',
-    label: isReceivable.value ? 'Recebimentos vencidos' : 'Pagamentos vencidos',
-    value: money(summary.value.overdue),
-    valueColor: 'red',
-  },
-  {
-    key: 'today',
-    label: 'Vence hoje',
-    value: money(summary.value.dueToday),
-    subtext: 'Atenção do dia',
-  },
+const situations = computed(() => [
+  { key: 'OVERDUE', label: 'Vencidas', short: 'Vencidas', color: COLORS.late },
+  { key: 'TODAY', label: 'Vence hoje', short: 'Hoje', color: COLORS.today },
+  { key: 'NEXT', label: 'A vencer', short: 'A vencer', color: COLORS.next },
+  { key: 'PAID', label: words.value.paid, short: words.value.paid, color: COLORS.paid },
 ])
+const OTHER_SITUATIONS = [{ value: 'PARTIAL', label: 'Pagas em parte' }, { value: 'CANCELED', label: 'Canceladas' }]
+const situation = computed({ get: () => (situations.value.some(({ key }) => key === status.value) ? status.value : ''), set: key => { status.value = key } })
+const cents = computed(() => (totals.value && !Object.keys(totals.value).length ? {} : totals.value && situationCents(totals.value)))
+const professionals = computed(() => (showProfessionalFilter.value ? professionalOptions.value : []))
+const personName = computed(() => (professionalId.value ? professionals.value.find(({ value }) => value === professionalId.value)?.label || '' : ''))
+const heading = computed(() => {
+  if (status.value === 'OPEN') return 'Em aberto'
+  return situations.value.find(({ key }) => key === status.value)?.label || OTHER_SITUATIONS.find(({ value }) => value === status.value)?.label || words.value.all
+})
+const isFiltered = computed(() => Boolean(status.value || professionalId.value || search.value))
+function clear() { status.value = ''; professionalId.value = ''; typed.value = ''; search.value = '' }
+const empty = computed(() => {
+  if (search.value) return { title: 'Nada encontrado', text: `Nada com “${search.value}” neste período.` }
+  if (isFiltered.value) return { title: 'Nenhuma conta por aqui', text: 'Nada nessa situação neste período.' }
+  return { title: `Nenhuma conta ${inPeriod(period.value)}`, text: 'Mude o período ou lance uma conta nova.' }
+})
 
-const statusConfigMap = {
-  OPEN: { icon: CircleDashed, label: 'Aberta', className: 'status-pill--open' },
-  PARTIAL: { icon: Clock3, label: 'Parcial', className: 'status-pill--partial' },
-  PAID: { icon: CheckCircle2, label: 'Paga', className: 'status-pill--paid' },
-  OVERDUE: { icon: AlertTriangle, label: 'Atrasada', className: 'status-pill--overdue' },
-  CANCELED: { icon: Ban, label: 'Cancelada', className: 'status-pill--canceled' },
-}
-
-const statusConfig = (status) => statusConfigMap[status] || statusConfigMap.OPEN
-
-function startOfMonthDate() {
-  const date = new Date()
-  return new Date(date.getFullYear(), date.getMonth(), 1)
-}
-
-function endOfMonthDate() {
-  const date = new Date()
-  return new Date(date.getFullYear(), date.getMonth() + 1, 0)
-}
-
-function money(cents) {
-  return brlFormat.format(Number(cents || 0) / 100)
-}
-
-function formatDate(value) {
-  return formatFinancialDate(value) || '-'
-}
-
-function formatDateForApi(dateInput) {
-  if (!dateInput) return ''
-  const date = new Date(dateInput)
-  if (Number.isNaN(date.getTime())) return ''
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
-
-function parseApiDate(value) {
-  if (!value) return null
-  const [year, month, day] = String(value).split('-').map(Number)
-  if (!year || !month || !day) return null
-  return new Date(year, month - 1, day)
-}
-
-function normalizeQueryValue(value) {
-  return Array.isArray(value) ? value[0] : value
-}
-
-function positiveNumberQuery(value, fallback) {
-  const number = Number(normalizeQueryValue(value))
-  return Number.isFinite(number) && number > 0 ? number : fallback
-}
-
-function queryStringValue(value, fallback = '') {
-  return normalizeQueryValue(value) || fallback
-}
-
-function queriesAreEqual(current, next) {
-  const currentKeys = Object.keys(current).filter((key) => current[key] !== undefined)
-  const nextKeys = Object.keys(next).filter((key) => next[key] !== undefined)
-  if (currentKeys.length !== nextKeys.length) return false
-  return nextKeys.every((key) => String(normalizeQueryValue(current[key]) ?? '') === String(next[key] ?? ''))
-}
-
-function applyQueryToFilters() {
-  const query = route.query
-  filters.professionalId = queryStringValue(query.professionalId)
-  const dueStart = queryStringValue(query.dueStart, formatDateForApi(startOfMonthDate()))
-  const dueEnd = queryStringValue(query.dueEnd, formatDateForApi(endOfMonthDate()))
-
-  filters.status = queryStringValue(query.status)
-  filters.search = queryStringValue(query.search)
-  filters.dueStart = dueStart
-  filters.dueEnd = dueEnd
-  filters.page = positiveNumberQuery(query.page, 1)
-  filters.limit = positiveNumberQuery(query.limit, 20)
-  filters.sort = queryStringValue(query.sort, 'dueDate')
-
-  selectedPatientId.value = null
-  patientSearchQuery.value = filters.search
-  dateRange.value = [
-    parseApiDate(dueStart) || startOfMonthDate(),
-    parseApiDate(dueEnd) || endOfMonthDate(),
-  ]
-}
-
-function buildQueryFromFilters() {
-  const query = {
-    dueStart: filters.dueStart,
-    dueEnd: filters.dueEnd,
+/** No filtro do que já foi pago, a paga em parte conta pelo que entrou, não pelo atraso. */
+const isPartlyPaid = account => status.value === 'PAID' && isOwed(account)
+const toneOf = account => (isPartlyPaid(account) ? 'paid' : accountState(account).key)
+const groups = computed(() => {
+  const found = new Map()
+  for (const account of records.value) {
+    const name = isPartlyPaid(account) ? 'Pagas em parte' : dueGroup(account)
+    if (!found.has(name)) found.set(name, [])
+    found.get(name).push(account)
   }
-
-  if (filters.status) query.status = filters.status
-  if (filters.professionalId) query.professionalId = filters.professionalId
-  if (filters.search) query.search = filters.search
-  if (filters.page > 1) query.page = String(filters.page)
-  if (filters.limit !== 20) query.limit = String(filters.limit)
-  if (filters.sort && filters.sort !== 'dueDate') query.sort = filters.sort
-
-  return query
+  // No mesmo grupo, o que ainda falta vem antes do que já foi resolvido.
+  return [...found].map(([name, items]) => [name, [...items].sort((a, b) => isOwed(b) - isOwed(a))])
+})
+const colorOf = account => COLORS[toneOf(account)]
+const nameOf = account => account.party?.name || account.title || 'Sem nome'
+/** Em cada linha, o valor que importa agora: o que falta ou, no filtro do que já foi pago, o que entrou. */
+const amountOf = account => (status.value === 'PAID' ? account.paidAmountCents : isOwed(account) ? account.remainingAmountCents : account.amountCents)
+function noteOf(account) {
+  if (isPartlyPaid(account)) return `de ${formatCents(account.amountCents)}`
+  if (isOwed(account) && account.paidAmountCents) return 'Paga em parte'
+  const { key, text } = accountState(account)
+  return ['paid', 'canceled'].includes(key) ? text : shortDay(account.dueDate)
 }
 
-async function syncQueryFromFilters() {
-  const query = buildQueryFromFilters()
-  if (queriesAreEqual(route.query, query)) return
+// ---- Aberta ---- No espaço largo a primeira já vem aberta; no estreito, só no toque.
+const root = ref(null)
+const detail = ref(null)
+const { width } = useElementSize(root)
+const isNarrow = computed(() => width.value > 0 && width.value <= 620)
+const selected = ref(wantedId ? { _id: wantedId } : null)
+const current = computed(() => records.value.find(({ _id }) => _id === selected.value?._id) || selected.value || (isNarrow.value ? null : records.value[0]))
+const preview = computed(() => (current.value?.amountCents === undefined ? null : current.value))
+watch([() => props.tipo, period, professionalId, status, search], () => { // lista nova começa do alto
+  selected.value = null
+  const box = root.value?.querySelector('.finance-list > .card')
+  if (box) box.scrollTop = 0
+})
+function refresh() { load('quiet'); detail.value?.load() }
+/** Depois de mexer numa conta ela continua aberta, mesmo que tenha saído do filtro. */
+function keep(account) { selected.value = account; refresh() }
 
-  await router.replace({ query })
+// ---- Criar e editar ----
+const form = ref(null) // { account, key }
+const fieldErrors = ref({})
+const formError = ref('')
+onMounted(() => store.fetchCategorias({ active: 'true' }))
+watch(() => props.tipo, () => { form.value = null; settling.value = null })
+function openForm(account = null) {
+  fieldErrors.value = {}
+  formError.value = ''
+  // A chave identifica o formulário aberto: um envio repetido não cria a segunda conta.
+  form.value = { account, key: `conta-${Date.now()}-${Math.random().toString(36).slice(2, 12)}` }
 }
-
-async function syncQueryAndLoad() {
-  await syncQueryFromFilters()
-  load()
-}
-
-function createCarouselDragState() {
-  return {
-    pointerId: null,
-    startX: 0,
-    currentX: 0,
-    offset: 0,
-    isDragging: false,
-    hasChanged: false,
-    suppressClick: false,
-  }
-}
-
-function wrapIndex(current, total, direction) {
-  if (total <= 0) return 0
-  const next = current + direction
-  return (next + total) % total
-}
-
-function activateCarouselCard(nextIndex) {
-  const total = summaryCards.value.length
-  if (total <= 0) return
-  summaryCarouselIndex.value = ((nextIndex % total) + total) % total
-}
-
-function handleCarouselPointerDown(event) {
-  if (event.pointerType === 'mouse' && event.button !== 0) return
-  summaryCarouselDrag.pointerId = event.pointerId
-  summaryCarouselDrag.startX = event.clientX
-  summaryCarouselDrag.currentX = event.clientX
-  summaryCarouselDrag.offset = 0
-  summaryCarouselDrag.isDragging = false
-  summaryCarouselDrag.hasChanged = false
-  summaryCarouselDrag.suppressClick = false
-
-  if (event.currentTarget?.setPointerCapture) {
-    event.currentTarget.setPointerCapture(event.pointerId)
-  }
-}
-
-function handleCarouselPointerMove(event) {
-  if (summaryCarouselDrag.pointerId !== event.pointerId) return
-  summaryCarouselDrag.currentX = event.clientX
-  const delta = summaryCarouselDrag.currentX - summaryCarouselDrag.startX
-  summaryCarouselDrag.offset = delta
-  if (Math.abs(delta) > 6) summaryCarouselDrag.isDragging = true
-
-  if (!summaryCarouselDrag.hasChanged && Math.abs(delta) >= 42 && summaryCards.value.length > 1) {
-    summaryCarouselIndex.value = delta < 0
-      ? wrapIndex(summaryCarouselIndex.value, summaryCards.value.length, 1)
-      : wrapIndex(summaryCarouselIndex.value, summaryCards.value.length, -1)
-    summaryCarouselDrag.hasChanged = true
-    summaryCarouselDrag.startX = event.clientX
-    summaryCarouselDrag.currentX = event.clientX
-    summaryCarouselDrag.offset = 0
-  }
-}
-
-function handleCarouselPointerUp() {
-  if (summaryCarouselDrag.pointerId === null) return
-  const delta = summaryCarouselDrag.currentX - summaryCarouselDrag.startX
-  const total = summaryCards.value.length
-
-  if (!summaryCarouselDrag.hasChanged && Math.abs(delta) >= 42 && total > 1) {
-    summaryCarouselIndex.value = delta < 0
-      ? wrapIndex(summaryCarouselIndex.value, total, 1)
-      : wrapIndex(summaryCarouselIndex.value, total, -1)
-  }
-
-  summaryCarouselDrag.pointerId = null
-  summaryCarouselDrag.startX = 0
-  summaryCarouselDrag.currentX = 0
-  summaryCarouselDrag.offset = 0
-  summaryCarouselDrag.hasChanged = false
-  summaryCarouselDrag.suppressClick = true
-  window.setTimeout(() => {
-    summaryCarouselDrag.suppressClick = false
-    summaryCarouselDrag.isDragging = false
-  }, 0)
-}
-
-function handleCarouselPointerCancel() {
-  summaryCarouselDrag.pointerId = null
-  summaryCarouselDrag.startX = 0
-  summaryCarouselDrag.currentX = 0
-  summaryCarouselDrag.offset = 0
-  summaryCarouselDrag.isDragging = false
-  summaryCarouselDrag.hasChanged = false
-  summaryCarouselDrag.suppressClick = false
-}
-
-function handleCarouselCardClick(index) {
-  if (summaryCarouselDrag.suppressClick || summaryCarouselDrag.isDragging || summaryCards.value.length <= 1) return
-  activateCarouselCard(index)
-}
-
-function getCarouselDistance(index, activeIndex, total) {
-  if (total <= 0) return 0
-  const raw = index - activeIndex
-  const wrapped = ((raw % total) + total) % total
-  return wrapped > total / 2 ? wrapped - total : wrapped
-}
-
-function getCarouselCardState(index, activeIndex, total) {
-  const distance = getCarouselDistance(index, activeIndex, total)
-  if (distance === 0) return 'is-active'
-  if (Math.abs(distance) === 1) return 'is-neighbor'
-  return 'is-far'
-}
-
-function getCarouselCardStyle(index, activeIndex, total, dragOffset = 0) {
-  const distance = getCarouselDistance(index, activeIndex, total)
-  const absDistance = Math.abs(distance)
-  const isActive = distance === 0
-  const isNeighbor = absDistance === 1
-  const direction = distance === 0 ? 0 : Math.sign(distance)
-  const dragShift = Math.max(-60, Math.min(60, dragOffset * 0.2))
-
-  let translateX = '0px'
-  let scale = 1
-  let opacity = 1
-  let blur = '0px'
-  let zIndex = 4
-
-  if (isActive) {
-    translateX = `${dragShift}px`
-    zIndex = 5
-  } else if (isNeighbor) {
-    translateX = `${direction * 56 + dragShift * 0.35}px`
-    scale = 0.95
-    opacity = 0.74
-    blur = '1.8px'
-    zIndex = 4 - absDistance
-  } else {
-    translateX = `${direction * 82 + dragShift * 0.2}px`
-    scale = 0.9
-    opacity = 0.42
-    blur = '4px'
-    zIndex = 1
-  }
-
-  return {
-    transform: `translateX(${translateX}) scale(${scale})`,
-    opacity,
-    filter: `blur(${blur})`,
-    zIndex,
-  }
-}
-
-function load() {
-  const params = {
-    type: props.tipo,
-    page: String(filters.page),
-    limit: String(filters.limit),
-    sort: filters.sort,
-  }
-  if (filters.status) params.status = filters.status
-  if (filters.professionalId) params.professionalId = filters.professionalId
-  if (filters.search) params.search = filters.search
-  if (filters.dueStart) params.dueStart = filters.dueStart
-  if (filters.dueEnd) params.dueEnd = filters.dueEnd
-  financeiroStore.fetchContas(params)
-}
-
-function applyFilters() {
-  filters.page = 1
-  syncQueryAndLoad()
-}
-
-function onRangeChange(value) {
-  if (!Array.isArray(value) || value.length < 2 || !value[0] || !value[1]) return
-  dateRange.value = value
-  filters.dueStart = formatDateForApi(value[0])
-  filters.dueEnd = formatDateForApi(value[1])
-  applyFilters()
-}
-
-function handlePatientSearch(query) {
-  patientSearchQuery.value = query || ''
-  filters.search = query || ''
-  selectedPatientId.value = null
-
-  clearTimeout(accountSearchTimeout)
-  accountSearchTimeout = setTimeout(() => {
-    applyFilters()
-  }, 360)
-
-  if (!query) {
-    selectedPatientId.value = null
-    if (patientsStore.allPatients.length === 0 && !patientsStore.isLoading) {
-      patientsStore.fetchAllPatients(1, 20)
-    }
-    return
-  }
-
-  clearTimeout(patientSearchTimeout)
-  patientSearchTimeout = setTimeout(() => {
-    patientsStore.searchPatients(query)
-  }, 300)
-}
-
-function handleTextSearch() {
-  clearTimeout(accountSearchTimeout)
-  accountSearchTimeout = setTimeout(() => {
-    applyFilters()
-  }, 300)
-}
-
-function clearFilters() {
-  filters.professionalId = ''
-  filters.status = ''
-  filters.search = ''
-  selectedPatientId.value = null
-  patientSearchQuery.value = ''
-  dateRange.value = [startOfMonthDate(), endOfMonthDate()]
-  filters.dueStart = formatDateForApi(dateRange.value[0])
-  filters.dueEnd = formatDateForApi(dateRange.value[1])
-  applyFilters()
-}
-
-// Identifica o formulário aberto: um envio repetido não cria a segunda conta.
-let creationKey = ''
-function openCreate() {
-  creationKey = `conta-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`
-  editingConta.value = null
-  showContaDrawer.value = true
-}
-
-function openEdit(conta) {
-  editingConta.value = conta
-  showContaDrawer.value = true
-}
-
-function openBaixa(conta) {
-  selectedConta.value = conta
-  showBaixaDrawer.value = true
-}
-
-function openResumo(conta) {
-  if (!conta?._id) return
-  resumoContaId.value = conta._id
-  showResumoDrawer.value = true
-}
-
-function onResumoBaixa(conta) {
-  if (!conta) return
-  selectedConta.value = conta
-  showResumoDrawer.value = false
-  showBaixaDrawer.value = true
-}
-
-async function saveConta(payload) {
-  contaErrors.value = {}
-  contaError.value = ''
-  const result = editingConta.value
-    ? await financeiroStore.updateConta(editingConta.value._id, payload)
-    : await financeiroStore.createConta(payload, creationKey)
+async function save(payload) {
+  const { account, key } = form.value
+  fieldErrors.value = {}
+  formError.value = ''
+  const result = account ? await store.updateConta(account._id, payload) : await store.createConta(payload, key)
   if (!result.success) {
-    if (result.fields) contaErrors.value = result.fields
-    else contaError.value = result.error
+    if (result.fields) fieldErrors.value = result.fields
+    else formError.value = result.error
     return
   }
   if (payload.recurrence?.enabled) toast.success('Despesa recorrente criada.')
   else if (payload.scope === 'FUTURE') toast.success('Esta conta e as próximas foram atualizadas.')
-  else toast.success(editingConta.value ? 'Conta atualizada.' : 'Conta criada.')
-  closeContaDrawer()
-  load()
+  else toast.success(account ? 'Conta atualizada.' : 'Conta criada.')
+  form.value = null
+  if (account) keep(account)
+  else if (result.data?._id && !isNarrow.value) keep({ _id: result.data._id })
+  else refresh()
 }
 
-function closeContaDrawer() {
-  showContaDrawer.value = false
-  editingConta.value = null
-  contaErrors.value = {}
-  contaError.value = ''
-}
-
-async function saveBaixa(payload, receipt) {
-  if (!selectedConta.value?._id) return
-  baixaError.value = ''
-  const result = await financeiroStore.registrarBaixa(selectedConta.value._id, payload)
-  if (!result.success) {
-    baixaError.value = result.error
-    return
-  }
+// ---- Receber e pagar ----
+const settling = ref(null)
+const settleError = ref('')
+function openSettle(account) { settleError.value = ''; settling.value = account }
+async function settle(payload, receipt) {
+  const account = settling.value
+  settleError.value = ''
+  const result = await store.registrarBaixa(account._id, payload)
+  if (!result.success) { settleError.value = result.error; return }
   const label = isReceivable.value ? 'Recebimento registrado' : 'Pagamento registrado'
   // A baixa já valeu: se só o arquivo falhar, ela não é refeita.
-  const sent = receipt ? await financeiroStore.enviarComprovante(result.data.settlement._id, receipt) : { success: true }
+  const sent = receipt ? await store.enviarComprovante(result.data.settlement._id, receipt) : { success: true }
   if (sent.success) toast.success(`${label}.`)
   else toast.error(`${label}, mas o comprovante não foi anexado. ${sent.error} Você pode anexar nos detalhes da conta.`)
-  closeBaixaDrawer()
-  load()
+  settling.value = null
+  keep(account)
 }
 
-function closeBaixaDrawer() {
-  showBaixaDrawer.value = false
-  selectedConta.value = null
-  baixaError.value = ''
-}
-
-const confirmTexts = computed(() => pending.value?.action === 'cancel'
-  ? {
-      title: 'Cancelar esta conta?',
-      description: 'Ela sai dos totais e continua na lista, no filtro Cancelada. Você pode reabrir depois.',
-      confirm: 'Cancelar conta',
-    }
-  : {
-      title: 'Excluir esta conta?',
-      description: 'As baixas vinculadas são estornadas automaticamente, ajustando o saldo. Isso não devolve dinheiro ao paciente ou fornecedor e não pode ser desfeito.',
-      confirm: 'Excluir conta',
-    })
-const isConfirmOpen = computed({ get: () => !!pending.value, set: (open) => { if (!open) pending.value = null } })
-
-function askConfirm(conta, action) {
-  if (financeiroStore.loadingAcao) return
+// ---- Cancelar, reabrir e excluir ----
+const asking = ref(null) // { account, action }
+const isAskOpen = ref(false)
+const alsoNext = ref(false)
+const ask = computed(() => (asking.value?.action === 'cancel'
+  ? { title: 'Cancelar esta conta?', description: 'Ela sai dos totais e continua na lista, em Canceladas. Você pode reabrir depois.', confirm: 'Cancelar conta' }
+  : { title: 'Excluir esta conta?', description: 'O que já foi baixado nela é estornado automaticamente, ajustando o saldo. Isso não devolve dinheiro ao paciente ou fornecedor e não pode ser desfeito.', confirm: 'Excluir conta' }))
+function openAsk(account, action) {
+  if (store.loadingAcao) return
   alsoNext.value = false
-  pending.value = { conta, action }
+  asking.value = { account, action }
+  isAskOpen.value = true
 }
-
-async function confirmPending() {
-  if (!pending.value || financeiroStore.loadingAcao) return
-  const { conta, action } = pending.value
+async function confirm() {
+  if (!isAskOpen.value || store.loadingAcao) return
+  const { account, action } = asking.value
   const all = action === 'delete' && alsoNext.value
-  const result = action === 'cancel'
-    ? await financeiroStore.updateConta(conta._id, { status: 'CANCELED' })
-    : await financeiroStore.deleteConta(conta._id, all ? 'FUTURE' : 'ONE')
-  pending.value = null
-  if (!result.success) {
-    toast.error(result.error)
-    return
-  }
-  const kept = result.data?.keptPaidCount || 0
-  if (action === 'cancel') toast.success('Conta cancelada.')
-  else if (!all) toast.success('Conta excluída.')
-  else toast.success(`Repetição encerrada e contas excluídas.${kept ? ` ${kept === 1 ? '1 conta já paga foi mantida' : `${kept} contas já pagas foram mantidas`}.` : ''}`)
-  load()
+  const { success, data, error: reason } = action === 'cancel'
+    ? await store.updateConta(account._id, { status: 'CANCELED' })
+    : await store.deleteConta(account._id, all ? 'FUTURE' : 'ONE')
+  isAskOpen.value = false
+  if (!success) { toast.error(reason); return }
+  if (action === 'cancel') { toast.success('Conta cancelada.'); keep(account); return }
+  const kept = data?.keptPaidCount || 0
+  toast.success(all ? `Repetição encerrada e contas excluídas.${kept ? ` ${kept === 1 ? '1 conta já paga foi mantida' : `${kept} contas já pagas foram mantidas`}.` : ''}` : 'Conta excluída.')
+  selected.value = null
+  records.value = records.value.filter(({ _id }) => _id !== account._id)
+  load('quiet')
 }
-
-async function reopenConta(conta) {
-  const result = await financeiroStore.updateConta(conta._id, { status: 'OPEN' })
-  if (result.success) toast.success('Conta reaberta.')
-  else toast.error(result.error)
-  load()
+async function reopen(account) {
+  const { success, error: reason } = await store.updateConta(account._id, { status: 'OPEN' })
+  if (!success) { toast.error(reason); return }
+  toast.success('Conta reaberta.')
+  keep(account)
 }
-
-function changePage(page) {
-  filters.page = page
-  syncQueryAndLoad()
-}
-
-// Trocar entre receber e pagar muda o tipo e o endereço juntos: um só watcher, uma só busca.
-watch([() => props.tipo, () => route.query], ([tipo], [previousTipo]) => {
-  if (tipo !== previousTipo) {
-    applyQueryToFilters()
-    syncQueryAndLoad()
-    financeiroStore.fetchCategorias({ active: 'true' })
-    return
-  }
-  // Outra tela, ou o próprio filtro que acabou de ir para o endereço.
-  if (!String(route.name).startsWith('financeiro-a-') || queriesAreEqual(route.query, buildQueryFromFilters())) return
-  applyQueryToFilters()
-  load()
-})
-
-watch(selectedPatientId, (patientId) => {
-  if (!patientId) return
-  const selected = patientOptions.value.find((option) => option.value === patientId)
-  filters.search = selected?.label || ''
-  patientSearchQuery.value = selected?.label || ''
-  applyFilters()
-})
-
-onMounted(() => {
-  financeiroStore.fetchCategorias({ active: 'true' })
-  applyQueryToFilters()
-  syncQueryAndLoad()
-})
 </script>
 
 <template>
-  <div class="finance-page">
-    <div class="page-header">
-      <div class="page-copy">
-        <h1 class="title">{{ pageTitle }}</h1>
-        <p class="subtitle">{{ pageSubtitle }}</p>
+  <div ref="root" class="finance-accounts" :class="{ 'has-open': selected }">
+    <header class="page-header">
+      <div class="title">
+        <h1>{{ words.title }}</h1>
+        <p>{{ words.text }}</p>
       </div>
-      <div class="header-actions">
-        <AppButton v-if="can('financeiro.create')" variant="primary" size="sm" @click="openCreate">
-          <Plus :size="16" />
-          {{ addLabel }}
-        </AppButton>
+      <div class="tools">
+        <FinancePeriod v-model="period" v-model:professional="professionalId" v-model:situation="status" :professionals="professionals" :situations="OTHER_SITUATIONS" />
+        <AppButton v-if="can('financeiro.create')" class="create" size="sm" variant="primary" @click="openForm()"><AnimatedIcon name="add" :size="16" />Nova conta</AppButton>
       </div>
-    </div>
+    </header>
 
-    <div class="summary-grid desktop-grid">
-      <FinanceSummaryCard
-        v-for="card in summaryCards"
-        :key="card.key"
-        :label="card.label"
-        :value="card.value"
-        :subtext="card.subtext"
-        :value-color="card.valueColor"
-        :loading="financeiroStore.loadingContas"
+    <SituationOverview v-model="situation" class="overview" :items="situations" :counts="cents" :nouns="[words.total, words.total]" :label="`${words.title} por situação`">
+      <template #value="{ value }"><MoneyValue :cents="value" /></template>
+    </SituationOverview>
+
+    <PatientSplit class="split" :is-open="Boolean(selected)" :is-single="!isLoading && !records.length && !selected" back="Todas as contas" @back="selected = null">
+      <template #list>
+        <FinanceList :title="heading" :hint="personName" :groups="groups" :mode="mode" :has-more="hasMore" :error="error" :empty="empty" :nouns="['conta', 'contas']" @more="load('more')" @retry="load()">
+          <template #actions>
+            <span class="list-tools">
+              <AppButton v-if="status || professionalId" class="extra" size="sm" variant="outline" @click="clear">Limpar</AppButton>
+              <PatientSearch v-model="typed" title="Buscar conta" :label="`Buscar por ${words.search.toLowerCase()}`" :placeholder="words.search" />
+            </span>
+          </template>
+          <template #row="{ item }">
+            <PatientSplitRow is-one-line :title="nameOf(item)" :detail="item.party?.name ? item.title : ''" :is-current="current?._id === item._id" @click="selected = item">
+              <template #before><PatientInitials :name="nameOf(item)" :color="colorOf(item)" /></template>
+              <span class="amount" :class="[`is-${toneOf(item)}`, { 'is-partly': isPartlyPaid(item) }]"><b>{{ formatCents(amountOf(item)) }}</b><small>{{ noteOf(item) }}</small></span>
+            </PatientSplitRow>
+          </template>
+          <template v-if="isFiltered" #empty><AppButton size="sm" variant="outline" @click="clear">Limpar filtros</AppButton></template>
+        </FinanceList>
+      </template>
+
+      <AccountDetail
+        v-if="current" :id="current._id" ref="detail" :key="current._id" :preview="preview" :busy="Boolean(store.loadingAcao)"
+        @settle="openSettle" @edit="openForm" @cancel="openAsk($event, 'cancel')" @reopen="reopen" @delete="openAsk($event, 'delete')" @changed="keep"
       />
-    </div>
-
-    <div
-      class="carousel-shell mobile-carousel"
-      @pointerdown="handleCarouselPointerDown"
-      @pointermove="handleCarouselPointerMove"
-      @pointerup="handleCarouselPointerUp"
-      @pointercancel="handleCarouselPointerCancel"
-    >
-      <div class="carousel-stack">
-        <FinanceSummaryCard
-          v-for="(card, index) in summaryCards"
-          :key="card.key"
-          class="carousel-card"
-          :class="getCarouselCardState(index, summaryCarouselIndex, summaryCards.length)"
-          :style="getCarouselCardStyle(index, summaryCarouselIndex, summaryCards.length, summaryCarouselDrag.offset)"
-          @click="handleCarouselCardClick(index)"
-          :label="card.label"
-          :value="card.value"
-          :subtext="card.subtext"
-          :value-color="card.valueColor"
-          :loading="financeiroStore.loadingContas"
-        />
-      </div>
-    </div>
-
-    <div class="filtros-bar" :class="{ 'filters-open': isFiltersOpen }">
-      <AppButton variant="outline" size="lg" class="filter-toggle" :aria-expanded="isFiltersOpen" @click="isFiltersOpen = !isFiltersOpen">
-        <SlidersHorizontal :size="16" />
-        Filtros
-        <span v-if="activeFilterCount" class="filter-count" :aria-label="`${activeFilterCount} em uso`">{{ activeFilterCount }}</span>
-      </AppButton>
-      <StyledSelect
-        v-if="showProfessionalFilter"
-        v-model="filters.professionalId"
-        class="professional-filter"
-        :options="professionalOptions"
-        placeholder="Profissional"
-        prefix="Profissional:"
-        @update:model-value="applyFilters"
-      />
-      <StyledSelect
-        v-model="filters.status"
-        class="status-filter"
-        :options="statusOptions"
-        placeholder="Todos os status"
-        prefix="Status:"
-        @update:model-value="applyFilters"
-      />
-
-      <SearchableSelect
-        v-if="isReceivable"
-        v-model="selectedPatientId"
-        class="patient-filter"
-        :options="patientOptions"
-        :loading="patientsStore.isLoading"
-        :search-value="filters.search"
-        empty-label="Busque por paciente ou título"
-        @search="handlePatientSearch"
-      />
-      <AppSearchInput
-        v-else
-        v-model="filters.search"
-        class="search-box"
-        placeholder="Busque por fornecedor ou título"
-        @update:model-value="handleTextSearch"
-        @enter="applyFilters"
-      />
-
-      <AppDateRangePicker
-        class="period-picker"
-        :model-value="dateRange"
-        @update:model-value="onRangeChange"
-      />
-
-      <AppButton variant="outline" size="lg" class="btn-clear" @click="clearFilters">
-        <X :size="16" />
-        Limpar
-      </AppButton>
-    </div>
-
-    <div class="table-wrapper" :class="{ 'is-loading': financeiroStore.loadingContas && financeiroStore.contas.length > 0 }">
-      <div class="table-container desktop-only">
-        <table>
-          <thead>
-            <tr>
-              <th>Vencimento</th>
-              <th>{{ partyLabel }}</th>
-              <th>Categoria</th>
-              <th>Valor</th>
-              <th>Saldo</th>
-              <th>Status</th>
-              <th class="actions-header">Ações</th>
-            </tr>
-          </thead>
-          <tbody>
-            <template v-if="financeiroStore.loadingContas && financeiroStore.contas.length === 0">
-              <tr v-for="n in 5" :key="`skel-${n}`" class="skeleton-row">
-                <td><AppSkeleton width="80%" /></td>
-                <td>
-                  <AppSkeleton width="90%" height="1rem" style="margin-bottom: 4px;" />
-                  <AppSkeleton width="60%" height="10px" />
-                </td>
-                <td><AppSkeleton width="70%" /></td>
-                <td><AppSkeleton width="50%" /></td>
-                <td><AppSkeleton width="50%" /></td>
-                <td><AppSkeleton width="80%" height="24px" border-radius="12px" /></td>
-                <td class="actions-cell"><AppSkeleton width="36px" height="36px" border-radius="50%" class="ml-auto" /></td>
-              </tr>
-            </template>
-            <template v-else-if="!financeiroStore.loadingContas && financeiroStore.contas.length === 0">
-              <tr>
-                <td colspan="7" class="p-0 border-0">
-                  <AppEmptyState
-                    title="Nenhuma conta encontrada"
-                    text="Não há registros que correspondam aos filtros atuais."
-                    :icon="Users"
-                  />
-                </td>
-              </tr>
-            </template>
-            <template v-else>
-              <tr v-for="conta in financeiroStore.contas" :key="conta._id" class="table-row table-row--clickable" @click="openResumo(conta)">
-                <td class="whitespace-nowrap table-date">{{ formatDate(conta.dueDate) }}</td>
-                <td>
-                  <div class="party-cell">
-                    <strong>{{ conta.party?.name || '-' }}</strong>
-                    <span>{{ conta.title }}</span>
-                  </div>
-                </td>
-                <td class="whitespace-nowrap">{{ conta.categoryId?.name || 'Sem categoria' }}</td>
-                <td class="whitespace-nowrap table-money">{{ money(conta.amountCents) }}</td>
-                <td class="whitespace-nowrap table-money table-money--strong" :class="conta.remainingAmountCents > 0 ? (isReceivable ? 'text-emerald-600' : 'text-red-600') : 'text-slate-500'">{{ money(conta.remainingAmountCents) }}</td>
-                <td>
-                  <span class="status-pill" :class="statusConfig(conta.status).className">
-                    <component :is="statusConfig(conta.status).icon" :size="13" />
-                    {{ statusConfig(conta.status).label }}
-                  </span>
-                </td>
-                <td class="actions-cell" @click.stop>
-                  <AppDropdownActions v-if="hasRowActions(conta)">
-                    <template #default="{ close }">
-                      <button
-                        v-if="canBaixarConta(conta)"
-                        @click.stop="openBaixa(conta); close()"
-                        class="dropdown-item"
-                      >
-                        <ArrowDownCircle :size="14" /> Baixar
-                      </button>
-                      <button v-if="canEditConta(conta)" @click.stop="openEdit(conta); close()" class="dropdown-item">
-                        <Pencil :size="14" /> Editar
-                      </button>
-                      <button v-if="canCancelConta(conta)" @click.stop="askConfirm(conta, 'cancel'); close()" class="dropdown-item">
-                        <Ban :size="14" /> Cancelar
-                      </button>
-                      <button v-if="canReopenConta(conta)" @click.stop="reopenConta(conta); close()" class="dropdown-item">
-                        <RotateCcw :size="14" /> Reabrir
-                      </button>
-                      <button
-                        v-if="can('financeiro.delete')"
-                        :disabled="financeiroStore.loadingAcao"
-                        title="Excluir conta e estornar automaticamente as baixas vinculadas"
-                        @click.stop="askConfirm(conta, 'delete'); close()"
-                        class="dropdown-item delete"
-                      >
-                        <Trash2 :size="14" /> Excluir
-                      </button>
-                    </template>
-                  </AppDropdownActions>
-                </td>
-              </tr>
-            </template>
-          </tbody>
-        </table>
-      </div>
-
-      <div class="mobile-list" v-auto-animate>
-        <template v-if="financeiroStore.loadingContas && financeiroStore.contas.length === 0">
-           <div v-for="n in 3" :key="`skel-mob-${n}`" class="mobile-card skeleton-card">
-              <AppSkeleton width="60%" style="margin-bottom: 8px;" />
-              <AppSkeleton width="40%" />
-           </div>
-        </template>
-        <template v-else-if="financeiroStore.contas.length > 0">
-          <article v-for="conta in financeiroStore.contas" :key="conta._id" class="mobile-card mobile-card--clickable" @click="openResumo(conta)">
-            <div class="mobile-card-header">
-              <div>
-                <strong>{{ conta.party?.name || '-' }}</strong>
-                <span>{{ conta.title }}</span>
-              </div>
-              <div class="mobile-card-side">
-                <span class="status-pill" :class="statusConfig(conta.status).className">
-                  <component :is="statusConfig(conta.status).icon" :size="13" />
-                  {{ statusConfig(conta.status).label }}
-                </span>
-                <AppDropdownActions v-if="hasRowActions(conta)">
-                  <template #default="{ close }">
-                    <button v-if="canBaixarConta(conta)" @click.stop="openBaixa(conta); close()" class="dropdown-item">
-                      <ArrowDownCircle :size="14" /> Baixar
-                    </button>
-                    <button v-if="canEditConta(conta)" @click.stop="openEdit(conta); close()" class="dropdown-item">
-                      <Pencil :size="14" /> Editar
-                    </button>
-                    <button v-if="canCancelConta(conta)" @click.stop="askConfirm(conta, 'cancel'); close()" class="dropdown-item">
-                      <Ban :size="14" /> Cancelar
-                    </button>
-                    <button v-if="canReopenConta(conta)" @click.stop="reopenConta(conta); close()" class="dropdown-item">
-                      <RotateCcw :size="14" /> Reabrir
-                    </button>
-                    <button
-                      v-if="can('financeiro.delete')"
-                      :disabled="financeiroStore.loadingAcao"
-                      title="Excluir conta e estornar automaticamente as baixas vinculadas"
-                      @click.stop="askConfirm(conta, 'delete'); close()"
-                      class="dropdown-item delete"
-                    >
-                      <Trash2 :size="14" /> Excluir
-                    </button>
-                  </template>
-                </AppDropdownActions>
-              </div>
-            </div>
-            <div class="mobile-card-grid">
-              <span>Vencimento <strong>{{ formatDate(conta.dueDate) }}</strong></span>
-              <span>Valor <strong>{{ money(conta.amountCents) }}</strong></span>
-              <span>Saldo <strong :class="conta.remainingAmountCents > 0 ? (isReceivable ? 'text-emerald-600' : 'text-red-600') : 'text-slate-500'">{{ money(conta.remainingAmountCents) }}</strong></span>
-              <span>Categoria <strong>{{ conta.categoryId?.name || 'Sem categoria' }}</strong></span>
-            </div>
-          </article>
-        </template>
-        <div v-if="!financeiroStore.loadingContas && financeiroStore.contas.length === 0">
-           <AppEmptyState
-             title="Nenhuma conta encontrada"
-             text="Não há registros que correspondam aos filtros atuais."
-             :icon="Users"
-           />
-        </div>
-      </div>
-    </div>
-
-    <AppPagination
-      v-if="financeiroStore.contasMeta.total > 0"
-      :current-page="financeiroStore.contasMeta.page"
-      :total-pages="financeiroStore.contasMeta.totalPages"
-      :total-items="financeiroStore.contasMeta.total"
-      :limit="financeiroStore.contasMeta.limit"
-      @page-change="changePage"
-    />
+    </PatientSplit>
 
     <FinanceiroContaDrawer
-      v-if="showContaDrawer"
-      :tipo="tipo"
-      :conta="editingConta"
-      :categorias="drawerCategorias"
-      :loading="financeiroStore.loadingAcao"
-      :errors="contaErrors"
-      :error="contaError"
-      @close="closeContaDrawer"
-      @save="saveConta"
+      v-if="form" :tipo="tipo" :conta="form.account" :categorias="isReceivable ? store.categoriasReceita : store.categoriasDespesa"
+      :loading="store.loadingAcao" :errors="fieldErrors" :error="formError" @close="form = null" @save="save"
     />
-
-    <FinanceiroBaixaDrawer
-      v-if="showBaixaDrawer && selectedConta"
-      :conta="selectedConta"
-      :loading="financeiroStore.loadingAcao"
-      :error="baixaError"
-      @close="closeBaixaDrawer"
-      @save="saveBaixa"
-    />
-
-    <AppConfirmDialog
-      v-model="isConfirmOpen"
-      :title="confirmTexts.title"
-      :description="confirmTexts.description"
-      :confirm-label="confirmTexts.confirm"
-      cancel-label="Voltar"
-      :loading="financeiroStore.loadingAcao"
-      @confirm="confirmPending"
-    >
-      <FormInput
-        v-if="pending?.action === 'delete' && pending.conta.recurrence?.active"
-        v-model="alsoNext"
-        type="checkbox"
-        name="also-next"
-        label="Excluir também as próximas e encerrar a repetição"
-      />
+    <FinanceiroBaixaDrawer v-if="settling" :conta="settling" :loading="store.loadingAcao" :error="settleError" @close="settling = null" @save="settle" />
+    <AppConfirmDialog v-model="isAskOpen" :title="ask.title" :description="ask.description" :confirm-label="ask.confirm" cancel-label="Voltar" :loading="store.loadingAcao" @confirm="confirm">
+      <FormInput v-if="asking?.action === 'delete' && asking.account.recurrence?.active" v-model="alsoNext" type="checkbox" name="also-next" label="Excluir também as próximas e encerrar a repetição" />
     </AppConfirmDialog>
-
-    <FinanceiroResumoDrawer
-      v-if="showResumoDrawer && resumoContaId"
-      :conta-id="resumoContaId"
-      :tipo="tipo"
-      @close="showResumoDrawer = false"
-      @baixa="onResumoBaixa"
-    />
   </div>
 </template>
 
 <style scoped>
-.professional-filter {
-  flex: 1 1 220px;
-  min-width: 0;
-  margin: 0;
+:global(.app-layout .main-content:has(.finance-accounts)) { background-color: var(--ds-surface); }
+.finance-accounts { --split-list: max(400px, 44cqi); container-type: inline-size; display: flex; flex-direction: column; gap: var(--ds-space-4); height: 100%; font-family: var(--fonte-principal); color: var(--ds-text); }
+.page-header { display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-4); }
+h1 { margin-bottom: 2px; font-size: 1.5rem; font-weight: 600; letter-spacing: -0.02em; line-height: 1.25; }
+.title p { margin: 0; font-size: var(--ds-font-base); color: var(--ds-text-muted); }
+.tools, .list-tools { display: flex; flex-shrink: 0; align-items: center; gap: var(--ds-space-2); min-width: 0; }
+.amount { display: grid; justify-items: end; gap: 2px; font-size: var(--ds-font-base); font-variant-numeric: tabular-nums; }
+.amount b { font-weight: 600; }
+.amount small { font-size: var(--ds-font-sm); color: var(--ds-text-muted); }
+.is-late b, .is-late small { color: var(--ds-red-600); }
+.is-today small { font-weight: 500; color: var(--ds-amber-700); }
+.is-paid small { color: var(--ds-emerald-600); }
+.is-partly b { color: var(--ds-emerald-600); }
+.is-partly small { color: var(--ds-text-muted); }
+.is-canceled b { font-weight: 400; color: var(--ds-text-muted); }
+
+/* A busca aberta fica com a linha toda. */
+.list-tools:has(.search) { flex: 1; }
+.list-tools > .search { flex: 1; width: auto; max-width: 364px; }
+.list-tools:has(.search) .extra { display: none; }
+
+@container (max-width: 860px) { .split { --split-list: clamp(320px, 46cqi, 400px); } }
+@container (max-width: 620px) {
+  .page-header { flex-wrap: wrap; }
+  .tools { display: contents; }
+  .title p { display: none; }
+  .create { order: 1; }
+  .finance-period { order: 2; width: 100%; }
+  /* Uma coisa por vez: com uma conta aberta, o topo da tela sai. */
+  .has-open > :is(.page-header, .overview) { display: none; }
 }
-
-.finance-page {
-  display: flex;
-  flex-direction: column;
-  gap: 0.85rem;
-  min-height: 0;
-  height: calc(100vh - 7.5rem);
-  overflow: hidden;
-  color: var(--ds-slate-900);
-}
-
-.page-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 1rem;
-}
-
-.page-copy {
-  min-width: 260px;
-}
-
-.title {
-  margin: 0;
-  font-family: var(--fonte-titulo);
-  font-size: clamp(1.45rem, 1.3vw + 1rem, 2rem);
-  font-weight: 650;
-  line-height: 1.12;
-  color: var(--ds-slate-900);
-  letter-spacing: 0;
-}
-
-.subtitle {
-  margin: 0.35rem 0 0;
-  color: var(--ds-slate-500);
-  font-size: 0.92rem;
-  font-weight: 400;
-  max-width: 680px;
-}
-
-.header-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.65rem;
-  flex-wrap: wrap;
-  margin-left: auto;
-}
-
-.summary-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.75rem;
-}
-
-.summary-grid :deep(.summary-card) {
-  min-height: 92px;
-  padding: 0.85rem 1rem;
-}
-
-.desktop-grid {
-  display: grid;
-}
-
-.mobile-carousel {
-  display: none;
-}
-
-.carousel-shell {
-  position: relative;
-  min-width: 0;
-  touch-action: pan-x;
-  user-select: none;
-  -webkit-user-select: none;
-  cursor: grab;
-  overflow: hidden;
-  contain: layout paint;
-}
-
-.carousel-shell::before,
-.carousel-shell::after {
-  content: '';
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 1.35rem;
-  height: 1.35rem;
-  color: rgba(100, 116, 139, 0.52);
-  font-size: 1.25rem;
-  font-weight: 400;
-  line-height: 1;
-  pointer-events: none;
-  z-index: 6;
-  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.82);
-}
-
-.carousel-shell::before {
-  content: '‹';
-  left: 0.1rem;
-}
-
-.carousel-shell::after {
-  content: '›';
-  right: 0.1rem;
-}
-
-.carousel-shell:active {
-  cursor: grabbing;
-}
-
-.carousel-stack {
-  position: relative;
-  height: 132px;
-  min-width: 0;
-  overflow: hidden;
-  padding-inline: 0;
-}
-
-.carousel-card {
-  position: absolute;
-  inset: 0.15rem 1.45rem 0.55rem;
-  transition:
-    transform 0.34s cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 0.34s cubic-bezier(0.22, 1, 0.36, 1),
-    filter 0.34s cubic-bezier(0.22, 1, 0.36, 1);
-  transform-origin: center;
-  will-change: transform, opacity, filter;
-  cursor: pointer;
-}
-
-.carousel-card.is-active {
-  z-index: 5;
-  opacity: 1;
-  transform: translateX(0) scale(1);
-  filter: none;
-}
-
-.carousel-card.is-neighbor {
-  opacity: 0.74;
-  pointer-events: auto;
-}
-
-.carousel-card.is-far {
-  z-index: 1;
-  opacity: 0.38;
-  filter: blur(4px) saturate(0.9);
-  pointer-events: none;
-}
-
-.filtros-bar {
-  display: flex;
-  align-items: center;
-  gap: 0.65rem;
-  flex-wrap: wrap;
-  padding: 0.7rem;
-  background: var(--branco);
-  border: 1px solid var(--ds-slate-200);
-  border-radius: 0.85rem;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.025);
-}
-
-.filtros-bar :deep(.form-group) {
-  min-width: 0;
-  margin: 0;
-}
-
-.status-filter {
-  flex: 0 0 270px;
-}
-
-.patient-filter {
-  flex: 1 1 360px;
-  min-width: 280px;
-}
-
-.patient-filter :deep(.form-label) {
-  display: none;
-}
-
-.patient-filter :deep(.select-input) {
-  font-family: var(--fonte-principal);
-  font-size: 0.9rem;
-}
-
-.period-picker {
-  flex: 0 0 auto;
-  width: auto;
-}
-
-.period-picker :deep(.dp__main) {
-  width: auto;
-}
-
-.search-box {
-  min-width: 280px;
-  flex: 1;
-}
-
-.table-wrapper {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  flex: 1 1 auto;
-  height: min(100%, calc(100vh - 25.5rem));
-  max-height: calc(100vh - 25.5rem);
-  background-color: var(--branco);
-  border: 1px solid var(--ds-slate-200);
-  border-radius: 0.85rem;
-  overflow: hidden;
-  position: relative;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.025), 0 12px 28px rgba(15, 23, 42, 0.028);
-}
-
-.status-pill {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.34rem;
-  min-height: 24px;
-  padding: 0 0.58rem;
-  border-radius: 999px;
-  font-size: 0.78rem;
-  font-weight: 700;
-  line-height: 1;
-  white-space: nowrap;
-}
-
-.status-pill svg {
-  flex-shrink: 0;
-}
-
-.status-pill--open {
-  color: var(--azul-principal);
-  background: var(--ds-brand-100);
-}
-
-.status-pill--partial {
-  color: var(--ds-amber-700);
-  background: var(--ds-amber-100);
-}
-
-.status-pill--paid {
-  color: var(--ds-emerald-700);
-  background: var(--ds-emerald-100);
-}
-
-.status-pill--overdue {
-  color: var(--ds-red-600);
-  background: var(--ds-red-100);
-}
-
-.status-pill--canceled {
-  color: var(--ds-slate-500);
-  background: var(--ds-slate-100);
-}
-
-.table-wrapper.is-loading {
-  opacity: 0.62;
-  pointer-events: none;
-}
-
-.table-container {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-}
-
-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-th,
-td {
-  padding: 0.72rem 1.1rem;
-  text-align: left;
-  border-bottom: 1px solid var(--ds-slate-100);
-  vertical-align: middle;
-  white-space: nowrap;
-  font-size: 0.88rem;
-}
-
-tbody tr:last-child td {
-  border-bottom: none;
-}
-
-tbody tr:hover td {
-  background: var(--branco);
-}
-
-.table-row--clickable {
-  cursor: pointer;
-}
-
-.table-row--clickable:hover td {
-  background: var(--ds-slate-50);
-}
-
-.mobile-card--clickable {
-  cursor: pointer;
-  transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
-}
-
-.mobile-card--clickable:hover {
-  border-color: var(--ds-slate-300);
-  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.06);
-  transform: translateY(-1px);
-}
-
-th {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  background-color: var(--ds-slate-50);
-  color: var(--ds-slate-500);
-  font-size: 0.7rem;
-  font-weight: 650;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-}
-
-th.actions-header {
-  width: 88px;
-  text-align: right;
-}
-
-.table-date {
-  color: var(--ds-slate-600);
-  font-variant-numeric: tabular-nums;
-}
-
-.table-money {
-  color: var(--ds-slate-900);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.table-money--strong {
-  font-weight: 700;
-}
-
-.party-cell {
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-  min-width: 200px;
-  white-space: normal;
-}
-
-.party-cell strong {
-  color: var(--ds-slate-900);
-  font-size: 0.93rem;
-  font-weight: 650;
-  line-height: 1.2;
-}
-
-.party-cell span {
-  color: var(--ds-slate-500);
-  font-size: 0.84rem;
-}
-
-.actions-cell {
-  text-align: right;
-}
-
-.desktop-only {
-  display: block;
-}
-
-.mobile-list {
-  display: none;
-}
-
-.mobile-card {
-  border: 1px solid var(--ds-slate-200);
-  border-radius: 0.85rem;
-  padding: 0.9rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.85rem;
-  background-color: var(--branco);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.02);
-}
-
-.mobile-card-header {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.8rem;
-  align-items: flex-start;
-}
-
-.mobile-card-header div {
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-  min-width: 0;
-}
-
-.mobile-card-header strong {
-  color: var(--ds-slate-900);
-  font-size: 0.94rem;
-  font-weight: 650;
-  line-height: 1.2;
-}
-
-.mobile-card-header span {
-  color: var(--ds-slate-500);
-  font-size: 0.84rem;
-}
-
-.mobile-card-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.7rem;
-}
-
-.mobile-card-grid span {
-  display: flex;
-  flex-direction: column;
-  color: var(--ds-slate-400);
-  font-size: 0.72rem;
-  font-weight: 700;
-  gap: 0.18rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.mobile-card-grid strong {
-  color: var(--ds-slate-900);
-  font-size: 0.9rem;
-  font-weight: 650;
-  text-transform: none;
-  letter-spacing: 0;
-}
-
-.whitespace-nowrap { white-space: nowrap; }
-.font-medium { font-weight: 500; }
-.font-semibold { font-weight: 600; }
-.text-emerald-600 { color: var(--ds-emerald-600) !important; }
-.text-red-600 { color: var(--ds-red-600) !important; }
-.text-slate-500 { color: var(--ds-slate-500) !important; }
-.ml-auto { margin-left: auto; }
-.p-0 { padding: 0 !important; }
-.border-0 { border: 0 !important; }
-
-@media (max-width: 1100px) {
-  .summary-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
 @media (max-width: 768px) {
-  .finance-page {
-    height: auto;
-    min-height: 0;
-    overflow: visible;
-  }
-
-  .page-header {
-    flex-direction: column;
-  }
-
-  .header-actions {
-    width: 100%;
-    justify-content: flex-start;
-    margin-left: 0;
-  }
-
-  .summary-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .desktop-grid {
-    display: none !important;
-  }
-
-  .mobile-carousel {
-    display: block;
-    width: 100%;
-    max-width: 100%;
-    margin-inline: -0.15rem;
-  }
-
-  .filtros-bar {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  .search-box,
-  .patient-filter,
-  .period-picker,
-  .status-filter,
-  .filtros-bar :deep(.form-group),
-  .btn-clear {
-    width: 100%;
-    min-width: 0;
-    flex: 0 0 auto;
-  }
-
-  .period-picker :deep(.dp__main) {
-    width: 100%;
-  }
-
-  .table-wrapper {
-    height: auto;
-    max-height: 520px;
-  }
-
-  .table-container {
-    display: none;
-  }
-
-  .mobile-list {
-    display: flex;
-    flex: 1;
-    min-height: 0;
-    flex-direction: column;
-    gap: 0.75rem;
-    overflow: auto;
-    padding: 0.75rem;
-  }
-}
-
-.mobile-card-header .mobile-card-side { flex-direction: row; flex-shrink: 0; align-items: center; gap: 0.25rem; }
-.filter-toggle { display: none; }
-.filter-count { display: inline-grid; place-items: center; min-width: 20px; height: 20px; border-radius: 999px; background: var(--azul-principal); color: var(--branco); font-size: 0.75rem; }
-
-@media (max-width: 768px) {
-  .filtros-bar > .search-box,
-  .filtros-bar > .patient-filter { order: -2; }
-  .filtros-bar > .filter-toggle { display: inline-flex; order: -1; padding: 0 0.875rem; }
-  .filtros-bar > .professional-filter,
-  .filtros-bar > .status-filter,
-  .filtros-bar > .period-picker,
-  .filtros-bar > .btn-clear { display: none; grid-column: 1 / -1; }
-  .filtros-bar.filters-open > .professional-filter,
-  .filtros-bar.filters-open > .status-filter,
-  .filtros-bar.filters-open > .period-picker { display: block; }
-  .filtros-bar.filters-open > .btn-clear { display: inline-flex; }
+  .finance-accounts { height: auto; }
+  .create { height: var(--ds-control-height-md); }
 }
 </style>
