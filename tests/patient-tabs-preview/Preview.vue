@@ -1,12 +1,12 @@
 <script setup>
 import { ref } from 'vue'
-import { ClipboardList, FileText, History, Stethoscope, MessageSquare, Receipt, Syringe, FileSignature, Folder, Plus, RefreshCw } from 'lucide-vue-next'
+import { ClipboardList, FileText, History, Stethoscope, MessageSquare, Receipt, Syringe, FileSignature, Folder, Plus } from 'lucide-vue-next'
 import AppButton from '@/components/global/AppButton.vue'
 import PatientTabHeader from '@/components/pages/pacientes/PatientTabHeader.vue'
 import AssignConsentTermModal from '@/components/pages/pacientes/modals/AssignConsentTermModal.vue'
 import AssignAnamnesisModal from '@/components/pages/pacientes/modals/AssignAnamnesisModal.vue'
 import PatientConsentTermsTab from '@/components/pages/pacientes/PatientConsentTermsTab.vue'
-import PatientAnamnesesTable from '@/components/pages/pacientes/PatientAnamnesesTable.vue'
+import PatientAnamnesesTab from '@/components/pages/pacientes/PatientAnamnesesTab.vue'
 import PatientMediaGallery from '@/views/pages/pacientes/components/PatientMediaGallery.vue'
 
 // Mesmos textos de PatientDetailView e das abas. Mantenha em sincronia ao mudar um subtítulo.
@@ -22,15 +22,13 @@ const tabs = [
   { value: 'media', label: 'Galeria', icon: Folder },
 ]
 const anamnesesEmpty = new URLSearchParams(window.location.search).get('vazio') === '1'
-const showExpired = ref(false)
 // ?modal=termo | anamnese abre o painel real de aplicar (com a API simulada).
 const modal = ref(new URLSearchParams(window.location.search).get('modal'))
-const anamnesesAnswered = [
-  { _id: 'a1', updatedAt: '2026-11-10T12:00:00Z', template: { name: 'Anamnese geral' } },
-  { _id: 'a2', updatedAt: '2026-09-02T12:00:00Z', template: { name: 'Anamnese de harmonização facial' } },
+const anamneses = [
+  { _id: 'a3', name: 'Anamnese de retorno', kind: 'pending', item: { _id: 'a3', patientAccessToken: 'tok', patientAccessTokenExpires: '2026-12-31T12:00:00Z', template: { _id: 't1' } } },
+  { _id: 'a1', name: 'Anamnese geral', kind: 'answered', item: { _id: 'a1', updatedAt: '2026-11-10T12:00:00Z', template: { _id: 't1', questions: [{ qId: 'q1', title: 'Tem alergia?' }] }, answers: [{ qId: 'q1', answer: true }] } },
+  { _id: 'a4', name: 'Anamnese antiga', kind: 'expired', item: { _id: 'a4', patientAccessTokenExpires: '2026-08-01T12:00:00Z', template: { _id: 't1' } } },
 ]
-const anamnesesPending = [{ _id: 'a3', patientAccessToken: 'tok', patientAccessTokenExpires: '2026-12-20T12:00:00Z', template: { name: 'Anamnese de retorno' } }]
-const anamnesesExpired = [{ _id: 'a4', patientAccessTokenExpires: '2026-08-01T12:00:00Z', template: { name: 'Anamnese antiga' } }]
 const active = ref(new URLSearchParams(window.location.search).get('aba') || 'media')
 const current = () => tabs.find((tab) => tab.value === active.value)
 </script>
@@ -64,24 +62,9 @@ const current = () => tabs.find((tab) => tab.value === active.value)
       <div v-else-if="active === 'termos'" class="card-section">
         <PatientConsentTermsTab patient-id="p1" />
       </div>
-      <!-- Anamneses: cabeçalho e tabela como em PatientDetailView, com dados fixos. -->
+      <!-- Anamneses: a aba real, com dados fixos. -->
       <div v-else-if="active === 'anamneses'" class="card-section">
-        <PatientTabHeader :icon="current().icon" :title="current().title" :subtitle="current().subtitle">
-          <template #actions>
-            <AppButton variant="default" size="sm" @click="showExpired = !showExpired">
-              {{ showExpired ? 'Ocultar' : 'Mostrar' }} expiradas ({{ anamnesesExpired.length }})
-            </AppButton>
-            <AppButton variant="default" size="sm" aria-label="Recarregar anamneses"><RefreshCw :size="16" /></AppButton>
-            <AppButton variant="primary" size="sm"><Plus :size="16" />Aplicar Anamnese</AppButton>
-          </template>
-        </PatientTabHeader>
-        <PatientAnamnesesTable
-          :answered="anamnesesEmpty ? [] : anamnesesAnswered"
-          :pending="anamnesesEmpty ? [] : anamnesesPending"
-          :expired="anamnesesEmpty ? [] : anamnesesExpired"
-          :show-expired="showExpired"
-          :get-name="(item) => item.template.name"
-        />
+        <PatientAnamnesesTab :items="anamnesesEmpty ? [] : anamneses" can-assign />
       </div>
       <div v-else class="card-section">
         <PatientTabHeader :icon="current().icon" :title="current().title" :subtitle="current().subtitle">

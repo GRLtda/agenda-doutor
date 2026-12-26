@@ -1,9 +1,8 @@
-// Tabela da aba Termos e aba Anamneses dos detalhes do paciente (sem seleção em lote).
+// Aba Anamneses dos detalhes do paciente.
 // Documentação: docs/detalhes-paciente.md#anamneses-e-termos
 import { describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { readFileSync } from 'node:fs'
-import PatientRecordsTable from '@/components/pages/pacientes/PatientRecordsTable.vue'
 import PatientAnamnesesTab from '@/components/pages/pacientes/PatientAnamnesesTab.vue'
 import { answerRows } from '@/utils/anamnesisAnswers'
 import { grantAllPermissions } from './helpers/grantAllPermissions'
@@ -11,7 +10,6 @@ import { grantAllPermissions } from './helpers/grantAllPermissions'
 vi.mock('@/services/firebase', () => ({ default: {}, auth: {} }))
 
 const read = (path) => readFileSync(path, 'utf8').replace(/\r\n/g, '\n')
-const stubs = { AppDropdownActions: { template: '<div class="menu"><slot :close="() => {}" /></div>' } }
 
 const questions = [
   { qId: 'q1', title: 'Tem alergia?', questionType: 'yes_no', conditionalQuestions: [{ showWhenAnswerIs: true, questions: [{ qId: 'q1a', title: 'A quê?', questionType: 'text' }] }] },
@@ -28,55 +26,6 @@ const mountAnamneses = (props = {}) => {
   return mount(PatientAnamnesesTab, { props: { items, canAssign: true, ...props } })
 }
 const button = (wrapper, text) => wrapper.findAll('button').find(item => item.text().includes(text))
-
-describe('PatientRecordsTable', () => {
-  const columns = [{ key: 'name', label: 'Nome' }, { key: 'status', label: 'Situação', hideOnMobile: true }]
-  const base = { columns, caption: 'Lista de teste', emptyTitle: 'Nada aqui', emptyText: 'Ainda não há registros.' }
-
-  it('não tem coluna nem caixa de seleção (a aba não tem ações em lote)', () => {
-    const wrapper = mount(PatientRecordsTable, {
-      props: { ...base, items: [{ _id: '1', name: 'Um', status: 'Ok' }] },
-      global: { stubs },
-    })
-    expect(wrapper.find('input[type="checkbox"], [role="checkbox"], .selection-cell').exists()).toBe(false)
-    expect(wrapper.findAll('thead th')).toHaveLength(columns.length + 1)
-    expect(wrapper.get('caption').text()).toBe('Lista de teste')
-  })
-
-  it('mostra esqueleto no carregamento e o estado vazio com a ação', () => {
-    const loading = mount(PatientRecordsTable, { props: { ...base, items: [], loading: true }, global: { stubs } })
-    expect(loading.get('.table-container').attributes('aria-busy')).toBe('true')
-    expect(loading.findAll('tbody tr').length).toBeGreaterThan(0)
-
-    const empty = mount(PatientRecordsTable, {
-      props: { ...base, items: [] },
-      slots: { 'empty-action': '<button class="criar">Criar</button>' },
-      global: { stubs },
-    })
-    expect(empty.text()).toContain('Nada aqui')
-    expect(empty.get('.criar').text()).toBe('Criar')
-  })
-
-  it('só desenha o menu de ações nas linhas que têm ação e emite row-click nas clicáveis', async () => {
-    const wrapper = mount(PatientRecordsTable, {
-      props: {
-        ...base,
-        items: [{ _id: '1', name: 'Com ação' }, { _id: '2', name: 'Sem ação' }],
-        rowHasActions: (item) => item._id === '1',
-        rowClickable: (item) => item._id === '1',
-      },
-      slots: { 'row-actions': '<button class="acao">Ver</button>' },
-      global: { stubs },
-    })
-    const rows = wrapper.findAll('tbody tr')
-    expect(rows[0].find('.menu').exists()).toBe(true)
-    expect(rows[1].find('.menu').exists()).toBe(false)
-    await rows[1].trigger('click')
-    expect(wrapper.emitted('row-click')).toBeUndefined()
-    await rows[0].trigger('click')
-    expect(wrapper.emitted('row-click')[0][0]._id).toBe('1')
-  })
-})
 
 describe('PatientAnamnesesTab', () => {
   it('lista com situação e data, e já abre as respostas da respondida', () => {
@@ -152,6 +101,5 @@ describe('Uso nas abas', () => {
     const view = read('src/views/pages/pacientes/PatientDetailView.vue')
     expect(view).toContain('<PatientAnamnesesTab')
     expect(view).not.toContain('AnamnesisAnswersModal')
-    expect(read('src/components/pages/pacientes/PatientRecordsTable.vue')).not.toMatch(/<AppTableList[^>]*\bselectable\b/)
   })
 })

@@ -15,6 +15,7 @@ import { CheckCircle2, Clock, Copy, Link2 } from 'lucide-vue-next';
 
 const props = defineProps({
   patientId: { type: String, required: true },
+  patientName: { type: String, default: '' }, // quem abre de fora da ficha diz para quem é
 });
 const emit = defineEmits(['close', 'saved']);
 
@@ -132,7 +133,7 @@ function copyLink() {
   <StepDrawer
     size="md"
     :title="generatedLink ? 'Anamnese anexada' : 'Aplicar anamnese'"
-    :subtitle="generatedLink ? 'O link de resposta foi criado e já está vinculado ao paciente.' : 'Selecione o modelo e escolha como o paciente será avisado.'"
+    :subtitle="generatedLink ? 'O link de resposta foi criado e já está vinculado ao paciente.' : patientName ? `Para ${patientName}. Escolha o modelo e como avisar.` : 'Selecione o modelo e escolha como o paciente será avisado.'"
     :cancel-label="generatedLink ? 'Fechar' : 'Cancelar'"
     :finish-label="generatedLink ? (copied ? 'Copiado' : 'Copiar link') : 'Gerar link'"
     :finish-icon="generatedLink ? (copied ? CheckCircle2 : Copy) : Link2"

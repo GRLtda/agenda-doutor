@@ -42,3 +42,11 @@ Resumo do que o dono do produto aprovou em Atendimentos, Resumo, Calendário e P
 - Todas as funções que a tela tinha continuam (compare com o arquivo antigo, botão por botão), com as mesmas permissões.
 - Testes da área, `npm run test:design-system` e a montagem passam. Teste antigo que cobrava o visual anterior é atualizado, nunca enfraquecido.
 - Documento da tela atualizado na mesma entrega.
+
+## Gráficos
+
+- Cores e letra do sistema, nunca o visual padrão da biblioteca. Uma cor por significado: entrou verde, saiu vermelho, saldo azul, previsto na mesma cor mais clara.
+- Entrada e saída lado a lado com uma linha do saldo por cima: dá para ver se o dinheiro sobe ou desce sem fazer conta.
+- Rótulo direto no gráfico no lugar de legenda longa. Passar o mouse ou tocar mostra o valor do dia.
+- Começar do zero, linhas de grade quase invisíveis e no máximo cinco categorias; o resto vira "Outras".
+- Todo gráfico responde uma pergunta escrita no título ("Para onde foi o dinheiro"). Se uma frase ou lista responde melhor, sem gráfico.

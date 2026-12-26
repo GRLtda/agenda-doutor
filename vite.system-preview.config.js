@@ -13,6 +13,9 @@ const at = path => fileURLToPath(new URL(path, import.meta.url))
 const BEFORE = 'cbdea0a77b517be235940854b8d3287c27348d9e'
 const beforeDir = `./tests/system-preview/antes-${BEFORE.slice(0, 7)}.local/` // *.local já é ignorado pelo git
 
+// Navegador que fecha a conexão de repente não derruba a prévia dos outros.
+if (!process.listenerCount('uncaughtException')) process.on('uncaughtException', error => { if (error.code === 'ECONNRESET') return; console.error(error); process.exit(1) })
+
 function extractBefore() {
   const dir = at(beforeDir)
   if (existsSync(`${dir}pronto.local`)) return

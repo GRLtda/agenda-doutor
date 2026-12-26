@@ -6,7 +6,7 @@
 
 | Peça | Função |
 | --- | --- |
-| `PatientsOverview` | Total, barra colorida e os quatro grupos |
+| `PatientsOverview` | Total, barra colorida e os quatro grupos (desenho em `global/SituationOverview`) |
 | `PatientContacts` | Lista separada por letra, como a agenda de contatos |
 | `PatientPeek` | Cartão do paciente escolhido |
 | `PatientSearch` / `PatientFilter` | Lupa que abre a busca no lugar / filtro por profissional |

@@ -12,7 +12,6 @@ import {
     getConsentTermsForAppointment as apiGetForAppointment,
     getConsentTermById as apiGetTermById,
     getPendingConsentTerms as apiGetPending,
-    getAllConsentTerms as apiGetAll,
     downloadConsentTermPdf as apiDownloadPdf,
     sendConsentTermPdf as apiSendPdf,
     getPublicConsentTerm as apiGetPublic,
@@ -43,13 +42,6 @@ export const useConsentTermsStore = defineStore('consentTerms', () => {
     const pendingTotal = ref(0)
     const pendingPage = ref(1)
     const pendingPages = ref(1)
-
-    // Estado para TODOS os termos da clÃ­nica
-    const allTermsList = ref([])
-    const allTotal = ref(0)
-    const allPage = ref(1)
-    const allPages = ref(1)
-    const allLimit = ref(20)
 
     // Estado para termos do atendimento
     const appointmentTerms = ref([])
@@ -218,28 +210,6 @@ export const useConsentTermsStore = defineStore('consentTerms', () => {
         }
     }
 
-    // --- Ações para Termos do Atendimento ---
-
-    async function fetchAllTerms(page = 1, limit = 20, status = 'Todos', search = '') {
-        isLoading.value = true
-        try {
-            const response = await apiGetAll(page, limit, status, search)
-            allTermsList.value = response.data.data || []
-            allTotal.value = response.data.total || 0
-            allPage.value = response.data.page || 1
-            allPages.value = response.data.pages || 1
-            allLimit.value = response.data.limit || 20
-            return { success: true }
-        } catch (error) {
-            console.error('Erro ao buscar todos os termos:', error)
-            toast.error(apiMessage(error, 'Os termos não foram carregados. Confira sua conexão e tente de novo.'))
-            allTermsList.value = []
-            return { success: false, error }
-        } finally {
-            isLoading.value = false
-        }
-    }
-
     async function downloadPdf(patientId, termId, templateName = 'termo') {
         isLoading.value = true
         try {
@@ -334,11 +304,6 @@ export const useConsentTermsStore = defineStore('consentTerms', () => {
         pendingTotal,
         pendingPage,
         pendingPages,
-        allTermsList,
-        allTotal,
-        allPage,
-        allPages,
-        allLimit,
         appointmentTerms,
 
         // Computed
@@ -358,7 +323,6 @@ export const useConsentTermsStore = defineStore('consentTerms', () => {
         fetchTermsForPatient,
         fetchTermById,
         fetchPendingTerms,
-        fetchAllTerms,
         downloadPdf,
         sendPdfToPatient,
         fetchTermsForAppointment,

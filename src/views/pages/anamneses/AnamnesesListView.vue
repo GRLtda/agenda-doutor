@@ -1,523 +1,82 @@
 <script setup>
-import AppPagination from '@/components/global/AppPagination.vue'
-import { onMounted, ref, watch, computed } from 'vue'
-import { storeToRefs } from 'pinia'
-import { useAnamnesisStore } from '@/stores/anamnesis'
-import { format } from 'date-fns'
-import { ptBR } from 'date-fns/locale'
+// Anamneses da clínica: quem respondeu, quem falta e o que cada um respondeu. Documentação: docs/termos-e-anamneses.md#listagens
+import { ref } from 'vue'
+import AppConfirmDialog from '@/components/global/AppConfirmDialog.vue'
+import ClinicRecords from '@/components/global/ClinicRecords.vue'
+import PatientPickButton from '@/components/global/PatientPickButton.vue'
+import AnamnesisRecord from '@/components/pages/anamneses/AnamnesisRecord.vue'
+import AssignAnamnesisModal from '@/components/pages/pacientes/modals/AssignAnamnesisModal.vue'
+import { getAllAnamneses } from '@/api/anamnesis'
+import { usePermissions } from '@/composables/usePermissions'
 import { useToast } from '@/lib/toast'
-import { useDebounceFn } from '@vueuse/core'
-import { Phone, Link as LinkIcon, CheckCircle, XCircle, LoaderCircle, AlertCircle, Download, Filter } from 'lucide-vue-next'
-import PatientPhoneDisplay from '@/components/global/PatientPhoneDisplay.vue'
-import AppSearchInput from '@/components/global/AppSearchInput.vue'
-import StyledSelect from '@/components/global/StyledSelect.vue'
+import { useAnamnesisStore } from '@/stores/anamnesis'
+import { useCrmStore } from '@/stores/crm'
+import { apiMessage } from '@/utils/apiError'
+import { deadline } from '@/utils/clinicRecords'
 
-import { useRouter, useRoute } from 'vue-router'
-import { formatDateTime } from '@/utils/format'
-
-const router = useRouter()
-const route = useRoute()
-const toast = useToast()
-
-const anamnesisStore = useAnamnesisStore()
-const {
-  allAnamnesesList,
-  allTotal,
-  allPage,
-  allPages,
-  allLimit,
-  isLoading
-} = storeToRefs(anamnesisStore)
-
-const searchFilter = ref('')
-const selectedStatus = ref('Ativos')
-
-const statusOptions = [
-  { value: 'Ativos', label: 'Excluir Expirados' },
-  { value: 'Todos', label: 'Todos os Status' },
-  { value: 'Pendente', label: 'Pendente' },
-  { value: 'Preenchido', label: 'Preenchido' },
-  { value: 'Expirado', label: 'Expirado' }
+const SITUATIONS = [
+  { key: 'Pendente', label: 'Esperando resposta', short: 'Esperando', color: 'var(--ds-amber-500)' },
+  { key: 'Preenchido', label: 'Respondidas', short: 'Respondidas', color: 'var(--ds-emerald-500)' },
+  { key: 'Expirado', label: 'Expiradas', short: 'Expiradas', color: 'var(--ds-red-500)' },
 ]
+const WORDS = {
+  nouns: ['anamnese', 'anamneses'], all: 'Todas as anamneses', expired: 'expiradas', searchHint: 'Confira o nome ou o telefone.', refresh: 'Ver se chegou resposta',
+  failed: 'As anamneses não carregaram. Confira sua conexão e tente de novo.',
+  empty: 'Nenhuma anamnese aplicada', emptyText: 'Quando você aplicar a primeira, o paciente responde pelo celular e as respostas aparecem aqui.',
+}
+const detailOf = ({ status, expirationDate, templateName }) => [status === 'Preenchido' ? 'Respondida' : deadline(expirationDate) || 'Esperando', templateName].filter(Boolean).join(' · ')
 
-const loadData = () => {
-  anamnesisStore.fetchAllAnamneses(allPage.value, allLimit.value, selectedStatus.value, searchFilter.value)
+const { can } = usePermissions()
+const toast = useToast()
+const store = useAnamnesisStore()
+const crm = useCrmStore()
+const list = ref(null)
+const applyingTo = ref(null) // paciente escolhido em Aplicar
+
+// O aviso pelo WhatsApp sai logo depois de criar: até recarregar, a tela não diz se ele foi.
+async function onApplied({ _id }) {
+  await list.value?.reveal(_id)
+  list.value?.update(_id, { whatsappNotified: null })
 }
 
-// Debounced search for better performance
-const handleSearchInput = useDebounceFn(() => {
-  allPage.value = 1 // Reset to first page
-  loadData()
-}, 500)
-
-watch(selectedStatus, () => {
-  allPage.value = 1 // Reset to first page
-  loadData()
-})
-
-onMounted(() => {
-  if (route.query.status) {
-    const validStatuses = statusOptions.map(opt => opt.value)
-    if (validStatuses.includes(route.query.status)) {
-      selectedStatus.value = route.query.status
-    }
-  }
-  loadData()
-})
-
-const formatDate = (value) => formatDateTime(value, '--')
-function copyLink(link) {
-  if (navigator.clipboard && link) {
-    navigator.clipboard.writeText(link)
-      .then(() => toast.success('Link copiado!'))
-      .catch(err => console.error('Erro ao copiar link:', err))
-  }
+// Enviar de novo: o mesmo link volta a valer por 7 dias e, com o WhatsApp ligado, a mensagem sai de novo.
+const asked = ref(null) // { record, notify }
+const isAskOpen = ref(false)
+const resendingId = ref('')
+async function askResend(record) {
+  if (resendingId.value) return
+  resendingId.value = record._id
+  try {
+    if (can('marketing.enviar') && crm.status !== 'connected') await crm.getInitialStatus({ showToast: false })
+  } finally { resendingId.value = '' }
+  asked.value = { record, notify: can('marketing.enviar') && /\d/.test(record.patientPhone || '') && crm.status === 'connected' }
+  isAskOpen.value = true
 }
-
-async function handleDownloadPdf(patientId, anamnesisId) {
-  if (!patientId || !anamnesisId) return
-  await anamnesisStore.downloadPdf(patientId, anamnesisId)
+async function resend() {
+  if (resendingId.value) return
+  const { record, notify } = asked.value
+  resendingId.value = record._id
+  const { success, data, error } = await store.resendAnamnesis(record.patientId, record._id, { sendNotification: notify })
+  resendingId.value = ''
+  isAskOpen.value = false
+  if (!success) { toast.error(apiMessage(error, 'A anamnese não foi enviada. Confira sua conexão e tente de novo.')); return }
+  list.value?.update(record._id, { status: 'Pendente', expirationDate: data.patientAccessTokenExpires, resentAt: data.resentAt, whatsappNotified: null })
+  toast.success(notify ? 'Pronto! O link vai pelo WhatsApp do paciente.' : 'Link renovado por 7 dias. Agora é só copiar e mandar.')
 }
-
-function goToPatient(patientId) {
-  if (patientId) {
-    router.push({ name: 'detalhes-paciente', params: { id: patientId } })
-  }
-}
-
-function changePage(newPage) {
-  if (newPage >= 1 && newPage <= allPages.value) {
-    allPage.value = newPage
-    loadData()
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-  }
-}
-
-const hasData = computed(() => allAnamnesesList.value.length > 0)
-const showPagination = computed(() => allPages.value > 1)
 </script>
 
 <template>
-  <div class="anamneses-list-container">
-    <header class="page-header">
-      <div class="header-left">
-        <div>
-          <h1 class="page-title">Anamneses</h1>
-          <p class="page-subtitle">
-            Gerencie todas as anamneses encaminhadas e preenchidas
-          </p>
-        </div>
-      </div>
-
-      <div class="header-actions">
-        <!-- Status Filter -->
-        <StyledSelect
-          v-model="selectedStatus"
-          :options="statusOptions"
-          class="status-filter"
-          prefix="Status:"
-          :prefix-icon="Filter"
-        />
-
-        <!-- Search Bar -->
-        <AppSearchInput
-          v-model="searchFilter"
-          class="search-bar"
-          placeholder="Buscar por paciente..."
-          @update:model-value="handleSearchInput"
-        />
-      </div>
-    </header>
-
-    <!-- Content -->
-    <div class="list-wrapper">
-      <!-- Loading State -->
-      <div v-if="isLoading && !hasData" class="state-container">
-        <LoaderCircle :size="40" class="animate-spin text-blue-500" />
-        <p>Buscando anamneses...</p>
-      </div>
-
-      <!-- Empty State -->
-      <div v-else-if="!isLoading && !hasData" class="state-container empty-state">
-        <div class="empty-icon-wrapper">
-          <AlertCircle :size="48" />
-        </div>
-        <h3 v-if="searchFilter">Nenhum resultado encontrado</h3>
-        <h3 v-else>Nenhuma anamnese registrada</h3>
-        <p v-if="searchFilter">Tente buscar por outro termo.</p>
-        <p v-else>Você ainda não enviou nenhum formulário de anamnese para os seus pacientes.</p>
-      </div>
-
-      <!-- Anamneses List -->
-      <div v-else class="anamneses-grid">
-        <div
-          v-for="anamnesis in allAnamnesesList"
-          :key="anamnesis._id"
-          class="anamnesis-card"
-        >
-          <div class="card-header">
-            <div class="patient-info clickable" @click="goToPatient(anamnesis.patientId)" title="Ver perfil do paciente">
-              <div class="patient-avatar">
-                {{ anamnesis.patientName?.charAt(0)?.toUpperCase() || 'P' }}
-              </div>
-              <div class="patient-details">
-                <h3 class="patient-name">{{ anamnesis.patientName || 'Nome não disponível' }}</h3>
-                <div class="patient-phone">
-                  <Phone :size="14" />
-                  <PatientPhoneDisplay :phone="anamnesis.patientPhone" />
-                </div>
-              </div>
-            </div>
-
-            <span class="status-badge" :class="{
-              'filled': anamnesis.status === 'Preenchido',
-              'pending': anamnesis.status === 'Pendente',
-              'expired': anamnesis.status === 'Expirado'
-            }">
-              {{ anamnesis.status }}
-            </span>
-          </div>
-
-          <div class="card-body">
-            <div class="info-row">
-              <span class="info-label">Modelo:</span>
-              <span class="info-value font-medium">{{ anamnesis.templateName || '--' }}</span>
-            </div>
-            <div class="info-row">
-              <span class="info-label">Enviado em:</span>
-              <span class="info-value">{{ formatDate(anamnesis.assignedDate) }}</span>
-            </div>
-            <div class="info-row" v-if="anamnesis.status === 'Pendente'">
-              <span class="info-label">Expira em:</span>
-              <span class="info-value text-red-500">{{ formatDate(anamnesis.expirationDate) }}</span>
-            </div>
-            <div class="info-row" v-if="anamnesis.status === 'Pendente'">
-              <span class="info-label">WhatsApp notificado:</span>
-              <div class="flex items-center gap-1 font-medium text-slate-700">
-                <CheckCircle v-if="anamnesis.whatsappNotified" :size="14" class="text-green-500" />
-                <XCircle v-else :size="14" class="text-red-500" />
-                {{ anamnesis.whatsappNotified ? 'Sim' : 'Não' }}
-              </div>
-            </div>
-          </div>
-
-          <div class="card-action">
-            <button
-              v-if="anamnesis.status === 'Pendente' && anamnesis.anamnesisLink"
-              class="action-btn copy-btn"
-              @click="copyLink(anamnesis.anamnesisLink)"
-            >
-              <LinkIcon :size="16" /> Copiar Link
-            </button>
-            <button
-              v-else-if="anamnesis.status === 'Expirado' && anamnesis.anamnesisLink"
-              class="action-btn copy-btn"
-              @click="copyLink(anamnesis.anamnesisLink)"
-              disabled
-              title="O link expirou."
-              style="opacity: 0.5; cursor: not-allowed;"
-            >
-              <XCircle :size="16" /> Link Expirado
-            </button>
-            <button
-              v-else-if="anamnesis.status === 'Preenchido'"
-              class="action-btn pdf-btn"
-              @click="handleDownloadPdf(anamnesis.patientId, anamnesis._id)"
-            >
-              <Download :size="16" /> Baixar PDF
-            </button>
-            <div v-else class="text-center text-sm text-gray-400 py-2">
-              Nenhuma ação disponível
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Pagination -->
-    <AppPagination
-      v-if="showPagination && !isLoading"
-      :current-page="allPage"
-      :total-pages="allPages"
-      :total-items="allTotal"
-      :limit="allLimit"
-      @page-change="changePage"
-    />
-  </div>
+  <ClinicRecords ref="list" title="Anamneses" subtitle="Veja quem já respondeu." :fetch-page="getAllAnamneses" :situations="SITUATIONS" :detail-of="detailOf" :words="WORDS">
+    <template v-if="can('anamneses.edit') && can('pacientes.view')" #actions><PatientPickButton label="Aplicar" @pick="applyingTo = $event" /></template>
+    <template #default="{ record, person, color }">
+      <AnamnesisRecord :record="record" :name="person" :color="color" :can-edit="can('anamneses.edit')" :is-resending="resendingId === record._id" @resend="askResend" />
+    </template>
+  </ClinicRecords>
+  <AssignAnamnesisModal v-if="applyingTo" :patient-id="applyingTo._id" :patient-name="applyingTo.name" @close="applyingTo = null" @saved="onApplied" />
+  <AppConfirmDialog
+    v-model="isAskOpen"
+    title="Deseja enviar de novo?"
+    :description="asked?.notify ? `${asked.record.patientName.trim().split(' ')[0]} recebe o link pelo WhatsApp e tem mais 7 dias para responder.` : 'O link vale por mais 7 dias. A mensagem não sai sozinha agora: depois é só copiar o link e mandar.'"
+    confirm-label="Sim" cancel-label="Não" variant="primary" :loading="Boolean(resendingId)" @confirm="resend"
+  />
 </template>
-
-<style scoped>
-.anamneses-list-container {
-  min-width: 0;
-}
-
-.page-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 1.5rem;
-  gap: 1rem;
-  flex-wrap: wrap;
-}
-
-.page-title {
-  font-size: 2rem;
-  font-weight: 700;
-  color: var(--ds-slate-800);
-  margin: 0;
-  line-height: 1.2;
-}
-
-.page-subtitle {
-  font-size: 0.95rem;
-  color: var(--ds-slate-500);
-  margin: 0.25rem 0 0;
-}
-
-.header-actions {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  flex-wrap: wrap;
-}
-
-.status-filter {
-  width: 180px;
-}
-
-.prefix-slot {
-  display: flex;
-  align-items: center;
-  color: var(--ds-slate-500);
-  margin-right: 0.25rem;
-}
-
-.search-bar {
-  width: 300px;
-}
-
-.list-wrapper {
-  min-height: 320px;
-}
-
-.state-container {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 4rem;
-  color: var(--ds-slate-500);
-  gap: 1rem;
-}
-
-.empty-icon-wrapper {
-  color: var(--ds-slate-300);
-  margin-bottom: 0.5rem;
-}
-
-.empty-state h3 {
-  font-size: 1.125rem;
-  font-weight: 600;
-  color: var(--ds-slate-700);
-  margin: 0;
-}
-
-.anamneses-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
-  gap: 1.5rem;
-}
-
-.anamnesis-card {
-  background: white;
-  border: 1px solid var(--ds-slate-200);
-  border-radius: 1rem;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  transition: all 0.2s;
-}
-
-.anamnesis-card:hover {
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
-  border-color: var(--ds-slate-300);
-}
-
-.card-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 0.75rem;
-  padding: 1.25rem;
-  border-bottom: 1px solid var(--ds-slate-100);
-}
-
-.patient-info.clickable {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: 0.75rem;
-  cursor: pointer;
-  padding: 0.25rem;
-  margin: -0.25rem;
-  border-radius: 0.5rem;
-  transition: background-color 0.2s;
-}
-
-.patient-info.clickable:hover {
-  background-color: var(--ds-slate-50);
-}
-
-.patient-details {
-  min-width: 0;
-}
-
-.patient-avatar {
-  flex-shrink: 0;
-  width: 40px;
-  height: 40px;
-  background: var(--azul-principal);
-  color: white;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 600;
-  font-size: 1.125rem;
-}
-
-.patient-name {
-  font-size: 1rem;
-  font-weight: 600;
-  color: var(--ds-slate-800);
-  margin: 0 0 0.125rem 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 100%;
-}
-
-.patient-phone {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  font-size: 0.8125rem;
-  color: var(--ds-slate-500);
-}
-
-.status-badge {
-  flex-shrink: 0;
-  padding: 0.25rem 0.75rem;
-  border-radius: 99px;
-  font-size: 0.75rem;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.status-badge.pending {
-  background-color: var(--ds-orange-50);
-  color: var(--ds-orange-700);
-  border: 1px solid var(--ds-orange-100);
-}
-
-.status-badge.expired {
-  background-color: var(--ds-red-50);
-  color: var(--ds-red-700);
-  border: 1px solid var(--ds-red-100);
-}
-
-.status-badge.filled {
-  background-color: var(--ds-green-50);
-  color: var(--ds-green-700);
-  border: 1px solid var(--ds-green-100);
-}
-
-.card-body {
-  padding: 1.25rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.625rem;
-  flex: 1;
-}
-
-.info-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  font-size: 0.875rem;
-}
-
-.info-label {
-  flex-shrink: 0;
-  color: var(--ds-slate-500);
-}
-
-.info-value {
-  min-width: 0;
-  overflow-wrap: anywhere;
-  text-align: right;
-  color: var(--ds-slate-800);
-}
-
-.card-action {
-  padding: 1rem 1.25rem;
-  background-color: var(--ds-slate-50);
-  border-top: 1px solid var(--ds-slate-100);
-}
-
-.action-btn {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  padding: 0.625rem;
-  border-radius: 0.5rem;
-  font-size: 0.875rem;
-  font-weight: 500;
-  transition: all 0.2s;
-}
-
-.copy-btn {
-  background-color: white;
-  border: 1px solid var(--ds-slate-200);
-  color: var(--ds-slate-600);
-}
-
-.copy-btn:hover {
-  background-color: var(--ds-slate-100);
-  border-color: var(--ds-slate-300);
-}
-
-.pdf-btn {
-  background-color: var(--azul-principal);
-  border: 1px solid transparent;
-  color: white;
-}
-
-.pdf-btn:hover {
-  background-color: var(--azul-principal);
-}
-
-@media (max-width: 768px) {
-
-  .page-header {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .header-actions {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .status-filter, .search-bar {
-    width: 100%;
-  }
-
-  .anamneses-grid {
-    grid-template-columns: 1fr;
-  }
-}
-</style>

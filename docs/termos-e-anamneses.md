@@ -85,16 +85,43 @@ que a seleção some. Para ver a tabela sem login, use `npm run dev:controles`.
 
 ## Listagens
 
-As rotas `/termos` e `/anamneses` usam o espaçamento e a rolagem padrão do `DefaultLayout`, como as outras páginas de listagem. O cabeçalho, os cartões e a paginação seguem as mesmas margens no desktop e no celular.
+### Anamneses da clínica (`/anamneses`)
 
-As duas telas preservam a busca por paciente, o filtro de status, os estados de carregamento e vazio, os cartões com ações e a paginação. Esta alteração afeta apenas a apresentação; não modifica a API, os dados ou as permissões.
+[AnamnesesListView.vue](../src/views/pages/anamneses/AnamnesesListView.vue) diz o que é da anamnese (situações, textos, enviar de novo); a tela em si é a peça comum `ClinicRecords`.
 
-A paginação reutiliza `AppPagination`, com adaptação dos valores `allPage`,
-`allPages`, `allTotal` e `allLimit` e evento `page-change`. A listagem de pendências
-também reutiliza o componente. Contratos e checklist estão em
-[Componentes compartilhados](componentes-compartilhados.md).
+| Peça | Função |
+| --- | --- |
+| `global/ClinicRecords` | Topo, números, lista por data e o item aberto ao lado. Serve a qualquer lista da clínica |
+| `global/SituationOverview` | Total, barra colorida e um número por situação (Pacientes usa a mesma) |
+| `global/RecordPerson` | Faixa da pessoa: iniciais, telefone que copia e **Ver ficha** |
+| `global/PatientPickButton` | Botão que pergunta "Para qual paciente?" e devolve quem foi escolhido |
+| `composables/useClinicRecords` | Busca, números e a lista que cresce ao descer |
+| `pages/anamneses/AnamnesisRecord` | Item aberto; `AnamnesisAnswers` e `AnamnesisWaiting` são os mesmos da ficha |
 
-Para verificar, abra ambas as rotas em largura ampla e estreita, compare o alinhamento com Pacientes e Galeria e confira busca, filtro, ações dos cartões e navegação entre páginas.
+- **Números:** Esperando resposta (`Pendente`), Respondidas (`Preenchido`) e Expiradas (`Expirado`), da clínica toda; não mudam com a busca. Tocar filtra; tocar de novo, ou **Limpar**, tira. **Esconder expiradas** mostra só as outras duas (`Ativos`). O endereço aceita `?status=` com esses valores, como o Resumo usa.
+- **Lista:** 30 por vez, da mais nova para a mais antiga, separada em Hoje, Ontem, Últimos 7 dias e meses (data em que foi aplicada). A cor das iniciais é a da situação.
+- **Busca:** lupa ou tecla `/`; nome, telefone ou CPF, espera 300 ms.
+- **Aberta:** no computador a primeira já vem aberta. Com até 620px de espaço, a lista ocupa a tela e abrir toma a tela inteira; o voltar do aparelho fecha.
+- **Respondida:** respostas e **PDF**. A lista da API não traz as respostas: elas vêm de `GET /v2/anamneses/patient/:id` ao abrir. Se falhar, a mensagem fica no lugar, com **Tentar de novo**.
+- **Esperando:** quando saiu, quando vence, se o link foi pelo WhatsApp, **Copiar link** (todos que veem a tela) e **Enviar de novo** (`anamneses.edit`), que pergunta antes. **Expirada** só tem **Enviar de novo**.
+- **Aplicar** pede `anamneses.edit` e `pacientes.view`: escolhe a pessoa e abre `AssignAnamnesisModal`.
+- **Paciente excluído** (`patientId` vazio, ou 404 ao abrir): a linha aparece, e no lugar da anamnese fica a frase, sem ficha, PDF, copiar nem envio.
+
+Testes: `tests/consent-anamneses-list.spec.js`, em `npm run test:consent`. Para ver sem login: `npm run dev:system-preview`, em `/#/anamneses`.
+
+### Termos da clínica (`/termos`)
+
+[ConsentTermsListView.vue](../src/views/pages/termos/ConsentTermsListView.vue) usa a mesma `ClinicRecords`: números, lista por data, busca e celular funcionam como em Anamneses. O item aberto é `pages/termos/ConsentTermRecord`, e o termo em si (`ConsentTermReader`) é o mesmo da ficha.
+
+- **Números:** Esperando assinatura (`Pendente`), Assinados (`Assinado`) e Expirados (`Expirado`). `?status=` aceita esses valores e `Ativos`.
+- **Busca:** nome, telefone, CPF ou nome do termo.
+- **Aberto:** a lista da API não traz o texto; ele vem de `GET /v2/consent-terms/patient/:id/:termo`. Se falhar, a mensagem fica no lugar, com **Tentar de novo**.
+- **Assinado:** a linha diz o dia da assinatura. Aberto, mostra texto, assinatura, provas e **PDF**. **Enviar ao paciente** pede `termos.edit` e `marketing.enviar`, confere se o WhatsApp está conectado e pergunta antes.
+- **Esperando:** se o link foi pelo WhatsApp (com falha no envio, só a faixa avisa), se o paciente já abriu, até quando vale, **Copiar link** (todos que veem a tela) e **Enviar de novo** (`termos.edit`), que pergunta antes. O link novo vale 30 dias e o antigo para de funcionar. **Expirado** só tem **Enviar de novo**.
+- **Aplicar** pede `termos.edit` e `pacientes.view`: escolhe a pessoa e abre `AssignConsentTermModal`. Ao fechar, a lista recarrega, porque a pessoa pode ter assinado ali mesmo.
+- **Paciente excluído:** igual a Anamneses.
+
+Testes: `tests/consent-terms-list.spec.js`, em `npm run test:consent`. Para ver sem login: `npm run dev:system-preview`, em `/#/termos`.
 
 ## Erros e comportamento verificados nos testes visuais (11/11/2026)
 

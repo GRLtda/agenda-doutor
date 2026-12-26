@@ -2,7 +2,7 @@
 // Duas colunas das abas da ficha: a lista de um lado e o item aberto do outro. Em espaço estreito, abre um por vez.
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import AnimatedIcon from '@/components/global/AnimatedIcon.vue'
-const props = defineProps({ isOpen: Boolean, back: { type: String, required: true } }) // isOpen: em espaço estreito, mostra o item no lugar da lista
+const props = defineProps({ isOpen: Boolean, isSingle: Boolean, back: { type: String, required: true } }) // isOpen: em espaço estreito, mostra o item no lugar da lista. isSingle: só a lista, na largura toda
 const emit = defineEmits(['back'])
 const root = ref(null)
 /** Volta ao começo do bloco quando a pessoa já tinha descido a tela. */
@@ -33,7 +33,7 @@ defineExpose({ toTop })
 </script>
 
 <template>
-  <div ref="root" class="patient-split" :class="{ 'is-open': isOpen }">
+  <div ref="root" class="patient-split" :class="{ 'is-open': isOpen, 'is-single': isSingle }">
     <div class="columns">
       <div class="list"><slot name="list" /></div>
       <div class="detail">
@@ -46,11 +46,14 @@ defineExpose({ toTop })
 
 <style scoped>
 .patient-split { flex: 1; min-width: 0; scroll-margin-top: 64px; container-type: inline-size; }
-.columns { display: grid; grid-template-columns: minmax(250px, 320px) minmax(0, 1fr); gap: var(--ds-space-4); height: 100%; }
+.columns { display: grid; grid-template-columns: minmax(250px, var(--split-list, 320px)) minmax(0, 1fr); gap: var(--ds-space-4); height: 100%; }
+.is-single .columns { grid-template-columns: minmax(0, 1fr); }
+.is-single .detail { display: none; }
 .list, .detail { display: flex; flex-direction: column; min-width: 0; min-height: 420px; }
 .detail > :deep(.panel) { flex: 1; }
 /* A lista rola dentro do bloco: a tela continua terminando na mesma linha do menu. */
 .list > :deep(.panel) { flex: 1 1 0; min-height: 0; }
+.is-single .list > :deep(.panel) { flex: none; }
 .list :deep(.card) { overflow-y: auto; overscroll-behavior: contain; }
 .back { display: none; align-items: center; align-self: flex-start; gap: 6px; min-height: 40px; padding: 0; border: 0; background: none; font: inherit; font-size: var(--ds-font-sm); font-weight: 500; color: var(--azul-principal); cursor: pointer; }
 .back:focus-visible { outline: 2px solid var(--ds-border-focus); outline-offset: -2px; }

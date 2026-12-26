@@ -7,8 +7,9 @@ import PatientSplitRow from './PatientSplitRow.vue'
 import PatientStatusBadge from './PatientStatusBadge.vue'
 import AnimatedIcon from '@/components/global/AnimatedIcon.vue'
 import AppButton from '@/components/global/AppButton.vue'
-import CopyLinkButton from '@/components/global/CopyLinkButton.vue'
 import AppSkeleton from '@/components/global/AppSkeleton.vue'
+import AnamnesisAnswers from '@/components/pages/anamneses/AnamnesisAnswers.vue'
+import AnamnesisWaiting from '@/components/pages/anamneses/AnamnesisWaiting.vue'
 import { useAnamnesisStore } from '@/stores/anamnesis'
 import { answerRows } from '@/utils/anamnesisAnswers'
 import { formatDate } from '@/utils/format'
@@ -100,36 +101,17 @@ const link = computed(() => (current.value?.item.patientAccessToken ? `${window.
       <template v-if="current.kind === 'answered'" #actions>
         <AppButton size="sm" variant="outline" :disabled="generatingPdfId !== null" :loading="generatingPdfId === current._id" @click="$emit('download-pdf', current.item)"><AnimatedIcon name="download" :size="16" />{{ generatingPdfId === current._id ? 'Gerando...' : 'PDF' }}</AppButton>
       </template>
-      <div v-if="current.kind === 'answered'" class="reader" tabindex="0" role="region" :aria-label="`Respostas de ${current.name}`">
-        <ul v-if="isOpening" aria-hidden="true"><li v-for="n in 7" :key="n" class="waiting"><AppSkeleton :width="`${70 - (n % 3) * 14}%`" height="14px" /><AppSkeleton width="24%" height="12px" /></li></ul>
-        <dl v-else-if="rows.length">
-          <div v-for="row in rows" :key="row.id" :class="{ 'is-child': row.level, 'is-long': row.isLong }">
-            <dt><span class="number">{{ row.label }}</span>{{ row.title }}</dt>
-            <dd :class="{ yes: row.text === 'Sim', no: row.text === 'Não' || !row.text }">{{ row.text || 'Sem resposta' }}</dd>
-          </div>
-        </dl>
-        <p v-else class="none">Esta anamnese não tem respostas gravadas.</p>
-      </div>
-      <div v-if="current.kind !== 'answered'" class="note ds-enter">
-        <strong>{{ current.kind === 'pending' ? 'Esperando o paciente responder' : 'O paciente não respondeu a tempo' }}</strong>
-        <ol :class="{ late: current.kind === 'expired' }">
-          <li><small>Enviada</small><b>{{ formatDate(current.item.resentAt || current.item.createdAt) }}</b></li>
-          <li><small>{{ current.kind === 'pending' ? 'Vence' : 'Venceu' }}</small><b>{{ formatDate(current.item.patientAccessTokenExpires) }}</b></li>
-        </ol>
-        <div v-if="canAssign" class="again">
-          <CopyLinkButton v-if="current.kind === 'pending' && link" :link="link" />
-          <AppButton size="sm" :variant="current.kind === 'expired' ? 'primary' : 'outline'" :disabled="resendingId !== null" :loading="resendingId === current._id" @click="$emit('resend', current.item)"><AnimatedIcon name="send" :size="16" />Enviar de novo</AppButton>
-        </div>
-      </div>
+      <AnamnesisAnswers v-if="current.kind === 'answered'" :rows="rows" :loading="isOpening" :label="`Respostas de ${current.name}`" />
+      <AnamnesisWaiting v-else :is-expired="current.kind === 'expired'" :sent-at="current.item.resentAt || current.item.createdAt" :expires-at="current.item.patientAccessTokenExpires" :link="canAssign ? link : ''" :can-resend="canAssign" :disabled="resendingId !== null" :loading="resendingId === current._id" @resend="$emit('resend', current.item)" />
     </PatientPanel>
   </PatientSplit>
 </template>
 
 <style scoped>
 .is-alone { flex: 1; }
-ul, dl, dd, p, ol { margin: 0; padding: 0; list-style: none; }
+ul, p { margin: 0; padding: 0; list-style: none; }
 button { font: inherit; cursor: pointer; }
-button:focus-visible, .reader:focus-visible { outline: 2px solid var(--ds-border-focus); outline-offset: -2px; }
+button:focus-visible { outline: 2px solid var(--ds-border-focus); outline-offset: -2px; }
 .tools { display: flex; align-items: center; gap: 6px; }
 .tools .reload { width: var(--ds-control-height-sm); padding: 0; }
 .tools .reload:disabled { opacity: 1; }
@@ -139,38 +121,7 @@ li + li { border-top: 1px solid var(--ds-border); }
 .more:hover { color: var(--azul-principal); }
 .waiting { display: grid; align-content: center; gap: 8px; min-height: 62px; padding: 10px var(--ds-space-4); }
 
-/* As respostas rolam dentro do bloco: a tela continua terminando na mesma linha do menu. */
-.reader { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: var(--ds-space-4); padding: 12px var(--ds-space-4); }
-dl > div + div:not(.is-child) { border-top: 1px solid var(--ds-border); }
-dl > .is-long { display: grid; gap: 6px; justify-content: stretch; }
-dt { position: relative; padding-left: 28px; font-size: var(--ds-font-base); line-height: 1.45; overflow-wrap: anywhere; color: var(--ds-text-secondary); }
-.number { position: absolute; left: 0; font-size: var(--ds-font-sm); font-variant-numeric: tabular-nums; color: var(--ds-text-subtle); }
-dd { flex: 0 0 auto; max-width: 50%; font-size: var(--ds-font-base); font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; white-space: pre-line; color: var(--ds-text); }
-.is-long dd { max-width: none; padding-left: 28px; font-weight: 500; }
-/* O "Sim" é o que o profissional procura; o "Não" fica apagado. */
-.yes { padding: 1px 12px; border-radius: 99px; background: var(--ds-surface-brand); color: var(--azul-principal); }
-.no { font-weight: 400; color: var(--ds-text-muted); }
-.is-child { position: relative; margin-left: 28px; padding-top: 4px !important; }
-.is-child::before { content: ''; position: absolute; top: 0; bottom: 10px; left: 6px; width: 2px; border-radius: 2px; background: var(--ds-border); }
-
-.again { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--ds-space-2); }
-
 .note { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--ds-space-3); padding: var(--ds-space-6, 32px) var(--ds-space-4); text-align: center; }
 .note strong { font-size: var(--ds-font-base); font-weight: 600; }
-.note p, .none { max-width: 340px; font-size: var(--ds-font-base); line-height: 1.5; color: var(--ds-text-muted); }
-.none { max-width: none; padding: var(--ds-space-5) var(--ds-space-4); }
-ol { display: grid; grid-template-columns: repeat(2, 130px); margin: var(--ds-space-1) 0 var(--ds-space-2); }
-ol li { position: relative; display: grid; gap: 2px; padding-top: 20px; border: 0 !important; }
-ol li::before { content: ''; position: absolute; z-index: 1; top: 0; left: calc(50% - 6px); box-sizing: border-box; width: 12px; height: 12px; border: 3px solid var(--ds-emerald-500); border-radius: 50%; }
-ol li:last-child::before { border: 2px dashed var(--ds-amber-500); }
-ol.late li:last-child::before { border: 3px solid var(--ds-slate-400); }
-ol li:first-child::after { content: ''; position: absolute; top: 5px; left: calc(50% + 10px); width: calc(100% - 20px); height: 2px; background: var(--ds-border); }
-ol small { font-size: var(--ds-font-xs); color: var(--ds-text-muted); }
-ol b { font-size: var(--ds-font-sm); font-weight: 600; font-variant-numeric: tabular-nums; }
-
-@container (max-width: 620px) {
-  .reader { flex: none; overflow: visible; }
-  dl > div { padding-inline: var(--ds-space-3); }
-}
+.note p { max-width: 340px; font-size: var(--ds-font-base); line-height: 1.5; color: var(--ds-text-muted); }
 </style>

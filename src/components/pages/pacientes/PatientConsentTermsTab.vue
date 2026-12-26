@@ -4,7 +4,7 @@ import { computed, ref, watch } from 'vue'
 import AnimatedIcon from '@/components/global/AnimatedIcon.vue'
 import AppButton from '@/components/global/AppButton.vue'
 import AppSkeleton from '@/components/global/AppSkeleton.vue'
-import CopyLinkButton from '@/components/global/CopyLinkButton.vue'
+import ConsentTermReader from '@/components/pages/termos/ConsentTermReader.vue'
 import AssignConsentTermModal from './modals/AssignConsentTermModal.vue'
 import PatientPanel from './PatientPanel.vue'
 import PatientSplit from './PatientSplit.vue'
@@ -16,8 +16,8 @@ import { useToast } from '@/lib/toast'
 import { useConsentTermsStore } from '@/stores/consent-terms'
 import { useCrmStore } from '@/stores/crm'
 import { apiMessage } from '@/utils/apiError'
-import { deviceName, termHtml, termKind } from '@/utils/consentTerm'
-import { formatDate, formatDateTime } from '@/utils/format'
+import { termKind } from '@/utils/consentTerm'
+import { formatDate } from '@/utils/format'
 
 const props = defineProps({ patientId: { type: String, default: '' }, patientName: { type: String, default: '' }, loading: Boolean })
 const emit = defineEmits(['ask'])
@@ -67,24 +67,7 @@ async function reload() {
 }
 
 // ---- Aberto ----
-const html = computed(() => termHtml(current.value?.renderedContent))
 const link = computed(() => (current.value?.patientAccessToken ? `${window.location.origin}/termo/${current.value.patientAccessToken}` : ''))
-const waitingFor = computed(() => {
-  const { kind, openedAt, notificationError, patientAccessTokenExpires } = current.value
-  if (kind === 'expired') return `O link venceu em ${formatDate(patientAccessTokenExpires)} e o paciente não assinou.`
-  if (openedAt) return `O paciente abriu em ${formatDateTime(openedAt)} e ainda não assinou.`
-  if (notificationError) return `${notificationError} Copie o link e mande por fora.`
-  return `Esperando o paciente assinar. O link vale até ${formatDate(patientAccessTokenExpires)}.`
-})
-const signature = computed(() => (current.value?.kind === 'signed' ? current.value.signature : null))
-const isPicture = computed(() => /^(https?:|data:image)/.test(signature.value?.imageData || ''))
-const proof = computed(() => signature.value && [
-  ['Assinado em', formatDateTime(signature.value.signedAt, '')],
-  ['Aparelho', deviceName(signature.value.userAgent)],
-  ['Endereço IP', signature.value.ipAddress],
-  ['Confirmou', [signature.value.acceptedTerms && 'Leu e aceitou', signature.value.identityConfirmation && 'é o paciente'].filter(Boolean).join(', ')],
-].filter(([, value]) => value))
-
 // ---- Ações ----
 const firstName = computed(() => props.patientName.trim().split(' ')[0] || 'O paciente')
 const busy = ref('') // resend | send | pdf
@@ -172,76 +155,27 @@ async function onApplied(term) {
       <div class="paper" aria-hidden="true"><AppSkeleton v-for="n in 9" :key="n" class="line" :width="n % 4 === 0 ? '58%' : '100%'" height="13px" /></div>
     </PatientPanel>
     <PatientPanel v-else :key="current._id" :title="current.name" flush>
-      <template v-if="signature" #actions><AppButton size="sm" variant="outline" :loading="busy === 'pdf'" :disabled="Boolean(busy)" @click="download(current)"><AnimatedIcon name="download" :size="16" />PDF</AppButton></template>
-      <div class="reader ds-enter" tabindex="0" role="region" :aria-label="current.name">
-        <div v-if="signature" class="answer is-good">
-          <p>Assinado em {{ formatDateTime(signature.signedAt) }}.</p>
-          <AppButton v-if="can('termos.edit') && can('marketing.enviar')" size="sm" variant="outline" :loading="busy === 'send'" :disabled="Boolean(busy)" @click="askSend(current)"><AnimatedIcon name="send" :size="16" />Enviar ao paciente</AppButton>
-        </div>
-        <div v-else class="answer" :class="{ 'is-warning': current.kind === 'expired' || current.notificationError }">
-          <p>{{ waitingFor }}</p>
-          <span v-if="can('termos.edit')" class="tools">
-            <CopyLinkButton v-if="current.kind === 'pending' && link" :link="link" />
-            <AppButton size="sm" :variant="current.kind === 'expired' ? 'primary' : 'outline'" :loading="busy === 'resend'" :disabled="Boolean(busy)" @click="askResend(current)"><AnimatedIcon name="send" :size="16" />Enviar de novo</AppButton>
-          </span>
-        </div>
-
-        <!-- eslint-disable-next-line vue/no-v-html -- termHtml limpa o conteúdo -->
-        <div class="paper" v-html="html" />
-
-        <figure v-if="signature">
-          <img v-if="isPicture" :src="signature.imageData" alt="Assinatura do paciente">
-          <span v-else class="typed">{{ signature.imageData }}</span>
-          <figcaption>{{ patientName }}</figcaption>
-        </figure>
-        <dl v-if="proof" class="facts"><div v-for="[label, value] in proof" :key="label"><dt>{{ label }}</dt><dd>{{ value }}</dd></div></dl>
-      </div>
+      <template v-if="current.kind === 'signed' && current.signature" #actions><AppButton size="sm" variant="outline" :loading="busy === 'pdf'" :disabled="Boolean(busy)" @click="download(current)"><AnimatedIcon name="download" :size="16" />PDF</AppButton></template>
+      <ConsentTermReader :term="current" :label="current.name" :patient-name="patientName" :link="can('termos.edit') ? link : ''" :can-edit="can('termos.edit')" :can-send="can('termos.edit') && can('marketing.enviar')" :busy="busy" @resend="askResend(current)" @send="askSend(current)" />
     </PatientPanel>
   </PatientSplit>
 </template>
 
 <style scoped>
 .is-alone { flex: 1; }
-ul, dl, dd, p, figure { margin: 0; padding: 0; list-style: none; }
+ul, p { margin: 0; padding: 0; list-style: none; }
 li + li { border-top: 1px solid var(--ds-border); }
 .tools { display: flex; flex: none; align-items: center; gap: 6px; }
 .tools .reload { width: var(--ds-control-height-sm); padding: 0; }
 .tools .reload:disabled { opacity: 1; }
 .more { width: 100%; min-height: 44px; padding: 0 var(--ds-space-4); border: 0; background: none; font: inherit; font-size: var(--ds-font-sm); font-weight: 500; text-align: left; color: var(--ds-text-muted); cursor: pointer; }
 .more:hover { color: var(--azul-principal); }
-.more:focus-visible, .reader:focus-visible { outline: 2px solid var(--ds-border-focus); outline-offset: -2px; }
+.more:focus-visible { outline: 2px solid var(--ds-border-focus); outline-offset: -2px; }
 .waiting { display: grid; align-content: center; gap: 8px; min-height: 62px; padding: 10px var(--ds-space-4); }
+.paper { padding: var(--ds-space-4); }
 .line + .line { margin-top: 12px; }
-
-.reader { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-.answer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ds-space-2) var(--ds-space-3); min-height: 56px; padding: 10px var(--ds-space-4); border-bottom: 1px solid var(--ds-border); background: var(--ds-surface-subtle); font-size: var(--ds-font-base); line-height: 1.45; }
-.answer p { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
-.answer.is-good { background: var(--ds-emerald-50); color: var(--ds-emerald-700); }
-.answer.is-warning { background: var(--ds-amber-50); color: var(--ds-amber-700); }
-
-/* O texto do termo, com medida boa de leitura. */
-.paper { max-width: 720px; padding: var(--ds-space-4); overflow-wrap: anywhere; font-size: var(--ds-font-base); line-height: 1.6; color: var(--ds-text-secondary); }
-.paper :deep(:is(p, ul, ol, table, blockquote)) { margin: 0 0 10px; }
-.paper :deep(:is(h1, h2, h3, h4)) { margin: 18px 0 6px; font-size: var(--ds-font-md); font-weight: 600; line-height: 1.35; color: var(--ds-text); }
-.paper :deep(> :first-child) { margin-top: 0; }
-.paper :deep(ul) { padding-left: 20px; list-style: disc; }
-.paper :deep(ol) { padding-left: 20px; list-style: decimal; }
-.paper :deep(:is(strong, b)) { font-weight: 600; color: var(--ds-text); }
-.paper :deep(:is(em, i)) { font-style: italic; }
-
-figure { display: grid; justify-items: center; padding: var(--ds-space-4); border-top: 1px solid var(--ds-border); }
-figure img { max-width: 240px; height: 84px; object-fit: contain; }
-.typed { display: grid; place-items: center; min-height: 84px; font-size: 24px; font-style: italic; }
-figcaption { min-width: 240px; padding-top: 8px; border-top: 1px solid var(--ds-border-strong, var(--ds-border)); font-size: var(--ds-font-sm); text-align: center; color: var(--ds-text-muted); }
-.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: var(--ds-space-3); padding: var(--ds-space-4); border-top: 1px solid var(--ds-border); }
-dt { margin-bottom: 4px; font-size: var(--ds-font-sm); color: var(--ds-text-muted); }
-dd { overflow-wrap: anywhere; font-size: var(--ds-font-base); font-weight: 500; font-variant-numeric: tabular-nums; }
 
 .note { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--ds-space-3); padding: var(--ds-space-6, 32px) var(--ds-space-4); text-align: center; }
 .note strong { font-size: var(--ds-font-base); font-weight: 600; }
 .note p { max-width: 340px; font-size: var(--ds-font-base); line-height: 1.5; color: var(--ds-text-muted); }
-@container (max-width: 620px) {
-  .reader { flex: none; overflow: visible; }
-  .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
 </style>
