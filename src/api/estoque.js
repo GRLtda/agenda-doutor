@@ -15,14 +15,6 @@ export const getProdutos = (params = {}) => {
 }
 
 /**
- * Busca detalhes de um produto
- * @param {string} id - ID do produto
- */
-export const getProduto = (id) => {
-    return apiClient.get(`/v2/estoque/produtos/${id}`)
-}
-
-/**
  * Cria um novo produto no catálogo
  * @param {object} data - { nome, unidadeMedida, aceitaFracao, quantidadeMinima, categoria, fabricante }
  */
@@ -57,14 +49,6 @@ export const deleteProduto = (id, { confirmar = false } = {}) => {
  */
 export const getLotes = (params = {}) => {
     return apiClient.get('/v2/estoque/lotes', { params })
-}
-
-/**
- * Busca detalhes de um lote (com populate do produto)
- * @param {string} id - ID do lote
- */
-export const getLote = (id) => {
-    return apiClient.get(`/v2/estoque/lotes/${id}`)
 }
 
 /**
@@ -180,31 +164,4 @@ export const registrarBaixa = (data) => {
  */
 export const registrarBaixaAdministrativa = (data) => {
     return apiClient.post('/v2/estoque/movimentacoes/administrativa', data)
-}
-
-// ─────────────────────────────────────────────
-// ALERTAS & DASHBOARD
-// ─────────────────────────────────────────────
-
-/**
- * Resumo completo para o Dashboard (alertas + contadores)
- * @param {number} dias - 30, 60 ou 90 para vencimentos
- */
-export const getDashboardSummary = (dias = 30) => {
-    return apiClient.get('/v2/estoque/alertas/dashboard', { params: { dias } })
-}
-
-/**
- * Produtos com saldo total abaixo do estoque mínimo
- */
-export const getAlertasEstoqueMinimo = () => {
-    return apiClient.get('/v2/estoque/alertas/estoque-minimo')
-}
-
-/**
- * Lotes ATIVOS vencendo nos próximos N dias
- * @param {number} dias - 30, 60 ou 90
- */
-export const getAlertasVencimentos = (dias = 30) => {
-    return apiClient.get('/v2/estoque/alertas/vencimentos', { params: { dias } })
 }

@@ -1,565 +1,163 @@
 <script setup>
-import { usePermissions } from '@/composables/usePermissions'
-import StockTableList from '@/components/estoque/StockTableList.vue'
-import AppDropdownActions from '@/components/global/AppDropdownActions.vue'
-// ProdutosListView.vue — Listagem de produtos do catálogo de estoque
-import { ref, computed, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
-import { useEstoqueStore } from '@/stores/estoque'
-import { useToast } from '@/lib/toast'
-import { Plus, Package, Eye, Pencil, Trash2, SlidersHorizontal, Check, FlaskConical, Tag, AlertTriangle } from 'lucide-vue-next'
-import AppConfirmDialog from '@/components/global/AppConfirmDialog.vue'
+// Produtos do estoque: quanto tem de cada um, o que falta e o produto aberto ao lado. A rota com o id já abre o produto. Documentação: docs/estoque.md
+import { computed, nextTick, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { useElementSize } from '@vueuse/core'
+import AnimatedIcon from '@/components/global/AnimatedIcon.vue'
 import AppButton from '@/components/global/AppButton.vue'
-import AppSearchInput from '@/components/global/AppSearchInput.vue'
-import StyledSelect from '@/components/global/StyledSelect.vue'
-import StepDrawer from '@/components/global/StepDrawer.vue'
-import EstoqueFormProduto from '@/components/estoque/EstoqueFormProduto.vue'
+import AppSkeleton from '@/components/global/AppSkeleton.vue'
+import SituationOverview from '@/components/global/SituationOverview.vue'
+import PatientPanel from '@/components/pages/pacientes/PatientPanel.vue'
+import PatientSearch from '@/components/pages/pacientes/PatientSearch.vue'
+import PatientSplit from '@/components/pages/pacientes/PatientSplit.vue'
+import PatientSplitRow from '@/components/pages/pacientes/PatientSplitRow.vue'
+import GalleryFilter from '@/components/pages/patients/GalleryFilter.vue'
+import ProductDetail from '@/components/estoque/ProductDetail.vue'
+import StockForms from '@/components/estoque/StockForms.vue'
+import StockLevel from '@/components/estoque/StockLevel.vue'
+import StockNote from '@/components/estoque/StockNote.vue'
+import StockPage from '@/components/estoque/StockPage.vue'
+import { useCreateFromQuery } from '@/composables/useCreateFromQuery'
+import { usePermissions } from '@/composables/usePermissions'
+import { useStockCatalog } from '@/composables/useStockCatalog'
+import { useToast } from '@/lib/toast'
+import { countBy, formatAmount, groupBy, matchesText, measureOf, PRODUCT_SITUATIONS } from '@/utils/stock'
 
 // Ações aparecem só com a permissão do cargo (docs/permissoes.md).
 const { can } = usePermissions()
-
-const store = useEstoqueStore()
+const canEdit = computed(() => can('estoque.edit'))
+const { products, isLoading, isFresh, failed, load } = useStockCatalog()
+const route = useRoute()
 const router = useRouter()
 const toast = useToast()
 
-// Filtros
-const busca = ref('')
-const categoriaSel = ref('')
-const ativoSel = ref('')
-const page = ref(1)
-const listError = ref('')
-const showDrawer = ref(false)
-const isSaving = ref(false)
-const submitError = ref('')
-const produtoForm = ref(novoProdutoVazio())
-const formProdutoRef = ref(null)
-
-const categorias = ['Preenchimento', 'Toxina Botulínica', 'Skinbooster', 'Fio', 'Anestésico', 'Material cirúrgico', 'Descartáveis', 'Outros']
-
-const ativoOptions = [
-  { label: 'Todos os status', value: '' },
-  { label: 'Ativo', value: 'true' },
-  { label: 'Inativo', value: 'false' },
-]
-
-const categoriaOptions = [
-  { label: 'Todas as categorias', value: '' },
-  ...categorias.map(c => ({ label: c, value: c }))
-]
-
-function novoProdutoVazio() {
-  return { nome: '', unidadeMedida: '', aceitaFracao: false, quantidadeMinima: 0, categoria: '', fabricante: '' }
-}
-
-onMounted(() => carregar())
-
-async function carregar() {
-  const params = { page: page.value, limit: 20 }
-  if (busca.value)       params.busca     = busca.value
-  if (categoriaSel.value) params.categoria = categoriaSel.value
-  if (ativoSel.value !== '') params.ativo   = ativoSel.value
-  listError.value = ''
-  const result = await store.fetchProdutos(params)
-  if (!result.success) listError.value = result.error || 'Não foi possível carregar os registros.'
-}
-
-function abrirNovo() {
-  produtoForm.value = novoProdutoVazio()
-  showDrawer.value = true
-}
-
-function abrirEditar(produto) {
-  produtoForm.value = { ...produto }
-  showDrawer.value = true
-}
-
-function fecharDrawer() {
-  showDrawer.value = false
-}
-
-async function salvar() {
-  if (isSaving.value) return
-  submitError.value = ''
-  if (formProdutoRef.value && !formProdutoRef.value.validate()) return
-  isSaving.value = true
-  try {
-    const isEdit = !!produtoForm.value._id
-    const result = isEdit
-      ? await store.updateProduto(produtoForm.value._id, produtoForm.value)
-      : await store.createProduto(produtoForm.value)
-
-    if (result.success) {
-      toast.success(isEdit ? 'Produto atualizado!' : 'Produto criado com sucesso!')
-      fecharDrawer()
-    } else if (result.fields) {
-      formProdutoRef.value?.setErrors(result.fields)
-    } else {
-      submitError.value = result.error || 'O produto não foi salvo porque a conexão caiu. Tente de novo.'
-    }
-  } finally {
-    isSaving.value = false
-  }
-}
-
-// Exclusão: a primeira confirmação é simples; se o produto tem saldo ou kit ativo, a API explica o impacto
-// e a pessoa confirma de novo já sabendo o que muda.
-const produtoExcluir = ref(null)
-const impactoExclusao = ref('')
-const isDeleting = ref(false)
-const isExcluirOpen = computed({
-  get: () => Boolean(produtoExcluir.value),
-  set: (open) => { if (!open) produtoExcluir.value = null },
+// ---- Lista ----
+const situation = ref('')
+const category = ref('')
+const search = ref('')
+const situations = computed(() => PRODUCT_SITUATIONS.filter(({ key }) => key !== 'inactive' || products.value.some(item => item.situation === key)))
+const counts = computed(() => (isLoading.value ? null : countBy(products.value, 'situation', PRODUCT_SITUATIONS)))
+const categories = computed(() => {
+  const names = [...new Set(products.value.map(({ categoria }) => categoria).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'))
+  return names.length ? [{ value: '', label: 'Todas' }, ...names.map(value => ({ value, label: value }))] : []
 })
+const sections = computed(() => groupBy(products.value.filter(item =>
+  (!situation.value || item.situation === situation.value) && (!category.value || item.categoria === category.value) && matchesText([item.nome, item.fabricante, item.categoria], search.value),
+), 'situation', PRODUCT_SITUATIONS))
+const visible = computed(() => sections.value.flatMap(({ items }) => items))
+const heading = computed(() => PRODUCT_SITUATIONS.find(({ key }) => key === situation.value)?.label || 'Todos os produtos')
+const isBlank = computed(() => !isLoading.value && !products.value.length)
+function clear() { situation.value = ''; category.value = ''; search.value = '' }
 
-function excluir(produto) {
-  impactoExclusao.value = ''
-  produtoExcluir.value = produto
+// ---- Aberto ---- No espaço largo o primeiro já vem aberto; no estreito, só no toque.
+const root = ref(null)
+const { width } = useElementSize(root)
+const isNarrow = computed(() => width.value > 0 && width.value <= 620)
+const selectedId = ref('')
+const chosen = computed(() => visible.value.find(({ _id }) => _id === selectedId.value))
+const current = computed(() => chosen.value || (isNarrow.value ? null : visible.value[0]))
+watch([situation, category, search], () => {
+  selectedId.value = ''
+  const box = root.value?.$el?.querySelector('.products > .card')
+  if (box) box.scrollTop = 0
+}, { flush: 'sync' })
+/** Abre um produto mesmo que o filtro o esconda, e leva a lista até ele. */
+async function reveal(id) {
+  if (!visible.value.some(({ _id }) => _id === id)) clear()
+  selectedId.value = id
+  await nextTick()
+  showRow(id)
+}
+const showRow = id => root.value?.$el?.querySelector(`[data-product="${id}"]`)?.scrollIntoView?.({ block: 'nearest' })
+let arrived = '' // o produto do endereço abre uma vez; depois a escolha é de quem está na tela
+watch([products, isFresh, () => route.params.id, isLoading], ([list, fresh, id, busy]) => {
+  if (!id || busy || arrived === id) return
+  if (list.some(({ _id }) => _id === id)) { arrived = id; reveal(id) }
+  else if (fresh) { toast.error('Produto não encontrado.'); router.replace({ name: 'estoque-produtos' }) }
+}, { immediate: true })
+let moved = '' // no celular a lista está escondida quando o produto muda de grupo: rola até ele na volta
+async function close() {
+  const id = moved
+  moved = ''
+  selectedId.value = ''
+  if (route.params.id) router.replace({ name: 'estoque-produtos' })
+  await nextTick(); await nextTick() // depois de a lista voltar para onde estava
+  if (id) showRow(id)
 }
 
-async function confirmarExclusao() {
-  if (isDeleting.value) return
-  isDeleting.value = true
-  try {
-    const result = await store.deleteProduto(produtoExcluir.value._id, { confirmar: Boolean(impactoExclusao.value) })
-    if (result.impacto && !impactoExclusao.value) {
-      impactoExclusao.value = result.impacto
-      return
-    }
-    produtoExcluir.value = null
-    if (result.success) toast.success('Produto excluído.')
-    else toast.error(result.error)
-  } finally {
-    isDeleting.value = false
-  }
+// ---- Janelas ----
+const forms = ref(null)
+useCreateFromQuery(() => { if (canEdit.value) forms.value?.product() })
+async function onChanged({ kind, id }) {
+  if (kind === 'remove') { close(); return load() }
+  const stays = !isNarrow.value || Boolean(chosen.value) // no celular, produto novo não abre sozinho
+  if (stays) { kept = id; selectedId.value = visible.value.some(({ _id }) => _id === id) ? id : selectedId.value }
+  await load()
+  kept = ''
+  if (stays && id) reveal(id)
+  if (isNarrow.value) moved = id
 }
-
-function verDetalhes(id) {
-  router.push({ name: 'estoque-produto-detalhe', params: { id } })
-}
-
-function aplicarFiltros() {
-  page.value = 1
-  carregar()
-}
-
-function limparFiltros() {
-  busca.value = ''
-  categoriaSel.value = ''
-  ativoSel.value = ''
-  page.value = 1
-  carregar()
-}
-
-const temFiltrosAtivos = computed(() => busca.value || categoriaSel.value || ativoSel.value !== '')
-
-function irParaPagina(p) {
-  page.value = p
-  carregar()
-}
+let kept = ''
+// O produto mexido mudou de situação e o filtro o esconderia: o filtro sai antes de a tela se redesenhar, e ele não fecha.
+watch(products, () => {
+  if (!kept || visible.value.some(({ _id }) => _id === kept) || !products.value.some(({ _id }) => _id === kept)) return
+  clear()
+  selectedId.value = kept
+}, { flush: 'sync' })
 </script>
 
 <template>
-  <div class="produtos-page">
-    <!-- Header -->
-    <header class="page-header">
-      <div>
-        <h1 class="title">Produtos</h1>
-        <p class="subtitle">Catálogo de insumos cadastrados na clínica.</p>
-      </div>
-      <AppButton v-if="can('estoque.edit')" variant="primary" class="new-product" aria-label="Novo produto" @click="abrirNovo">
-        <Plus :size="16" /><span>Novo Produto</span>
-      </AppButton>
-    </header>
+  <StockPage ref="root" title="Produtos" subtitle="Quanto a clínica tem de cada um." :refresh="load" :is-open="Boolean(chosen)">
+    <template v-if="canEdit" #actions><AppButton class="create" size="sm" variant="primary" aria-label="Novo produto" @click="forms.product()"><AnimatedIcon name="add" :size="16" /><span>Novo<span class="word"> produto</span></span></AppButton></template>
 
-    <AppConfirmDialog
-      v-model="isExcluirOpen"
-      :title="impactoExclusao ? 'Este produto está em uso' : `Excluir ${produtoExcluir?.nome || 'produto'}?`"
-      :description="impactoExclusao || 'Ele não estará mais disponível para novos lotes.'"
-      :confirm-label="impactoExclusao ? 'Excluir mesmo assim' : 'Excluir'"
-      :loading="isDeleting"
-      @confirm="confirmarExclusao"
-    />
+    <StockNote v-if="failed" framed title="Não carregou" :text="failed" role="alert"><AppButton size="sm" variant="outline" @click="load">Tentar de novo</AppButton></StockNote>
+    <StockNote v-else-if="isBlank" framed title="Nenhum produto ainda" :text="canEdit ? 'Cadastre o que a clínica usa e o mínimo que quer ter em casa. Depois é só registrar as entradas.' : 'Quando a clínica cadastrar os produtos, eles aparecem aqui.'" />
+    <template v-else>
+      <SituationOverview v-model="situation" class="overview" :items="situations" :counts="counts" :nouns="['produto', 'produtos']" label="Produtos por situação" />
+      <PatientSplit class="split" :is-open="Boolean(chosen)" :is-single="!isLoading && !visible.length" back="Todos os produtos" @back="close">
+        <template #list>
+          <PatientPanel class="products" :title="heading" :hint="category" flush :aria-busy="isLoading">
+            <template #actions>
+              <span class="tools">
+                <AppButton v-if="situation" class="extra" size="sm" variant="outline" @click="situation = ''">Limpar</AppButton>
+                <GalleryFilter v-if="categories.length" v-model:category="category" class="extra" label="Filtrar produtos" no-period :category-options="categories" :count="category ? 1 : 0" @clear="category = ''" />
+                <PatientSearch v-model="search" title="Buscar produto" label="Buscar produto por nome, fabricante ou categoria" placeholder="Nome ou fabricante" />
+              </span>
+            </template>
+            <ul v-if="isLoading" aria-hidden="true"><li v-for="n in 8" :key="n" class="waiting"><span><AppSkeleton :width="n % 2 ? '62%' : '46%'" height="14px" /><AppSkeleton width="38%" height="12px" /></span><AppSkeleton width="84px" height="14px" /></li></ul>
+            <StockNote v-else-if="!visible.length" title="Nada encontrado" :text="search.trim() ? `Nada com “${search.trim()}”${situation || category ? ' no que está filtrado' : ''}.` : 'Nenhum produto com esses filtros.'"><AppButton v-if="situation || category" size="sm" variant="outline" @click="situation = ''; category = ''">{{ search.trim() ? 'Buscar em todos' : 'Limpar filtros' }}</AppButton></StockNote>
+            <section v-for="section in isLoading ? [] : sections" :key="section.key" :aria-label="section.label">
+              <h3 v-if="!situation"><i :style="{ background: section.color }" />{{ section.label }}</h3>
+              <ul>
+                <li v-for="item in section.items" :key="item._id" :data-product="item._id">
+                  <PatientSplitRow :title="item.nome" :detail="item.categoria || 'Sem categoria'" :is-current="current?._id === item._id" @click="selectedId = item._id">
+                    <span class="level"><b>{{ formatAmount(item.balance) }} <small>{{ measureOf(item.unidadeMedida, item.balance) }}</small></b><StockLevel :product="item" /></span>
+                  </PatientSplitRow>
+                </li>
+              </ul>
+            </section>
+          </PatientPanel>
+        </template>
 
-    <StockTableList :loading="store.loadingProdutos" :error="listError" :empty="store.produtos.length === 0" empty-title="Nenhum produto encontrado" :empty-text="temFiltrosAtivos ? 'Tente ajustar os filtros.' : (can('estoque.edit') ? 'Comece cadastrando o primeiro insumo.' : 'Nenhum insumo cadastrado ainda.')" :columns="6" :page="page" :meta="store.produtosMeta" :limit="20" @retry="carregar" @page-change="irParaPagina">
-      <template #filters>
-    <div class="filtros-bar ds-toolbar">
-      <AppSearchInput
-        v-model="busca"
-        class="search-wrapper"
-        placeholder="Buscar produto..."
-        aria-label="Buscar produto"
-        @enter="aplicarFiltros"
-        @clear="aplicarFiltros"
-      />
-
-      <div style="width: 270px">
-        <StyledSelect
-          v-model="categoriaSel"
-          :options="categoriaOptions"
-          @update:modelValue="aplicarFiltros">
-          <template #prefix><span class="select-prefix"><Tag :size="14" />Categoria:</span></template>
-        </StyledSelect>
-      </div>
-
-      <div style="width: 220px">
-        <StyledSelect
-          v-model="ativoSel"
-          :options="ativoOptions"
-          @update:modelValue="aplicarFiltros">
-          <template #prefix><span class="select-prefix"><Check :size="14" />Status:</span></template>
-        </StyledSelect>
-      </div>
-
-      <AppButton variant="outline" size="lg" class="clear-filters" :disabled="!temFiltrosAtivos" @click="limparFiltros">Limpar</AppButton>
-    </div>
-      </template>
-      <!-- Desktop -->
-      <div class="table-container desktop-only">
-        <table>
-          <thead>
-            <tr>
-              <th><div class="th-content"><Package :size="14" /><span>Produto</span></div></th>
-              <th><div class="th-content"><span>Unidade</span></div></th>
-              <th><div class="th-content"><span>Categoria</span></div></th>
-              <th><div class="th-content"><span>Estoque mínimo</span></div></th>
-              <th><div class="th-content"><span>Status</span></div></th>
-              <th class="actions-header"><div class="th-content"><SlidersHorizontal :size="14" /><span>Ações</span></div></th>
-            </tr>
-          </thead>
-          <tbody>
-
-              <tr v-for="p in store.produtos" :key="p._id" class="produto-row" @click="verDetalhes(p._id)">
-                <td>
-                  <div class="nome-wrapper">
-                    <span class="nome">{{ p.nome }}</span>
-                    <span v-if="p.fabricante" class="fabricante">{{ p.fabricante }}</span>
-                  </div>
-                </td>
-                <td>
-                  <span class="tag-unidade">
-                    <FlaskConical :size="12" /> {{ p.unidadeMedida }}
-                  </span>
-                </td>
-                <td>
-                  <span v-if="p.categoria" class="tag-categoria">
-                    <Tag :size="12" /> {{ p.categoria }}
-                  </span>
-                  <span v-else class="txt-gray">—</span>
-                </td>
-                <td>
-                  <div class="alerta-minimo-card" v-if="p.quantidadeMinima != null">
-                    <AlertTriangle :size="13" class="alerta-icon" />
-                    <span>Min: {{ p.quantidadeMinima }}</span>
-                  </div>
-                  <span v-else class="txt-gray">—</span>
-                </td>
-                <td>
-                  <span class="badge" :class="p.ativo !== false ? 'badge--ativo' : 'badge--inativo'">
-                    {{ p.ativo !== false ? 'Ativo' : 'Inativo' }}
-                  </span>
-                </td>
-                <td class="actions-cell" @click.stop>
-                  <AppDropdownActions>
-                    <template #default="{ close }">
-                      <button
-                        class="dropdown-item"
-                        @click.stop="close(), verDetalhes(p._id)"
-                      >
-                        <Eye :size="14" />
-                        Ver detalhes
-                      </button>
-                      <button
-                        v-if="can('estoque.edit')"
-                        class="dropdown-item"
-                        @click.stop="close(), abrirEditar(p)"
-                      >
-                        <Pencil :size="14" />
-                        Editar
-                      </button>
-                      <button
-                        v-if="can('estoque.edit')"
-                        class="dropdown-item delete"
-                        @click.stop="close(), excluir(p)"
-                      >
-                        <Trash2 :size="14" />
-                        Excluir
-                      </button>
-                    </template>
-                  </AppDropdownActions>
-                </td>
-              </tr>
-
-          </tbody>
-        </table>
-      </div>
-
-      <!-- Mobile List -->
-      <div class="mobile-list">
-
-          <div class="mobile-grid">
-            <div
-              v-for="p in store.produtos" :key="p._id"
-              class="produto-card"
-              @click="verDetalhes(p._id)"
-            >
-              <div class="produto-card-header">
-                <div class="nome-wrapper">
-                  <span class="nome">{{ p.nome }}</span>
-                  <span v-if="p.fabricante" class="fabricante">{{ p.fabricante }}</span>
-                </div>
-                <AppDropdownActions>
-                  <template #default="{ close }">
-                    <button
-                      class="dropdown-item"
-                      @click.stop="close(), verDetalhes(p._id)"
-                    >
-                      <Eye :size="14" />
-                      Ver detalhes
-                    </button>
-                    <button
-                      v-if="can('estoque.edit')"
-                      class="dropdown-item"
-                      @click.stop="close(), abrirEditar(p)"
-                    >
-                      <Pencil :size="14" />
-                      Editar
-                    </button>
-                    <button
-                      v-if="can('estoque.edit')"
-                      class="dropdown-item delete"
-                      @click.stop="close(), excluir(p)"
-                    >
-                      <Trash2 :size="14" />
-                      Excluir
-                    </button>
-                  </template>
-                </AppDropdownActions>
-              </div>
-
-              <div class="produto-card-tags">
-                <span class="tag-unidade"><FlaskConical :size="12" /> {{ p.unidadeMedida }}</span>
-                <span v-if="p.categoria" class="tag-categoria"><Tag :size="12" /> {{ p.categoria }}</span>
-              </div>
-
-              <div class="produto-card-footer" v-if="p.quantidadeMinima != null">
-                <div class="alerta-minimo-card">
-                  <AlertTriangle :size="14" class="alerta-icon" />
-                  <span>Estoque Mín: {{ p.quantidadeMinima }}</span>
-                </div>
-                <span class="badge" :class="p.ativo !== false ? 'badge--ativo' : 'badge--inativo'">
-                  {{ p.ativo !== false ? 'Ativo' : 'Inativo' }}
-                </span>
-              </div>
-              <div class="produto-card-footer" v-else>
-                <div class="spacer"></div>
-                <span class="badge" :class="p.ativo !== false ? 'badge--ativo' : 'badge--inativo'">
-                  {{ p.ativo !== false ? 'Ativo' : 'Inativo' }}
-                </span>
-              </div>
-            </div>
-          </div>
-
-      </div>
-
-    </StockTableList>
-
-    <!-- Drawer de Formulário -->
-    <StepDrawer
-      v-if="showDrawer"
-      :title="produtoForm._id ? 'Editar produto' : 'Novo produto'"
-      :subtitle="produtoForm._id ? 'Ajuste detalhes e níveis de alerta deste item.' : 'Cadastre um novo item do catálogo.'"
-      :finish-label="produtoForm._id ? 'Salvar' : 'Criar produto'"
-      error-title="Não foi possível salvar."
-      :loading="isSaving"
-      :error="submitError"
-      @finish="salvar"
-      @close="fecharDrawer"
-    >
-
-      <EstoqueFormProduto ref="formProdutoRef" v-model="produtoForm" />
-
-    </StepDrawer>
-  </div>
+        <ProductDetail
+          v-if="current && !isLoading" :key="current._id" :product="current" :can-edit="canEdit" :can-withdraw="can('estoque.baixa')"
+          @edit="forms.product(current)" @remove="forms.remove(current)" @entry="forms.entry(current)" @withdraw="forms.withdraw(current)" @discard="lot => forms.discard(lot)"
+        />
+        <PatientPanel v-else title="" flush aria-hidden="true">
+          <div class="waiting is-balance"><AppSkeleton width="160px" height="36px" /><AppSkeleton height="10px" border-radius="99px" /><AppSkeleton width="54%" height="14px" /></div>
+          <div v-for="n in 4" :key="n" class="waiting"><AppSkeleton :width="`${64 - (n % 3) * 14}%`" height="14px" /></div>
+        </PatientPanel>
+      </PatientSplit>
+    </template>
+    <StockForms ref="forms" :products="products" @changed="onChanged" />
+  </StockPage>
 </template>
 
+<style scoped src="../../../components/estoque/stockList.css"></style>
 <style scoped>
-.produtos-page { height: 100%; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
-
-.page-header { flex-shrink: 0;
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  flex-wrap: wrap;
-  gap: 1rem;
-  margin-bottom:1rem;
-}
-.title { font-size: 2rem; font-weight: 700; margin-bottom: 0.25rem; }
-.subtitle { color: var(--cinza-texto); }
-
-/* Filtros */
-.filtros-bar {
-  display: flex;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-  margin-bottom:1rem;
-}
-.search-wrapper {
-  flex: 1;
-  min-width: 200px;
-}
-
-/* Table */
-
-.table-container { overflow-x: auto; }
-
-table { width: 100%; border-collapse: collapse; }
-th, td {
-  padding: 0.875rem 1.25rem;
-  text-align: left;
-  border-bottom: 1px solid var(--ds-slate-200);
-  vertical-align: middle;
-}
-tbody tr:last-child td { border-bottom: none; }
-th {
-  background: var(--ds-slate-50);
-  color: var(--cinza-texto);
-  font-size: 0.72rem;
-  text-transform: uppercase;
-  letter-spacing: .05em;
-  font-weight: 600;
-}
-.th-content { display: flex; align-items: center; gap: 0.4rem; }
-.actions-header { width: 80px; }
-.actions-header .th-content { justify-content: flex-end; }
-
-.produto-row { cursor: pointer; transition: background .15s; }
-.produto-row:hover td { background: var(--ds-slate-50); }
-
-.nome-wrapper { display: flex; flex-direction: column; gap: .2rem; }
-.nome { font-weight: 600; color: var(--ds-slate-900); }
-.fabricante { font-size: .78rem; color: var(--ds-slate-400); }
-.txt-gray { color: var(--ds-slate-500); font-size: .875rem; }
-
-.tag-unidade {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  padding: .15rem .55rem;
-  background: var(--ds-sky-100);
-  color: var(--ds-sky-700);
-  border-radius: .4rem;
-  font-size: .72rem;
-  font-weight: 700;
-}
-
-.tag-categoria {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  background: var(--ds-green-50);
-  color: var(--ds-green-600);
-  padding: .15rem .55rem;
-  border-radius: .4rem;
-  font-size: .72rem;
-  font-weight: 700;
-}
-
-.alerta-minimo-card {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.35rem 0.65rem;
-  background: var(--ds-orange-50);
-  border: 1px solid var(--ds-orange-200);
-  color: var(--ds-orange-700);
-  border-radius: 0.5rem;
-  font-size: 0.75rem;
-  font-weight: 600;
-}
-.alerta-icon { color: var(--ds-orange-600); }
-
-.badge {
-  display: inline-flex;
-  align-items: center;
-  padding: .2rem .65rem;
-  border-radius: 999px;
-  font-size: .72rem;
-  font-weight: 700;
-  text-transform: uppercase;
-}
-.badge--ativo { background: var(--ds-green-100); color: var(--ds-green-700); }
-.badge--inativo { background: var(--ds-slate-100); color: var(--ds-slate-500); }
-
-/* Actions */
-.actions-cell { text-align: right; }
-
-/* Empty */
-
-.btn-primary-sm {
-  display: inline-flex; align-items: center; gap: .4rem;
-  padding: .5rem 1.1rem; border-radius: .75rem; border: none;
-  background: var(--azul-principal); color: var(--branco);
-  font-size: .875rem; font-weight: 600; cursor: pointer;
-}
-
-/* Mobile */
-.mobile-list { display: none; }
-.mobile-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 1rem;
-}
-.produto-card {
-  display: flex; flex-direction: column; gap: 0.75rem;
-  padding: 1.25rem;
-  background: var(--branco);
-  border: 1px solid var(--ds-slate-200);
-  border-radius: 1rem;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.05);
-  cursor: pointer;
-  transition: box-shadow 0.2s, transform 0.2s;
-}
-.produto-card:hover {
-  box-shadow: 0 4px 12px rgba(0,0,0,0.08);
-  transform: translateY(-2px);
-}
-.produto-card-header {
-  display: flex; justify-content: space-between; align-items: flex-start;
-}
-.produto-card-tags {
-  display: flex; flex-wrap: wrap; gap: 0.5rem;
-}
-.produto-card-footer {
-  display: flex; justify-content: space-between; align-items: center;
-  margin-top: 0.5rem;
-  padding-top: 0.75rem;
-  border-top: 1px dashed var(--ds-slate-200);
-}
-
-/* Paginação */
-
-/* Drawer */
-
-/* Animations */
-.fade-enter-active, .fade-leave-active { transition: opacity .15s, transform .15s; }
-.fade-enter-from, .fade-leave-to { opacity:0; transform:translateY(-4px); }
-
-@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.5} }
-
-@media (max-width: 768px) {
-  .desktop-only { display: none; }
-  .mobile-list { display: block; }
-  .mobile-grid { padding: 0.5rem 0; }
-
-  .filtros-bar { flex-direction: column; }
-  .search-wrapper { min-width: 100%; }
-}
-.clear-filters { width: 88px; min-width: 88px; }
-@media (max-width: 768px) {
-  .title { font-size: 1.5rem; }
-  .subtitle { font-size: .8125rem; }
-  .page-header { flex-wrap: nowrap; align-items: center; }
-  .new-product { width: 40px; padding: 0; flex-shrink: 0; }
-  .new-product span { display: none; }
-}
+.level { display: grid; gap: 6px; width: 104px; text-align: right; font-variant-numeric: tabular-nums; }
+.level b { font-size: var(--ds-font-base); font-weight: 600; }
+.level small { font-size: var(--ds-font-sm); font-weight: 400; color: var(--ds-text-muted); }
+.waiting.is-balance { display: grid; gap: var(--ds-space-4); padding-block: var(--ds-space-4); }
+@media (max-width: 768px) { .word { display: none; } }
 </style>

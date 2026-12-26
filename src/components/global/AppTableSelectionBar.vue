@@ -11,6 +11,8 @@ const props = defineProps({
   // Nome do item no texto da contagem: "1 modelo selecionado", "3 modelos selecionados".
   itemSingular: { type: String, default: 'item' },
   itemPlural: { type: String, default: 'itens' },
+  // Nome feminino: "3 automações selecionadas".
+  feminine: { type: Boolean, default: false },
   // Onde a barra fica: 'floating' (padrão: cápsula solta sobre a tela, centralizada no rodapé da
   // janela, fora da tabela), 'top' (sobre as linhas), 'bottom' (entre as linhas e a paginação)
   // ou 'inline' (sem posição própria, você encaixa onde quiser).
@@ -28,7 +30,7 @@ const props = defineProps({
 defineEmits(['clear'])
 
 const countText = computed(
-  () => `${props.count} ${props.count === 1 ? `${props.itemSingular} selecionado` : `${props.itemPlural} selecionados`}`,
+  () => `${props.count} ${props.count === 1 ? props.itemSingular : props.itemPlural} selecionad${props.feminine ? 'a' : 'o'}${props.count === 1 ? '' : 's'}`,
 )
 </script>
 

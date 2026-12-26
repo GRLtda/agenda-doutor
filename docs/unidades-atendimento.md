@@ -1,21 +1,18 @@
 # Unidades de atendimento
 
-Em **Configurações → Endereços**, a tabela mostra nome, endereço e
+Em **Configurações → Endereços**, a lista mostra nome, endereço e
 indicação do padrão. Proprietários, médicos e gerentes podem adicionar, editar, excluir e definir
 o padrão. Outros usuários autenticados da clínica podem consultar os locais e
 selecioná-los ao agendar, respeitando o acesso existente ao agendamento.
 
-A identidade reúne logo, nome e CNPJ em um único container com fundo cinza claro,
-borda e arredondamento iguais ao bloco de endereços, sem cartão separado para o logo.
-Dentro dele, usa uma grade com logo e dados principais, seguida do atalho para
-unidades e das ações de salvamento. Em telas estreitas, os blocos ficam empilhados.
-A tabela de unidades reutiliza `AppTableList`; ações usam `AppButton` e a seleção
-do padrão usa `Switch`. Não há botões nativos sem estilo ou edição concorrente de endereço.
+Tocar no endereço abre o formulário no lugar da lista; Definir como padrão e Excluir
+ficam nos três pontos, e excluir pede confirmação. O padrão não pode ser excluído. A moldura, o
+Salvar e o aviso de sair sem salvar são os de [Configurações](configuracoes.md).
 
 O formulário usa `FormInput`, com mensagens de validação junto aos campos,
 limpeza ao editar e foco no primeiro erro. Nome duplicado aparece no nome; CEP e
 UF inválidos aparecem nos respectivos campos. Falhas gerais ficam no formulário;
-falhas na listagem oferecem **Tentar novamente**. Toast informa sucesso.
+falhas na listagem oferecem **Tentar de novo**. Toast informa sucesso.
 
 O endereço deixou de ser editado na seção Identidade da Clínica, que apresenta
 um botão de navegação para a tabela de unidades. Identidade da Clínica é a primeira

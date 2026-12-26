@@ -1,252 +1,94 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import {
-  Building,
-  MapPin,
-  Clock,
-  FileSignature,
-  FileText,
-  History,
-  Settings,
-  ShieldCheck,
-  Users,
-} from 'lucide-vue-next'
-import OptionsModalShell from '@/components/global/OptionsModalShell.vue'
-import { usePermissionsStore } from '@/stores/permissions'
+// Configurações da clínica, em janela (`?settings=1&tab=...`). Documentação: docs/configuracoes.md
+import { computed, shallowRef, watch } from 'vue'
+import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
+import { useMediaQuery } from '@vueuse/core'
+import AppConfirmDialog from '@/components/global/AppConfirmDialog.vue'
+import SettingsShell from '@/components/pages/configuracoes/SettingsShell.vue'
+import { provideSettingsWindow } from '@/composables/useSettingsWindow'
 import { useFeatureNoticesStore } from '@/stores/featureNotices'
-import UnitsSettings from '@/views/pages/configuracoes/tabs/UnitsSettings.vue'
-import GeneralSettings from '@/views/pages/configuracoes/tabs/GeneralSettings.vue'
-import WorkingHoursSettings from '@/views/pages/configuracoes/tabs/WorkingHoursSettings.vue'
-import AnamnesisTemplates from '@/views/pages/configuracoes/tabs/AnamnesisTemplates.vue'
-import ConsentTermsTemplates from '@/views/pages/configuracoes/tabs/ConsentTermsTemplates.vue'
-import EmployeesSettings from '@/views/pages/configuracoes/tabs/EmployeesSettings.vue'
-import RolesSettings from '@/views/pages/configuracoes/tabs/RolesSettings.vue'
-import AuditLog from '@/views/pages/configuracoes/tabs/AuditLog.vue'
-import ClinicConfigSettings from '@/views/pages/configuracoes/tabs/ClinicConfigSettings.vue'
+import { usePermissionsStore } from '@/stores/permissions'
+import AnamnesisTemplates from './tabs/AnamnesisTemplates.vue'
+import AuditLog from './tabs/AuditLog.vue'
+import ClinicConfigSettings from './tabs/ClinicConfigSettings.vue'
+import ConsentTermsTemplates from './tabs/ConsentTermsTemplates.vue'
+import EmployeesSettings from './tabs/EmployeesSettings.vue'
+import GeneralSettings from './tabs/GeneralSettings.vue'
+import RolesSettings from './tabs/RolesSettings.vue'
+import UnitsSettings from './tabs/UnitsSettings.vue'
+import WorkingHoursSettings from './tabs/WorkingHoursSettings.vue'
 
 const emit = defineEmits(['close'])
 const route = useRoute()
 const router = useRouter()
-const permissionsStore = usePermissionsStore()
-const featureNotices = useFeatureNoticesStore()
-const activeTab = ref('identidade')
-const MOBILE_BREAKPOINT = 1024
+const permissions = usePermissionsStore()
+const notices = useFeatureNoticesStore()
+const isPhone = useMediaQuery('(max-width: 768px)')
 
-// `notice` liga a aba a um aviso de novidade: tag "Novo" até a pessoa abrir (docs/avisos-funcionalidades.md).
-// Cada aba exige uma permissão; sem ela a aba nem aparece (docs/permissoes.md).
+// `notice` liga a parte a um aviso de novidade: tag "Novo" até a pessoa abrir (docs/avisos-funcionalidades.md).
+// Cada parte exige uma permissão; sem ela a parte nem aparece (docs/permissoes.md).
 // A Identidade é de todos (nome, logo e CNPJ); quem não tem `configuracoes.geral` só lê.
 const allTabs = [
-  {
-    value: 'identidade',
-    label: 'Identidade da Clínica',
-    description: 'Dados básicos da clínica e marca visual.',
-    icon: Building,
-    component: GeneralSettings,
-  },
-  { value: 'unidades', permission: 'configuracoes.unidades', label: 'Endereços', description: 'Endereços e local padrão dos agendamentos.', icon: MapPin, component: UnitsSettings },
-  {
-    value: 'configuracoes', permission: 'configuracoes.geral',
-    label: 'Configurações',
-    description: 'Preferências gerais e regras de operação.',
-    icon: Settings,
-    component: ClinicConfigSettings,
-  },
-  {
-    value: 'horario', permission: 'configuracoes.horarios',
-    label: 'Horário de Funcionamento',
-    description: 'Defina os horários de atendimento.',
-    icon: Clock,
-    component: WorkingHoursSettings,
-  },
-  {
-    value: 'anamnese', permission: 'configuracoes.modelos',
-    label: 'Modelos de Anamnese',
-    description: 'Crie e organize modelos para consultas.',
-    icon: FileText,
-    component: AnamnesisTemplates,
-  },
-  {
-    value: 'termos', permission: 'configuracoes.modelos',
-    label: 'Termos de Consentimento',
-    description: 'Gerencie os termos assinados por pacientes.',
-    icon: FileSignature,
-    component: ConsentTermsTemplates,
-  },
-  {
-    value: 'funcionarios', permission: 'equipe.view',
-    label: 'Membros da Equipe',
-    description: 'Acessos, papéis e convites da equipe.',
-    icon: Users,
-    component: EmployeesSettings,
-  },
-  {
-    value: 'cargos', permission: 'equipe.view',
-    notice: 'cargos-permissoes',
-    label: 'Cargos e Permissões',
-    description: 'O que cada cargo vê e faz no sistema.',
-    icon: ShieldCheck,
-    component: RolesSettings,
-  },
-  {
-    value: 'auditoria', permission: 'auditoria.view',
-    label: 'Histórico de Atividades',
-    description: 'Registro de alterações importantes no sistema.',
-    icon: History,
-    component: AuditLog,
-  },
+  { value: 'identidade', group: 'Clínica', label: 'Identidade da clínica', description: 'Como a clínica aparece no sistema e nos documentos.', icon: 'clinic', component: GeneralSettings },
+  { value: 'unidades', group: 'Clínica', permission: 'configuracoes.unidades', label: 'Endereços', description: 'Onde a clínica atende.', icon: 'place', component: UnitsSettings },
+  { value: 'horario', group: 'Clínica', permission: 'configuracoes.horarios', label: 'Horário de funcionamento', description: 'Os dias e as horas em que a agenda abre.', icon: 'clock', component: WorkingHoursSettings },
+  { value: 'configuracoes', group: 'Clínica', permission: 'configuracoes.geral', label: 'Regras da agenda', description: 'O que acontece com cancelamentos e atrasos.', icon: 'sliders', component: ClinicConfigSettings },
+  { value: 'anamnese', group: 'Modelos', permission: 'configuracoes.modelos', label: 'Modelos de anamnese', description: 'As perguntas que o paciente responde.', icon: 'anamnesis', component: AnamnesisTemplates },
+  { value: 'termos', group: 'Modelos', permission: 'configuracoes.modelos', label: 'Termos de consentimento', description: 'Os textos que o paciente assina.', icon: 'signature', component: ConsentTermsTemplates },
+  { value: 'funcionarios', group: 'Equipe', permission: 'equipe.view', label: 'Membros da equipe', description: 'Quem tem acesso à clínica.', icon: 'people', component: EmployeesSettings },
+  { value: 'cargos', group: 'Equipe', permission: 'equipe.view', notice: 'cargos-permissoes', label: 'Cargos e permissões', description: 'O que cada cargo vê e faz.', icon: 'access', component: RolesSettings },
+  { value: 'auditoria', group: 'Equipe', permission: 'auditoria.view', label: 'Histórico de atividades', description: 'Quem fez o quê, e quando.', icon: 'history', component: AuditLog },
 ]
-
-const getIsMobileViewport = () => {
-  if (typeof window === 'undefined') return false
-  return window.matchMedia(`(max-width: ${MOBILE_BREAKPOINT}px)`).matches
-}
-
-const isMobile = ref(getIsMobileViewport())
-const mobileStage = ref('menu')
-let mobileMediaQuery = null
-let mobileMediaListener = null
-let previousBodyOverflow = ''
-let previousHtmlOverflow = ''
-
 const tabs = computed(() => allTabs
-  .filter((tab) => !tab.permission || permissionsStore.can(tab.permission))
-  .map((tab) => ({ ...tab, isNew: Boolean(tab.notice) && featureNotices.isNew(tab.notice) })))
-const isValidTab = (value) => tabs.value.some((tab) => tab.value === value)
+  .filter(tab => !tab.permission || permissions.can(tab.permission))
+  .map(tab => ({ ...tab, isNew: Boolean(tab.notice) && notices.isNew(tab.notice) })))
 
-const normalizeTabQuery = (value) => {
-  const normalized = Array.isArray(value) ? value[0] : value
-  return isValidTab(normalized) ? normalized : null
+// O endereço manda: a parte aberta vem de `tab`. Sem ela (ou sem permissão), a primeira no computador e a lista no celular.
+const asked = computed(() => tabs.value.find(({ value }) => value === [route.query.tab].flat()[0]))
+const current = computed(() => asked.value || tabs.value[0])
+const isMenu = computed(() => isPhone.value && !asked.value)
+
+// Abriu a parte da novidade por qualquer caminho: a tag e o balão somem.
+watch(() => (current.value?.isNew && !isMenu.value ? current.value.notice : null), notice => { if (notice) void notices.open(notice) }, { immediate: true })
+
+const { isDirty, level } = provideSettingsWindow()
+
+// No celular a parte aberta conta como uma tela: o voltar do aparelho leva para a lista.
+let cameFromMenu = false
+watch(isMenu, value => { if (value) cameFromMenu = false })
+function select(tab) {
+  const to = { query: { ...route.query, tab } }
+  if (!isPhone.value) return router.replace(to)
+  cameFromMenu = true
+  return router.push(to)
+}
+async function goBack() {
+  if (level.value) { if (await canLeave()) level.value?.back(); return }
+  if (cameFromMenu) router.back()
+  else router.replace({ query: { ...route.query, tab: undefined } })
 }
 
-// Se a aba ativa deixou de ser permitida (ou nunca foi), cai na primeira permitida.
-watch(tabs, (list) => {
-  if (!list.some((tab) => tab.value === activeTab.value) && list[0]) activeTab.value = list[0].value
-}, { immediate: true })
-
-const currentTab = computed(() => tabs.value.find((tab) => tab.value === activeTab.value) || tabs.value[0] || null)
-
-// Abriu a aba da novidade por qualquer caminho: a tag e o balão somem.
-watch(
-  () => (currentTab.value?.isNew && (!isMobile.value || mobileStage.value === 'detail') ? currentTab.value.notice : null),
-  (notice) => { if (notice) void featureNotices.open(notice) },
-  { immediate: true }
-)
-
-const syncMobileStage = (isMobileViewport) => {
-  isMobile.value = isMobileViewport
-  mobileStage.value = isMobileViewport && !route.query.tab ? 'menu' : 'detail'
+// Com mudança sem salvar, qualquer saída pergunta antes: outra parte, fechar, voltar ou outro endereço.
+const answer = shallowRef(null)
+function canLeave() {
+  if (!isDirty.value) return true
+  answer.value?.(false)
+  return new Promise(resolve => { answer.value = resolve })
 }
-
-const openTab = (value, options = {}) => {
-  const { mobileFromMenu = false } = options
-  if (!isValidTab(value)) return
-
-  activeTab.value = value
-  router.replace({ query: { ...route.query, tab: value } })
-
-  if (isMobile.value && mobileFromMenu) {
-    mobileStage.value = 'detail'
-  }
+function reply(value) { const resolve = answer.value; answer.value = null; resolve?.(value) }
+async function guard(to, from) {
+  if (to.path === from.path && to.query.settings === from.query.settings && to.query.tab === from.query.tab) return true
+  if (!await canLeave()) return false
+  if (isPhone.value && level.value && to.query.settings) { level.value.back(); return false }
+  return true
 }
-
-const handleBackToMenu = () => {
-  mobileStage.value = 'menu'
-  router.replace({ query: { ...route.query, tab: undefined } })
-}
-
-const closeSettingsModal = () => {
-  router.replace({
-    query: {
-      ...route.query,
-      settings: undefined,
-      tab: undefined,
-    },
-  })
-  emit('close')
-}
-
-const handleMobileBack = () => {
-  if (mobileStage.value === 'detail') {
-    handleBackToMenu()
-    return
-  }
-
-  closeSettingsModal()
-}
-
-const lockBackgroundScroll = () => {
-  if (typeof window === 'undefined') return
-  previousBodyOverflow = document.body.style.overflow
-  previousHtmlOverflow = document.documentElement.style.overflow
-  document.body.style.overflow = 'hidden'
-  document.documentElement.style.overflow = 'hidden'
-}
-
-const unlockBackgroundScroll = () => {
-  if (typeof window === 'undefined') return
-  document.body.style.overflow = previousBodyOverflow
-  document.documentElement.style.overflow = previousHtmlOverflow
-}
-
-onMounted(() => {
-  lockBackgroundScroll()
-
-  const queryTab = normalizeTabQuery(route.query.tab)
-  if (queryTab) {
-    activeTab.value = queryTab
-  }
-
-  mobileMediaQuery = window.matchMedia(`(max-width: ${MOBILE_BREAKPOINT}px)`)
-  mobileMediaListener = (event) => syncMobileStage(event.matches)
-  syncMobileStage(mobileMediaQuery.matches)
-  mobileMediaQuery.addEventListener('change', mobileMediaListener)
-})
-
-onBeforeUnmount(() => {
-  unlockBackgroundScroll()
-  if (mobileMediaQuery && mobileMediaListener) {
-    mobileMediaQuery.removeEventListener('change', mobileMediaListener)
-  }
-})
-
-watch(
-  () => route.query.tab,
-  (value) => {
-    const queryTab = normalizeTabQuery(value)
-
-    if (queryTab) {
-      activeTab.value = queryTab
-      if (isMobile.value) {
-        mobileStage.value = 'detail'
-      }
-      return
-    }
-
-    if (isMobile.value) {
-      mobileStage.value = 'menu'
-    }
-  }
-)
+onBeforeRouteUpdate(guard)
+onBeforeRouteLeave(guard)
 </script>
 
 <template>
-  <OptionsModalShell
-    :tabs="tabs"
-    :active-tab="activeTab"
-    :is-mobile="isMobile"
-    :mobile-stage="mobileStage"
-    title="Configurações"
-    sidebar-description="Ajustes da clínica em um painel central."
-    close-label="Fechar configurações"
-    :overlay-opacity="0.527"
-    :active-icon-only="true"
-    :show-sliding-indicator="true"
-    :show-tab-actions="true"
-    @close="closeSettingsModal"
-    @mobile-back="handleMobileBack"
-    @select-tab="openTab"
-  >
-    <component :is="currentTab.component" v-if="currentTab" />
-  </OptionsModalShell>
+  <SettingsShell :tabs="tabs" :current="current" :is-phone="isPhone" :is-menu="isMenu" :back="level?.label" :has-level="Boolean(level)" @close="emit('close')" @back="goBack" @select="select">
+    <component :is="current.component" v-if="current" :key="current.value" />
+  </SettingsShell>
+  <AppConfirmDialog :model-value="Boolean(answer)" title="Sair sem salvar?" description="O que você mudou aqui será perdido." confirm-label="Sair sem salvar" cancel-label="Continuar aqui" @update:model-value="reply(false)" @confirm="reply(true)" />
 </template>

@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock('@/stores/employees', () => ({ useEmployeesStore: () => mocks.store }))
+vi.mock('@/stores/clinic', () => ({ useClinicStore: () => ({ currentClinic: null }) }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => mocks.auth }))
 vi.mock('@/composables/usePlanAccess', () => ({ usePlanAccess: () => ({ currentPlan: { value: 'premium' } }) }))
 vi.mock('@/api/permissions', () => ({ fetchMembers: vi.fn().mockResolvedValue([]), fetchRoles: vi.fn().mockResolvedValue([]), changeMemberRole: vi.fn() }))
@@ -61,7 +62,8 @@ async function open({ grant = true } = {}) {
   await flushPromises()
   return wrapper
 }
-const toggle = () => wrapper.findAll('button').find((b) => /Convites pendentes|Equipe ativa/.test(b.text()) && b.attributes('aria-pressed') !== undefined)
+const people = () => wrapper.findAll('ul[aria-label="Equipe"] > li')
+const invites = () => wrapper.findAll('ul[aria-label="Convites"] > li')
 const dialogButton = (label) => [...document.body.querySelectorAll('.confirm-panel button')].find((b) => b.textContent.includes(label))
 
 beforeEach(() => {
@@ -71,11 +73,11 @@ beforeEach(() => {
 })
 afterEach(() => wrapper?.unmount())
 
-describe('equipe ativa em tabela', () => {
+describe('equipe', () => {
   it('mostra as vagas de médico do plano e quem conta como médico', async () => {
     await open()
     expect(wrapper.text()).toContain('2 de 3 médicos do plano em uso')
-    const rows = wrapper.findAll('tbody tr')
+    const rows = people()
     expect(rows[0].text()).toContain('Conta como médico')
     expect(rows[0].text()).toContain('(11) 99999-0000')
     expect(rows[1].text()).not.toContain('Conta como médico')
@@ -83,28 +85,28 @@ describe('equipe ativa em tabela', () => {
 
   it('mostra a foto de quem tem e a inicial de quem não tem', async () => {
     await open()
-    expect(wrapper.find('table').exists()).toBe(true)
-    const rows = wrapper.findAll('tbody tr')
+    const rows = people()
     expect(rows).toHaveLength(2)
     expect(rows[0].find('img').attributes('src')).toBe(ownerPhoto)
     expect(rows[0].text()).toContain('Dra. Ana Lima')
     expect(rows[0].text()).toContain('ana@clinica.test')
     expect(rows[0].text()).toContain('Proprietário')
     expect(rows[1].find('img').exists()).toBe(false)
-    expect(rows[1].find('.avatar').text()).toBe('B')
-    expect(rows[1].text()).toContain('Não informado')
+    expect(rows[1].find('.team-avatar').text()).toBe('B')
+    // Sem telefone, nada no lugar.
+    expect(rows[1].text()).not.toContain('Não informado')
   })
 
   it('volta para a inicial quando a foto não carrega', async () => {
     await open()
-    await wrapper.find('tbody tr img').trigger('error')
-    expect(wrapper.find('tbody tr img').exists()).toBe(false)
-    expect(wrapper.find('tbody tr .avatar').text()).toBe('D')
+    await people()[0].find('img').trigger('error')
+    expect(people()[0].find('img').exists()).toBe(false)
+    expect(people()[0].find('.team-avatar').text()).toBe('D')
   })
 
   it('não oferece ações para o proprietário e as oferece para os demais', async () => {
     await open()
-    const rows = wrapper.findAll('tbody tr')
+    const rows = people()
     expect(rows[0].find('.actions-stub').exists()).toBe(false)
     expect(rows[1].find('.actions-stub').exists()).toBe(true)
   })
@@ -118,7 +120,7 @@ describe('equipe ativa em tabela', () => {
   it('mostra esqueleto no primeiro carregamento', async () => {
     mocks.store = buildStore({ isLoading: true, activeEmployees: [], pendingInvitations: [] })
     await open()
-    expect(wrapper.findAll('tbody tr')).toHaveLength(4)
+    expect(wrapper.findAll('.waiting')).toHaveLength(4)
     expect(wrapper.text()).not.toContain('Sua equipe começa aqui')
   })
 
@@ -126,7 +128,7 @@ describe('equipe ativa em tabela', () => {
     mocks.store = buildStore({ error: 'Não foi possível carregar a equipe agora.', activeEmployees: [], pendingInvitations: [] })
     await open()
     expect(wrapper.find('[role="alert"]').text()).toContain('Não foi possível carregar a equipe agora.')
-    const retry = wrapper.findAll('button').find((b) => b.text() === 'Tentar novamente')
+    const retry = wrapper.findAll('button').find((b) => b.text() === 'Tentar de novo')
     await retry.trigger('click')
     expect(mocks.store.fetchEmployees).toHaveBeenCalledTimes(2)
   })
@@ -135,33 +137,28 @@ describe('equipe ativa em tabela', () => {
     mocks.store = buildStore({ activeEmployees: [], pendingInvitations: [] })
     await open()
     expect(wrapper.text()).toContain('Sua equipe começa aqui')
+    const everywhere = [...document.body.querySelectorAll('button')].filter((b) => b.textContent.trim() === 'Convidar')
+    expect(everywhere).toHaveLength(1)
   })
 })
 
-describe('convites pendentes', () => {
-  it('o botão troca a tela de equipe ativa para convites pendentes e volta', async () => {
+describe('convites', () => {
+  it('os convites aparecem junto da equipe, com a situação de cada um', async () => {
     await open()
-    expect(wrapper.text()).toContain('Equipe ativa')
-    expect(toggle().text()).toContain('2')
-    await toggle().trigger('click')
-    expect(wrapper.text()).toContain('Convites pendentes')
-    expect(wrapper.find('caption').text()).toBe('Convites pendentes')
-    const rows = wrapper.findAll('tbody tr')
+    expect(people()).toHaveLength(2)
+    const rows = invites()
     expect(rows).toHaveLength(2)
     expect(rows[0].text()).toContain('novo@clinica.test')
     expect(rows[0].text()).toContain('Profissional de saúde')
     expect(rows[0].text()).toContain('Aguardando aceite')
     expect(rows[1].text()).toContain('Expirado')
-    await toggle().trigger('click')
-    expect(wrapper.find('caption').text()).toBe('Membros ativos da equipe')
   })
 
   it('copia o link só de convites que ainda valem', async () => {
     const writeText = vi.fn().mockResolvedValue()
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
     await open()
-    await toggle().trigger('click')
-    const rows = wrapper.findAll('tbody tr')
+    const rows = invites()
     const copyIn = (row) => row.findAll('button').find((b) => b.text().includes('Copiar link'))
     expect(copyIn(rows[1])).toBeUndefined()
     await copyIn(rows[0]).trigger('click')
@@ -173,14 +170,12 @@ describe('convites pendentes', () => {
   it('não mostra copiar link quando a API não devolve o token', async () => {
     mocks.store = buildStore({ pendingInvitations: [{ _id: 'i9', email: 'sem@clinica.test', role: 'gerente', createdAt: new Date().toISOString(), tokenExpires: new Date(Date.now() + day).toISOString() }] })
     await open()
-    await toggle().trigger('click')
     expect(wrapper.findAll('button').some((b) => b.text().includes('Copiar link'))).toBe(false)
   })
 
   it('cancela o convite depois da confirmação', async () => {
     await open()
-    await toggle().trigger('click')
-    const cancel = wrapper.findAll('tbody tr')[0].findAll('button').find((b) => b.text().includes('Cancelar convite'))
+    const cancel = invites()[0].findAll('button').find((b) => b.text().includes('Cancelar convite'))
     await cancel.trigger('click')
     expect(document.body.querySelector('.confirm-panel').textContent).toContain('novo@clinica.test')
     expect(mocks.store.cancelPendingInvitation).not.toHaveBeenCalled()
@@ -193,8 +188,7 @@ describe('convites pendentes', () => {
 
   it('manter o convite fecha o diálogo sem cancelar', async () => {
     await open()
-    await toggle().trigger('click')
-    await wrapper.findAll('tbody tr')[0].findAll('button').find((b) => b.text().includes('Cancelar convite')).trigger('click')
+    await invites()[0].findAll('button').find((b) => b.text().includes('Cancelar convite')).trigger('click')
     dialogButton('Manter convite').click()
     await flushPromises()
     expect(mocks.store.cancelPendingInvitation).not.toHaveBeenCalled()
@@ -204,26 +198,22 @@ describe('convites pendentes', () => {
   it('mostra o motivo quando o cancelamento falha', async () => {
     mocks.store.cancelPendingInvitation.mockResolvedValue({ success: false, error: 'Este convite já foi aceito ou cancelado.' })
     await open()
-    await toggle().trigger('click')
-    await wrapper.findAll('tbody tr')[0].findAll('button').find((b) => b.text().includes('Cancelar convite')).trigger('click')
+    await invites()[0].findAll('button').find((b) => b.text().includes('Cancelar convite')).trigger('click')
     dialogButton('Cancelar convite').click()
     await flushPromises()
     expect(mocks.toast.error).toHaveBeenCalledWith('Este convite já foi aceito ou cancelado.')
     expect(mocks.toast.success).not.toHaveBeenCalled()
   })
 
-  it('mostra estado vazio quando não há convites e volta para a equipe', async () => {
+  it('sem convite, a parte de convites não aparece', async () => {
     mocks.store = buildStore({ pendingInvitations: [] })
     await open()
-    await toggle().trigger('click')
-    expect(wrapper.text()).toContain('Nenhum convite pendente')
-    await wrapper.findAll('button').find((b) => b.text().includes('Ver equipe ativa')).trigger('click')
-    expect(wrapper.find('caption').text()).toBe('Membros ativos da equipe')
+    expect(people()).toHaveLength(2)
+    expect(wrapper.text()).not.toContain('Convites')
   })
 
   it('esconde as ações de convite de quem não gerencia a equipe', async () => {
     await open({ grant: false })
-    await toggle().trigger('click')
     expect(wrapper.find('.actions-stub').exists()).toBe(false)
   })
 })
@@ -231,7 +221,7 @@ describe('convites pendentes', () => {
 describe('demitir e alterar cargo', () => {
   it('demite só depois da confirmação', async () => {
     await open()
-    const demitir = wrapper.findAll('tbody tr')[1].findAll('button').find((b) => b.text().includes('Demitir'))
+    const demitir = people()[1].findAll('button').find((b) => b.text().includes('Demitir'))
     await demitir.trigger('click')
     expect(mocks.store.deactivateEmployee).not.toHaveBeenCalled()
     dialogButton('Demitir').click()
@@ -243,7 +233,7 @@ describe('demitir e alterar cargo', () => {
   it('mostra o motivo devolvido pela API quando o cargo não pode ser alterado', async () => {
     mocks.store.updateEmployeeRole.mockResolvedValue({ success: false, error: 'Limite de médicos atingido para o plano Básico.' })
     await open()
-    await wrapper.findAll('tbody tr')[1].findAll('button').find((b) => b.text().includes('Alterar cargo')).trigger('click')
+    await people()[1].findAll('button').find((b) => b.text().includes('Alterar cargo')).trigger('click')
     const select = wrapper.findComponent({ name: 'StyledSelect' })
     expect(select.exists()).toBe(true)
     select.vm.$emit('update:modelValue', 'medico')
@@ -255,7 +245,7 @@ describe('demitir e alterar cargo', () => {
 
   it('Escape cancela a edição do cargo sem chamar a API', async () => {
     await open()
-    await wrapper.findAll('tbody tr')[1].findAll('button').find((b) => b.text().includes('Alterar cargo')).trigger('click')
+    await people()[1].findAll('button').find((b) => b.text().includes('Alterar cargo')).trigger('click')
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
     await flushPromises()
     expect(wrapper.findComponent({ name: 'StyledSelect' }).exists()).toBe(false)
@@ -269,8 +259,7 @@ describe('convite recusado e renovação', () => {
   it('mostra a recusa e permite convidar de novo', async () => {
     mocks.store = buildStore({ declinedInvitations: [declined] })
     await open()
-    await toggle().trigger('click')
-    const row = wrapper.findAll('tbody tr').find((r) => r.text().includes('nao@clinica.test'))
+    const row = invites().find((r) => r.text().includes('nao@clinica.test'))
     expect(row.text()).toContain('Recusado')
     expect(row.text()).not.toContain('Cancelar convite')
     await row.findAll('button').find((b) => b.text() === 'Convidar de novo').trigger('click')
@@ -281,7 +270,6 @@ describe('convite recusado e renovação', () => {
   it('sem permissão, não há ação de renovar', async () => {
     mocks.store = buildStore({ declinedInvitations: [declined] })
     await open({ grant: false })
-    await toggle()?.trigger('click')
     expect(wrapper.text()).not.toContain('Convidar de novo')
     expect(wrapper.text()).not.toContain('Gerar novo link')
   })

@@ -18,7 +18,8 @@ vi.mock('@/lib/toast', () => ({ useToast: () => ({ success: vi.fn(), error: vi.f
 const passthrough = (cls: string) => defineComponent({ setup(_, { slots }) { return () => h('div', { class: cls }, [slots.header?.(), slots.default?.(), slots.footer?.()]) } })
 const stubs = {
   SideDrawer: passthrough('drawer'), FormInput: passthrough('field'), StyledSelect: passthrough('field'), Switch: passthrough('switch'),
-  AppEmptyState: passthrough('empty'),
+  Teleport: true,
+  AppDropdownActions: defineComponent({ setup(_, { slots }) { return () => h('div', slots.default?.({ close: () => {} })) } }),
   AppButton: defineComponent({ emits: ['click'], setup(_, { slots, emit }) { return () => h('button', { onClick: () => emit('click') }, slots.default?.()) } }),
 }
 
@@ -43,7 +44,7 @@ describe('agrupamento das áreas', () => {
 })
 
 describe('lista e detalhe de cargos', () => {
-  it('mostra o detalhe do cargo, o alcance e os botões junto da lista (com permissão)', async () => {
+  it('mostra o detalhe do cargo, o alcance e os botões (com permissão)', async () => {
     usePermissionsStore().applyFromServer(me(['equipe.view', 'equipe.manage_permissions']))
     api.fetchRoles.mockResolvedValue([role(), role({ _id: 'r2', name: 'Proprietário', isProtected: true, isSystem: true, baseRole: 'owner', memberCount: 1 })])
     const w = mount(RolesManager, { global: { stubs } })
@@ -52,12 +53,17 @@ describe('lista e detalhe de cargos', () => {
     expect(w.text()).toContain('Novo cargo')
     expect(w.text()).toContain('Médico restrito')
     expect(w.text()).toContain('Categoria: Profissional de saúde')
-    // Chip com alcance reduzido e área sem acesso.
+    // As permissões de cada área abrem ao tocar; o alcance reduzido aparece junto.
+    expect(w.text()).not.toContain('Ver agenda')
+    const agenda = w.findAll('.area > button').find((b) => b.text().startsWith('Agenda'))!
+    await agenda.trigger('click')
+    expect(agenda.attributes('aria-expanded')).toBe('true')
     expect(w.text()).toContain('Ver agenda')
     expect(w.text()).toContain('Próprios')
     expect(w.text()).toContain('Sem acesso')
-    // Botões do cargo selecionado ficam no próprio cartão da lista.
-    const card = w.find('.roles__card.is-selected')
+    // Os botões ficam junto do cargo aberto.
+    expect(w.find('.role.is-selected').text()).toContain('Médico restrito')
+    const card = w.find('.detail')
     expect(card.text()).toContain('Editar')
     expect(card.text()).toContain('Duplicar')
     expect(card.text()).toContain('Apagar')
@@ -72,9 +78,18 @@ describe('lista e detalhe de cargos', () => {
     const w = mount(RolesManager, { global: { stubs } })
     await flushPromises()
     expect(w.text()).not.toContain('Novo cargo')
-    const card = w.find('.roles__card.is-selected')
+    const card = w.find('.detail')
     expect(card.text()).toContain('Ver como este cargo')
     expect(card.text()).not.toContain('Apagar')
+  })
+
+  it('proprietário não tem editar, duplicar nem apagar, mesmo com gestão', async () => {
+    usePermissionsStore().applyFromServer(me(['equipe.view', 'equipe.manage_permissions']))
+    api.fetchRoles.mockResolvedValue([role({ _id: 'r2', name: 'Proprietário', isProtected: true, isSystem: true, baseRole: 'owner', memberCount: 1 })])
+    const w = mount(RolesManager, { global: { stubs } })
+    await flushPromises()
+    expect(w.find('.detail').text()).toContain('Ver como este cargo')
+    expect(w.find('.detail').text()).not.toMatch(/Editar cargo|Duplicar|Apagar/)
   })
 
   it('"Como ler as cores" fica escondido até a pessoa pedir', async () => {

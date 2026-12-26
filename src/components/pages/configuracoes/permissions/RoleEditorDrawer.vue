@@ -24,6 +24,7 @@ import { createRole, updateRole } from '@/api/permissions'
 import type { BaseRole, ClinicRole } from '@/api/permissions'
 import { getPlanLimits } from '@/api/employees'
 import { usePlanAccess } from '@/composables/usePlanAccess'
+import { useUnsavedSettings } from '@/composables/useSettingsWindow'
 import type { PlanLimits } from './DoctorSeats.vue'
 import { usePermissionsStore } from '@/stores/permissions'
 
@@ -78,12 +79,18 @@ const subtitle = computed(() => {
 })
 const shownName = computed(() => form.name.trim() || 'este cargo')
 
+// Só para o aviso de sair sem salvar.
+const snapshot = (): string => JSON.stringify([form.name, form.description, form.baseRole, Object.entries(perms.value).sort()])
+const original = ref('')
+useUnsavedSettings(() => !locked.value && snapshot() !== original.value)
+
 function load(role: ClinicRole | null): void {
   form.name = role?.name ?? ''
   form.description = role?.description ?? ''
   form.baseRole = role && role.baseRole !== 'owner' ? role.baseRole : 'recepcionista'
   perms.value = Object.fromEntries((role?.permissions ?? []).map((p) => [p.key, p.scope]))
   revision.value = role?.revision ?? 1
+  original.value = snapshot()
   conflict.value = null
   formError.value = ''
   for (const key of Object.keys(errors)) delete errors[key]

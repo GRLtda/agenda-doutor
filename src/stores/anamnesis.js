@@ -29,6 +29,7 @@ export const useAnamnesisStore = defineStore('anamnesis', () => {
   const patientAnamneses = ref([]) // ✨ Sempre inicializado como um array
   const isLoading = ref(false)
   const isFetchingTemplates = ref(false) // Estado específico para carregamento da lista
+  const templatesFailed = ref(false) // a lista não veio: a tela oferece tentar de novo
 
   // Estado para anamneses pendentes da clínica
   const pendingAnamnesesList = ref([])
@@ -94,6 +95,7 @@ export const useAnamnesisStore = defineStore('anamnesis', () => {
 
   async function fetchTemplates() {
     isFetchingTemplates.value = true
+    templatesFailed.value = false
     try {
       const response = await apiGetTemplates()
       templates.value = response.data
@@ -101,6 +103,7 @@ export const useAnamnesisStore = defineStore('anamnesis', () => {
       console.error('Erro ao buscar modelos de anamnese:', error)
       toast.error(apiMessage(error, 'Os modelos de anamnese não foram carregados. Confira sua conexão e tente de novo.'))
       templates.value = []
+      templatesFailed.value = true
     } finally {
       isFetchingTemplates.value = false
     }
@@ -377,5 +380,6 @@ export const useAnamnesisStore = defineStore('anamnesis', () => {
     fetchPendingAnamneses,
     downloadPdf,
     isFetchingTemplates,
+    templatesFailed,
   }
 })

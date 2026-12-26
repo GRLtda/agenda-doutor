@@ -1,17 +1,26 @@
 <script setup>
+// Endereços: a lista e, por cima dela, o formulário de criar ou editar. O CEP preenche o que ainda não foi digitado.
 import { computed, nextTick, onMounted, ref } from 'vue'
+import { fetchAddressByCEP } from '@/api/external'
+import { deleteUnit, formatUnitAddress, listUnits, saveUnit } from '@/api/units'
+import AnimatedIcon from '@/components/global/AnimatedIcon.vue'
+import AppButton from '@/components/global/AppButton.vue'
+import AppConfirmDialog from '@/components/global/AppConfirmDialog.vue'
+import AppDropdownActions from '@/components/global/AppDropdownActions.vue'
+import AppSkeleton from '@/components/global/AppSkeleton.vue'
+import FormInput from '@/components/global/FormInput.vue'
+import Switch from '@/components/global/Switch.vue'
+import SettingsNote from '@/components/pages/configuracoes/SettingsNote.vue'
+import SettingsRow from '@/components/pages/configuracoes/SettingsRow.vue'
+import SettingsSaveBar from '@/components/pages/configuracoes/SettingsSaveBar.vue'
+import SettingsWaiting from '@/components/pages/configuracoes/SettingsWaiting.vue'
+import PatientPanel from '@/components/pages/pacientes/PatientPanel.vue'
+import { formatCEP } from '@/directives/cep-mask.js'
+import { useCreateFromQuery } from '@/composables/useCreateFromQuery'
+import { useSettingsLevel, useUnsavedSettings } from '@/composables/useSettingsWindow'
+import { useToast } from '@/lib/toast'
 import { useAuthStore } from '@/stores/auth'
 import { usePermissionsStore } from '@/stores/permissions'
-import { useToast } from '@/lib/toast'
-import { listUnits, saveUnit, deleteUnit, formatUnitAddress } from '@/api/units'
-import FormInput from '@/components/global/FormInput.vue'
-import AppButton from '@/components/global/AppButton.vue'
-import AppTableList from '@/components/global/AppTableList.vue'
-import Switch from '@/components/global/Switch.vue'
-import AppSkeleton from '@/components/global/AppSkeleton.vue'
-import { fetchAddressByCEP } from '@/api/external'
-import { useCreateFromQuery } from '@/composables/useCreateFromQuery'
-import { Trash2, Plus, Pencil, Star, Save, MapPin } from 'lucide-vue-next'
 
 const auth = useAuthStore()
 const toast = useToast()
@@ -22,15 +31,22 @@ const loading = ref(true)
 const cepLoading = ref(false)
 const cepMessage = ref('')
 let cepRequest = 0
+let knownCep = '' // só consulta quando o CEP muda: abrir ou sair do campo não troca a rua
 const saving = ref(false)
 const loadError = ref('')
 const formError = ref('')
 const errors = ref({})
 const form = ref(null)
 const formElement = ref(null)
+const original = ref('')
 const legacyAddress = ref(null)
-const labels = { cep: 'CEP', street: 'Rua', number: 'Número', district: 'Bairro', complement: 'Complemento', city: 'Cidade', state: 'UF' }
+const labels = { cep: 'CEP', street: 'Rua', number: 'Número', complement: 'Complemento', district: 'Bairro', city: 'Cidade', state: 'UF' }
 const limits = { cep: 9, street: 150, number: 20, district: 100, complement: 150, city: 100, state: 2 }
+
+const isDirty = computed(() => Boolean(form.value) && JSON.stringify(form.value) !== original.value)
+useUnsavedSettings(isDirty)
+useSettingsLevel(() => Boolean(form.value), { label: 'Endereços', back: closeForm })
+function closeForm() { if (!saving.value) form.value = null }
 
 useCreateFromQuery(() => { if (!form.value) return edit(null) }, () => canManage.value && !loading.value && !loadError.value && !saving.value)
 
@@ -51,17 +67,21 @@ async function edit(unit) {
     id: unit?._id || null, name: unit?.name || '', isDefault: unit?.isDefault || !units.value.length,
     address: Object.fromEntries(Object.keys(labels).map(key => [key, unit?.address?.[key] || (!units.value.length ? legacyAddress.value?.[key] : '') || ''])),
   }
+  form.value.address.cep = formatCEP(form.value.address.cep)
+  knownCep = form.value.address.cep.replace(/\D/g, '')
+  original.value = JSON.stringify(form.value)
   await nextTick()
-  formElement.value?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
   formElement.value?.querySelector('input')?.focus({ preventScroll: true })
 }
 function clearError(field) { delete errors.value[field]; formError.value = '' }
-async function updateAddress(key) {
+async function updateAddress(key, isRetry = false) {
+  if (key === 'cep' && !isRetry && form.value.address.cep.replace(/\D/g, '') === knownCep) return
   clearError('address.' + key)
   if (key !== 'cep') return
   const request = ++cepRequest
   const currentForm = form.value
   const cep = currentForm.address.cep.replace(/\D/g, '')
+  knownCep = cep
   cepMessage.value = ''; cepLoading.value = false
   if (cep.length !== 8) return
   const before = { ...currentForm.address }
@@ -119,7 +139,7 @@ async function submit() {
 }
 async function makeDefault(unit) {
   if (saving.value) return
-  saving.value = true; loadError.value = ''
+  saving.value = true
   try {
     await saveUnit(unit._id, { name: unit.name, address: unit.address, isDefault: true })
     await load()
@@ -127,134 +147,99 @@ async function makeDefault(unit) {
     toast.success('Endereço padrão atualizado.')
   } catch (error) {
     if (error.response?.data?.fields) { await edit(unit); errors.value = error.response.data.fields; await focusError() }
-    else loadError.value = error.response?.data?.message || 'Não foi possível definir o padrão. Tente novamente.'
+    else toast.error(error.response?.data?.message || 'O endereço padrão não mudou. Tente de novo.')
   } finally { saving.value = false }
 }
-const truncate = (value, limit) => value.length > limit ? value.slice(0, limit - 3) + '...' : value
-async function remove(unit) {
-  if (saving.value || !window.confirm('Excluir o endereço ' + unit.name + '? Atendimentos existentes manterão o vínculo.')) return
-  saving.value = true; loadError.value = ''
+const leaving = ref(null) // o endereço que está para ser excluído
+async function remove() {
+  if (saving.value || !leaving.value) return
+  saving.value = true
   try {
-    await deleteUnit(unit._id)
-    if (form.value?.id === unit._id) form.value = null
+    await deleteUnit(leaving.value._id)
     await load()
     toast.success('Endereço excluído.')
-  } catch (error) { loadError.value = error.response?.data?.message || 'Não foi possível excluir o endereço. Tente novamente.' }
-  finally { saving.value = false }
+  } catch (error) { toast.error(error.response?.data?.message || 'O endereço não foi excluído. Tente de novo.') }
+  finally { saving.value = false; leaving.value = null }
 }
 onMounted(load)
 </script>
 
 <template>
-  <div class="units-settings">
-    <Teleport to="#tab-actions">
-      <AppButton v-if="canManage" variant="primary" :disabled="loading || saving || !!loadError" @click="edit(null)">
-        <Plus :size="18" /> Adicionar endereço
-      </AppButton>
-    </Teleport>
-    <div v-if="loading" class="units-skeleton" role="status" aria-label="Carregando endereços">
-      <div v-for="row in 4" :key="row" class="skeleton-row">
-        <AppSkeleton width="25%" height="20px" /><AppSkeleton width="45%" height="20px" /><AppSkeleton width="100px" height="32px" />
-      </div>
-    </div>
-    <div v-else-if="loadError" role="alert" class="error-box">
-      <span>{{ loadError }}</span>
-      <AppButton variant="outline" size="sm" :disabled="loading" @click="load">Tentar novamente</AppButton>
-    </div>
-    <AppTableList v-else class="units-table" hide-header :is-empty="!units.length"
-      empty-title="Nenhum endereço cadastrado"
-      :empty-message="legacyAddress?.street ? 'O endereço atual da clínica continua sendo usado. Adicione um endereço para gerenciar os locais.' : 'Adicione o primeiro local de atendimento da clínica.'">
-      <div class="table-scroll">
-        <table>
-          <thead><tr><th>Nome</th><th>Endereço de atendimento</th><th v-if="canManage" class="actions-heading">Ações</th></tr></thead>
-          <tbody>
-            <tr v-for="unit in units" :key="unit._id">
-              <td><div class="unit-name"><span class="unit-name-text" :title="unit.name">{{ truncate(unit.name, 32) }}</span><span v-if="unit.isDefault" class="default-badge"><Star :size="12" /> Padrão</span></div></td>
-              <td class="unit-address"><span class="unit-address-text" :title="formatUnitAddress(unit.address)">{{ truncate(formatUnitAddress(unit.address), 80) }}</span></td>
-              <td v-if="canManage"><div class="actions row-actions">
-                <AppButton variant="outline" size="sm" :disabled="saving" @click="edit(unit)"><Pencil :size="14" /> Editar</AppButton>
-                <AppButton v-if="!unit.isDefault" variant="outline" size="sm" :disabled="saving" @click="makeDefault(unit)"><Star :size="14" /> Definir padrão</AppButton>
-                <AppButton v-if="!unit.isDefault" variant="outline" size="sm" :disabled="saving" @click="remove(unit)"><Trash2 :size="14" /> Excluir</AppButton>
-              </div></td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </AppTableList>
-    <form v-if="form && canManage" ref="formElement" class="unit-form" novalidate @submit.prevent="submit">
-      <div class="form-heading"><div class="form-icon"><MapPin :size="20" /></div><div>
-        <h3>{{ form.id ? 'Editar endereço' : 'Novo endereço' }}</h3>
-        <p>Este endereço será usado nos próximos envios dos atendimentos vinculados.</p>
-      </div></div>
-      <div v-if="formError" class="error-box form-error" role="alert" tabindex="-1">{{ formError }}</div>
-      <FormInput v-model="form.name" label="Nome do endereço" placeholder="Ex.: Consultório Centro" :error="errors.name" required :disabled="saving" @update:model-value="clearError('name')" />
-      <div class="address-fields">
-        <div v-for="(label, key) in labels" :key="key" :class="'field-' + key">
-          <div v-if="cepLoading && ['street', 'district', 'city', 'state'].includes(key)" class="loading-field" aria-busy="true" :aria-label="'Consultando ' + label">
-            <span class="loading-field-label">{{ label }} <span class="required-mark">*</span></span>
-            <AppSkeleton height="46px" border-radius="0.75rem" />
-          </div>
+  <Teleport defer to="#tab-actions">
+    <AppButton v-if="canManage && !form && units.length" size="sm" variant="primary" :disabled="loading || saving || !!loadError" @click="edit(null)"><AnimatedIcon name="add" :size="16" />Novo endereço</AppButton>
+  </Teleport>
+
+  <form v-if="form && canManage" ref="formElement" class="unit-form" novalidate @submit.prevent="submit">
+    <PatientPanel :title="form.id ? 'Editar endereço' : 'Novo endereço'">
+      <p v-if="formError" class="form-error" role="alert" tabindex="-1">{{ formError }}</p>
+      <div class="address">
+        <FormInput v-model="form.name" class="wide" label="Nome do endereço" placeholder="Ex.: Consultório Centro" :error="errors.name" required :disabled="saving" @update:model-value="clearError('name')" />
+        <div v-for="(label, key) in labels" :key="key" :class="key">
+          <div v-if="cepLoading && ['street', 'district', 'city', 'state'].includes(key)" class="searching" aria-busy="true" :aria-label="'Consultando ' + label"><span>{{ label }}</span><AppSkeleton height="44px" border-radius="10px" /></div>
           <FormInput v-else v-model="form.address[key]" :label="label" :required="key !== 'complement'" :error="errors['address.' + key]" :cep-mask="key === 'cep'" :disabled="saving" :placeholder="key === 'number' ? 'Ex.: 120 ou s/n' : key === 'state' ? 'Ex.: SP' : ''" @update:model-value="updateAddress(key)" />
         </div>
+        <div v-if="cepMessage" class="wide cep-message" role="status"><span>{{ cepMessage }}</span><AppButton type="button" variant="outline" size="sm" :disabled="saving" @click="updateAddress('cep', true)">Consultar de novo</AppButton></div>
       </div>
-      <div v-if="cepMessage" class="cep-status" role="status">
-        <span>{{ cepMessage }}</span>
-        <AppButton v-if="cepMessage" variant="outline" size="sm" :disabled="saving" @click="updateAddress('cep')">Consultar novamente</AppButton>
-      </div>
-      <div class="default-option">
-        <Switch v-model="form.isDefault" label="Usar como endereço padrão" :disabled="saving || units.find(unit => unit._id === form.id)?.isDefault || !units.length" />
-        <p>Pré-selecionada ao criar novos agendamentos.</p>
-      </div>
-      <div class="actions form-actions">
-        <AppButton variant="outline" :disabled="saving" @click="form = null">Cancelar</AppButton>
-        <AppButton variant="primary" type="submit" :loading="saving" :disabled="saving"><Save :size="16" /> Salvar endereço</AppButton>
-      </div>
-    </form>
-  </div>
+    </PatientPanel>
+    <PatientPanel title="Uso" flush>
+      <SettingsRow label="Endereço padrão" hint="Já vem escolhido nos novos agendamentos.">
+        <Switch v-model="form.isDefault" aria-label="Endereço padrão" :disabled="saving || units.find(unit => unit._id === form.id)?.isDefault || !units.length" />
+      </SettingsRow>
+    </PatientPanel>
+    <SettingsSaveBar always :is-dirty="isDirty" :is-saving="saving" @cancel="closeForm" />
+  </form>
+
+  <SettingsWaiting v-else-if="loading" title="Locais de atendimento" :rows="3" />
+  <SettingsNote v-else-if="loadError" is-error title="Os endereços não carregaram" text="Confira a internet e tente de novo."><AppButton size="sm" variant="outline" @click="load">Tentar de novo</AppButton></SettingsNote>
+  <SettingsNote v-else-if="!units.length" title="Nenhum endereço cadastrado" :text="legacyAddress?.street ? 'O endereço atual da clínica continua valendo. Cadastre para poder escolher o local em cada agendamento.' : 'Cadastre onde a clínica atende para usar nos agendamentos.'">
+    <AppButton v-if="canManage" size="sm" variant="primary" @click="edit(null)"><AnimatedIcon name="add" :size="16" />Novo endereço</AppButton>
+  </SettingsNote>
+  <PatientPanel v-else title="Locais de atendimento" flush>
+    <ul>
+      <li v-for="unit in units" :key="unit._id">
+        <component :is="canManage ? 'button' : 'div'" :type="canManage ? 'button' : undefined" class="unit" :disabled="canManage ? saving : undefined" @click="canManage && edit(unit)">
+          <strong>{{ unit.name }}<em v-if="unit.isDefault">Padrão</em></strong>
+          <small>{{ formatUnitAddress(unit.address) }}</small>
+        </component>
+        <AppDropdownActions v-if="canManage" menu-width="210px" :disabled="saving">
+          <template #default="{ close }">
+            <button type="button" class="dropdown-item" @click="close(); edit(unit)"><AnimatedIcon name="edit" :size="16" />Editar</button>
+            <template v-if="!unit.isDefault">
+              <button type="button" class="dropdown-item" @click="close(); makeDefault(unit)"><AnimatedIcon name="pin" :size="16" />Definir como padrão</button>
+              <button type="button" class="dropdown-item delete" @click="close(); leaving = unit"><AnimatedIcon name="trash" :size="16" />Excluir</button>
+            </template>
+          </template>
+        </AppDropdownActions>
+      </li>
+    </ul>
+  </PatientPanel>
+  <AppConfirmDialog :model-value="Boolean(leaving)" :title="`Excluir ${leaving?.name}?`" description="Os atendimentos que já usam este endereço continuam com ele." confirm-label="Excluir" :loading="saving" @update:model-value="leaving = null" @confirm="remove" />
 </template>
 
 <style scoped>
-.unit-name-text { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.unit-address-text { display: block; max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.loading-field { margin-bottom: 1.25rem; }
-.loading-field-label { display: block; margin-bottom: .5rem; font-size: .875rem; font-weight: 500; }
-.required-mark { color: var(--ds-red-500); }
-.units-skeleton { border: 1px solid var(--ds-slate-200); border-radius: 1rem; overflow: hidden; }
-.skeleton-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem; border-bottom: 1px solid var(--ds-slate-200); }
-.cep-status { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; font-size: .8125rem; color: var(--ds-slate-500); }
-.units-settings { display: grid; gap: 1.25rem; min-width: 0; color: var(--ds-slate-900); }
-.units-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
-p { margin: 0; font-size: .8125rem; line-height: 1.5; color: var(--ds-slate-500); }
-.units-table { height: auto; }
-.table-scroll { overflow-x: auto; }
-table { width: 100%; border-collapse: collapse; font-size: .875rem; }
-th, td { padding: 1rem; text-align: left; border-bottom: 1px solid var(--ds-slate-200); vertical-align: middle; }
-th { background: var(--ds-slate-50); color: var(--ds-slate-500); font-weight: 500; font-size: .75rem; }
-tr:last-child td { border-bottom: 0; }
-.unit-name { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; font-weight: 600; }
-.unit-address { color: var(--ds-slate-500); line-height: 1.6; min-width: 200px; overflow-wrap: anywhere; }
-.default-badge { display: inline-flex; align-items: center; gap: .25rem; padding: .25rem .5rem; border-radius: .375rem; background: var(--ds-indigo-50); color: var(--azul-principal); font-size: .6875rem; font-weight: 500; }
-.actions { display: flex; gap: .5rem; align-items: center; }
-.row-actions { justify-content: flex-end; flex-wrap: wrap; }
-.actions-heading { text-align: right; }
-.unit-form { display: grid; gap: 1rem; padding: 1.5rem; border: 1px solid var(--ds-slate-200); border-radius: 1rem; background: white; }
-.form-heading { display: flex; align-items: center; gap: .75rem; margin-bottom: .25rem; }
-.form-heading h3 { margin: 0 0 .25rem; font-size: 1rem; font-weight: 600; }
-.form-icon { display: grid; place-items: center; width: 40px; height: 40px; flex-shrink: 0; border-radius: .75rem; background: var(--ds-indigo-50); color: var(--azul-principal); }
-.address-fields { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); column-gap: 1rem; }
-.field-cep, .field-number { grid-column: span 2; }
-.field-street, .field-complement { grid-column: span 4; }
-.field-district, .field-city { grid-column: span 2; }
-.field-state { grid-column: span 2; }
-.default-option { padding: 1rem; border: 1px solid var(--ds-slate-200); border-radius: .75rem; background: var(--ds-slate-50); }
-.default-option p { margin: .375rem 0 0 68px; }
-.form-actions { justify-content: flex-end; padding-top: 1rem; border-top: 1px solid var(--ds-slate-200); }
-.error-box { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem; padding: 1rem; color: var(--ds-red-700); background: var(--ds-red-50); border: 1px solid var(--ds-red-200); border-radius: .75rem; font-size: .875rem; }
-@media (max-width: 640px) {
-  .units-toolbar { align-items: stretch; flex-direction: column; }
-  .unit-form { padding: 1rem; }
-  .address-fields { grid-template-columns: 1fr; }
-  .address-fields > * { grid-column: auto; }
-  .form-actions { flex-wrap: wrap; }
+.unit-form { flex: 1 0 auto; display: flex; flex-direction: column; gap: var(--ds-space-4); }
+.address { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--ds-space-4); }
+.address > * { grid-column: span 2; min-width: 0; }
+.address > .street, .address > .complement { grid-column: span 4; }
+.address > .city { grid-column: span 3; }
+.address > .state { grid-column: span 1; }
+.address > .wide { grid-column: 1 / -1; }
+.searching span { display: block; margin-bottom: 8px; font-size: var(--ds-font-base); font-weight: 500; }
+.cep-message { display: flex; align-items: center; flex-wrap: wrap; gap: var(--ds-space-3); font-size: var(--ds-font-sm); color: var(--ds-text-muted); }
+.form-error { margin: 0 0 var(--ds-space-4); font-size: var(--ds-font-base); color: var(--ds-red-600); outline: 0; }
+ul { margin: 0; padding: 0; list-style: none; }
+li { display: flex; align-items: center; gap: var(--ds-space-2); padding-right: var(--ds-space-3); }
+li + li { border-top: 1px solid var(--ds-border); }
+li:has(button.unit:hover) { background: var(--ds-surface-subtle); }
+.unit { flex: 1; min-width: 0; padding: 14px 0 14px var(--ds-space-4); border: 0; background: none; font: inherit; text-align: left; color: inherit; }
+button.unit { cursor: pointer; }
+button.unit:focus-visible { outline: 2px solid var(--ds-border-focus); outline-offset: -2px; border-radius: var(--ds-radius-md); }
+strong { display: block; overflow-wrap: anywhere; font-size: var(--ds-font-base); font-weight: 600; }
+em { margin-left: var(--ds-space-2); font-size: var(--ds-font-sm); font-style: normal; font-weight: 500; color: var(--azul-principal); }
+small { display: block; margin-top: 2px; font-size: var(--ds-font-sm); line-height: 1.45; color: var(--ds-text-muted); }
+@container (max-width: 620px) {
+  .address > *, .address > .street { grid-column: 1 / -1; }
+  .address > .number, .address > .state { grid-column: span 2; }
+  .address > .complement, .address > .city { grid-column: span 4; }
 }
 </style>

@@ -24,6 +24,7 @@ import type { ClinicRole, MemberAccess } from '@/api/permissions'
 import { listUnits } from '@/api/units'
 import { usePermissionsStore } from '@/stores/permissions'
 import { usePlanAccess } from '@/composables/usePlanAccess'
+import { useUnsavedSettings } from '@/composables/useSettingsWindow'
 
 const props = defineProps<{ member: MemberAccess; roles: ClinicRole[] }>()
 const emit = defineEmits<{ (e: 'close'): void; (e: 'saved', member: MemberAccess): void }>()
@@ -39,6 +40,11 @@ const saving = ref(false)
 const formError = ref('')
 const fieldErrors = ref<Record<string, string>>({})
 
+// Só para o aviso de sair sem salvar.
+const snapshot = (): string => JSON.stringify([roleId.value, Object.entries(modes.value).sort(), [...unitIds.value].sort()])
+const original = ref('')
+useUnsavedSettings(() => props.member.canManage && snapshot() !== original.value)
+
 function load(member: MemberAccess): void {
   roleId.value = member.role.id ?? props.roles.find((r) => r.systemKey === member.baseRole)?._id ?? ''
   const next: Partial<Record<PermissionKey, Mode>> = {}
@@ -46,6 +52,7 @@ function load(member: MemberAccess): void {
   for (const d of member.overrides.deny) next[d] = 'deny'
   modes.value = next
   unitIds.value = [...member.unitIds]
+  original.value = snapshot()
   formError.value = ''
   fieldErrors.value = {}
 }

@@ -10,7 +10,12 @@ import { SYSTEM_ROLE_TEMPLATES, existingClinicTemplate } from '../../api-clinic/
 const api = vi.hoisted(() => ({ fetchFeatureNotices: vi.fn(), saveFeatureNotice: vi.fn() }))
 const nav = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn(), route: { query: {} as Record<string, string> } }))
 vi.mock('@/api/featureNotices', () => api)
-vi.mock('vue-router', () => ({ useRoute: () => nav.route, useRouter: () => nav }))
+// A parte aberta em Configurações vem do endereço: navegar aqui troca a query de verdade.
+vi.mock('vue-router', async () => {
+  nav.route = (await import('vue')).reactive(nav.route)
+  for (const go of [nav.push, nav.replace]) go.mockImplementation(({ query }: { query: Record<string, string> }) => { nav.route.query = query })
+  return { useRoute: () => nav.route, useRouter: () => nav, onBeforeRouteUpdate: vi.fn(), onBeforeRouteLeave: vi.fn() }
+})
 for (const tab of ['UnitsSettings', 'GeneralSettings', 'WorkingHoursSettings', 'AnamnesisTemplates', 'ConsentTermsTemplates', 'EmployeesSettings', 'RolesSettings', 'AuditLog', 'ClinicConfigSettings']) {
   vi.doMock(`@/views/pages/configuracoes/tabs/${tab}.vue`, () => ({ default: { template: '<div />' } }))
 }
@@ -132,8 +137,8 @@ describe('balão', () => {
 })
 
 describe('tag "Novo" em Configurações', () => {
-  const tags = () => [...document.querySelectorAll('.sidebar-item, .mobile-nav-item')].filter((i) => i.querySelector('.new-tag')).map((i) => i.textContent)
-  const item = () => [...document.querySelectorAll<HTMLElement>('.sidebar-item, .mobile-nav-item')].find((i) => i.textContent?.includes('Cargos e Permissões'))!
+  const tags = () => [...document.querySelectorAll('.settings-menu .item')].filter((i) => i.querySelector('.new-tag')).map((i) => i.textContent)
+  const item = () => [...document.querySelectorAll<HTMLElement>('.settings-menu .item')].find((i) => i.textContent?.includes('Cargos e permissões'))!
   it.each([['computador', false], ['celular', true]])('no %s aparece só na aba e some ao abrir', async (_name, matches) => {
     window.matchMedia = vi.fn().mockReturnValue({ matches, addEventListener: vi.fn(), removeEventListener: vi.fn() })
     manager()
@@ -145,6 +150,7 @@ describe('tag "Novo" em Configurações', () => {
     await flushPromises()
     expect(api.saveFeatureNotice).toHaveBeenCalledWith(KEY, 'opened')
     expect(tags()).toHaveLength(0)
+    expect(nav.route.query.tab).toBe('cargos')
   })
   it('quem vê a aba sem ser do público do aviso não vê a tag', async () => {
     grant('equipe.view')

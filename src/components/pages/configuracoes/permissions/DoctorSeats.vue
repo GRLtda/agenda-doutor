@@ -5,7 +5,7 @@
  * Ver docs/equipe.md#vagas-de-médico.
  */
 import { computed } from 'vue'
-import { MessageCircle } from 'lucide-vue-next'
+import AnimatedIcon from '@/components/global/AnimatedIcon.vue'
 import AppButton from '@/components/global/AppButton.vue'
 import { openSupportChat } from '@/utils/onboardingErrors'
 
@@ -34,7 +34,7 @@ const askSupport = () => openSupportChat('Olá! Quero aumentar a quantidade de m
       <div class="seats__bar" role="progressbar" aria-label="Médicos do plano em uso" :aria-valuenow="used" aria-valuemin="0" :aria-valuemax="total"><span :style="{ width: `${percent}%` }"></span></div>
       <p class="seats__detail">{{ detail }}</p>
     </div>
-    <AppButton v-if="free <= 0" size="sm" variant="outline" @click="askSupport"><MessageCircle :size="16" aria-hidden="true" /> Falar com o suporte</AppButton>
+    <AppButton v-if="free <= 0" size="sm" variant="outline" @click="askSupport"><AnimatedIcon name="chat" :size="16" /> Falar com o suporte</AppButton>
   </section>
 </template>
 

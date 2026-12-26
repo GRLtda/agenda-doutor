@@ -14,7 +14,7 @@ Cada tela baixa só quando é aberta. O arquivo de entrada tem apenas o necessá
 
 - **Bandeiras dos países:** ficam em arquivos próprios (`assetsInlineLimit` em `vite.config.ts`) e só baixam as que aparecem.
 - **Formatadores** (`Intl.NumberFormat`, `Intl.DateTimeFormat`): crie uma vez, fora da função. Criar um a cada chamada travava o Financeiro e o Calendário.
-- **Gráficos:** monte depois da primeira pintura, com altura reservada (`chartsReady` em `FinanceiroResumoView.vue`).
+- **Gráficos:** monte depois da primeira pintura, com altura reservada (`.chart` em `FinanceiroResumoView.vue`).
 - **Consultas ao abrir:** cada dado é pedido uma vez. `getSubscriptionStatus` divide a consulta em andamento entre quem pedir junto.
 
 ## Como o roteador trabalha

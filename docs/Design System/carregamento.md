@@ -9,7 +9,7 @@ e preserve a disposição que o conteúdo terá ao concluir a consulta.
 | Situação | Apresentação |
 | --- | --- |
 | Lista ou tabela | Linhas com blocos nas posições de texto, avatar e ações; preserve cabeçalho e paginação quando aplicável. |
-| Cards de resumo | Estrutura do card preservada, com skeleton no valor. `FinanceSummaryCard` já oferece `loading`. |
+| Cards de resumo | Estrutura do card preservada, com skeleton no valor. |
 | Gráfico ou painel | Placeholder com dimensões próximas à área ocupada pelo gráfico ou dados finais. |
 | Formulário que consulta dados | Skeleton apenas nos campos dependentes da consulta, mantendo rótulos e campos independentes. |
 | Ação de salvar ou atualizar | Estado `loading` do `AppButton`, bloqueando repetição e preservando suas dimensões. Se o conteúdo recarregar, use skeleton na área afetada. |

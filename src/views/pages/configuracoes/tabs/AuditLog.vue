@@ -1,588 +1,153 @@
 <script setup>
-import { useToast } from '@/lib/toast'
+// Histórico de atividades: quem fez o quê, dia a dia. Tocar no registro mostra o que mudou.
 import { computed, onMounted, ref, watch } from 'vue'
-import { useAuditStore } from '@/stores/audit'
 import { format, isToday, isYesterday } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
-import {
-  Activity,
-  Box,
-  Calendar,
-  CalendarMinus,
-  ChevronDown,
-  ClipboardList,
-  Clock,
-  FileText,
-  Package,
-  User,
-  Users,
-} from 'lucide-vue-next'
-import AppTableList from '@/components/global/AppTableList.vue'
-import StyledSelect from '@/components/global/StyledSelect.vue'
+import AnimatedIcon from '@/components/global/AnimatedIcon.vue'
+import AppButton from '@/components/global/AppButton.vue'
+import AppPagination from '@/components/global/AppPagination.vue'
 import TeamAvatar from '@/components/global/TeamAvatar.vue'
-import { formatDateTime as formatDayTime } from '@/utils/format'
+import SettingsNote from '@/components/pages/configuracoes/SettingsNote.vue'
+import SettingsWaiting from '@/components/pages/configuracoes/SettingsWaiting.vue'
+import GalleryFilter from '@/components/pages/patients/GalleryFilter.vue'
+import PatientPanel from '@/components/pages/pacientes/PatientPanel.vue'
+import { useToast } from '@/lib/toast'
+import { useAuditStore } from '@/stores/audit'
+import { formatDateTime, formatTime } from '@/utils/format'
 
 const toast = useToast()
-const auditStore = useAuditStore()
+const audit = useAuditStore()
 
-const selectedUserId = ref(undefined)
-const selectedEntity = ref(undefined)
-const currentPage = ref(1)
-const expandedLogId = ref(null)
+// Quem já saiu da equipe continua no filtro: os registros da pessoa também continuam.
+const person = ref('')
+const entity = ref('all')
+const people = computed(() => (audit.members.length ? [{ value: '', label: 'Todas' }, ...audit.members.map(({ _id, name, isFormer }) => ({ value: _id, label: isFormer ? `${name} (saiu)` : name }))] : []))
+const entities = computed(() => (audit.displayOptions.entities?.length ? [{ value: 'all', label: 'Tudo' }, ...audit.displayOptions.entities] : []))
+const inUse = computed(() => Number(Boolean(person.value)) + Number(entity.value !== 'all'))
+function clear() { person.value = ''; entity.value = 'all' }
 
-const logs = computed(() => auditStore.logs)
-const pagination = computed(() => auditStore.pagination)
-
-const userOptions = computed(() => {
-  // Equipe atual e quem já saiu: os registros de quem saiu continuam aqui.
-  const users = auditStore.members.map((member) => ({
-    value: member._id,
-    label: member.name,
-    person: member,
-  }))
-  return [{ value: undefined, label: 'Todos os usuários' }, ...users]
-})
-
-const entityOptions = computed(() => [
-  { value: undefined, label: 'Todos os tipos' },
-  ...(auditStore.displayOptions.entities || []),
-])
-
-async function fetchData() {
-  const result = await auditStore.fetchLogs({
-    page: currentPage.value,
-    limit: 20,
-    userId: selectedUserId.value || undefined,
-    entity: selectedEntity.value || undefined,
-  })
-  if (result && !result.success) toast.error(result.error)
+const page = ref(1)
+const open = ref(null)
+const top = ref(null)
+async function load() {
+  open.value = null
+  const result = await audit.fetchLogs({ page: page.value, limit: 20, userId: person.value || undefined, entity: entity.value === 'all' ? undefined : entity.value })
+  if (result && !result.success && audit.logs.length) toast.error(result.error)
 }
-
+async function goTo(value) {
+  page.value = value
+  await load()
+  top.value?.scrollIntoView?.({ block: 'start' })
+}
+watch([person, entity], () => { page.value = 1; load() })
 onMounted(async () => {
-  fetchData()
-  const result = await auditStore.fetchMembers()
+  load()
+  const result = await audit.fetchMembers()
   if (result && !result.success) toast.error(result.error)
 })
 
-function handlePageChange(newPage) {
-  currentPage.value = newPage
-  fetchData()
-}
-
-function applyFilters() {
-  currentPage.value = 1
-  fetchData()
-}
-
-watch(selectedUserId, applyFilters)
-watch(selectedEntity, applyFilters)
-
-const formatDateTime = (value) => formatDayTime(value, '')
-
-/** Hora curta à direita da linha: HH:mm no dia corrente, data fora dele. */
-function formatShortTime(dateString) {
-  if (!dateString) return ''
-  const date = new Date(dateString)
-  return isToday(date) ? format(date, 'HH:mm') : format(date, 'dd/MM')
-}
-
-function getEntityIcon(entity) {
-  if (entity === 'Appointment') return Calendar
-  if (entity === 'ScheduleBlock') return CalendarMinus
-  if (entity === 'Patient') return User
-  if (entity === 'User' || entity === 'EmployeeInvitation') return Users
-  if (entity === 'Clinic') return FileText
-  if (entity === 'ProdutoCatalogo') return Package
-  if (entity === 'Lote') return Box
-  if (entity === 'KitProcedimento') return ClipboardList
-  if (entity === 'Movimentacao') return Activity
-  if (entity === 'FacialPlanning') return ClipboardList
-  return Clock
-}
-
-// ---------------------------------------------------------------- tipo de ação (criado/atualizado/excluído)
-
-const ACTION_CHIPS = {
-  created: 'Criado',
-  updated: 'Atualizado',
-  deleted: 'Excluído',
-}
-
-function getActionType(log) {
-  const action = String(log.action || '')
+const KINDS = { created: 'Criado', updated: 'Atualizado', deleted: 'Excluído' }
+function kindOf({ action = '', title = '' }) {
   if (/_(CREATE|IMPORT|CHECKOUT|APPLIED)$/.test(action)) return 'created'
-  if (/_(DELETE)$/.test(action)) return 'deleted'
+  if (/_DELETE$/.test(action)) return 'deleted'
   if (action) return 'updated'
-  const title = String(log.title || '')
   if (/criad|cadastrad|aplicad/i.test(title)) return 'created'
-  if (/exclu/i.test(title)) return 'deleted'
-  return 'updated'
+  return /exclu/i.test(title) ? 'deleted' : 'updated'
 }
-
-function getActionChipLabel(log) {
-  // O título já diz tudo: "Saiu da equipe", "Removido da equipe".
-  if (['EMPLOYEE_LEAVE', 'EMPLOYEE_REMOVE', 'EMPLOYEE_INVITE_ACCEPT'].includes(log.action)) return null
-  return ACTION_CHIPS[getActionType(log)]
-}
-
-// ---------------------------------------------------------------- agrupamento por dia
-
-const groupedLogs = computed(() => {
-  const groups = []
-  const index = new Map()
-
-  for (const log of logs.value) {
-    const date = log.createdAt ? new Date(log.createdAt) : null
-    const key = date ? format(date, 'yyyy-MM-dd') : 'sem-data'
-    let group = index.get(key)
-    if (!group) {
-      group = { key, label: dayLabel(date), items: [] }
-      index.set(key, group)
-      groups.push(group)
-    }
-    group.items.push(log)
-  }
-  return groups
-})
+// Nestes o título já diz tudo: "Saiu da equipe", "Removido da equipe".
+const isPlain = ({ action }) => ['EMPLOYEE_LEAVE', 'EMPLOYEE_REMOVE', 'EMPLOYEE_INVITE_ACCEPT'].includes(action)
+const isFilled = value => value !== null && value !== undefined
 
 function dayLabel(date) {
   if (!date) return 'Sem data'
   if (isToday(date)) return 'Hoje'
   if (isYesterday(date)) return 'Ontem'
-  return format(date, "d 'de' MMMM 'de' yyyy", { locale: ptBR })
+  return format(date, date.getFullYear() === new Date().getFullYear() ? "d 'de' MMMM" : "d 'de' MMMM 'de' yyyy", { locale: ptBR })
 }
-
-function hasChanges(log) {
-  return Array.isArray(log.displayChanges) && log.displayChanges.length > 0
-}
-
-function toggleExpand(log) {
-  if (!hasChanges(log)) return
-  expandedLogId.value = expandedLogId.value === log._id ? null : log._id
-}
+const days = computed(() => {
+  const groups = new Map()
+  for (const log of audit.logs) {
+    const label = dayLabel(log.createdAt ? new Date(log.createdAt) : null)
+    if (!groups.has(label)) groups.set(label, [])
+    groups.get(label).push(log)
+  }
+  return [...groups]
+})
 </script>
 
 <template>
-  <div class="audit-scroll">
-    <AppTableList
-      :loading="auditStore.isLoading && logs.length === 0"
-      :is-empty="logs.length === 0"
-      empty-title="Nenhuma atividade registrada"
-      empty-message="Quando alguém criar, atualizar ou remover algo importante, o registro aparece aqui."
-      :pagination="pagination"
-      @page-change="handlePageChange"
-    >
-      <template #filters>
-        <div class="filter-group">
-          <StyledSelect
-            v-model="selectedUserId"
-            prefix="Usuário:"
-            :options="userOptions"
-            :disabled="auditStore.isLoadingMembers"
-          />
-          <StyledSelect v-model="selectedEntity" prefix="Tipo:" :options="entityOptions" />
-        </div>
-      </template>
-
-      <ul class="audit-groups">
-        <li v-for="group in groupedLogs" :key="group.key" class="audit-group">
-          <h3 class="group-day">{{ group.label }}</h3>
-          <ul class="group-items">
-            <li v-for="log in group.items" :key="log._id" class="audit-item-wrapper">
-              <div
-                class="audit-item"
-                :class="{
-                  'is-expandable': hasChanges(log),
-                  'is-expanded': expandedLogId === log._id,
-                }"
-                @click="toggleExpand(log)"
-              >
-                <span class="log-icon" aria-hidden="true">
-                  <component :is="getEntityIcon(log.entity)" :size="17" />
-                </span>
-
-                <div class="log-content">
-                  <div class="log-title-row">
-                    <span class="log-title">{{ log.title }}</span>
-                    <span v-if="getActionChipLabel(log)" class="action-chip" :class="`is-${getActionType(log)}`">{{ getActionChipLabel(log) }}</span>
-                    <!-- Sem rótulo de entidade depois do chip: ele já está no
-                         ícone, no título ("Agendamento atualizado") e na
-                         descrição ("atualizou um agendamento"). Repetir só polui. -->
-                  </div>
-                  <p class="log-description">{{ log.description }}</p>
-                  <p class="log-user">
-                    <TeamAvatar :person="log.user" :size="20" />
-                    {{ log.user?.name || 'Usuário' }}
-                  </p>
-                </div>
-
-                <div class="log-meta">
-                  <span class="log-time" :title="formatDateTime(log.createdAt)">{{ formatShortTime(log.createdAt) }}</span>
-                  <ChevronDown
-                    v-if="hasChanges(log)"
-                    :size="16"
-                    class="expand-icon"
-                  />
-                </div>
-              </div>
-
-              <Transition name="expand">
-                <div v-if="expandedLogId === log._id" class="changes">
-                  <p class="changes-title">O que mudou</p>
-                  <ul class="changes-list">
-                    <li v-for="(change, index) in log.displayChanges" :key="index" class="change-item">
-                      <span class="change-field">{{ change.field }}</span>
-                      <span class="change-values" :class="{ 'is-long-text': change.isLongText }">
-                        <span v-if="change.oldValue !== null && change.oldValue !== undefined" class="change-chip is-old">
-                          {{ change.oldValue }}
-                        </span>
-                        <span
-                          v-if="
-                            change.oldValue !== null &&
-                            change.oldValue !== undefined &&
-                            change.newValue !== null &&
-                            change.newValue !== undefined
-                          "
-                          class="change-arrow"
-                          aria-hidden="true"
-                        >
-                          →
-                        </span>
-                        <span v-if="change.newValue !== null && change.newValue !== undefined" class="change-chip is-new">
-                          {{ change.newValue }}
-                        </span>
-                      </span>
-                      <span v-if="change.description" class="change-description">{{ change.description }}</span>
-                    </li>
-                  </ul>
-                </div>
-              </Transition>
-            </li>
-          </ul>
+  <Teleport defer to="#tab-actions">
+    <GalleryFilter v-model:category="person" v-model:type="entity" no-period label="Filtrar histórico" category-label="Pessoa" type-label="O que mudou" :category-options="people" :type-options="entities" :count="inUse" @clear="clear" />
+  </Teleport>
+  <SettingsWaiting v-if="audit.isLoading && !audit.logs.length" title="Hoje" :rows="6" has-picture />
+  <SettingsNote v-else-if="audit.error && !audit.logs.length" is-error title="O histórico não carregou" text="Confira a internet e tente de novo."><AppButton size="sm" variant="outline" @click="load">Tentar de novo</AppButton></SettingsNote>
+  <SettingsNote v-else-if="!audit.logs.length && inUse" title="Nada com esse filtro"><AppButton size="sm" variant="outline" @click="clear">Limpar filtros</AppButton></SettingsNote>
+  <SettingsNote v-else-if="!audit.logs.length" title="Nenhuma atividade registrada" text="Quando alguém criar, mudar ou excluir algo importante, o registro aparece aqui." />
+  <div v-else ref="top" class="history" :class="{ 'is-loading': audit.isLoading }" :aria-busy="audit.isLoading">
+    <PatientPanel v-for="[label, items] in days" :key="label" :title="label" flush class="day">
+      <ul>
+        <li v-for="log in items" :key="log._id">
+          <component :is="log.displayChanges?.length ? 'button' : 'div'" class="audit-item" :type="log.displayChanges?.length ? 'button' : undefined" :aria-expanded="log.displayChanges?.length ? open === log._id : undefined" @click="log.displayChanges?.length && (open = open === log._id ? null : log._id)">
+            <TeamAvatar :person="log.user" :size="36" />
+            <span class="what">
+              <strong><i v-if="!isPlain(log)" class="kind" :class="kindOf(log)" role="img" :aria-label="KINDS[kindOf(log)]" />{{ log.title }}</strong>
+              <small>{{ log.description }}</small>
+            </span>
+            <time :datetime="log.createdAt" :title="formatDateTime(log.createdAt, '')">{{ formatTime(log.createdAt) }}</time>
+            <AnimatedIcon v-if="log.displayChanges?.length" name="next" :size="14" class="arrow" />
+            <span v-else class="arrow" />
+          </component>
+          <dl v-if="open === log._id" class="changes">
+            <div v-for="(change, i) in log.displayChanges" :key="i" :class="{ long: change.isLongText }">
+              <dt>{{ change.field }}</dt>
+              <dd>
+                <span v-if="isFilled(change.oldValue)" class="old"><b class="sr-only">Antes: </b>{{ change.oldValue }}</span>
+                <span v-if="isFilled(change.oldValue) && isFilled(change.newValue)" class="to" aria-hidden="true">→</span>
+                <span v-if="isFilled(change.newValue)" class="new"><b class="sr-only">Depois: </b>{{ change.newValue }}</span>
+                <small v-if="change.description">{{ change.description }}</small>
+              </dd>
+            </div>
+          </dl>
         </li>
       </ul>
-    </AppTableList>
+    </PatientPanel>
+    <AppPagination v-if="audit.pagination.pages > 1" :current-page="audit.pagination.page" :total-pages="audit.pagination.pages" :total-items="audit.pagination.total" :limit="audit.pagination.limit" @page-change="goTo" />
   </div>
 </template>
 
 <style scoped>
-.audit-scroll {
-  /* Preenche o corpo do modal/da tela: a lista rola por dentro e a paginação fica presa embaixo */
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  min-height: 0;
+.history { display: flex; flex-direction: column; gap: var(--ds-space-4); transition: opacity .2s ease; }
+.is-loading { opacity: .55; }
+ul, dl, dd { margin: 0; padding: 0; list-style: none; }
+li + li { border-top: 1px solid var(--ds-border); }
+.audit-item { display: flex; align-items: center; gap: var(--ds-space-3); width: 100%; min-height: 64px; padding: 10px var(--ds-space-4); border: 0; background: none; font: inherit; font-size: var(--ds-font-base); text-align: left; color: inherit; }
+button.audit-item { cursor: pointer; }
+button.audit-item:hover { background: var(--ds-surface-subtle); }
+button.audit-item:focus-visible { outline: 2px solid var(--ds-border-focus); outline-offset: -2px; border-radius: var(--ds-radius-md); }
+.what { flex: 1; min-width: 0; }
+strong { display: flex; align-items: center; gap: 7px; font-weight: 600; }
+small { display: block; margin-top: 2px; overflow-wrap: anywhere; font-size: var(--ds-font-sm); line-height: 1.45; color: var(--ds-text-muted); }
+.kind { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--azul-principal); }
+.kind.created { background: var(--ds-emerald-500); }
+.kind.deleted { background: var(--ds-red-500); }
+time { flex: none; font-size: var(--ds-font-sm); font-variant-numeric: tabular-nums; color: var(--ds-text-muted); }
+.arrow { flex: none; width: 14px; color: var(--ds-text-subtle); transition: transform .2s var(--ds-ease-out); }
+[aria-expanded='true'] > .arrow { transform: rotate(90deg); }
+.changes { display: grid; gap: var(--ds-space-2); padding: 2px var(--ds-space-4) var(--ds-space-4) 64px; font-size: var(--ds-font-sm); }
+.changes > div { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 2px var(--ds-space-3); }
+dt { color: var(--ds-text-muted); }
+dd { display: flex; flex-wrap: wrap; gap: 2px 8px; min-width: 0; overflow-wrap: anywhere; }
+dd small { width: 100%; }
+.old, .to { color: var(--ds-text-muted); }
+.new { font-weight: 500; }
+.long dd { display: grid; }
+.long .to { display: none; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@container (max-width: 520px) {
+  .audit-item { align-items: flex-start; padding-inline: var(--ds-space-3); }
+  .arrow { margin-top: 3px; }
+  .changes { padding-inline: 60px var(--ds-space-3); }
+  .changes > div { grid-template-columns: minmax(0, 1fr); }
 }
-
-.filter-group {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-}
-.filter-group :deep(.form-group) {
-  margin-bottom: 0;
-}
-.filter-group :deep(.select-button) {
-  min-width: 180px; /* visual, altura e raio vêm de .ds-control */
-}
-
-/* Feed agrupado por dia: um cartão por dia, itens separados por fio */
-.audit-groups {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  list-style: none;
-  margin: 0;
-  padding: 0.5rem;
-}
-.audit-group {
-  background: var(--ds-surface);
-  border: 1px solid var(--ds-border-subtle);
-  border-radius: var(--ds-radius-lg);
-  overflow: hidden;
-}
-.group-day {
-  background: var(--ds-surface-muted);
-  color: var(--ds-text-muted);
-  font-size: var(--ds-font-xs);
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  margin: 0;
-  padding: 0.5rem 1rem;
-  text-transform: uppercase;
-}
-.group-items {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.group-items > li + li {
-  border-top: 1px solid var(--ds-border-subtle);
-}
-
-.audit-item-wrapper:focus-within {
-  box-shadow: var(--ds-ring);
-}
-
-.audit-item {
-  align-items: flex-start;
-  display: flex;
-  gap: 0.75rem;
-  padding: 0.8rem 1rem;
-}
-.audit-item.is-expandable {
-  cursor: pointer;
-}
-.audit-item.is-expandable:hover {
-  background: var(--ds-surface-subtle);
-}
-.audit-item.is-expanded {
-  border-bottom: 1px solid var(--ds-border-subtle);
-}
-
-.log-icon {
-  align-items: center;
-  background: var(--ds-surface-brand);
-  border-radius: var(--ds-radius-full);
-  color: var(--azul-principal);
-  display: inline-flex;
-  flex-shrink: 0;
-  height: 34px;
-  justify-content: center;
-  width: 34px;
-}
-
-.log-content {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 0.15rem;
-  min-width: 0;
-}
-.log-title-row {
-  align-items: center;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-}
-.log-title {
-  color: var(--ds-text);
-  font-size: var(--ds-font-md);
-  font-weight: 600;
-}
-.action-chip {
-  border-radius: var(--ds-radius-full);
-  font-size: var(--ds-font-xs);
-  font-weight: 700;
-  padding: 0.05rem 0.5rem;
-}
-.action-chip.is-created {
-  background: var(--ds-success-bg);
-  color: var(--ds-success-text);
-}
-.action-chip.is-updated {
-  background: var(--ds-brand-75);
-  color: var(--ds-brand-700);
-}
-.action-chip.is-deleted {
-  background: var(--ds-danger-bg);
-  color: var(--ds-danger-text);
-}
-.log-description {
-  color: var(--ds-text-secondary);
-  font-size: var(--ds-font-base);
-  line-height: 1.45;
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-.log-user {
-  align-items: center;
-  color: var(--ds-text-muted);
-  display: flex;
-  font-size: var(--ds-font-sm);
-  gap: 0.35rem;
-  margin: 0;
-}
-.log-time-mobile {
-  display: none;
-}
-
-.log-meta {
-  align-items: center;
-  color: var(--ds-text-muted);
-  display: flex;
-  flex-shrink: 0;
-  font-size: var(--ds-font-sm);
-  gap: 0.5rem;
-  padding-top: 2px;
-  white-space: nowrap;
-}
-.expand-icon {
-  color: var(--ds-slate-400);
-  transition: transform var(--ds-duration-base) var(--ds-ease);
-}
-.audit-item.is-expanded .expand-icon {
-  transform: rotate(180deg);
-}
-
-/* Expansão: o que mudou, com chips antigo → novo */
-.changes {
-  overflow: hidden;
-  padding: 0.25rem 1rem 1rem calc(1rem + 34px + 0.75rem);
-}
-.changes-title {
-  color: var(--ds-text-muted);
-  font-size: var(--ds-font-xs);
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  margin: 0 0 0.6rem;
-  text-transform: uppercase;
-}
-.changes-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.55rem;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.change-item {
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-}
-.change-field {
-  color: var(--ds-text-secondary);
-  font-size: var(--ds-font-xs);
-  font-weight: 700;
-}
-.change-values {
-  align-items: center;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-}
-.change-chip {
-  border-radius: 0.4rem;
-  font-size: var(--ds-font-sm);
-  line-height: 1.5;
-  max-width: 100%;
-  overflow-wrap: anywhere;
-  padding: 0.15rem 0.5rem;
-  white-space: pre-wrap;
-}
-.change-chip.is-old {
-  background: var(--ds-danger-bg);
-  color: var(--ds-danger-text);
-  text-decoration: line-through;
-}
-.change-chip.is-new {
-  background: var(--ds-success-bg);
-  color: var(--ds-success-text);
-}
-.change-values.is-long-text .change-chip {
-  border: 1px solid var(--ds-border-subtle);
-  display: block;
-  line-height: 1.55;
-  max-height: 220px;
-  overflow: auto;
-  text-decoration: none;
-  white-space: pre-wrap;
-  width: 100%;
-}
-.change-arrow {
-  color: var(--ds-text-muted);
-}
-.change-description {
-  color: var(--ds-text-muted);
-  font-size: var(--ds-font-sm);
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-}
-
-.expand-enter-active {
-  animation: expand-in var(--ds-duration-slow) var(--ds-ease);
-  overflow: hidden;
-}
-.expand-leave-active {
-  animation: expand-in var(--ds-duration-slow) var(--ds-ease) reverse;
-  overflow: hidden;
-}
-@keyframes expand-in {
-  from {
-    max-height: 0;
-    opacity: 0;
-  }
-  to {
-    max-height: 500px;
-    opacity: 1;
-  }
-}
-
-@media (max-width: 768px) {
-  /* Mesmo modelo do desktop: neutraliza o achatar mobile do AppTableList */
-  .audit-scroll :deep(.app-table-list-container) {
-    border: 1px solid var(--ds-border-subtle);
-    border-radius: var(--ds-radius-lg);
-    background: var(--ds-surface);
-    overflow: hidden;
-  }
-  .audit-scroll :deep(.filters-header) {
-    flex-direction: column;
-    align-items: stretch;
-    padding: 0.75rem 0.85rem;
-    gap: 0.6rem;
-  }
-  .audit-scroll :deep(.filters-content) {
-    flex-direction: row;
-    width: auto;
-    flex: 1;
-    min-width: 0;
-  }
-  /* Informação continua na DIREITA como no desktop (nunca centralizada):
-     quando quebra para a linha de baixo, encosta na margem direita. */
-  .audit-scroll :deep(.header-info) {
-    width: 100%;
-    justify-content: flex-end;
-  }
-  /* Um filtro por linha: lado a lado, o "Tipo" saía da tela. */
-  .filter-group {
-    flex-direction: column;
-    flex-wrap: nowrap;
-    width: 100%;
-    min-width: 0;
-    gap: 0.5rem;
-  }
-  .filter-group :deep(.form-group) {
-    width: 100%;
-    min-width: 0;
-    margin-bottom: 0;
-  }
-  .filter-group :deep(.select-button) {
-    min-width: 0;
-    width: 100%;
-  }
-  /* Paginação discreta, mesma cor do card (sem faixa destoante) */
-  .audit-scroll :deep(.pagination-container) {
-    background: var(--ds-surface);
-    border-top: 1px solid var(--ds-border-subtle);
-  }
-  .audit-item {
-    padding: 0.85rem 0.85rem;
-    gap: 0.65rem;
-  }
-  .changes {
-    padding: 0.25rem 0.85rem 1rem calc(0.85rem + 34px + 0.65rem);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .expand-enter-active,
-  .expand-leave-active {
-    animation: none;
-  }
-  .expand-icon {
-    transition: none;
-  }
-}
+@media (prefers-reduced-motion: reduce) { .arrow, .history { transition: none; } }
 </style>

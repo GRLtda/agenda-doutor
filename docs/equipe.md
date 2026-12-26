@@ -9,34 +9,29 @@ Componente: `src/views/pages/configuracoes/tabs/EmployeesSettings.vue`. Dados:
 
 ## O que a tela faz
 
-Uma única área em tabela (`AppTableList`, mesmo padrão de Pacientes e Modelos) com
-dois modos, alternados pelo botão à direita do título:
-
-| Modo | Botão para chegar | Colunas |
-| --- | --- | --- |
-| **Equipe ativa** (padrão) | "Equipe ativa" (com a contagem), visível nos convites | Membro (foto, nome e e-mail), Cargo, Telefone, Ações |
-| **Convites pendentes** | "Convites pendentes" (com a contagem), visível na equipe | Convidado (e-mail), Cargo, Enviado em, Válido até, Situação, Ações |
+Dois blocos, um embaixo do outro, no padrão de [Configurações](configuracoes.md): **Equipe** e, quando existe algum,
+**Convites** (`TeamInvites.vue`). Cada pessoa é uma linha com foto, nome, e-mail, telefone (só se preenchido), cargo e
+três pontos. Cada convite mostra e-mail, cargo, data de envio, situação e validade.
 
 - **Foto:** quem tem foto de perfil aparece com ela (`profilePhotoUrl`, URL assinada
-  devolvida pela API). Sem foto, ou se a imagem não carregar, mostra a inicial do nome
-  sobre fundo azul claro, como na lista de pacientes.
+  devolvida pela API). Sem foto, ou se a imagem não carregar, mostra a inicial do nome (`TeamAvatar`).
 - **Quem aparece:** o proprietário e os funcionários da clínica, **exceto o usuário
   logado**. O proprietário não tem menu de ações.
-- **Cargo:** selo colorido. "Alterar cargo" (menu da linha) troca o selo por um seletor
-  na própria célula; escolher o cargo salva na hora. Escape ou clique fora cancela.
+- **Cargo:** "Alterar cargo" (menu da linha) troca o nome do cargo por um seletor
+  na própria linha; escolher o cargo salva na hora. Escape ou clique fora cancela.
   No plano básico a opção Médico(a) não existe.
-- <a id="vagas-de-médico"></a>**Vagas de médico:** no cabeçalho, ao lado de "Equipe ativa", `DoctorSeats` mostra em barra de progresso quantos médicos do plano estão em uso
+- <a id="vagas-de-médico"></a>**Vagas de médico:** no alto da parte, `DoctorSeats` mostra em barra de progresso quantos médicos do plano estão em uso
   (proprietário, membros com cargo de médico e convites pendentes) e quantas vagas restam. Sem vaga,
-  oferece "Falar com o suporte" (WhatsApp). Na tabela, quem ocupa vaga tem o selo cinza "Conta como médico" ao lado do cargo. Telefones usam `formatPhone`. Se a
+  oferece "Falar com o suporte" (WhatsApp). Quem ocupa vaga tem "Conta como médico" embaixo do cargo. Telefones usam `formatPhone`. Se a
   contagem não carregar, só o contador some; a API confere a vaga em cada mudança.
 - **Demitir:** pede confirmação (`AppConfirmDialog`) antes de remover. A pessoa perde o
   acesso à clínica e só volta com um novo convite.
 - **Situação do convite:** "Aguardando aceite" ou "Expirado" (passou de `tokenExpires`,
   7 dias após o envio) ou "Recusado" (últimos 30 dias). O expirado não impede um novo convite.
-- **Menu do convite:** "Copiar link" (só em convites válidos), "Reenviar convite" (gera outro link, envia o
+- **Menu do convite:** "Copiar link" (só em convites válidos), "Gerar novo link" ou, no recusado, "Convidar de novo" (gera outro link, envia o
   e-mail e invalida o anterior; serve para expirado e recusado) e "Cancelar convite" (confirmação; botão "Manter convite" desiste). Cancelar libera o
   e-mail para um novo convite.
-- **Convidar Funcionário** continua como ação principal do cabeçalho (`#tab-actions`),
+- **Convidar** continua como ação principal do cabeçalho (`#tab-actions`),
   abrindo `InviteEmployeeModal`.
 - **Convite criado (celebração):** ao gerar o convite, o drawer troca de etapa com
   `<Transition name="ds-step" mode="out-in">` (480ms), anima o degradê do cabeçalho
@@ -55,9 +50,8 @@ dois modos, alternados pelo botão à direita do título:
 - **Avisos:** a pessoa convidada recebe o link por e-mail. Quem convidou e o dono são avisados do aceite e da recusa.
   Quem já está em outra clínica vê, antes de aceitar, quantos atendimentos futuros tem nela, e o dono de lá é avisado.
 - **Estados:** esqueleto no primeiro carregamento (as ações seguintes recarregam a lista
-  sem piscar), vazio da equipe, vazio de convites (com atalho "Ver equipe ativa") e
-  falha de carregamento com mensagem e "Tentar novamente".
-- **Celular:** a tabela rola na horizontal e a coluna **Ações fica fixa** na direita.
+  sem piscar), vazio da equipe e falha de carregamento com mensagem e "Tentar de novo".
+- **Celular:** o cargo desce para baixo do nome; nada rola de lado.
 
 ## Erros e mensagens
 

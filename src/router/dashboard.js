@@ -278,9 +278,9 @@ const dashboardRoutes = [
       {
         path: 'estoque/produtos/:id',
         name: 'estoque-produto-detalhe',
-        component: () => import('../views/pages/estoque/ProdutoDetailView.vue'),
-        meta: { permission: 'estoque.view', title: 'Detalhe do Produto' },
-        props: true,
+        // A mesma tela da lista, com o produto já aberto ao lado.
+        component: () => import('../views/pages/estoque/ProdutosListView.vue'),
+        meta: { permission: 'estoque.view', title: 'Produtos — Estoque' },
       },
       {
         path: 'estoque/lotes',

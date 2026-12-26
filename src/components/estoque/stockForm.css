@@ -1,0 +1,8 @@
+/* Janelas do estoque: espaço entre os campos, rótulos soltos e textos de apoio. */
+.stock-form { display: flex; flex-direction: column; gap: var(--ds-space-4); }
+.stock-form :deep(.form-group) { margin-bottom: 0; }
+.label { font-size: .875rem; font-weight: 500; color: var(--ds-text); }
+.required { margin-left: .25rem; color: var(--ds-border-danger); }
+.hint { margin: 0; font-size: var(--ds-font-sm); line-height: 1.5; color: var(--ds-text-muted); }
+.error { font-size: .75rem; font-weight: 500; color: var(--ds-border-danger); }
+.field { display: grid; gap: 6px; }

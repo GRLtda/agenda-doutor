@@ -46,7 +46,7 @@ Bordas sempre com 1px. Hover e foco não mudam a espessura: use outline ou
 | `--ds-radius-xs` | 6px | Badge quadrado, tooltip, tag de código. |
 | `--ds-radius-sm` | 8px | Item de menu, chip, botão de ícone, `AppSkeleton`. |
 | `--ds-radius-control` | 10px | **Todo controle interativo:** `AppButton`, `FormInput`, selects, busca, período. |
-| `--ds-radius-md` | 12px | Lista de opções, dropdown, toast, `FinanceSummaryCard`. |
+| `--ds-radius-md` | 12px | Lista de opções, dropdown, toast. |
 | `--ds-radius-lg` | 14px | Card e painel. |
 | `--ds-radius-xl` | 18px | Modal, `SideDrawer` no desktop, bottom sheet. |
 | `--ds-radius-full` | 9999px | Pill de status, avatar, switch, barra de progresso. |

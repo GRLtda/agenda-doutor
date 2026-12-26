@@ -36,7 +36,7 @@ As fundações de bordas, cores, fontes e skeleton ficam no
 
 - `FeatureBalloon` (balão azul de novidade) e `NewTag` (tag "Novo"): não use direto para anunciar uma função;
   adicione um item no catálogo descrito em [Avisos de novas funcionalidades](avisos-funcionalidades.md).
-  Abas do `OptionsModalShell` aceitam `isNew` para mostrar a tag.
+  Abas do `OptionsModalShell` e do menu de [Configurações](configuracoes.md) aceitam `isNew` para mostrar a tag.
 
 - `FormAlert` é o aviso dentro de formulário (props `variant`
   `error|info|success|warning`, `title`, `icon`, `borderless` (sem contorno, usado na aba Segurança); slots padrão e `action`).
@@ -45,13 +45,6 @@ As fundações de bordas, cores, fontes e skeleton ficam no
   medidor de proteções), `SecurityCard` (cartão: ícone, título + selo, descrição, ações e corpo) e
   `SecurityRow` (linha de chave/dispositivo), `SecurityActionBlock` (ação sensível com lista de riscos) e `StepUpPanel` (pedido de código/senha/chave, modelos inline e `embedded`) em `src/components/profile/`; ver [Aba Segurança](security-modal.md#aba-segurança-do-perfil). Sidebar com etapas
   continua sendo `StepDrawer`.
-
-- `FinanceSummaryCard` é reutilizado pelo [Resumo do estoque](estoque.md)
-  para os quatro indicadores, com `label`, `value`, `subtext` e `loading`.
-  A navegação fica em um botão externo com foco visível. Não recebe séries
-  fictícias de estoque; o gráfico de movimentações usa os dados reais da consulta.
-  `StockDashboardEmpty` adapta `AppEmptyState` para os painéis compactos de
-  estoque com uma ilustração local; veja [Estados vazios](estados-vazios.md).
 
 - `AppToaster` mantém uma única pilha Sonner no topo, ao centro (embaixo cobria os botões de ação), com
   até quatro notificações visíveis. `useToast().upload({ title, description,
@@ -182,7 +175,7 @@ As fundações de bordas, cores, fontes e skeleton ficam no
   seleção" com botões soltos (`#buttons`) e o menu "Ações ▾" (`#actions`, itens
   `.dropdown-item`; use `.delete` na exclusão). Props: `count`, `item-singular`,
   `item-plural`, `position` (`floating` padrão, `top`, `bottom`, `inline`), `show-count`,
-  `show-clear`, `actions-label`, `menu-width`; evento `clear`. No modo `floating` a
+  `show-clear`, `actions-label`, `menu-width`, `feminine` ("automações selecionadas"); evento `clear`. No modo `floating` a
   cápsula é teletransportada para o `<body>` (`position: fixed`, centro do rodapé da janela,
   `z-index: 6500`: acima dos modais de configurações e do perfil, abaixo de gavetas, menus e
   confirmações), então `overflow`/`transform` da tabela, de modais ou de gavetas não a prendem.
@@ -196,6 +189,9 @@ As fundações de bordas, cores, fontes e skeleton ficam no
 
 - `AppTextarea`: texto longo com o visual do `FormInput`, que cresce até 240px (`v-model`, `label`, `placeholder`, `rows`,
   `maxlength`, `disabled`, `error`).
+
+- `SituationOverview`: total, barra colorida e um cartão por situação, que filtra a lista. O slot `value` troca a contagem por
+  outro formato, como dinheiro em Contas a receber e a pagar.
 
 - `ReceiptPicker` (`components/financeiro`): escolhe e confere o comprovante, PDF ou imagem de até 10 MB (`label`, `loading`;
   evento `select` com o arquivo). Quem envia é a tela.
@@ -215,7 +211,7 @@ As fundações de bordas, cores, fontes e skeleton ficam no
   veja [Contas a receber e a pagar](financeiro-contas.md).
 - `AppSearchInput`: campo de busca único do sistema (ícone, limpar, `v-model`,
   `@enter`). Substitui as buscas escritas à mão em listas, filtros, modais e
-  drawers; migrados Pacientes, Workflows, Produtos, Galeria da clínica e do
+  drawers; migrados Pacientes, Workflows, Produtos, galeria do
   paciente, Anexos do atendimento, Anamneses, Termos, Modelos de mensagem,
   Financeiro (contas e rankings), Central de ajuda e os modais de procedimento
   e termo. Visual na classe `.ds-control`: veja
@@ -273,21 +269,18 @@ listagens; usar dados descartáveis para ações de edição, exclusão e confir
 | Tela / acesso | Conferir |
 | --- | --- |
 | Pacientes (`/pacientes`) | Grupos, busca e filtro; a lista cresce ao descer; um clique mostra o cartão (gaveta no celular) e dois abrem a ficha; agendar, ver horário e excluir com confirmação. |
-| Procedimentos (`/procedimentos`) | Menu Editar/Excluir, fechamento após ação e confirmação de exclusão. A sidebar de criação/edição usa o `StepDrawer` ([Sidebar com etapas](sidebar-etapas.md)): Cancelar/Voltar à esquerda e Continuar/ação final à direita. Conferir as etapas em desktop e celular. |
-| Estoque → Produtos (`/estoque/produtos`) | Menu Ver detalhes/Editar/Excluir nas duas representações. |
-| Workflows (`/workflows`) | [Tabela e cards](listagem-workflows.md): filtros, seleção, altura fixa, paginação e menu editar/excluir sem abrir a linha; clique na linha abre o editor. |
+| Procedimentos (`/procedimentos`) | [Catálogo](procedimentos.md): categorias que filtram, busca, procedimento aberto ao lado (tela inteira no celular), Editar e Excluir com confirmação. A sidebar de criação/edição usa o `StepDrawer` ([Sidebar com etapas](sidebar-etapas.md)): Cancelar/Voltar à esquerda e Continuar/ação final à direita. Conferir as etapas em desktop e celular. |
+| Estoque → Produtos (`/estoque/produtos`) | Menu Editar/Excluir no produto aberto ([Estoque](estoque.md)). |
+| Workflows (`/workflows`) | [Lista e automação aberta](listagem-workflows.md): números que filtram, frase por automação, chave de ligar com confirmação, seleção em lote e caminho em passos; dois cliques abrem o editor. |
 | Editor de workflow (`/workflows/:id`) | [Editor flutuante](editor-workflows.md): clique/arraste de etapas, conexões, edição isolada, proteções de saída e publicação. Conferir prazo/unidade, presets e seletores; salvar/reabrir para validar. |
-| Configurações → Membros da Equipe | [Tabela da equipe e convites pendentes](equipe.md): foto/inicial, botão que alterna Equipe ativa e Convites pendentes, Copiar link, Cancelar convite, Alterar cargo e Demitir com confirmação; menu ausente para proprietário e para quem não gerencia a equipe. |
+| Configurações → Membros da Equipe | [Equipe e convites](equipe.md): foto/inicial, convites embaixo da equipe, Copiar link, Cancelar convite, Alterar cargo e Demitir com confirmação; menu ausente para proprietário e para quem não gerencia a equipe. |
 | Atendimentos (`/atendimentos`) | Na lista: Confirmar/Atender/Detalhes conforme status; bloqueio enquanto atualização está pendente. |
 | Paciente → Orçamentos (`/pacientes/:id/orcamentos`) | Lista e orçamento aberto; aprovou/não fechou, PDF, editar, enviar e excluir; importado sem editar nem excluir; aviso com o WhatsApp desconectado. |
 | Calendário (`/calendario`) | Todos os profissionais, profissional com foto e sem foto; atualização dos atendimentos filtrados. |
 | Paciente → Galeria (`/pacientes/:id/galeria`) | Abrir pasta, buscar, Filtrar (tags, quando e tipo), selecionar, comparar duas fotos e navegar páginas. |
 | Atendimento em andamento → Anexos | Buscar/selecionar/limpar tags; seleção de arquivos e ações existentes continuam disponíveis. |
-| Anamneses (`/anamneses`) | Paginação com busca e status; primeira/última página e intervalo de resultados. |
-| Termos (`/termos`) | Paginação com busca e status; primeira/última página e intervalo de resultados. |
 | Resumo → Anamneses pendentes | Quando a listagem estiver disponível: paginação, primeira e última página. O componente não possui rota própria atualmente. |
-| Galeria da clínica (`/galeria`) | Paginação junto dos filtros existentes; miniaturas e visualizador. |
-| Configurações → Horário de Funcionamento | Dias abertos/fechados, horários, total semanal e salvar. Conferir `09:30–10:00 = 0,5h`. |
+| Configurações → Horário de funcionamento | Dias abertos/fechados, horários, total semanal, salvar e aviso ao sair sem salvar. Conferir `09:30–10:00 = 0,5h`. |
 | Cadastro/onboarding → Horário de Funcionamento | Mesmos campos e cálculo; salvar e avançar. |
 | Financeiro → A receber / A pagar (`/financeiro/receber`, `/financeiro/pagar`) | Regressão do menu compartilhado: baixa, edição e cancelamento conforme condições existentes, desktop e celular. |
 
@@ -301,12 +294,11 @@ o padrão. Escolher apenas a primeira data não altera o filtro aplicado.
 
 | Tela | Aplicação do período |
 | --- | --- |
-| Financeiro → A receber e A pagar | Mantém `dueStart`/`dueEnd`, filtros na URL e recarregamento automático. Limpar filtros mantém o comportamento de retornar ao mês atual. |
+| Financeiro → A receber e A pagar | Mantém `dueStart`/`dueEnd`, filtros na URL e recarregamento automático. Limpar tira os filtros e mantém o período. |
 | Financeiro → Caixa | Mantém `startDate`/`endDate` e filtros da URL. |
 | Financeiro → Resumo | Atualiza resumo, gráficos e rankings com o intervalo completo. |
 | Atendimentos | Usa `compact` (texto curto e calendário de um mês); preserva filtros da URL e recarrega a listagem. O período ocupa a largura do componente, sem espaço reservado adicional antes do seletor Kanban/Lista; ambos os botões exibem seus ícones. Verificar o espaçamento e a troca de visualização em desktop e celular. |
-| Galeria da clínica | Mantém `from`/`to`, volta à primeira página; Limpar período remove as duas datas. |
-| Estoque → Movimentações | Converte datas selecionadas para `dataInicio`/`dataFim` em `YYYY-MM-DD` sem conversão UTC, volta à primeira página e recarrega. Limpar período remove ambas. |
+| Estoque → Movimentações | Dentro do filtro (`GalleryFilter`). Manda `dataInicio`/`dataFim` do primeiro ao último minuto no fuso de quem usa e recarrega. |
 | Calendário → Criar/editar bloqueio | Um campo Período do bloqueio substitui as datas separadas. Horas de início/fim e Dia inteiro permanecem; erro de datas fica no período e erro de intervalo/horário no campo correspondente. Editar limpa o erro associado. |
 
 Datas únicas (nascimento, vencimento, pagamento, validade) e a navegação da agenda

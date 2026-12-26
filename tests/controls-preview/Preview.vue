@@ -11,7 +11,7 @@ import StyledMultiSelect from '@/components/global/StyledMultiSelect.vue'
 import PasswordInput from '@/components/global/PasswordInput.vue'
 import CurrencyInput from '@/components/global/CurrencyInput.vue'
 import PhoneInputWithDDI from '@/components/global/PhoneInputWithDDI.vue'
-import TemplatesTable from '@/components/pages/configuracoes/TemplatesTable.vue'
+import TemplatesList from '@/components/pages/configuracoes/TemplatesList.vue'
 
 const search = ref('Maria')
 const professional = ref('')
@@ -27,7 +27,6 @@ const demoItems = ref([
   { _id: '2', name: 'Termo de preenchimento labial', isActive: false, questionCount: 1 },
   { _id: '3', name: 'Termo de bioestimulador', isActive: true, questionCount: 12 },
 ])
-const demoColumns = [{ key: 'status', label: 'Status' }, { key: 'q', label: 'Perguntas' }]
 async function demoDelete(ids) {
   demoItems.value = demoItems.value.filter((item) => !ids.includes(item._id))
   return { deleted: ids.length, failed: 0 }
@@ -76,11 +75,10 @@ const phone = ref('')
       <AppButton variant="warning" size="lg">Aviso</AppButton>
     </div>
 
-    <h2>Tabela de modelos com seleção em lote</h2>
-    <TemplatesTable :items="demoItems" :columns="demoColumns" caption="Demonstração" :delete-templates="demoDelete">
-      <template #cell-status="{ item }">{{ item.isActive ? 'Ativo' : 'Inativo' }}</template>
-      <template #cell-q="{ item }">{{ item.questionCount }}</template>
-    </TemplatesTable>
+    <h2>Lista de modelos com seleção</h2>
+    <TemplatesList :items="demoItems" :delete-templates="demoDelete">
+      <template #detail="{ item }">{{ item.questionCount }} perguntas</template>
+    </TemplatesList>
 
     <h2>Erro e desabilitado</h2>
     <div id="row-states" class="ds-toolbar">

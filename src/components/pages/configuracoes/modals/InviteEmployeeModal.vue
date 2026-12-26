@@ -2,6 +2,7 @@
 import { ref, onMounted, computed } from 'vue'
 import { useEmployeesStore } from '@/stores/employees'
 import { usePlanAccess } from '@/composables/usePlanAccess'
+import { useUnsavedSettings } from '@/composables/useSettingsWindow'
 import { useToast } from '@/lib/toast'
 import FormInput from '@/components/global/FormInput.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
@@ -26,6 +27,8 @@ const validationError = ref(null)
 const generatedLink = ref(null)
 const linkCopied = ref(false)
 const canShare = ref(false)
+const suggestedRole = ref(role.value)
+useUnsavedSettings(() => !generatedLink.value && (Boolean(email.value.trim()) || role.value !== suggestedRole.value))
 
 const roleOptions = computed(() => {
   if (clinicRoles.value.length) {
@@ -53,7 +56,7 @@ onMounted(async () => {
   try {
     clinicRoles.value = await fetchRoles()
     const recep = clinicRoles.value.find((r) => r.systemKey === 'recepcionista') || clinicRoles.value.find((r) => !r.isProtected)
-    if (recep) role.value = recep._id
+    if (recep) role.value = suggestedRole.value = recep._id
   } catch {
     clinicRoles.value = []
   }

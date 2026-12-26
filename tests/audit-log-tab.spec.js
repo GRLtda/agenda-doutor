@@ -67,23 +67,24 @@ beforeEach(() => {
 })
 
 const mountTab = async () => {
+  document.body.innerHTML = '<div id="tab-actions"></div>'
   const wrapper = mount(AuditLog)
   await flushPromises()
   return wrapper
 }
 
 describe('agrupamento por dia', () => {
-  it('agrupa os registros em Hoje e Ontem com cartões por dia', async () => {
+  it('agrupa os registros em Hoje e Ontem com um bloco por dia', async () => {
     storeState.logs = [log('1', { createdAt: day(0) }), log('2', { createdAt: day(1), action: 'PATIENT_CREATE', title: 'Paciente criado', description: 'Ana Souza criou o paciente "Bruno".', entity: 'Patient', displayEntity: 'Paciente', displayChanges: [] })]
     const w = await mountTab()
 
-    const groups = w.findAll('.audit-group')
+    const groups = w.findAll('.day')
     expect(groups.length).toBe(2)
     expect(groups[0].text()).toContain('Hoje')
     expect(groups[1].text()).toContain('Ontem')
-    // Cada item do grupo com título, chip de tipo e descrição visíveis
+    // Cada item do grupo com título, tipo e descrição visíveis
     expect(groups[0].text()).toContain('Agendamento atualizado')
-    expect(groups[0].find('.action-chip.is-updated').exists()).toBe(true)
+    expect(groups[0].find('.kind.updated').exists()).toBe(true)
     expect(groups[0].text()).toContain('Ana Souza atualizou um agendamento')
     // Sem rótulo de entidade depois do chip: título e descrição já nomeiam
     // o que foi alterado ("Agendamento atualizado" / "um agendamento").
@@ -96,32 +97,33 @@ describe('agrupamento por dia', () => {
       log('2', { action: 'APPOINTMENT_DELETE', title: 'Agendamento excluído', displayChanges: [] }),
     ]
     const w = await mountTab()
-    expect(w.find('.action-chip.is-created').text()).toBe('Criado')
-    expect(w.find('.action-chip.is-deleted').text()).toBe('Excluído')
+    expect(w.find('.kind.created').attributes('aria-label')).toBe('Criado')
+    expect(w.find('.kind.deleted').attributes('aria-label')).toBe('Excluído')
   })
 })
 
 describe('expansão das mudanças', () => {
-  it('mostra os chips antigo → novo no campo expandido', async () => {
+  it('mostra o antigo e o novo ao abrir o registro', async () => {
     storeState.logs = [log('1')]
     const w = await mountTab()
     expect(w.find('.changes').exists()).toBe(false)
 
-    await w.find('.audit-item.is-expandable').trigger('click')
+    await w.find('button.audit-item').trigger('click')
     expect(w.find('.changes').exists()).toBe(true)
-    expect(w.find('.change-chip.is-old').text()).toBe('Agendado')
-    expect(w.find('.change-chip.is-new').text()).toBe('Confirmado')
-    expect(w.find('.change-description').exists()).toBe(false) // só o campo sem descrição extra
+    expect(w.find('.old').text()).toBe('Antes: Agendado')
+    expect(w.find('.new').text()).toBe('Depois: Confirmado')
+    expect(w.findAll('.changes .new')[1].text()).toBe('Depois: Paciente pediu troca de horário.')
+    expect(w.findAll('.changes .old')).toHaveLength(1) // sem valor antigo, só o novo
 
-    await w.find('.audit-item.is-expandable').trigger('click')
+    await w.find('button.audit-item').trigger('click')
     expect(w.find('.changes').exists()).toBe(false)
   })
 
   it('item sem mudanças não é expansível', async () => {
     storeState.logs = [log('1', { displayChanges: [] })]
     const w = await mountTab()
-    expect(w.find('.audit-item.is-expandable').exists()).toBe(false)
-    expect(w.find('.expand-icon').exists()).toBe(false)
+    expect(w.find('button.audit-item').exists()).toBe(false)
+    expect(w.find('.audit-item svg.arrow').exists()).toBe(false)
   })
 })
 
@@ -131,14 +133,17 @@ describe('filtros e estado', () => {
     storeState.members = [{ _id: 'u1', name: 'Bruno Lima', photoUrl: null, isFormer: false }]
     const w = await mountTab()
 
-    // StyledSelect é um dropdown próprio: o v-model troca por update:modelValue
-    const selects = w.findAllComponents({ name: 'StyledSelect' })
-    await selects[0].vm.$emit('update:modelValue', 'u1')
+    const filter = w.findComponent({ name: 'GalleryFilter' })
+    filter.vm.$emit('update:category', 'u1')
     await flushPromises()
     expect(apiMocks.getAuditLogs).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1, userId: 'u1' }))
-    await selects[1].vm.$emit('update:modelValue', 'Appointment')
+    filter.vm.$emit('update:type', 'Appointment')
     await flushPromises()
     expect(apiMocks.getAuditLogs).toHaveBeenLastCalledWith(expect.objectContaining({ entity: 'Appointment' }))
+    expect(filter.props('count')).toBe(2)
+    filter.vm.$emit('clear')
+    await flushPromises()
+    expect(apiMocks.getAuditLogs).toHaveBeenLastCalledWith({ page: 1, limit: 20, userId: undefined, entity: undefined })
   })
 
   it('quem saiu continua no filtro e na linha, com o ícone no lugar da foto; foto quebrada vira inicial', async () => {
@@ -151,11 +156,11 @@ describe('filtros e estado', () => {
       log('2', { user: { name: 'Bruno Lima', photoUrl: 'https://fotos.test/bruno.jpg', isFormer: false } }),
     ]
     const w = await mountTab()
-    const options = w.findAllComponents({ name: 'StyledSelect' })[0].props('options')
-    expect(options[2]).toEqual({ value: 'u2', label: 'Carla Dias', person: storeState.members[1] })
+    const options = w.findComponent({ name: 'GalleryFilter' }).props('categoryOptions')
+    expect(options[2]).toEqual({ value: 'u2', label: 'Carla Dias (saiu)' })
 
     const [left, current] = w.findAll('.audit-item')
-    expect(left.find('.action-chip').exists()).toBe(false)
+    expect(left.find('.kind').exists()).toBe(false)
     expect(left.find('.team-avatar.is-former').attributes('aria-label')).toBe('Não faz mais parte da equipe')
     expect(left.find('img').exists()).toBe(false)
     expect(current.find('.is-former').exists()).toBe(false)
@@ -174,7 +179,7 @@ describe('filtros e estado', () => {
   it('paginação repassa a página nova', async () => {
     storeState.logs = [log('1')]
     const w = await mountTab()
-    w.findComponent({ name: 'AppTableList' }).vm.$emit('page-change', 2)
+    w.findComponent({ name: 'AppPagination' }).vm.$emit('page-change', 2)
     await flushPromises()
     expect(apiMocks.getAuditLogs).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }))
   })
@@ -185,5 +190,15 @@ describe('filtros e estado', () => {
     const w = await mountTab()
     expect(w.text()).toContain('Nenhuma atividade registrada')
     expect(w.text()).toContain('o registro aparece aqui')
+  })
+
+  it('erro na primeira carga oferece tentar de novo', async () => {
+    storeState.logs = []
+    storeState.error = 'Sem conexão'
+    const w = await mountTab()
+    expect(w.find('[role="alert"]').text()).toContain('O histórico não carregou')
+    await w.findAll('button').find((b) => b.text() === 'Tentar de novo').trigger('click')
+    expect(apiMocks.getAuditLogs).toHaveBeenCalledTimes(2)
+    storeState.error = null
   })
 })

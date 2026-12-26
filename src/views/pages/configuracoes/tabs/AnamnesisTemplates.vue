@@ -2,17 +2,15 @@
 import { ref, onMounted, computed } from 'vue'
 import { useAnamnesisStore } from '@/stores/anamnesis'
 import { useToast } from '@/lib/toast'
-import { FilePlus2 } from 'lucide-vue-next'
 import CreateAnamnesisModal from '@/components/pages/configuracoes/modals/CreateAnamnesisModal.vue'
+import AnimatedIcon from '@/components/global/AnimatedIcon.vue'
 import AppButton from '@/components/global/AppButton.vue'
-import TemplatesTable from '@/components/pages/configuracoes/TemplatesTable.vue'
+import TemplatesList from '@/components/pages/configuracoes/TemplatesList.vue'
 import { useCreateFromQuery } from '@/composables/useCreateFromQuery'
 
 const anamnesisStore = useAnamnesisStore()
 const toast = useToast()
 const templates = computed(() => anamnesisStore.templates)
-
-const columns = [{ key: 'questions', label: 'Perguntas' }]
 
 const isModalOpen = ref(false)
 const editingTemplateId = ref(null)
@@ -67,35 +65,11 @@ async function deleteTemplates(ids) {
 </script>
 
 <template>
-  <div>
-    <CreateAnamnesisModal
-      v-if="isModalOpen"
-      :template-id-to-edit="editingTemplateId"
-      :template-to-duplicate="templateToDuplicate"
-      @close="closeModal"
-    />
-
-    <Teleport to="#tab-actions">
-      <AppButton variant="primary" @click="openCreateModal">
-        <FilePlus2 :size="16" />
-        Criar Novo Modelo
-      </AppButton>
-    </Teleport>
-
-    <TemplatesTable
-      :items="templates"
-      :loading="anamnesisStore.isFetchingTemplates"
-      :columns="columns"
-      caption="Modelos de anamnese"
-      empty-text="Comece criando seu primeiro modelo de anamnese para agilizar seus atendimentos."
-      :delete-templates="deleteTemplates"
-      @create="openCreateModal"
-      @edit="openEditModal"
-      @duplicate="openDuplicateModal"
-    >
-      <template #cell-questions="{ item }">
-        {{ item.questionCount }} {{ item.questionCount === 1 ? 'pergunta' : 'perguntas' }}
-      </template>
-    </TemplatesTable>
-  </div>
+  <CreateAnamnesisModal v-if="isModalOpen" :template-id-to-edit="editingTemplateId" :template-to-duplicate="templateToDuplicate" @close="closeModal" />
+  <Teleport defer to="#tab-actions">
+    <AppButton v-if="templates.length" size="sm" variant="primary" @click="openCreateModal"><AnimatedIcon name="add" :size="16" />Novo modelo</AppButton>
+  </Teleport>
+  <TemplatesList :items="templates" :loading="anamnesisStore.isFetchingTemplates" :failed="anamnesisStore.templatesFailed" empty-text="Monte as perguntas que o paciente responde antes da consulta." :delete-templates="deleteTemplates" @retry="anamnesisStore.fetchTemplates()" @create="openCreateModal" @edit="openEditModal" @duplicate="openDuplicateModal">
+    <template #detail="{ item }">{{ item.questionCount === 1 ? '1 pergunta' : `${item.questionCount || 0} perguntas` }}</template>
+  </TemplatesList>
 </template>

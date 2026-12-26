@@ -15,12 +15,12 @@ instruções de pareamento e skeleton; não apresenta histórico ou metadados si
   após escolher as duas datas. Não recriar controles locais nem usar dois campos
   separados para datas de um período. Datas únicas e navegação da agenda por dia,
   semana ou mês mantêm seus controles específicos.
-- Em Configurações, a ação principal fica à direita do header, via Teleport para #tab-actions, com AppButton variant="primary" e o azul principal do tema. Não repetir o título do header no conteúdo.
+- Em [Configurações](configuracoes.md), a ação principal fica à direita do header, via `<Teleport defer to="#tab-actions">`, com AppButton variant="primary" e o azul principal do tema. Não repetir o título do header no conteúdo.
 - Carregamento de listas deve usar AppSkeleton com distribuição semelhante às linhas finais, sem substituir a lista apenas por texto de carregamento.
 - Listagens tabulares usam AppTableList como estrutura, cabeçalho discreto, linhas alinhadas e ações à direita. Não aplicar display:flex diretamente a td; usar um contêiner interno. Em telas estreitas, preservar acesso às colunas por rolagem horizontal.
 - [Pacientes](listagem-pacientes.md) não é tabela: a página rola e a lista cresce ao descer.
-- [Listagem de workflows](listagem-workflows.md) usa painel de altura fixa, na altura útil da janela, com
-  rolagem interna, cards no celular e paginação fora da rolagem, inclusive quando há apenas um registro.
+- [Workflows](listagem-workflows.md) não é tabela: lista à esquerda e automação aberta à direita, cada uma com a própria
+  rolagem; no celular a página rola e a automação aberta ocupa a tela.
 - Editar e definir padrão usam AppButton com ícone e variante visível (outline); ações não podem aparecer como texto solto sem estilo.
 - Opções booleanas, como Usar como unidade padrão, usam Switch, com rótulo, estado selecionado e estado desabilitado perceptíveis. Não usar checkbox nativo sem estilo.
 - Formulários de endereço consultam CEP usando a integração existente em api/external.js. Exibir consulta em andamento, permitir nova tentativa e preenchimento manual em caso de falha. Não sobrescrever edições feitas enquanto a consulta estava em andamento nem aplicar respostas de um CEP anterior.

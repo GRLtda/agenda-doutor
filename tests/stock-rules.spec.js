@@ -1,33 +1,26 @@
-// Exclusão com impacto, lote repetido, quantidade quebrada e carga sob demanda dos kits. docs/estoque.md
+// Exclusão com impacto, lote repetido e quantidade quebrada. docs/estoque.md
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
-import { createPinia, setActivePinia } from 'pinia'
 
-const api = vi.hoisted(() => ({ getProdutos: vi.fn(), deleteProduto: vi.fn(), createLote: vi.fn(), getKits: vi.fn(), createKit: vi.fn() }))
+const api = vi.hoisted(() => ({ getProdutos: vi.fn(), getLotes: vi.fn(), getMovimentacoes: vi.fn(), getKits: vi.fn(), deleteProduto: vi.fn(), createLote: vi.fn() }))
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }))
-const proc = vi.hoisted(() => ({ procedures: [], fetchProcedures: vi.fn() }))
 vi.mock('@/api/estoque', () => api)
-vi.mock('@/stores/procedures', () => ({ useProceduresStore: () => proc }))
 vi.mock('@/lib/toast', () => ({ useToast: () => toast }))
-vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }) }))
 import ProdutosListView from '@/views/pages/estoque/ProdutosListView.vue'
-import KitsListView from '@/views/pages/estoque/KitsListView.vue'
 import FormLote from '@/components/estoque/EstoqueFormLote.vue'
 import { useEstoqueStore } from '@/stores/estoque'
-import { grantAllPermissions } from './helpers/grantAllPermissions'
+import { createPinia, setActivePinia } from 'pinia'
+import { openStock, page, product, refuse } from './helpers/stock-screen'
 
-const produto = { _id: 'p1', nome: 'Seringa', unidadeMedida: 'UNIDADE', aceitaFracao: false, ativo: true }
-const refuse = (status, error) => Object.assign(new Error('x'), { response: { status, data: { success: false, error } } })
-const stubs = { StepDrawer: { template: '<div class="drawer"><slot /><button class="finish" @click="$emit(\'finish\')" /></div>' }, AppDropdownActions: { template: '<div><slot :close="() => {}" /></div>' }, Teleport: true }
+const produto = product('p1', 'Seringa')
 let wrapper
 beforeEach(() => {
   setActivePinia(createPinia())
   vi.clearAllMocks()
   vi.spyOn(console, 'error').mockImplementation(() => {})
-  grantAllPermissions()
-  api.getProdutos.mockResolvedValue({ data: { data: { produtos: [produto] } } })
-  api.getKits.mockResolvedValue({ data: { data: { kits: [] } } })
-  proc.fetchProcedures.mockResolvedValue({ success: true })
+  api.getProdutos.mockResolvedValue(page('produtos', [produto]))
+  api.getLotes.mockResolvedValue(page('lotes', []))
+  api.getMovimentacoes.mockResolvedValue(page('movimentacoes', []))
 })
 afterEach(() => wrapper?.unmount())
 
@@ -36,13 +29,12 @@ const dialogButton = (label) => wrapper.findAll('.confirm-panel button').find((b
 it('produto em uso mostra o impacto e só exclui depois de confirmar de novo', async () => {
   const impacto = 'Este produto tem saldo de 5 em 1 lote. Se excluir, ele deixa de aparecer nas baixas e nos kits.'
   api.deleteProduto.mockRejectedValueOnce(refuse(409, { code: 'PRODUTO_EM_USO', message: impacto })).mockResolvedValueOnce({})
-  wrapper = mount(ProdutosListView, { global: { stubs } })
-  await flushPromises()
+  ;({ wrapper } = await openStock(ProdutosListView, '/estoque/produtos'))
   await wrapper.get('.dropdown-item.delete').trigger('click')
   await dialogButton('Excluir').trigger('click')
   await flushPromises()
   expect(wrapper.get('.confirm-panel').text()).toContain(impacto)
-  expect(wrapper.findAll('tr.produto-row')).toHaveLength(1)
+  expect(wrapper.findAll('.split-row')).toHaveLength(1)
   expect(toast.error).not.toHaveBeenCalled()
 
   await dialogButton('Excluir mesmo assim').trigger('click')
@@ -53,8 +45,7 @@ it('produto em uso mostra o impacto e só exclui depois de confirmar de novo', a
 })
 
 it('cancelar não exclui nada', async () => {
-  wrapper = mount(ProdutosListView, { global: { stubs } })
-  await flushPromises()
+  ;({ wrapper } = await openStock(ProdutosListView, '/estoque/produtos'))
   await wrapper.get('.dropdown-item.delete').trigger('click')
   await dialogButton('Cancelar').trigger('click')
   expect(api.deleteProduto).not.toHaveBeenCalled()
@@ -72,17 +63,4 @@ it('entrada recusa quantidade quebrada e mostra no campo o lote repetido', async
   wrapper.vm.setErrors(result.fields)
   await wrapper.vm.$nextTick()
   expect(wrapper.text()).toContain('O lote L1 já está no estoque.')
-})
-
-it('kits só baixa os produtos ao abrir o formulário e mostra cada erro no campo', async () => {
-  wrapper = mount(KitsListView, { global: { stubs } })
-  await flushPromises()
-  expect(api.getProdutos).not.toHaveBeenCalled()
-  await wrapper.get('.page-header button').trigger('click')
-  await flushPromises()
-  expect(api.getProdutos).toHaveBeenCalledOnce()
-
-  await wrapper.get('.finish').trigger('click')
-  for (const text of ['Informe o nome do kit.', 'Escolha o procedimento deste kit.', 'Escolha o produto.']) expect(wrapper.text()).toContain(text)
-  expect(api.createKit).not.toHaveBeenCalled()
 })

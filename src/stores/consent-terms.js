@@ -29,6 +29,7 @@ export const useConsentTermsStore = defineStore('consentTerms', () => {
     // Estado para templates
     const templates = ref([])
     const isFetchingTemplates = ref(false)
+    const templatesFailed = ref(false) // a lista não veio: a tela oferece tentar de novo
     const isLoading = ref(false)
 
     // Estado para termos do paciente
@@ -50,6 +51,7 @@ export const useConsentTermsStore = defineStore('consentTerms', () => {
 
     async function fetchTemplates() {
         isFetchingTemplates.value = true
+        templatesFailed.value = false
         try {
             const response = await apiGetTemplates()
             templates.value = response.data
@@ -57,6 +59,7 @@ export const useConsentTermsStore = defineStore('consentTerms', () => {
             console.error('Erro ao buscar modelos de termos:', error)
             toast.error(apiMessage(error, 'Os modelos de termo não foram carregados. Confira sua conexão e tente de novo.'))
             templates.value = []
+            templatesFailed.value = true
         } finally {
             isFetchingTemplates.value = false
         }
@@ -298,6 +301,7 @@ export const useConsentTermsStore = defineStore('consentTerms', () => {
         templates,
         isLoading,
         isFetchingTemplates,
+        templatesFailed,
         patientTerms,
         publicTerm,
         pendingTermsList,

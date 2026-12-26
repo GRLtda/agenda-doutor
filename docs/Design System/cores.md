@@ -81,9 +81,8 @@ Esses valores existem como tokens da [paleta primitiva](#paleta-primitiva).
 
 ## Estados semânticos
 
-Reutilize o badge ou botão responsável pelo estado. As cores abaixo refletem
-o [badge financeiro](../../src/components/financeiro/FinanceiroStatusBadge.vue)
-e a validação dos campos, sem criar um novo tema global.
+Reutilize o badge ou botão responsável pelo estado. As cores abaixo valem para
+selos de situação e validação dos campos, sem criar um novo tema global.
 
 | Estado | Texto / destaque | Fundo de apoio | Situação |
 | --- | --- | --- | --- |

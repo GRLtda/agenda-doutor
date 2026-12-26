@@ -1,0 +1,16 @@
+/* Lista das telas de estoque: ferramentas do título, nomes dos grupos e linhas de espera. */
+.split { --split-list: max(420px, 46cqi); }
+.tools { display: flex; flex-shrink: 0; align-items: center; gap: var(--ds-space-2); }
+/* A busca aberta fica com a linha toda. */
+.tools:has(.search) { flex: 1; justify-content: flex-end; }
+.tools > .search { flex: 1; width: auto; max-width: 420px; }
+.tools:has(.search) .extra { display: none; }
+ul { margin: 0; padding: 0; list-style: none; }
+h3 { position: sticky; z-index: 1; top: 0; display: flex; align-items: center; gap: 8px; padding: 6px var(--ds-space-4); background: var(--ds-surface-subtle); font-size: var(--ds-font-xs); font-weight: 600; color: var(--ds-text-muted); }
+h3 i { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+/* Desconta o nome do grupo, que fica preso no alto. */
+section li { scroll-margin-top: 28px; }
+li + li, .waiting + .waiting { border-top: 1px solid var(--ds-border); }
+.waiting { display: flex; align-items: center; gap: var(--ds-space-3); min-height: 62px; padding: 10px var(--ds-space-4); }
+.waiting span { display: grid; flex: 1; gap: 8px; }
+@container (max-width: 940px) { .split { --split-list: clamp(320px, 45cqi, 420px); } }
