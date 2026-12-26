@@ -214,29 +214,21 @@ Os stores `records` (`createRecord`/`updateRecord`) e `patients.checkout` devolv
 
 ## Checkout
 
-`CheckoutModal` segue a página Checkout do desenho (artefato “Atendimento do médico —
-Redesenho”) e é a referência do padrão [Sidebar com etapas](sidebar-etapas.md). Abre num
-`StepDrawer size="wide"` (680px); cabeçalho, barras e rodapé vêm do componente e só o conteúdo
-das etapas é da tela:
+`CheckoutModal` abre num `StepDrawer` ([Sidebar com etapas](sidebar-etapas.md)); o conteúdo usa `PatientPanel` e
+[MoneyLines](componentes-compartilhados.md#moneylines). O Total fica no cabeçalho.
 
-- Cabeçalho: “Finalizar atendimento”, paciente · data às hora e Total à direita (slot `aside`).
-  O botão de fechar é o círculo de fora na web e o X de dentro só no celular. Abaixo, três etapas
-  em barras de 4px (verde concluída, azul atual) com
-  resumo vivo: “N procedimentos”, “R$ X recebido”, “R$ X em A receber” ou “Quitado”.
+- **Resumo**: o que foi feito, com "de R$ X, N% de desconto" na linha do item (nada riscado), desconto e total. Quem vê valores
+  tem também custo e lucro estimados e "Ajustar custos deste atendimento", recolhido.
+- **Recebimento**: a conta (total, recebido, falta), o combinado no orçamento com **Usar**, a chave "Receber agora" e o
+  lançamento: forma, valor, parcelas no crédito e os atalhos "Tudo" e "Metade". Depois de adicionar, o valor já vem com o que
+  falta; quando não falta nada, o lançamento some.
+- **Saldo pendente**: a conta de novo, forma prevista, vencimento, "Dividir em parcelas" com a data e o valor de cada uma
+  (31/01, 28/02, 31/03: sempre a partir do primeiro vencimento; a API grava as datas recebidas), e
+  **Retorno recomendado** (7 a 365 dias), salvo depois de finalizar.
 - **Sem valor a cobrar** há uma etapa só: resumo, retorno recomendado e Finalizar.
-- Resumo: itens com preço original riscado e desconto, métricas (Desconto, Custo
-  estimado, Lucro estimado) e “Ajustar custos deste atendimento” recolhível.
-- Recebimento: chave “Receber agora”, cartões Total recebido / Falta receber, novo
-  pagamento com forma em chips, valor grande, parcelas no cartão (Crédito), atalhos
-  “Receber …” e “Metade …” e “Adicionar pagamento”. Depois de adicionar, o valor já
-  vem com o que falta. A lista mostra “Recebido às HH:MM” (só exibição).
-- Saldo pendente: cartão “Saldo em A receber”, forma prevista e vencimento, chave
-  “Parcelar saldo pendente” com a lista “1/3 · vence dd/mm/aaaa” e o resumo final.
-  Também tem **Retorno recomendado** (7 a 365 dias). Ele é salvo depois de finalizar, aparece no detalhe do
-  agendamento, e **Agendar retorno** já abre no dia sugerido, com o tipo Retorno.
-- Orçamento importado: os pagamentos já vêm com as formas e os valores combinados.
-- Rodapé: Voltar (ou Cancelar na etapa 1) na ponta esquerda, **Agendar retorno** centralizado
-  (botão do meio, “Retorno” com ícone no celular) e Continuar ou Finalizar (azul) na ponta direita.
+- **Agendar retorno**, no meio do rodapé, abre no dia sugerido, com o tipo Retorno.
+
+Entrar e sair de um campo sem escrever não muda o valor nem marca o custo como ajustado (`tests/step-drawer-pieces.spec.js`).
 
 Finalizar não fica desabilitado sem explicação: ao clicar com algo
 faltando, o motivo aparece no campo (vencimento, forma prevista, parcelas) ou abaixo
@@ -247,25 +239,15 @@ Não há toast de erro.
 
 ## Aplicar termo
 
-`AssignConsentTermModal` segue a página “Aplicar termo” do desenho. Abre num
-`StepDrawer size="lg"` a partir da aba Termos (atendimento e ficha da paciente), com o
-cabeçalho e o rodapé do [padrão de sidebar](sidebar-etapas.md) (Cancelar à esquerda, ação final à direita, erro na faixa do rodapé), o conteúdo
-na largura inteira do painel e só `AppButton` nas ações: **Novo modelo**, Criar modelo, Tentar
-de novo, Conectar WhatsApp, Abrir termo em tela cheia, Copiar, Cancelar, Aplicar e Voltar ao
-atendimento. Os cartões de modelo e de forma de assinatura continuam sendo opções de rádio.
+`AssignConsentTermModal` abre da aba Termos do atendimento, da ficha do paciente e da lista de termos. A tela só fala em
+"atendimento" quando recebe `appointmentId`; o texto legal do termo não é mexido.
 
-- Modelo do termo: busca e lista em rádio. Vêm primeiro os **Sugeridos** (modelos
-  ligados a um procedimento do atendimento, em Configurações › Termos › “Procedimentos
-  que pedem este termo”), depois os não assinados e por fim os **Já assinados**. O
-  primeiro sugerido vem marcado. “Pré-visualizar” busca o texto já preenchido com os
-  dados da paciente só quando é aberto. Sem modelos, aparece o estado vazio com
-  “Criar modelo”.
-- Como a paciente vai assinar, nesta ordem: **WhatsApp** (desligado, com o motivo e
-  “Conectar WhatsApp”, quando a clínica não está conectada ou a paciente não tem
-  telefone), **Neste aparelho** e **Só o link**. **WhatsApp é o padrão** e vem marcado
-  quando está disponível; sem WhatsApp, vem “Neste aparelho”. Se a pessoa escolher outro
-  canal, a escolha é respeitada e não é trocada sozinha (só cai para “Neste aparelho”
-  se o WhatsApp ficar indisponível). A validade é fixa em 30 dias; não há escolha.
+- Modelo: lista com busca ([ChoiceList](componentes-compartilhados.md#choicelist)). Vêm primeiro os **Sugeridos** (ligados a um
+  procedimento do atendimento, em Configurações › Termos), depois os não assinados e por fim os **já assinados**. O primeiro
+  sugerido vem marcado. A prévia busca o texto já preenchido só quando é aberta.
+- Como vai assinar, nesta ordem: **WhatsApp** (desligado, com o motivo, sem conexão ou telefone), **Neste aparelho** e **Só o
+  link**. O WhatsApp vem marcado quando está disponível; a escolha da pessoa não é trocada sozinha, a não ser que ele fique
+  indisponível. A validade do link é de 30 dias.
 - Depois de aplicar: a **mesma celebração da anamnese anexada** (cabeçalho com degradê
   animado pelo `StepDrawer success`, check Lottie e “Tudo pronto” do `StepSuccess`; ver
   [Celebração de conclusão](sidebar-etapas.md#celebração-de-conclusão)), o link no
@@ -281,26 +263,16 @@ atendimento. Os cartões de modelo e de forma de assinatura continuam sendo opç
 
 ## Adicionar procedimento
 
-`AddProcedureModal` segue a página “Adicionar procedimento” do desenho, num
-`StepDrawer size="wide"` ([Sidebar com etapas](sidebar-etapas.md): barras de etapa, Cancelar/Voltar
-à esquerda, Continuar/Adicionar à direita), em três etapas:
+`AddProcedureModal`, em três etapas:
 
-1. **Procedimento**: busca, chips de categoria (o campo Categoria do cadastro de
-   procedimentos) e lista de opções com “Já neste atendimento”. Escolher só marca a opção;
-   Próximo sem escolha mostra “Escolha o procedimento para continuar.”.
-2. **Quantidade e valor**: botões − e + (1 em unidades, 0,1 em mL), campo de quantidade,
-   atalhos, desconto em % ou R$ com o equivalente ao lado e o resumo do valor. Logo abaixo,
-   na mesma etapa, o **consumo de estoque** (só dentro de um atendimento): os lotes sugeridos
-   pela API (vencem antes, primeiro), com aviso de vencimento próximo. “Trocar lote” lista os
-   outros lotes e pede o motivo (pelo menos 5 letras), que fica no histórico do estoque. Falta
-   de produto mostra o alerta com “Abrir estoque”. Com algo pendente (quantidade ou desconto
-   inválidos, estoque ainda carregando, sem verificar ou faltando, motivo da troca), Continuar
-   não avança e mostra o motivo.
-3. **Resumo**: procedimento, quantidade, valor unitário, subtotal, desconto, valor final e os
-   lotes que serão baixados. O botão final é “Adicionar ao atendimento”.
+1. **Procedimento**: busca, categorias do cadastro e lista com o preço e "Já lançado". Continuar sem escolher mostra o motivo.
+2. **Quantidade**: botões − e + (1 em unidades, 0,1 em mL), atalhos, desconto em % ou R$ e a conta. Dentro de um atendimento
+   aparece também **Sai do estoque**: os lotes sugeridos pela API, primeiro o que vence antes. "Trocar lote" lista os outros e pede
+   o motivo (pelo menos 5 letras), que fica no histórico. Falta de produto mostra "Abrir estoque". Com algo pendente, Continuar não
+   avança e diz por quê.
+3. **Conferir**: procedimento, conta e lotes que vão ser baixados.
 
-A quantidade dos itens de kit é a do cadastro. Campos e botões usam `FormInput`,
-`AppSearchInput` e `AppButton`.
+A quantidade dos itens de kit é a do cadastro.
 
 O prontuário usa a API v2 (`/v2/records`, `src/api/records.js`).
 

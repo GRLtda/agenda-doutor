@@ -632,7 +632,7 @@ function handleReschedule(appointmentToReschedule) {
   }
 
   initialAppointmentData.value = {
-    patient: patientId,
+    patient: patientData,
     doctor: appointmentToReschedule.doctor?._id || appointmentToReschedule.doctor || null,
     notes: appointmentToReschedule.notes || '',
     _id: appointmentToReschedule._id, // ID do agendamento para update
@@ -658,7 +658,7 @@ function handleReturn(appointment) {
   }
 
   initialAppointmentData.value = {
-    patient: patientId,
+    patient: patientData,
     _mode: 'reschedule', // Modo de retorno (cria novo com isReturn: true)
   }
 

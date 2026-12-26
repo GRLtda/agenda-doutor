@@ -1,12 +1,17 @@
 ﻿<script setup>
 import AppDateRangePicker from '@/components/global/AppDateRangePicker.vue'
 import { computed, onMounted, ref, watch } from 'vue'
-import { Trash2, Clock, Calendar, PartyPopper, Ban, Tag } from 'lucide-vue-next'
 import { useToast } from '@/lib/toast'
 import StepDrawer from '@/components/global/StepDrawer.vue'
 import StepDrawerAction from '@/components/global/StepDrawerAction.vue'
-import StyledSelect from '@/components/global/StyledSelect.vue'
-import Switch from '@/components/global/Switch.vue'
+import AppConfirmDialog from '@/components/global/AppConfirmDialog.vue'
+import AppTextarea from '@/components/global/AppTextarea.vue'
+import ChoiceList from '@/components/global/ChoiceList.vue'
+import SummaryRows from '@/components/global/SummaryRows.vue'
+import SwitchRow from '@/components/global/SwitchRow.vue'
+import TeamAvatar from '@/components/global/TeamAvatar.vue'
+import PatientPanel from '@/components/pages/pacientes/PatientPanel.vue'
+import { stepIcon } from '@/components/global/stepIcon'
 import FormInput from '@/components/global/FormInput.vue'
 import { useScheduleBlocksStore } from '@/stores/scheduleBlocks'
 import { useClinicStore } from '@/stores/clinic'
@@ -34,11 +39,11 @@ const ALL_DOCTORS_OPTION = '__ALL_DOCTORS__'
 const isEditMode = computed(() => !!props.initialData?._id)
 
 const blockTypes = [
-  { value: 'folga', label: 'Folga', icon: Clock },
-  { value: 'compromisso', label: 'Compromisso', icon: Calendar },
-  { value: 'ferias', label: 'Férias', icon: PartyPopper },
-  { value: 'indisponivel', label: 'Indisponível', icon: Ban },
-  { value: 'outro', label: 'Outro', icon: Tag },
+  { value: 'folga', label: 'Folga' },
+  { value: 'compromisso', label: 'Compromisso' },
+  { value: 'ferias', label: 'Férias' },
+  { value: 'indisponivel', label: 'Indisponível' },
+  { value: 'outro', label: 'Outro' },
 ]
 
 const clinicDoctorOptions = computed(() => {
@@ -339,10 +344,25 @@ async function handleSubmit() {
   emit('close')
 }
 
+// O que vai acontecer, em uma leitura só, antes de salvar.
+const summary = computed(() => {
+  const { doctor, isAllDay, startDate, startTime, endDate, endTime } = form.value
+  const day = (value) => new Date(value).toLocaleDateString('pt-BR', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, '')
+  const oneDay = startDate && endDate && new Date(startDate).toDateString() === new Date(endDate).toDateString()
+  const start = startDate ? `${day(startDate)}${isAllDay ? '' : `, ${startTime}`}` : ''
+  const end = endDate ? `${day(endDate)}${isAllDay ? '' : `, ${endTime}`}` : ''
+  return [
+    { key: 'who', label: 'Agenda de', value: doctorOptions.value.find((option) => option.value === doctor)?.label || '' },
+    ...(oneDay
+      ? [{ key: 'when', label: 'Fechada', value: isAllDay ? `${start}, o dia inteiro` : `${start} às ${endTime}` }]
+      : [{ key: 'from', label: 'Fecha', value: start }, { key: 'to', label: 'Reabre depois de', value: end }]),
+  ]
+})
+
+const isAskingDelete = ref(false)
 async function handleDelete() {
+  isAskingDelete.value = false
   if (!isEditMode.value) return
-  const confirmed = window.confirm('Deseja excluir este bloqueio de agenda?')
-  if (!confirmed) return
 
   submitError.value = ''
   const { success, error } = await scheduleBlocksStore.deleteBlock(props.initialData._id)
@@ -360,7 +380,7 @@ async function handleDelete() {
 <template>
   <StepDrawer
     :title="isEditMode ? 'Editar bloqueio' : 'Novo bloqueio de agenda'"
-    subtitle="Defina um período de indisponibilidade para impedir agendamentos neste intervalo."
+    subtitle="Ninguém consegue marcar paciente neste período."
     :finish-label="isEditMode ? 'Salvar alterações' : 'Criar bloqueio'"
     error-title="Não foi possível salvar."
     :loading="scheduleBlocksStore.isLoading"
@@ -369,156 +389,64 @@ async function handleDelete() {
     @close="$emit('close')"
   >
     <template v-if="isEditMode" #footer-middle>
-      <StepDrawerAction :icon="Trash2" label="Excluir" @click="handleDelete" />
+      <StepDrawerAction :icon="stepIcon('trash')" label="Excluir" tone="danger" @click="isAskingDelete = true" />
     </template>
 
+    <PatientPanel v-if="showDoctorField" title="Agenda de quem" flush>
+      <ChoiceList v-model="form.doctor" :options="doctorOptions" label="Profissional" placeholder="Buscar profissional" :error="errors.doctor || ''">
+        <template #before="{ option }"><TeamAvatar v-if="option.person" :person="option.person" :size="32" /></template>
+      </ChoiceList>
+    </PatientPanel>
 
-    <template #default>
-      <div class="content">
-        <div v-if="showDoctorField" class="form-group">
-          <label class="form-label">Profissional responsável</label>
-          <StyledSelect
-            v-model="form.doctor"
-            :options="doctorOptions"
-            :error="!!errors.doctor"
-            placeholder="Selecione o profissional"
-            :disabled="isCurrentUserDoctor"
-          />
-          <p v-if="errors.doctor" class="error-message">{{ errors.doctor }}</p>
+    <PatientPanel title="Motivo">
+      <div class="stack">
+        <FormInput v-model="form.title" label="Título" placeholder="Ex.: Férias, congresso" :error="errors.title" required />
+        <div class="chips" role="radiogroup" aria-label="Tipo">
+          <button v-for="type in blockTypes" :key="type.value" type="button" role="radio" :aria-checked="form.type === type.value" @click="form.type = type.value">{{ type.label }}</button>
         </div>
+        <p v-if="errors.type" class="error" role="alert">{{ errors.type }}</p>
+        <AppTextarea v-model="form.notes" label="Observação (opcional)" placeholder="Só a equipe vê" :rows="2" />
+      </div>
+    </PatientPanel>
 
-        <FormInput
-          v-model="form.title"
-          label="Título do bloqueio"
-          placeholder="Ex: Férias, Congresso, Compromisso pessoal"
-          :error="errors.title"
-          :required="true"
-        />
-
-        <div class="form-group">
-          <label class="form-label">Tipo</label>
-          <StyledSelect
-            v-model="form.type"
-            :options="blockTypes"
-            :error="!!errors.type"
-            placeholder="Selecione o tipo"
-          />
-          <p v-if="errors.type" class="error-message">{{ errors.type }}</p>
-        </div>
-
-        <Switch v-model="form.isAllDay" label="Dia inteiro" />
-
+    <PatientPanel title="Quando" flush>
+      <SwitchRow v-model="form.isAllDay" label="Dia inteiro" />
+      <div class="when">
         <AppDateRangePicker
+          compact
           :model-value="[form.startDate, form.endDate]"
-          label="Período do bloqueio"
-          :error="errors.startDate || errors.endDate || ''"
+          label="Período"
+          :error="errors.startDate || errors.endDate || (form.isAllDay && errors.interval) || ''"
           @update:model-value="updateBlockPeriod"
         />
-        <div class="date-time-grid">
-          <FormInput
-            v-model="form.startTime"
-            class="time-field"
-            label="Hora início"
-            type="time"
-            :disabled="form.isAllDay"
-            :error="errors.startTime"
-            :required="!form.isAllDay"
-            @update:model-value="clearTimeError('startTime')"
-          />
-          <FormInput
-            v-model="form.endTime"
-            class="time-field"
-            label="Hora fim"
-            type="time"
-            :disabled="form.isAllDay"
-            :error="errors.endTime || errors.interval"
-            :required="!form.isAllDay"
-            @update:model-value="clearTimeError('endTime')"
-          />
+        <div v-if="!form.isAllDay" class="times">
+          <FormInput v-model="form.startTime" label="Das" type="time" :error="errors.startTime" @update:model-value="clearTimeError('startTime')" />
+          <FormInput v-model="form.endTime" label="Até" type="time" :error="errors.endTime || errors.interval" @update:model-value="clearTimeError('endTime')" />
         </div>
-
-        <div class="form-group">
-          <label class="form-label">Observação</label>
-          <textarea
-            v-model="form.notes"
-            class="notes-textarea"
-            placeholder="Observações internas (opcional)"
-            rows="4"
-          ></textarea>
-        </div>
-
       </div>
-    </template>
+    </PatientPanel>
 
+    <PatientPanel title="Resumo" flush><SummaryRows :rows="summary" /></PatientPanel>
   </StepDrawer>
+  <AppConfirmDialog
+    v-model="isAskingDelete"
+    title="Excluir este bloqueio?"
+    description="O período volta a aceitar agendamentos. Não dá para desfazer."
+    confirm-label="Excluir"
+    @confirm="handleDelete"
+  />
 </template>
 
 <style scoped>
-
-.content {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
-.content :deep(.form-group) {
-  margin-bottom: 0;
-}
-
-.form-group {
-  text-align: left;
-}
-
-.form-label {
-  display: block;
-  margin-bottom: 0.5rem;
-  font-size: 0.875rem;
-  font-weight: 500;
-  color: var(--ds-slate-700);
-}
-
-.date-time-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.75rem;
-  align-items: end;
-}
-
-.date-time-grid .form-group {
-  margin-bottom: 0;
-}
-
-.date-time-grid :deep(.time-field) {
-  margin-bottom: 0;
-}
-
-.notes-textarea {
-  width: 100%;
-  border: 1px solid var(--ds-slate-300);
-  border-radius: 0.75rem;
-  padding: 0.75rem 0.9rem;
-  resize: none;
-  min-height: 110px;
-  font-size: 0.95rem;
-}
-
-.notes-textarea:focus {
-  outline: none;
-  border-color: var(--azul-principal);
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.25);
-}
-
-.error-message {
-  color: var(--ds-red-500);
-  font-size: 0.8rem;
-  margin-top: 0.4rem;
-}
-
-@media (max-width: 768px) {
-  .date-time-grid {
-    grid-template-columns: 1fr;
-  }
-
-}
+.stack { display: grid; gap: var(--ds-space-4); }
+.stack > *, .times > * { margin: 0; }
+.when { display: grid; gap: var(--ds-space-4); padding: var(--ds-space-4); border-top: 1px solid var(--ds-border); }
+.times { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ds-space-3); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips button { height: var(--ds-control-height-md); padding: 0 var(--ds-space-3); border: 1px solid var(--ds-border-control); border-radius: var(--ds-radius-control); background: var(--ds-control-bg); font: inherit; color: var(--ds-text-secondary); cursor: pointer; }
+.chips button:hover { border-color: var(--ds-border-control-hover); }
+.chips button[aria-checked='true'] { border-color: var(--azul-principal); background: var(--ds-surface-brand); font-weight: 500; color: var(--azul-principal); }
+.chips button:focus-visible { outline: 2px solid var(--ds-border-focus); outline-offset: -2px; }
+.error { font-size: var(--ds-font-sm); color: var(--ds-text-danger); }
+@media (max-width: 640px) { .when { padding-inline: var(--ds-space-3); } }
 </style>
-

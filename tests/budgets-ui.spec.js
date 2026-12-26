@@ -105,7 +105,7 @@ describe('valor por forma de pagamento', () => {
   it('inclui item fora do catálogo', async () => {
     const wrapper = await open(BudgetModal, { patientId: 'x' })
     await button(wrapper, 'Adicionar').trigger('click')
-    wrapper.findAllComponents({ name: 'StyledSelect' })[0].vm.$emit('update:modelValue', 'custom')
+    wrapper.getComponent({ name: 'ChoiceList' }).vm.$emit('update:modelValue', 'custom')
     await flushPromises()
     await button(wrapper, 'Adicionar item').trigger('click')
     expect(wrapper.text()).toContain('Dê um nome ao item.')

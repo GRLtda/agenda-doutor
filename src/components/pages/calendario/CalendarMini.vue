@@ -9,7 +9,7 @@ import {
   CalendarHeading, CalendarNext, CalendarPrev, CalendarRoot,
 } from 'reka-ui'
 
-const props = defineProps({ modelValue: { type: Date, required: true }, week: Boolean, focus: Boolean })
+const props = defineProps({ modelValue: { type: Date, required: true }, week: Boolean, focus: Boolean, free: Boolean, blank: Boolean }) // free: as setas só mudam o mês à vista; o dia escolhido fica. blank: nenhum dia escolhido ainda
 // `browse`: trocou de mês pelas setas; o Calendário vai junto.
 const emit = defineEmits(['update:modelValue', 'browse'])
 const value = computed(() => new CalendarDate(props.modelValue.getFullYear(), props.modelValue.getMonth() + 1, props.modelValue.getDate()))
@@ -17,6 +17,7 @@ const months = date => date.year * 12 + date.month
 const direction = ref(0)
 watch(value, (date, before) => { direction.value = Math.sign(months(date) - months(before)) }, { flush: 'sync' })
 function browse(date) {
+  if (props.free) return
   const difference = months(date) - months(value.value)
   if (difference) emit('browse', addMonths(props.modelValue, difference))
 }
@@ -26,7 +27,7 @@ const choose = date => date && emit('update:modelValue', date.toDate(getLocalTim
 </script>
 
 <template>
-  <CalendarRoot v-slot="{ grid, weekDays }" :model-value="value" :placeholder="value" :style="{ '--dir': direction }" :initial-focus="focus" locale="pt-BR" :week-starts-on="1" weekday-format="short" :fixed-weeks="focus" prevent-deselect @update:placeholder="browse" @update:model-value="choose">
+  <CalendarRoot v-slot="{ grid, weekDays }" :model-value="blank ? undefined : value" :default-placeholder="value" :placeholder="free ? undefined : value" :style="{ '--dir': direction }" :initial-focus="focus" locale="pt-BR" :week-starts-on="1" weekday-format="short" :fixed-weeks="focus" prevent-deselect @update:placeholder="browse" @update:model-value="choose">
     <CalendarHeader class="top">
       <CalendarPrev class="nav" aria-label="Mês anterior"><ChevronLeft :size="18" /></CalendarPrev>
       <CalendarHeading class="heading" />
@@ -65,5 +66,6 @@ const choose = date => date && emit('update:modelValue', date.toDate(getLocalTim
 .cell:first-child .in-week { border-radius: var(--ds-radius-control) 0 0 var(--ds-radius-control); }
 .cell:last-child .in-week { border-radius: 0 var(--ds-radius-control) var(--ds-radius-control) 0; }
 .day[data-selected] { border-radius: var(--ds-radius-control); background: var(--azul-principal); font-weight: 600; color: var(--branco); }
+@media (max-width: 768px) { .nav { width: 40px; height: 40px; } }
 @media (prefers-reduced-motion: reduce) { .table { animation: none; } }
 </style>

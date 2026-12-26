@@ -1,12 +1,11 @@
 ﻿<script setup>
 import { computed, ref, watch } from 'vue'
-import { Clock3, StickyNote, CheckCircle2 } from 'lucide-vue-next'
 import { format } from 'date-fns'
-import { ptBR } from 'date-fns/locale'
-import Datepicker from '@vuepic/vue-datepicker'
-import '@vuepic/vue-datepicker/dist/main.css'
+import AppDateField from '@/components/global/AppDateField.vue'
 import StepDrawer from '@/components/global/StepDrawer.vue'
-import TeamAvatar from '@/components/global/TeamAvatar.vue'
+import AnimatedIcon from '@/components/global/AnimatedIcon.vue'
+import SummaryRows from '@/components/global/SummaryRows.vue'
+import PatientPanel from '@/components/pages/pacientes/PatientPanel.vue'
 import AppButton from '@/components/global/AppButton.vue'
 import AppConfirmDialog from '@/components/global/AppConfirmDialog.vue'
 import FormInput from '@/components/global/FormInput.vue'
@@ -14,7 +13,6 @@ import { useAppointmentsStore } from '@/stores/appointments'
 import { apiMessage, parseApiError } from '@/utils/apiError'
 import { useScheduleBlocksStore } from '@/stores/scheduleBlocks'
 import { useToast } from '@/lib/toast'
-import { formatDateTime } from '@/utils/format'
 
 const props = defineProps({
   blockId: {
@@ -104,11 +102,30 @@ watch(
 )
 
 const pendingCount = computed(() => conflicts.value.length)
-const headerSubtitle = computed(() =>
-  props.pendingBlockPayload?.payload
-    ? `Resolva ${pendingCount.value} agendamento(s) impactado(s) para concluir o bloqueio ${props.blockTitle}.`
-    : `O bloqueio ${props.blockTitle} foi criado e impactou ${pendingCount.value} agendamento(s).`,
-)
+const headerSubtitle = computed(() => {
+  if (!pendingCount.value) return props.blockTitle
+  const count = pendingCount.value === 1 ? '1 paciente marcado' : `${pendingCount.value} pacientes marcados`
+  return props.pendingBlockPayload?.payload
+    ? `${count} no período de "${props.blockTitle}". Resolva para criar o bloqueio.`
+    : `${count} no período de "${props.blockTitle}".`
+})
+const actions = [
+  { value: 'reschedule', label: 'Remarcar', confirm: 'Salvar novo horário' },
+  { value: 'status_done', label: 'Já foi atendido', confirm: 'Marcar como realizado' },
+  { value: 'status_no_show', label: 'Faltou', confirm: 'Marcar falta' },
+  { value: 'status_cancelled', label: 'Cancelar', confirm: 'Cancelar agendamento' },
+]
+const actionOf = (id) => actions.find((action) => action.value === actionByAppointment.value[id])
+const details = (conflict) => [
+  { key: 'when', label: 'Horário', value: `${format(new Date(conflict.startTime), 'dd/MM/yyyy, HH:mm')} às ${format(new Date(conflict.endTime), 'HH:mm')}` },
+  { key: 'who', label: 'Profissional', value: conflict.doctorName },
+  { key: 'status', label: 'Situação', value: conflict.status },
+  { key: 'notes', label: 'Observação', value: conflict.notes },
+]
+function setDay(id, value) {
+  const [year, month, day] = value.split('-').map(Number)
+  formByAppointment.value[id].date = value ? new Date(year, month - 1, day) : null
+}
 const hasPendingConflicts = computed(() => pendingCount.value > 0)
 const pendingPayloadData = computed(() => props.pendingBlockPayload?.payload || null)
 
@@ -266,132 +283,59 @@ function closeDrawer() {
 
 <template>
   <StepDrawer
-    size="xl"
-    title="Resolver conflitos do bloqueio"
+    size="lg"
+    title="Resolver conflitos"
     :subtitle="headerSubtitle"
     cancel-label="Fechar"
     hide-finish
     @close="closeDrawer"
   >
+    <p v-if="!hasPendingConflicts" class="empty">Nenhum conflito pendente.</p>
 
-    <template #default>
-      <div class="content">
-        <div class="top-actions">
-          <AppButton variant="outline" :loading="isRefreshing" @click="refreshConflicts">
-            Atualizar lista
-          </AppButton>
+    <PatientPanel v-for="conflict in conflicts" :key="conflict.appointmentId" :title="conflict.patientName" flush>
+      <SummaryRows :rows="details(conflict)" />
+      <div class="resolve">
+        <div class="chips" role="radiogroup" :aria-label="`O que fazer com o agendamento de ${conflict.patientName}`">
+          <button
+            v-for="action in actions"
+            :key="action.value"
+            type="button"
+            role="radio"
+            :aria-checked="actionByAppointment[conflict.appointmentId] === action.value"
+            @click="setAction(conflict.appointmentId, action.value)"
+          >{{ action.label }}</button>
         </div>
 
-        <div v-if="!hasPendingConflicts" class="empty-state">
-          <CheckCircle2 :size="18" />
-          Nenhum conflito pendente.
+        <div v-if="actionByAppointment[conflict.appointmentId] === 'reschedule'" class="when">
+          <AppDateField
+            class="day"
+            label="Nova data"
+            :model-value="formByAppointment[conflict.appointmentId].date ? format(formByAppointment[conflict.appointmentId].date, 'yyyy-MM-dd') : ''"
+            @update:model-value="setDay(conflict.appointmentId, $event)"
+          />
+          <FormInput v-model="formByAppointment[conflict.appointmentId].startTime" label="Das" type="time" />
+          <FormInput v-model="formByAppointment[conflict.appointmentId].endTime" label="Até" type="time" />
         </div>
+        <FormInput
+          v-else-if="actionByAppointment[conflict.appointmentId] === 'status_cancelled'"
+          v-model="formByAppointment[conflict.appointmentId].cancellationReason"
+          label="Motivo do cancelamento (opcional)"
+          placeholder="Ex.: férias do profissional"
+        />
 
-        <article v-for="conflict in conflicts" :key="conflict.appointmentId" class="conflict-card">
-          <header class="card-header">
-            <div class="card-title">{{ conflict.patientName }}</div>
-            <div class="card-status">{{ conflict.status }}</div>
-          </header>
-
-          <div class="info-grid">
-            <div class="info-item">
-              <Clock3 :size="14" />
-              <span>{{ formatDateTime(conflict.startTime) }} - {{ format(new Date(conflict.endTime), 'HH:mm') }}</span>
-            </div>
-            <div class="info-item">
-              <TeamAvatar :person="{ _id: conflict.doctorId, name: conflict.doctorName }" :size="20" />
-              <span>{{ conflict.doctorName }}</span>
-            </div>
-            <div v-if="conflict.notes" class="info-item note-item">
-              <StickyNote :size="14" />
-              <span>{{ conflict.notes }}</span>
-            </div>
-          </div>
-
-          <div class="resolution-actions">
-            <button
-              class="action-chip"
-              :class="{ active: actionByAppointment[conflict.appointmentId] === 'reschedule' }"
-              @click="setAction(conflict.appointmentId, 'reschedule')"
-            >
-              Reagendar
-            </button>
-            <button
-              class="action-chip"
-              :class="{ active: actionByAppointment[conflict.appointmentId] === 'status_done' }"
-              @click="setAction(conflict.appointmentId, 'status_done')"
-            >
-              Marcar como realizado
-            </button>
-            <button
-              class="action-chip"
-              :class="{ active: actionByAppointment[conflict.appointmentId] === 'status_no_show' }"
-              @click="setAction(conflict.appointmentId, 'status_no_show')"
-            >
-              Marcar não compareceu
-            </button>
-            <button
-              class="action-chip"
-              :class="{ active: actionByAppointment[conflict.appointmentId] === 'status_cancelled' }"
-              @click="setAction(conflict.appointmentId, 'status_cancelled')"
-            >
-              Marcar cancelado
-            </button>
-          </div>
-
-          <div v-if="actionByAppointment[conflict.appointmentId] === 'reschedule'" class="resolution-form">
-            <div class="form-group">
-              <label class="form-label">Nova data</label>
-              <Datepicker
-                v-model="formByAppointment[conflict.appointmentId].date"
-                locale="pt-BR"
-                format="dd/MM/yyyy"
-                :enable-time-picker="false"
-                auto-apply
-                :teleport="true"
-              />
-            </div>
-
-            <div class="time-grid">
-              <FormInput
-                v-model="formByAppointment[conflict.appointmentId].startTime"
-                label="Hora início"
-                type="time"
-                :required="true"
-              />
-              <FormInput
-                v-model="formByAppointment[conflict.appointmentId].endTime"
-                label="Hora fim"
-                type="time"
-                :required="true"
-              />
-            </div>
-          </div>
-
-          <div
-            v-else-if="actionByAppointment[conflict.appointmentId] === 'status_cancelled'"
-            class="resolution-form"
-          >
-            <FormInput
-              v-model="formByAppointment[conflict.appointmentId].cancellationReason"
-              label="Motivo do cancelamento (opcional)"
-              placeholder="Informe o motivo, se necessário"
-            />
-          </div>
-
-          <div class="card-footer">
-            <AppButton
-              variant="primary"
-              :loading="loadingByAppointment[conflict.appointmentId]"
-              @click="applyResolution(conflict)"
-            >
-              Aplicar ação
-            </AppButton>
-          </div>
-        </article>
+        <AppButton
+          v-if="actionOf(conflict.appointmentId)"
+          class="apply"
+          size="sm"
+          :disabled="actionByAppointment[conflict.appointmentId] === 'reschedule' && !formByAppointment[conflict.appointmentId].date"
+          :variant="actionByAppointment[conflict.appointmentId] === 'status_cancelled' ? 'dangerous' : 'primary'"
+          :loading="loadingByAppointment[conflict.appointmentId]"
+          @click="applyResolution(conflict)"
+        >{{ actionOf(conflict.appointmentId).confirm }}</AppButton>
       </div>
-    </template>
+    </PatientPanel>
 
+    <AppButton variant="outline" size="lg" :loading="isRefreshing" @click="refreshConflicts"><AnimatedIcon name="refresh" :size="18" />Atualizar lista</AppButton>
   </StepDrawer>
   <AppConfirmDialog
     :model-value="!!overlapConflict"
@@ -406,148 +350,19 @@ function closeDrawer() {
 </template>
 
 <style scoped>
-
-.content {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
-.top-actions {
-  display: flex;
-  justify-content: flex-end;
-}
-
-.empty-state {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  color: var(--ds-green-700);
-  background: var(--ds-green-50);
-  border: 1px solid var(--ds-green-200);
-  border-radius: 0.75rem;
-  padding: 0.75rem;
-}
-
-.conflict-card {
-  border: 1px solid var(--ds-slate-200);
-  border-radius: 0.9rem;
-  padding: 1rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.85rem;
-}
-
-.card-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.card-title {
-  font-weight: 700;
-  color: var(--ds-slate-900);
-}
-
-.card-status {
-  font-size: 0.78rem;
-  color: var(--ds-slate-700);
-  background: var(--ds-slate-100);
-  border-radius: 9999px;
-  padding: 0.25rem 0.6rem;
-}
-
-.info-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 0.45rem;
-}
-
-.info-item {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  color: var(--ds-slate-600);
-  font-size: 0.86rem;
-}
-
-.note-item {
-  align-items: flex-start;
-}
-
-.resolution-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.action-chip {
-  border: 1px solid var(--ds-slate-300);
-  background: var(--branco);
-  color: var(--ds-slate-700);
-  border-radius: 9999px;
-  padding: 0.35rem 0.7rem;
-  font-size: 0.78rem;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.action-chip:hover {
-  border-color: var(--azul-principal);
-  color: var(--azul-principal);
-}
-
-.action-chip.active {
-  background: var(--ds-brand-75);
-  border-color: var(--azul-principal);
-  color: var(--azul-principal);
-}
-
-.resolution-form {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  background: var(--ds-slate-50);
-  border: 1px solid var(--ds-slate-200);
-  border-radius: 0.75rem;
-  padding: 0.75rem;
-}
-
-.form-group {
-  text-align: left;
-}
-
-.form-label {
-  display: block;
-  margin-bottom: 0.45rem;
-  font-size: 0.85rem;
-  color: var(--ds-slate-700);
-  font-weight: 500;
-}
-
-.time-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.65rem;
-}
-
-.card-footer {
-  display: flex;
-  justify-content: flex-end;
-}
-
-@media (max-width: 768px) {
-  .time-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .card-footer {
-    justify-content: stretch;
-  }
-
-  .card-footer :deep(.app-button) {
-    width: 100%;
-  }
+.empty { padding: var(--ds-space-8) var(--ds-space-4); text-align: center; color: var(--ds-text-muted); }
+.resolve { display: grid; gap: var(--ds-space-4); padding: var(--ds-space-4); border-top: 1px solid var(--ds-border); }
+.resolve > *, .when > * { margin: 0; }
+.apply { justify-self: end; }
+.when { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: var(--ds-space-3); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips button { height: var(--ds-control-height-md); padding: 0 var(--ds-space-3); border: 1px solid var(--ds-border-control); border-radius: var(--ds-radius-control); background: var(--ds-control-bg); font: inherit; color: var(--ds-text-secondary); cursor: pointer; }
+.chips button:hover { border-color: var(--ds-border-control-hover); }
+.chips button[aria-checked='true'] { border-color: var(--azul-principal); background: var(--ds-surface-brand); font-weight: 500; color: var(--azul-principal); }
+.chips button:focus-visible { outline: 2px solid var(--ds-border-focus); outline-offset: -2px; }
+@media (max-width: 640px) {
+  .resolve { padding-inline: var(--ds-space-3); }
+  .when { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .day { grid-column: 1 / -1; }
 }
 </style>

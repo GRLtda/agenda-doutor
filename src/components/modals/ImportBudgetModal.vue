@@ -1,11 +1,15 @@
 <script setup>
 import { useMoneyMask } from '@/composables/useMoneyMask'
 import { ref, computed, onMounted, watch } from 'vue'
-import { Download, Package, Receipt, Check } from 'lucide-vue-next'
 import StepDrawer from '@/components/global/StepDrawer.vue'
 import FormInput from '@/components/global/FormInput.vue'
+import ChoiceList from '@/components/global/ChoiceList.vue'
+import MoneyLines from '@/components/global/MoneyLines.vue'
+import PatientPanel from '@/components/pages/pacientes/PatientPanel.vue'
+import StatusPill from '@/components/global/StatusPill.vue'
+import { stepIcon } from '@/components/global/stepIcon'
 import { useBudgetsStore } from '@/stores/budgets'
-import { BUDGET_STATUS as statusLabels, formatDay, isBudgetExpired } from '@/utils/budgets'
+import { BUDGET_STATUS as statusLabels, formatDay, isBudgetExpired, toCents } from '@/utils/budgets'
 import { useToast } from '@/lib/toast'
 import { formatDate as formatShortDate } from '@/utils/format'
 import { formatCurrency as formatMoney } from '@/utils/format'
@@ -39,7 +43,7 @@ const submitError = ref('')
 const loadError = ref('')
 
 // Falhas ao listar e ao importar ficam no próprio painel (lista e faixa do rodapé), nunca em toast.
-const LOAD_ERROR = 'Não foi possível carregar os orçamentos do paciente. Feche o painel e abra de novo em instantes.'
+const LOAD_ERROR = 'Não foi possível carregar os orçamentos do paciente. Tente de novo em instantes.'
 const IMPORT_ERROR = 'O orçamento não foi importado e nenhum procedimento foi adicionado. Tente de novo.'
 
 async function loadBudgets() {
@@ -58,12 +62,29 @@ const confirmExpired = ref(false)
 const selectedExpired = computed(() => isBudgetExpired(availableBudgets.value.find((b) => b._id === selectedBudgetId.value)))
 watch(selectedBudgetId, () => { confirmExpired.value = false })
 
-const steps = [{ label: 'Orçamento' }]
-
-const { maskMoney } = useMoneyMask()
+const { maskMoney, canSeeValues } = useMoneyMask()
 const formatCurrency = (value) => maskMoney(value, formatMoney)
 
-const formatDate = (value) => formatShortDate(value, '')
+const count = (total) => `${total} ${total === 1 ? 'procedimento' : 'procedimentos'}`
+const options = computed(() => availableBudgets.value.map((budget) => ({
+  value: budget._id,
+  label: budget.name,
+  detail: [count(budget.procedures?.length || 0), formatShortDate(budget.createdAt, '')].filter(Boolean).join(', '),
+  total: formatCurrency(budget.totalFinal),
+  status: isBudgetExpired(budget) ? `Venceu em ${formatDay(budget.validUntil)}` : statusLabels[budget.status]?.text || 'Em análise',
+  tone: isBudgetExpired(budget) ? 'danger' : budget.status === 'APPROVED' ? 'success' : 'neutral',
+})))
+const selectedBudget = computed(() => availableBudgets.value.find((budget) => budget._id === selectedBudgetId.value))
+// Desconto dado no orçamento inteiro: sem esta linha, a soma dos itens não fecha com o total.
+const totalDiscount = computed(() => {
+  const { procedures = [], totalFinal } = selectedBudget.value || {}
+  return canSeeValues() ? (procedures.reduce((sum, line) => sum + toCents(line.finalValue), 0) - toCents(totalFinal)) / 100 : 0
+})
+const contents = computed(() => [
+  ...(selectedBudget.value?.procedures || []).map((line, index) => ({ key: line._id || index, label: line.quantity > 1 ? `${line.name} (${Number(line.quantity).toLocaleString('pt-BR')})` : line.name, value: formatCurrency(line.finalValue) })),
+  ...(totalDiscount.value > 0 ? [{ key: 'discount', label: 'Desconto no total', value: formatCurrency(totalDiscount.value), isLess: true }] : []),
+  { key: 'total', label: 'Total', value: formatCurrency(selectedBudget.value?.totalFinal), isTotal: true },
+])
 function selectBudget(budgetId) {
   selectedBudgetId.value = selectedBudgetId.value === budgetId ? null : budgetId
   submitError.value = ''
@@ -95,10 +116,10 @@ async function handleImport() {
 <template>
   <StepDrawer
     title="Importar orçamento"
-    subtitle="Selecione um orçamento para importar os procedimentos para este atendimento."
-    :steps="steps"
+    subtitle="Os procedimentos dele entram neste atendimento."
+    size="lg"
     finish-label="Importar orçamento"
-    :finish-icon="Download"
+    :finish-icon="stepIcon('download')"
     retry-label="Tentar importar de novo"
     error-title="Não foi possível importar."
     :loading="isLoading"
@@ -107,221 +128,36 @@ async function handleImport() {
     @finish="handleImport"
     @close="$emit('close')"
   >
-    <div class="import-body">
-      <div v-if="budgetsStore.isLoading" class="loading-state">
-        Carregando orçamentos...
+    <PatientPanel title="Orçamentos do paciente" flush>
+      <ChoiceList
+        :model-value="selectedBudgetId"
+        clearable
+        :options="options"
+        label="Orçamentos do paciente"
+        placeholder="Buscar orçamento"
+        :loading="budgetsStore.isLoading"
+        :failure="loadError"
+        empty="Nenhum orçamento para importar. Os já importados e os rejeitados não aparecem aqui."
+        @update:model-value="selectBudget($event || selectedBudgetId)"
+        @retry="loadBudgets"
+      >
+        <template #after="{ option }"><span class="side"><b>{{ option.total }}</b><StatusPill :tone="option.tone">{{ option.status }}</StatusPill></span></template>
+      </ChoiceList>
+    </PatientPanel>
+
+    <PatientPanel v-if="selectedBudget" title="O que entra no atendimento" flush>
+      <MoneyLines :rows="contents" />
+      <div v-if="selectedExpired" class="expired">
+        <FormInput v-model="confirmExpired" type="checkbox" name="confirm-expired" label="Este orçamento está vencido. Confirmo que os valores ainda valem." />
       </div>
-
-      <div v-else-if="loadError" class="empty-state" role="alert">
-        <Receipt :size="40" />
-        <p>{{ loadError }}</p>
-      </div>
-
-      <div v-else-if="availableBudgets.length === 0" class="empty-state">
-        <Receipt :size="40" />
-        <p>Nenhum orçamento disponível para importar.</p>
-        <span class="hint">Orçamentos já importados ou rejeitados não aparecem nesta lista.</span>
-      </div>
-
-      <ul v-else class="budgets-list">
-        <li
-          v-for="budget in availableBudgets"
-          :key="budget._id"
-          :class="['budget-item', { selected: selectedBudgetId === budget._id }]"
-          @click="selectBudget(budget._id)"
-        >
-          <div class="budget-checkbox">
-            <div class="checkbox-indicator">
-              <Check v-if="selectedBudgetId === budget._id" :size="14" />
-            </div>
-          </div>
-
-          <div class="budget-content">
-            <div class="budget-header">
-              <span class="budget-name">{{ budget.name }}</span>
-              <span :class="['status-badge', statusLabels[budget.status]?.class]">
-                {{ statusLabels[budget.status]?.text || 'Em análise' }}
-              </span>
-              <span v-if="isBudgetExpired(budget)" class="status-badge status-rejected">Vencido em {{ formatDay(budget.validUntil) }}</span>
-            </div>
-
-            <div class="budget-meta">
-              <span class="meta-item">
-                <Package :size="12" />
-                {{ budget.procedures?.length || 0 }} procedimento(s)
-              </span>
-              <span class="meta-item">{{ formatDate(budget.createdAt) }}</span>
-            </div>
-
-            <div class="budget-value">
-              {{ formatCurrency(budget.totalFinal) }}
-            </div>
-          </div>
-        </li>
-      </ul>
-      <FormInput
-        v-if="selectedExpired"
-        v-model="confirmExpired"
-        type="checkbox"
-        name="confirm-expired"
-        label="Este orçamento está vencido. Confirmo que os valores ainda valem."
-      />
-    </div>
+    </PatientPanel>
   </StepDrawer>
 </template>
 
 <style scoped>
-.import-body {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
-.loading-state {
-  padding: 2rem;
-  text-align: center;
-  color: var(--ds-slate-500);
-}
-
-.empty-state {
-  padding: 2rem;
-  text-align: center;
-  color: var(--ds-slate-400);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.empty-state p {
-  margin: 0;
-  font-size: 0.9375rem;
-  color: var(--ds-slate-500);
-}
-
-.empty-state .hint {
-  font-size: 0.75rem;
-  color: var(--ds-slate-400);
-}
-
-.budgets-list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.budget-item {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.75rem;
-  padding: 1rem;
-  background: var(--ds-slate-50);
-  border: 2px solid transparent;
-  border-radius: 0.75rem;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.budget-item:hover {
-  background: var(--ds-slate-100);
-}
-
-.budget-item.selected {
-  background: var(--ds-brand-75);
-  border-color: var(--ds-blue-500);
-}
-
-.budget-checkbox {
-  flex-shrink: 0;
-  padding-top: 0.125rem;
-}
-
-.checkbox-indicator {
-  width: 20px;
-  height: 20px;
-  border: 2px solid var(--ds-slate-300);
-  border-radius: 4px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--branco);
-  transition: all 0.2s ease;
-}
-
-.budget-item.selected .checkbox-indicator {
-  background: var(--ds-blue-500);
-  border-color: var(--ds-blue-500);
-  color: var(--branco);
-}
-
-.budget-content {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 0.375rem;
-}
-
-.budget-header {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.budget-name {
-  font-weight: 600;
-  color: var(--ds-slate-900);
-  font-size: 0.9375rem;
-}
-
-.status-badge {
-  padding: 0.125rem 0.5rem;
-  border-radius: 9999px;
-  font-size: 0.625rem;
-  font-weight: 600;
-  text-transform: uppercase;
-}
-
-.status-draft {
-  background: var(--ds-slate-100);
-  color: var(--ds-slate-500);
-}
-
-.status-sent {
-  background: var(--ds-brand-100);
-  color: var(--ds-brand-700);
-}
-
-.status-approved {
-  background: var(--ds-emerald-100);
-  color: var(--ds-emerald-600);
-}
-
-.status-rejected {
-  background: var(--ds-red-100);
-  color: var(--ds-red-600);
-}
-
-.budget-meta {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  font-size: 0.75rem;
-  color: var(--ds-slate-500);
-}
-
-.meta-item {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-}
-
-.budget-value {
-  font-size: 1rem;
-  font-weight: 700;
-  color: var(--ds-slate-900);
-  margin-top: 0.25rem;
-}
+.side { display: grid; justify-items: end; gap: var(--ds-space-1); }
+b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.expired { padding: var(--ds-space-3) var(--ds-space-4); border-top: 1px solid var(--ds-border); }
+.expired > * { margin: 0; }
+@media (max-width: 640px) { .expired { padding-inline: var(--ds-space-3); } }
 </style>

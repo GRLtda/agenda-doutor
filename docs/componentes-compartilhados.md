@@ -261,6 +261,44 @@ No editor de workflows, todos os selects usam `StyledSelect`; o evento de
 alteração de preset continua aplicando a configuração da condição selecionada.
 Os IDs usados como valores internos não aparecem como rótulos.
 
+### AppDateField
+
+Campo de **um dia só**. A pessoa digita `dd/mm/aaaa` (com ou sem barra) ou escolhe no mês: menu no computador, folha de baixo no celular.
+
+```vue
+<AppDateField v-model="dueDate" label="Vencimento" :error="errors.dueDate" />
+```
+
+- `v-model` é texto `aaaa-mm-dd`, igual ao `<input type="date">` que ele substitui. Vazio, incompleto ou data que não existe sai `''`:
+  quem usa decide se o campo é obrigatório. Uma data com hora (`2027-01-05T00:00:00Z`) também é lida, pelo dia escrito nela.
+- Outras propriedades: `required` (só o asterisco), `disabled` e `aria-label` quando não há rótulo à vista.
+- Data que não existe avisa ao sair do campo, sem apagar o que foi digitado. Passar pelo campo sem escrever não emite nada.
+- Para um intervalo, use `AppDateRangePicker compact`. Para dia **e** horário livre, [AppointmentWhen](calendario.md#escolher-dia-e-horario).
+
+Hoje: Finalizar (vencimento), orçamento ("Vale até" e vencimento de cada forma) e Resolver conflitos.
+Testes: `tests/step-drawer-agenda-fixes.spec.js`.
+
+### ChoiceList
+
+Lista de escolha única com busca, para pessoa ou modelo no lugar de um dropdown. Vai dentro de `PatientPanel flush`.
+Recebe `options` (`value`, `label`, `detail`, `disabled`), `label`, `placeholder`, `empty`, `error`, `loading` e `failure` (com
+**Tentar de novo**, evento `retry`). A busca aparece a partir de `searchFrom` opções (6) e ignora acento; com `remote`, quem usa filtra
+pelo evento `search`. `clearable` deixa desmarcar. Espaços: `before`, `after`, `waiting` e `footer`. Altura: `--choice-height`.
+
+### SummaryRows
+
+Rótulo e valor alinhados, para conferir antes de confirmar. Recebe `rows` (`key`, `label`, `value`), esconde o que está vazio e
+aceita um espaço com o nome de cada `key`.
+
+### MoneyLines
+
+Conta linha a linha, valor à direita. Recebe `rows` (`key`, `label`, `value`); `isLess` mostra o desconto com sinal e `isTotal`
+destaca o fim. Quem usa já manda o valor escrito, respeitando "Ver valores".
+
+### SwitchRow
+
+Nome, explicação curta e chave; a linha toda responde ao toque.
+
 ## Checklist de verificação manual
 
 Repetir em desktop e celular. Testar carregamento, vazio e falha de consulta nas

@@ -32,11 +32,14 @@ Cada forma tem valor, entrada, parcelas (só no crédito, até 12), vencimento e
 ## No atendimento
 
 - Rejeitado não pode ser importado. Vencido pede confirmação.
+- Ao tocar em um orçamento, a janela mostra os procedimentos, o desconto dado no total e o valor final. Se a lista não carregar, há **Tentar de novo**.
 - Ao importar, o checkout abre com as formas combinadas no orçamento.
 
 ## Itens
 
-O item pode vir do catálogo ou ser avulso (nome e valor livres), e pode ser editado depois de incluído.
+O item pode vir do catálogo ou ser avulso (nome e valor livres), e pode ser editado depois de incluído. O procedimento é
+escolhido na lista com busca ([ChoiceList](componentes-compartilhados.md#choicelist)) e o total aparece embaixo das etapas 2 e 3
+([MoneyLines](componentes-compartilhados.md#moneylines)). Nenhum valor aparece riscado: o desconto é escrito na linha do item.
 
 ## WhatsApp
 

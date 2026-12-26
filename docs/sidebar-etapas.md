@@ -160,7 +160,7 @@ altere o `step` para a primeira etapa inválida e mostre o erro no campo.
 | --- | --- | --- |
 | Finalizar atendimento | `src/components/modals/CheckoutModal.vue` | Informação à direita (Total) e botão do meio “Agendar retorno”. |
 | Adicionar procedimento | `src/components/modals/AddProcedureModal.vue` | Erro de envio na faixa do rodapé (“Não foi possível adicionar.”). |
-| Novo/Editar orçamento | `src/components/modals/BudgetModal.vue` | `size="xl"`. |
+| Novo/Editar orçamento | `src/components/modals/BudgetModal.vue` | `size="wide"`. |
 | Nova conta a receber / despesa / Editar conta | `src/components/financeiro/FinanceiroContaDrawer.vue` | `size="xl"`. Erros nos campos após a primeira tentativa. |
 | Novo/Editar/Remarcar/Reagendar agendamento | `src/components/pages/dashboard/CreateAppointmentModal.vue` | `size="lg"`. Na edição usa `first-step="2"`. |
 | Novo/Editar procedimento | `src/components/pages/procedimentos/ProcedureFormDrawer.vue` | `size="xl"`. |
@@ -171,7 +171,7 @@ altere o `step` para a primeira etapa inválida e mostre o erro no campo.
 | Importar planejamento facial | `src/components/pages/appointments/ImportFacialPlanningDrawer.vue` | Etapa única. Erros de carga na lista e de importação na faixa. |
 | Novo planejamento facial | `src/components/pages/pacientes/FacialPlanningNameDrawer.vue` | `size="sm"`, `teleport-to` para a tela cheia do atendimento. `loading` e `error` na ficha: a falha aparece na faixa. |
 | Novo/Editar bloqueio de agenda | `src/components/pages/calendario/ScheduleBlockModal.vue` | “Excluir” no meio (só na edição). Falhas na faixa. |
-| Resolver conflitos do bloqueio | `src/components/pages/calendario/ScheduleBlockConflictResolutionDrawer.vue` | Leitura (`hide-finish`), `size="xl"`. |
+| Resolver conflitos do bloqueio | `src/components/pages/calendario/ScheduleBlockConflictResolutionDrawer.vue` | Leitura (`hide-finish`), `size="lg"`. |
 | Modelo de anamnese / Modelo de termo | `CreateAnamnesisModal.vue`, `CreateConsentTermModal.vue` (`configuracoes/modals`) | `size="xl"`. Falha ao salvar na faixa. |
 | Convidar membro | `src/components/pages/configuracoes/modals/InviteEmployeeModal.vue` | Dois estados na mesma etapa: gerar convite e “Convite criado” com a celebração da anamnese anexada (check Lottie, “Tudo pronto”, botões que viram “Copiado”; Compartilhar no meio). Ver [Equipe](equipe.md). |
 | Responder / Respostas da anamnese | `src/components/pages/dashboard/AnamnesisAnswersModal.vue` | Edição com “Responder”; leitura com `hide-finish`. |
@@ -223,6 +223,19 @@ e `close-btn-header` foi removido do `SideDrawer`.
 Campos nativos e toasts de validação dentro do corpo de algumas sidebars ainda seguem as
 regras de [formulários](Design%20System/formularios.md) e do `AGENTS.md`; o padrão acima
 cobre cabeçalho, fechar, rodapé e a faixa de erro de envio.
+
+## Conteúdo das janelas de agenda e paciente
+
+Blocos `PatientPanel`, escolha de pessoa ou modelo com [ChoiceList](componentes-compartilhados.md#choicelist), resumo com
+`SummaryRows`, conta com `MoneyLines` e chave com `SwitchRow`. Ícone animado nos botões da moldura: `stepIcon('nome')`, em
+`src/components/global/stepIcon.js`.
+
+`tests/step-drawer-payloads.spec.js` guarda o que cada uma dessas janelas envia à API, gravado **antes** do redesenho. Se ele falhar
+depois de uma mudança visual, o erro está na mudança: não atualize a gravação. A única mudança autorizada desde então foi a data das
+parcelas em mês curto. O comportamento das janelas está em `tests/step-drawer-agenda-fixes.spec.js`.
+
+Prévia com dados inventados: `npm run dev:system-preview` e `/janelas.html?janela=agendar` (nomes em
+`tests/system-preview/janelas.js`; `&estado=vazio`, `erro`, `erroEnviar` ou `carregando`).
 
 ## Como testar
 

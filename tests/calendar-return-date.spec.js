@@ -32,7 +32,7 @@ it('usa a data recomendada e o tipo Retorno', async () => {
 it('profissional ocupado: avisa, só marca depois de confirmar e trocar o horário pede de novo', async () => {
   mocks.create.mockClear()
   checkConflict.mockResolvedValue({ data: { conflict: true, reason: 'doctor_busy', message: 'O profissional já tem um atendimento nesse horário.' } })
-  const wrapper = shallowMount(CreateAppointmentModal, { props: { initialData: { patient: 'p1', doctor: 'd1', _mode: 'reschedule', date: new Date(2027, 0, 22) } }, global: { directives: { autoAnimate: {} }, stubs: { StepDrawer: { template: '<div><slot /></div>' } } } })
+  const wrapper = shallowMount(CreateAppointmentModal, { props: { initialData: { patient: 'p1', doctor: 'd1', _mode: 'reschedule', date: new Date(2027, 0, 22) } }, global: { directives: { autoAnimate: {} }, stubs: { StepDrawer: { template: '<div><slot /></div>' }, PatientPanel: false, AppButton: false } } })
   await flushPromises()
   const state = wrapper.vm.$.setupState
   const choose = async (startTime, endTime) => {

@@ -82,6 +82,23 @@ Ao criar um agendamento, **Tipo do atendimento** aceita Primeira Consulta, Consu
 ou Outro. A opção inicial, "Definir pelo histórico do paciente", deixa a API escolher. O detalhe mostra o tipo gravado e o
 retorno recomendado. Opções em `src/utils/appointmentReturn.js`; teste: `npm run test:calendar`.
 
+## Escolher dia e horário
+
+`AppointmentWhen.vue` mostra o mês de um lado e os horários livres do outro, separados por manhã, tarde e noite. Embaixo ficam
+as durações mais usadas e o "Até" com todas. Quem usa decide os horários (`times`, `endTimes`), o aviso de dia sem horário (`empty`)
+e se está conferindo (`checking`). Hoje: criar, remarcar e agendar retorno (`CreateAppointmentModal`).
+O mês é o `CalendarMini` com `free` (as setas só mudam o mês à vista); `blank` mostra o mês sem dia escolhido.
+
+A lista de pacientes é própria (`usePatientOptions`), sem os filtros da tela Pacientes. Se falhar, mostra o motivo e **Tentar de novo**.
+Remarcar e agendar retorno recebem o paciente inteiro da tela, para mostrar o nome; se vier só o id, a janela busca. O envio leva só o id.
+O paciente é escolhido em lista com busca e, depois, só o nome fica à vista com "Trocar". A última etapa resume o que vai ser marcado.
+
+## Bloqueios
+
+`ScheduleBlockModal` termina com um resumo de quando a agenda fecha. Excluir pergunta antes. Se há pacientes no período,
+`ScheduleBlockConflictResolutionDrawer` lista cada um com Remarcar, Já foi atendido, Faltou ou Cancelar; o botão que confirma só
+aparece depois da escolha.
+
 ## Verificação
 
 `npm run test:calendar` cobre cliques, permissões e skeleton da grade; `npm run test:design-system` cobre as contas. Na prévia

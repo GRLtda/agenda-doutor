@@ -23,7 +23,9 @@ import { clinic, respond } from './data.js'
 // A espera imita a internet, para dar para ver o carregamento. `window.espera = 5000` no console deixa mais lento.
 window.espera = +sessionStorage.getItem('espera') || 900
 sessionStorage.removeItem('espera')
-apiClient.defaults.adapter = async config => (await new Promise(done => setTimeout(done, window.espera)), { data: { success: true, data: structuredClone(respond(config)) }, status: 200, statusText: 'OK', headers: {}, config })
+// Endereços é a única rota lida direto do corpo, sem o `data` no meio.
+const envelope = data => ({ success: true, data, ...(data?.units && data) })
+apiClient.defaults.adapter = async config => (await new Promise(done => setTimeout(done, window.espera)), { data: envelope(structuredClone(respond(config))), status: 200, statusText: 'OK', headers: {}, config })
 
 // CEP também é inventado: 50000-000 acha, qualquer outro não.
 axios.defaults.adapter = async config => { await new Promise(done => setTimeout(done, window.espera)); if (config.url.endsWith('/50000000')) return { data: { street: 'Rua das Acácias', neighborhood: 'Boa Vista', city: 'Recife', state: 'PE' }, status: 200, statusText: 'OK', headers: {}, config }; throw new Error('CEP não encontrado (prévia)') }

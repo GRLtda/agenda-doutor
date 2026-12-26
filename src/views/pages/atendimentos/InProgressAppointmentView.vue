@@ -746,7 +746,7 @@ async function leaveAttendance() {
 function openReturnAppointmentModal(returnInDays = 0) {
   showCheckoutModal.value = false
   returnAppointmentInitialData.value = {
-    patient: patient.value?._id || patientId,
+    patient: patient.value?._id ? patient.value : patientId,
     doctor: appointment.value?.doctor?._id || appointment.value?.doctor || null,
     notes: '',
     _mode: 'reschedule',

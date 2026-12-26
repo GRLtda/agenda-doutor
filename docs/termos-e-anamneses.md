@@ -62,6 +62,9 @@ O painel de aplicar termo (modelos sugeridos, canais, QR code e linha do tempo)
 está em [Aplicar termo](atendimento.md#aplicar-termo). A sugestão depende de ligar
 o modelo a procedimentos em Configurações › Termos.
 
+O modelo é escolhido em lista com busca, nas duas janelas. As respostas abertas pela agenda usam a mesma leitura da ficha
+(`AnamnesisAnswers`) e o termo aberto usa `ConsentTermReader`; responder no lugar do paciente termina em **Salvar respostas**.
+
 ## Lista de modelos
 
 Em Configurações › Termos de consentimento e Modelos de anamnese, os modelos aparecem em lista

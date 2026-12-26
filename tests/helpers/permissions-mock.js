@@ -12,7 +12,7 @@ export const permissionsMock = {
 const allowed = (key) => !denied.has(key)
 const store = {
   isReady: ref(true), isOwner: ref(true), status: ref('ready'), roleName: ref('Proprietário'),
-  can: (key) => allowed(key),
+  can: (key) => allowed(key), mayRequest: (key) => allowed(key),
   canAny: (keys) => keys.some(allowed),
   canAll: (keys) => keys.length > 0 && keys.every(allowed),
   scopeOf: (key) => (allowed(key) ? 'all' : null),

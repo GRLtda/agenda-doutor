@@ -447,10 +447,8 @@ function handleCardClick(appointment) {
 }
 
 function handleReschedule(appointment) {
-  const patientId = typeof appointment.patient === 'object' ? appointment.patient._id : appointment.patient
-
   modalInitialData.value = {
-    patient: patientId,
+    patient: appointment.patient,
     _id: appointment._id,
     _mode: 'rebook',
     startTime: appointment.startTime,
@@ -464,10 +462,8 @@ function handleReschedule(appointment) {
 
 function handleReturn(event) {
   const appointment = event.originalEvent
-  const patientId = typeof appointment.patient === 'object' ? appointment.patient._id : appointment.patient
-
   modalInitialData.value = {
-    patient: patientId,
+    patient: appointment.patient,
     _mode: 'reschedule'
   }
 

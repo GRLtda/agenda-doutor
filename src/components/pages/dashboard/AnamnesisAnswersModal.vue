@@ -1,15 +1,18 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { Calendar, User, Save } from 'lucide-vue-next'
 import AnamnesisQuestionsRenderer from '@/views/public/AnamnesisQuestionsRenderer.vue'
 import { useAnamnesisStore } from '@/stores/anamnesis'
 import { useToast } from '@/lib/toast'
+import AnamnesisAnswers from '@/components/pages/anamneses/AnamnesisAnswers.vue'
+import PatientPanel from '@/components/pages/pacientes/PatientPanel.vue'
 import StepDrawer from '@/components/global/StepDrawer.vue'
+import { stepIcon } from '@/components/global/stepIcon'
+import { answerRows } from '@/utils/anamnesisAnswers'
 
 const props = defineProps({
   anamnesis: { type: Object, required: true },
   isOpen: { type: Boolean, default: false },
-  isEditing: { type: Boolean, default: false }, // ✨ New prop
+  isEditing: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['close', 'saved'])
@@ -97,19 +100,8 @@ const template = computed(
     {},
 )
 const patientName = computed(() => props.anamnesis.patient?.name || 'Paciente')
-const date = computed(() => {
-    if(!props.anamnesis.updatedAt) return 'N/A'
-    return new Date(props.anamnesis.updatedAt).toLocaleDateString('pt-BR')
-})
-
-// Computed to choose which answers to display (local for editing, prop for viewing)
-const displayAnswers = computed(() => {
-  if (props.isEditing) return localAnswers.value
-  
-  // For viewing, we can rebuild the map from props or just use localAnswers 
-  // (localAnswers is initialized from props anyway, so it's safe to use)
-  return localAnswers.value
-})
+const answeredAt = computed(() => (props.anamnesis.updatedAt ? `Respondida em ${new Date(props.anamnesis.updatedAt).toLocaleDateString('pt-BR')}` : ''))
+const rows = computed(() => answerRows(template.value.questions, props.anamnesis.answers))
 
 async function handleSave() {
   saveError.value = ''
@@ -120,21 +112,14 @@ async function handleSave() {
 
   isSaving.value = true
   
-  // Convert map back to array
+  // Só vai o que foi respondido.
   const answersArray = Object.values(localAnswers.value).filter(a => {
-      // Filter out empty answers if desired, or keep them. 
-      // Usually we send everything or just what's filled.
-      // Let's send what's filled to avoid clutter, but for editing it might be better to send all?
-      // The backend likely replaces the answers array.
       return a.answer !== '' && a.answer !== null && (Array.isArray(a.answer) ? a.answer.length > 0 : true)
   })
 
-  // Ensure questionTitle is up to date (in case template changed? unlikely but good practice)
-  // Actually localAnswers already has titles from init.
-
   const payload = {
     answers: answersArray,
-    status: 'Preenchido' // Auto-complete when doctor saves? Or keep pending? User said "ao preencher ele mostra as perguntas respondidas", implies completion.
+    status: 'Preenchido',
   }
 
   const result = await anamnesisStore.updateAnamnesisResponse(
@@ -157,89 +142,28 @@ async function handleSave() {
 <template>
   <StepDrawer
     v-if="isOpen"
+    size="lg"
     :title="isEditing ? 'Responder anamnese' : 'Respostas da anamnese'"
-    :subtitle="template.name || 'Sem título'"
+    :subtitle="`${template.name || 'Sem título'}, ${patientName}`"
     cancel-label="Fechar"
     :hide-finish="!isEditing"
-    finish-label="Responder"
-    :finish-icon="Save"
+    finish-label="Salvar respostas"
+    :finish-icon="stepIcon('save')"
     error-title="Não foi possível salvar."
     :loading="isSaving"
     :error="saveError"
     @finish="handleSave"
     @close="$emit('close')"
   >
-
-    <template #default>
-      <div class="drawer-body">
-        <section class="section">
-             <div class="info-card">
-                 <div class="info-row">
-                     <User :size="16" class="text-gray-400" />
-                     <span class="font-medium">{{ patientName }}</span>
-                 </div>
-                 <div class="info-row">
-                     <Calendar :size="16" class="text-gray-400" />
-                     <span>{{ isEditing ? 'Respondendo agora' : `Respondido em: ${date}` }}</span>
-                 </div>
-             </div>
-        </section>
-
-        <section class="section questions-section">
-          <AnamnesisQuestionsRenderer
-            v-if="template.questions"
-            :questions="template.questions"
-            :answers="displayAnswers"
-            :readonly="!isEditing"
-          />
-          <div v-else class="empty-state">
-              Nenhuma pergunta encontrada neste modelo.
-          </div>
-        </section>
-      </div>
-    </template>
-
+    <PatientPanel :title="isEditing ? 'Perguntas' : 'Respostas'" :hint="isEditing ? '' : answeredAt" :flush="!isEditing">
+      <p v-if="!template.questions && (isEditing || !rows.length)" class="empty">Este modelo não tem perguntas.</p>
+      <AnamnesisQuestionsRenderer v-else-if="isEditing" :questions="template.questions" :answers="localAnswers" />
+      <div v-else class="answers"><AnamnesisAnswers :rows="rows" label="Respostas da anamnese" /></div>
+    </PatientPanel>
   </StepDrawer>
 </template>
 
 <style scoped>
-/* Header */
-
-/* Body */
-.drawer-body {
-  flex: 1;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 2rem;
-}
-
-.info-card {
-    background-color: var(--ds-slate-50);
-    padding: 1rem;
-    border-radius: 0.5rem;
-    border: 1px solid var(--ds-slate-200);
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-}
-
-.info-row {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    font-size: 0.875rem;
-    color: var(--ds-slate-700);
-}
-
-.questions-section {
-    /* Ajustes para o renderer dentro do modal */
-    padding-bottom: 2rem;
-}
-
-/* Sobrescrevendo alguns estilos do renderer para caber melhor no modal se necessário */
-:deep(.question-title) {
-    font-size: 1rem;
-}
-
+.answers { container-type: inline-size; }
+.empty { margin: 0; padding: var(--ds-space-6) var(--ds-space-4); text-align: center; color: var(--ds-text-muted); }
 </style>

@@ -1,28 +1,22 @@
 <script setup>
-import { ref, computed, watch } from 'vue'
+import { ref, computed, nextTick, watch } from 'vue'
+import { addMonths } from 'date-fns'
 // Novo visual e erros no lugar certo: docs/atendimento.md#checkout
-import {
-  Banknote,
-  Calendar,
-  Check,
-  ChevronRight,
-  Clock,
-  CreditCard,
-  Plus,
-  Receipt,
-  Smartphone,
-  X,
-} from 'lucide-vue-next'
-import VueDatePicker from '@vuepic/vue-datepicker'
-import '@vuepic/vue-datepicker/dist/main.css'
 import { useMoneyMask } from '@/composables/useMoneyMask'
+import AnimatedIcon from '@/components/global/AnimatedIcon.vue'
+import AppButton from '@/components/global/AppButton.vue'
+import AppDateField from '@/components/global/AppDateField.vue'
 import CurrencyInput from '@/components/global/CurrencyInput.vue'
+import FormInput from '@/components/global/FormInput.vue'
+import MoneyLines from '@/components/global/MoneyLines.vue'
+import PatientPanel from '@/components/pages/pacientes/PatientPanel.vue'
+import SwitchRow from '@/components/global/SwitchRow.vue'
+import { stepIcon } from '@/components/global/stepIcon'
 import { formatDay, installmentText, paymentMethodLabel } from '@/utils/budgets'
 import StyledSelect from '@/components/global/StyledSelect.vue'
 import { returnOptions } from '@/utils/appointmentReturn'
 import StepDrawer from '@/components/global/StepDrawer.vue'
 import StepDrawerAction from '@/components/global/StepDrawerAction.vue'
-import Switch from '@/components/global/Switch.vue'
 import { formatCurrency as formatMoney } from '@/utils/format'
 
 const props = defineProps({
@@ -60,13 +54,13 @@ const currentPayment = ref({
 })
 
 const paymentMethodOptions = [
-  { label: 'Dinheiro', value: 'DINHEIRO', icon: Banknote },
-  { label: 'PIX', value: 'PIX', icon: Smartphone },
-  { label: 'Cartão de Crédito', short: 'Crédito', value: 'CARTAO_CREDITO', icon: CreditCard },
-  { label: 'Cartão de Débito', short: 'Débito', value: 'CARTAO_DEBITO', icon: CreditCard },
-  { label: 'Boleto', value: 'BOLETO', icon: Receipt },
-  { label: 'Transferência', value: 'TRANSFERENCIA', icon: Banknote },
-  { label: 'Outra forma', short: 'Outra', value: 'OUTRO', icon: Receipt },
+  { label: 'Dinheiro', value: 'DINHEIRO' },
+  { label: 'Pix', value: 'PIX' },
+  { label: 'Cartão de crédito', short: 'Crédito', value: 'CARTAO_CREDITO' },
+  { label: 'Cartão de débito', short: 'Débito', value: 'CARTAO_DEBITO' },
+  { label: 'Boleto', value: 'BOLETO' },
+  { label: 'Transferência', value: 'TRANSFERENCIA' },
+  { label: 'Outra forma', short: 'Outra', value: 'OUTRO' },
 ]
 
 const totalAmount = computed(() =>
@@ -117,17 +111,6 @@ const totalPaid = computed(() => {
 
 const remainingAmount = computed(() => Math.max(totalAmount.value - totalPaid.value, 0))
 const hasPendingBalance = computed(() => remainingAmount.value > 0.01)
-const currentPaymentMethodLabel = computed(() =>
-  paymentMethodOptions.find(opt => opt.value === currentPayment.value.method)?.label || 'Pagamento'
-)
-
-const dueDatePickerModel = computed({
-  get: () => parseLocalDate(dueDate.value),
-  set: (value) => {
-    dueDate.value = formatDateForApi(value)
-  },
-})
-
 function procedureAdjustmentKey(proc, index) {
   return proc._id || proc.procedureRecordId || `${proc.procedureId || 'procedure'}-${index}`
 }
@@ -178,7 +161,7 @@ const hasCharge = computed(() => totalAmount.value > 0)
 const checkoutSteps = computed(() => (hasCharge.value ? [
   { id: 1, label: 'Resumo', description: `${props.procedures.length} procedimento${props.procedures.length === 1 ? '' : 's'}` },
   { id: 2, label: 'Recebimento', description: `${formatCurrency(totalPaid.value)} recebido` },
-  { id: 3, label: 'Saldo pendente', description: hasPendingBalance.value ? `${formatCurrency(remainingAmount.value)} em A receber` : 'Quitado' },
+  { id: 3, label: 'Saldo pendente', description: hasPendingBalance.value ? `${formatCurrency(remainingAmount.value)} a receber` : 'Quitado' },
 ] : [{ id: 1, label: 'Resumo' }]))
 
 const cardInstallmentOptions = computed(() => Array.from({ length: 12 }, (_, index) => {
@@ -203,8 +186,8 @@ const generatedInstallments = computed(() => {
     const amountCents = baseCents + (remainder > 0 ? 1 : 0)
     if (remainder > 0) remainder -= 1
 
-    const due = new Date(firstDueDate)
-    due.setMonth(firstDueDate.getMonth() + index)
+    // Sempre a partir do dia original: 31/01, 28/02, 31/03 (o mês curto usa o último dia).
+    const due = addMonths(firstDueDate, index)
 
     return {
       amount: amountCents / 100,
@@ -272,12 +255,15 @@ function confirmPayment() {
   displayAmount.value = formatValueForDisplay(next)
 }
 
-/** Preenche o lançamento com o combinado. Quem recebe confere e adiciona. */
+/** Preenche o lançamento com o combinado e leva até ele. Quem recebe confere e adiciona. */
+const paymentPanel = ref(null)
 function useAgreed(agreed) {
   const amount = Math.min(agreed.amountCents > 0 ? agreed.amountCents / 100 : remainingAmount.value, remainingAmount.value)
   paidNow.value = true
   currentPayment.value = { method: agreed.method, amount, installments: agreed.method === 'CARTAO_CREDITO' ? agreed.installments || 1 : 1 }
   displayAmount.value = formatValueForDisplay(amount)
+  const isCalm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  nextTick(() => paymentPanel.value?.$el.scrollIntoView?.({ block: 'start', behavior: isCalm ? 'auto' : 'smooth' }))
 }
 
 function removeConfirmedPayment(index) {
@@ -354,6 +340,22 @@ function handleSubmit() {
 // Sem financeiro.valores: todo valor vira "*"; custo e lucro nem existem no DOM.
 const { maskMoney, canSeeValues } = useMoneyMask()
 const formatCurrency = (value) => maskMoney(value, formatMoney)
+const procedureDetail = (proc) => [
+  Number(proc.quantity) > 1 ? `Quantidade ${Number(proc.quantity).toLocaleString('pt-BR')}` : '',
+  proc.originalValue > proc.finalValue ? `de ${formatCurrency(proc.originalValue)}${proc.discountPercentage > 0 ? `, ${Number(proc.discountPercentage).toLocaleString('pt-BR')}% de desconto` : ''}` : '',
+].filter(Boolean).join(', ')
+const totals = computed(() => [
+  ...(totalDiscount.value > 0 ? [
+    { key: 'subtotal', label: 'Subtotal', value: formatCurrency(totalOriginalAmount.value) },
+    { key: 'discount', label: 'Desconto', value: formatCurrency(totalDiscount.value), isLess: true },
+  ] : []),
+  { key: 'total', label: 'Total', value: formatCurrency(totalAmount.value), isTotal: true },
+])
+const balance = computed(() => [
+  { key: 'total', label: 'Total do atendimento', value: formatCurrency(totalAmount.value) },
+  { key: 'paid', label: 'Recebido agora', value: formatCurrency(totalPaid.value) },
+  { key: 'left', label: 'Falta receber', value: formatCurrency(remainingAmount.value), isTotal: true },
+])
 
 function formatValueForDisplay(value) {
   if (!value && value !== 0) return ''
@@ -406,25 +408,17 @@ function handleAmountBlur() {
   displayAmount.value = formatValueForDisplay(currentPayment.value.amount)
 }
 
+/** Escreve no campo já com a máscara. Só ao digitar: entrar e sair do campo não muda o valor. */
+function typeAmount(event) {
+  handleAmountInput(event)
+  if (event.target.value !== displayAmount.value) event.target.value = displayAmount.value
+}
+
 function toDateInput(date) {
   const year = date.getFullYear()
   const month = String(date.getMonth() + 1).padStart(2, '0')
   const day = String(date.getDate()).padStart(2, '0')
   return `${year}-${month}-${day}`
-}
-
-function parseLocalDate(value) {
-  if (!value) return null
-  const [year, month, day] = String(value).split('-').map(Number)
-  if (!year || !month || !day) return null
-  return new Date(year, month - 1, day)
-}
-
-function formatDateForApi(value) {
-  if (!value) return ''
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return ''
-  return toDateInput(date)
 }
 
 watch(paidNow, (value) => {
@@ -465,426 +459,165 @@ watch(
     </template>
 
     <template #footer-middle>
-      <StepDrawerAction :icon="Calendar" label="Agendar retorno" short-label="Retorno" :disabled="isLoading" @click="emit('schedule-return', returnInDays)" />
+      <StepDrawerAction :icon="stepIcon('calendar')" label="Agendar retorno" short-label="Retorno" :disabled="isLoading" @click="emit('schedule-return', returnInDays)" />
     </template>
 
-    <div class="co-body">
-      <!-- ETAPA 1 -->
-      <section v-if="activeStep === 1" class="co-section">
-        <div class="co-heading">
-          <h3>Resumo do atendimento</h3>
-          <p>{{ hasCharge ? 'Confira os itens antes de receber.' : 'Não há valor a cobrar. Confira e finalize.' }}</p>
-        </div>
+    <!-- 1. Resumo -->
+    <template v-if="activeStep === 1">
+      <PatientPanel title="O que foi feito" flush>
+        <ul v-if="proceduresWithCosts.length">
+          <li v-for="(proc, index) in proceduresWithCosts" :key="proc._id || index">
+            <span class="words"><strong>{{ proc.name }}</strong><small v-if="procedureDetail(proc)">{{ procedureDetail(proc) }}</small></span>
+            <b>{{ formatCurrency(proc.finalValue) }}</b>
+          </li>
+        </ul>
+        <p v-else class="empty">Nenhum procedimento lançado. Dá para finalizar sem cobrar.</p>
+        <MoneyLines v-if="hasCharge" class="line" :rows="totals" />
+      </PatientPanel>
 
-        <div v-if="proceduresWithCosts.length" class="co-card">
-          <div v-for="(proc, index) in proceduresWithCosts" :key="proc._id || index" class="co-row">
-            <div class="co-row-main">
-              <span class="co-row-title">{{ proc.name }}</span>
-              <span class="co-row-meta">
-                {{ proc.quantity || 1 }}x<template v-if="proc.discountPercentage > 0"> · <span class="text-red strong">-{{ proc.discountPercentage }}%</span></template>
-              </span>
-            </div>
-            <div class="co-row-values">
-              <div v-if="proc.originalValue > proc.finalValue" class="co-strike">{{ formatCurrency(proc.originalValue) }}</div>
-              <div class="co-strong">{{ formatCurrency(proc.finalValue) }}</div>
-            </div>
-          </div>
-        </div>
-        <div v-else class="co-dashed">
-          <strong>Nenhum procedimento neste atendimento</strong>
-          <span>O atendimento pode ser finalizado sem cobrança.</span>
-        </div>
-
-        <div class="co-metrics">
-          <div><span>Desconto</span><strong :class="{ 'text-red': totalDiscount > 0 }">{{ totalDiscount > 0 ? `-${formatCurrency(totalDiscount)}` : formatCurrency(0) }}</strong></div>
-          <div v-if="canSeeValues()"><span>Custo estimado</span><strong>{{ formatCurrency(totalCost) }}</strong></div>
-          <div v-if="canSeeValues()"><span>Lucro estimado</span><strong :class="grossProfit < 0 ? 'text-red' : 'text-green'">{{ formatCurrency(grossProfit) }}</strong></div>
-        </div>
-
-        <div v-if="!hasCharge" class="co-field">
-          <label>Retorno recomendado</label>
-          <StyledSelect v-model="returnInDays" :options="returnOptions" />
-        </div>
-
-        <details v-if="canSeeValues() && proceduresWithCosts.length" class="co-card co-details">
-          <summary>
-            <span class="co-summary-label"><ChevronRight :size="16" class="co-summary-chevron" aria-hidden="true" />Ajustar custos deste atendimento</span>
-            <span class="co-summary-value">{{ formatCurrency(totalCost) }}</span>
-          </summary>
-          <div class="co-details-body">
-            <div v-for="(proc, index) in proceduresWithCosts" :key="`cost-${proc._id || index}`" class="co-cost-item">
-              <div class="co-cost-head">
-                <span class="strong">{{ proc.name }}</span>
-                <span :class="proc.grossProfitCents < 0 ? 'text-red' : 'muted'">Lucro {{ formatCurrency(proc.grossProfitCents / 100) }} · {{ proc.marginPercent }}%</span>
+      <PatientPanel v-if="canSeeValues() && proceduresWithCosts.length" title="Custo e lucro" hint="só quem vê valores" flush>
+        <MoneyLines :rows="[{ key: 'cost', label: 'Custo estimado', value: formatCurrency(totalCost) }, { key: 'profit', label: 'Lucro estimado', value: formatCurrency(grossProfit) }]" />
+        <details class="line">
+          <summary>Ajustar custos deste atendimento<AnimatedIcon name="next" :size="16" /></summary>
+          <div v-for="(proc, index) in proceduresWithCosts" :key="`cost-${proc._id || index}`" class="cost line">
+            <p><strong>{{ proc.name }}</strong><small :class="{ 'is-bad': proc.grossProfitCents < 0 }">Lucro {{ formatCurrency(proc.grossProfitCents / 100) }} ({{ proc.marginPercent }}%)</small></p>
+            <div class="fields">
+              <div class="field">
+                <span class="field-label">Custo do procedimento</span>
+                <CurrencyInput :model-value="getCostAdjustment(proc, index).procedureCostValue" :aria-label="`Custo de ${proc.name}`" @update:model-value="updateCostAdjustment(proc, index, 'procedureCostValue', $event)" />
               </div>
-              <div class="co-grid-2">
-                <div class="co-field">
-                  <label>Custo do procedimento</label>
-                  <CurrencyInput
-                    :model-value="getCostAdjustment(proc, index).procedureCostValue"
-                    placeholder="R$ 0,00"
-                    @update:modelValue="(value) => updateCostAdjustment(proc, index, 'procedureCostValue', value)"
-                  />
-                </div>
-                <div class="co-field">
-                  <label>Comissão</label>
-                  <CurrencyInput
-                    :model-value="getCostAdjustment(proc, index).professionalCostValue"
-                    placeholder="R$ 0,00"
-                    @update:modelValue="(value) => updateCostAdjustment(proc, index, 'professionalCostValue', value)"
-                  />
-                </div>
+              <div class="field">
+                <span class="field-label">Comissão</span>
+                <CurrencyInput :model-value="getCostAdjustment(proc, index).professionalCostValue" :aria-label="`Comissão de ${proc.name}`" @update:model-value="updateCostAdjustment(proc, index, 'professionalCostValue', $event)" />
               </div>
-              <div class="co-field">
-                <label>Motivo do ajuste</label>
-                <input
-                  :value="getCostAdjustment(proc, index).costOverrideReason"
-                  type="text"
-                  class="co-input"
-                  maxlength="300"
-                  placeholder="Opcional"
-                  @input="(event) => updateCostAdjustment(proc, index, 'costOverrideReason', event.target.value)"
-                />
-              </div>
+              <!-- onInput: sair do campo sem escrever não pode marcar o custo como ajustado. -->
+              <FormInput
+                class="wide"
+                label="Motivo do ajuste (opcional)"
+                :model-value="getCostAdjustment(proc, index).costOverrideReason"
+                :input-attrs="{ maxlength: 300, onInput: (event) => updateCostAdjustment(proc, index, 'costOverrideReason', event.target.value) }"
+              />
             </div>
           </div>
         </details>
-      </section>
+      </PatientPanel>
+    </template>
 
-      <!-- ETAPA 2 -->
-      <section v-if="activeStep === 2" class="co-section co-gap-16">
-        <div class="co-heading-row">
-          <div class="co-heading">
-            <h3>Recebimento agora</h3>
-            <p>Registre uma ou mais formas de pagamento.</p>
+    <!-- 2. Recebimento -->
+    <template v-if="activeStep === 2">
+      <PatientPanel title="Conta" flush><MoneyLines :rows="balance" /></PatientPanel>
+
+      <PatientPanel v-if="agreedPayments.length && canSeeValues()" title="Combinado no orçamento" flush>
+        <ul>
+          <li v-for="(agreed, index) in agreedPayments" :key="index">
+            <span class="words">
+              <strong>{{ agreed.isDownPayment ? 'Entrada: ' : '' }}{{ paymentMethodLabel(agreed.method) }}</strong>
+              <small>{{ [installmentText(agreed, formatCurrency), agreed.dueDate && `vence em ${formatDay(agreed.dueDate)}`, agreed.description].filter(Boolean).join(', ') }}</small>
+            </span>
+            <b v-if="agreed.amountCents > 0">{{ formatCurrency(agreed.amountCents / 100) }}</b>
+            <AppButton v-if="hasPendingBalance" variant="outline" size="sm" @click="useAgreed(agreed)">Usar</AppButton>
+          </li>
+        </ul>
+      </PatientPanel>
+
+      <PatientPanel ref="paymentPanel" title="Pagamento" flush>
+        <SwitchRow v-model="paidNow" label="Receber agora" :detail="paidNow ? '' : 'O total fica em A receber'" />
+        <div v-if="paidNow && hasPendingBalance" class="payment line">
+          <div class="chips" role="radiogroup" aria-label="Forma de pagamento">
+            <button
+              v-for="option in paymentMethodOptions"
+              :key="option.value"
+              type="button"
+              role="radio"
+              :aria-checked="currentPayment.method === option.value"
+              @click="currentPayment.method = option.value"
+            >{{ option.short || option.label }}</button>
           </div>
-          <Switch v-model="paidNow" label="Receber agora" class="co-switch is-label-first" />
+          <div class="fields">
+            <FormInput
+              label="Valor recebido (R$)"
+              :model-value="displayAmount"
+              placeholder="0,00"
+              :input-attrs="{ id: 'checkout-amount', inputmode: 'decimal', 'aria-label': 'Valor recebido', onInput: typeAmount, onFocus: handleAmountFocus, onBlur: handleAmountBlur }"
+            />
+            <StyledSelect v-if="currentPayment.method === 'CARTAO_CREDITO'" v-model="currentPayment.installments" label="Parcelas no cartão" :options="cardInstallmentOptions" />
+          </div>
+          <div class="chips">
+            <button type="button" @click="fillRemainingAmount">Tudo, {{ formatCurrency(remainingAmount) }}</button>
+            <button type="button" @click="fillHalfRemainingAmount">Metade, {{ formatCurrency(remainingAmount / 2) }}</button>
+          </div>
+          <AppButton variant="outline" size="lg" :disabled="currentPayment.amount <= 0" @click="confirmPayment"><AnimatedIcon name="add" :size="18" />Adicionar pagamento</AppButton>
         </div>
+        <p v-else-if="paidNow" class="empty line">Tudo recebido.</p>
+      </PatientPanel>
 
-        <div class="co-grid-2">
-          <div class="co-money">
-            <span><Check :size="14" aria-hidden="true" />Total recebido</span>
-            <strong class="text-green">{{ formatCurrency(totalPaid) }}</strong>
-          </div>
-          <div class="co-money">
-            <span><Clock :size="14" aria-hidden="true" />Falta receber</span>
-            <strong :class="hasPendingBalance ? 'text-red' : 'text-green'">{{ formatCurrency(remainingAmount) }}</strong>
-          </div>
+      <PatientPanel v-if="paidNow && confirmedPayments.length" title="Pagamentos recebidos" :hint="String(confirmedPayments.length)" flush>
+        <ul>
+          <li v-for="(payment, index) in confirmedPayments" :key="index" class="has-tool">
+            <span class="words">
+              <strong>{{ methodLabel(payment.method) }}</strong>
+              <small><template v-if="payment.method === 'CARTAO_CREDITO' && payment.installments > 1">{{ payment.installments }}x de {{ formatCurrency(payment.amount / payment.installments) }}, </template>às {{ payment.receivedAt }}</small>
+            </span>
+            <b class="is-good">{{ formatCurrency(payment.amount) }}</b>
+            <button type="button" class="tool" title="Remover" aria-label="Remover pagamento" @click="removeConfirmedPayment(index)"><AnimatedIcon name="trash" :size="18" /></button>
+          </li>
+        </ul>
+      </PatientPanel>
+      <p v-if="showValidation && validationIssues.payments" class="is-bad" role="alert">{{ validationIssues.payments }}</p>
+    </template>
+
+    <!-- 3. Saldo pendente -->
+    <template v-if="activeStep === 3">
+      <PatientPanel title="Conta" flush><MoneyLines :rows="balance" /></PatientPanel>
+
+      <PatientPanel v-if="hasPendingBalance" title="Como vai cobrar o que falta" flush>
+        <div class="fields inside">
+          <StyledSelect v-model="expectedPaymentMethod" label="Forma prevista" :options="paymentMethodOptions" :error="(showValidation && validationIssues.expectedMethod) || ''" />
+          <AppDateField v-model="dueDate" :label="useInstallments ? 'Primeiro vencimento' : 'Vencimento'" :error="(showValidation && validationIssues.dueDate) || ''" />
         </div>
-
-        <div v-if="agreedPayments.length && canSeeValues()" class="co-received">
-          <span class="co-small-title">Combinado no orçamento</span>
-          <div v-for="(agreed, index) in agreedPayments" :key="index" class="co-card co-received-row">
-            <div class="co-row-main">
-              <span class="co-row-title">{{ agreed.isDownPayment ? 'Entrada: ' : '' }}{{ paymentMethodLabel(agreed.method) }}</span>
-              <span class="co-row-meta">{{ [installmentText(agreed, formatCurrency), agreed.dueDate && `vence em ${formatDay(agreed.dueDate)}`, agreed.description].filter(Boolean).join(' · ') }}</span>
-            </div>
-            <div class="co-received-actions">
-              <span v-if="agreed.amountCents > 0" class="co-strong">{{ formatCurrency(agreed.amountCents / 100) }}</span>
-              <button v-if="hasPendingBalance" type="button" class="co-btn co-btn-use" @click="useAgreed(agreed)">Usar</button>
-            </div>
-          </div>
-        </div>
-
-        <template v-if="paidNow">
-          <div class="co-card co-pad co-new-payment">
-            <span class="co-small-title">Novo pagamento</span>
-            <div class="co-methods" role="radiogroup" aria-label="Forma de pagamento">
-              <button
-                v-for="option in paymentMethodOptions"
-                :key="option.value"
-                type="button"
-                role="radio"
-                class="co-method"
-                :class="{ 'is-on': currentPayment.method === option.value }"
-                :aria-checked="currentPayment.method === option.value"
-                @click="currentPayment.method = option.value"
-              >{{ option.short || option.label }}</button>
-            </div>
-
-            <div class="co-amount-grid" :class="{ 'has-credit': currentPayment.method === 'CARTAO_CREDITO' }">
-              <div class="co-field">
-                <label for="checkout-amount">Valor recebido</label>
-                <div class="co-amount">
-                  <span>R$</span>
-                  <input
-                    id="checkout-amount"
-                    v-model="displayAmount"
-                    type="text"
-                    inputmode="decimal"
-                    placeholder="0,00"
-                    @input="handleAmountInput"
-                    @focus="handleAmountFocus"
-                    @blur="handleAmountBlur"
-                  />
-                </div>
-              </div>
-              <div v-if="currentPayment.method === 'CARTAO_CREDITO'" class="co-field">
-                <label>Parcelas no cartão</label>
-                <StyledSelect v-model="currentPayment.installments" :options="cardInstallmentOptions" />
-              </div>
-            </div>
-
-            <div v-if="remainingAmount > 0" class="co-quick">
-              <button type="button" class="is-primary" @click="fillRemainingAmount">Receber {{ formatCurrency(remainingAmount) }}</button>
-              <button type="button" @click="fillHalfRemainingAmount">Metade {{ formatCurrency(remainingAmount / 2) }}</button>
-            </div>
-
-            <button type="button" class="co-btn co-btn-primary co-btn-block" :disabled="currentPayment.amount <= 0" @click="confirmPayment">
-              <Plus :size="16" aria-hidden="true" />Adicionar pagamento
-            </button>
-          </div>
-
-          <div v-if="confirmedPayments.length" class="co-received">
-            <span class="co-small-title">Pagamentos recebidos · {{ confirmedPayments.length }}</span>
-            <div v-for="(payment, index) in confirmedPayments" :key="index" class="co-card co-received-row">
-              <div class="co-row-main">
-                <span class="co-row-title">{{ methodLabel(payment.method) }}</span>
-                <span class="co-row-meta">
-                  <template v-if="payment.method === 'CARTAO_CREDITO' && payment.installments > 1">{{ payment.installments }}x de {{ formatCurrency(payment.amount / payment.installments) }} · </template>Recebido às {{ payment.receivedAt }}
-                </span>
-              </div>
-              <div class="co-received-actions">
-                <span class="co-strong text-green">{{ formatCurrency(payment.amount) }}</span>
-                <button type="button" class="co-icon-btn" aria-label="Remover pagamento" @click="removeConfirmedPayment(index)"><X :size="14" /></button>
-              </div>
-            </div>
-          </div>
-          <p v-if="showValidation && validationIssues.payments" class="co-error" role="alert">{{ validationIssues.payments }}</p>
+        <SwitchRow v-model="useInstallments" class="line" label="Dividir em parcelas" detail="Uma por mês" />
+        <template v-if="useInstallments">
+          <div class="fields inside line"><FormInput v-model="installmentCount" type="number" label="Quantas parcelas" :input-attrs="{ id: 'checkout-installments', min: 1, max: 24, inputmode: 'numeric' }" :error="(showValidation && validationIssues.installments) || ''" /></div>
+          <MoneyLines class="line" :rows="generatedInstallments.map((part, index) => ({ key: index, label: `${index + 1}ª, vence em ${formatDay(part.dueDate)}`, value: formatCurrency(part.amount) }))" />
         </template>
+      </PatientPanel>
+    </template>
 
-        <div v-else class="co-dashed">
-          <strong>Nenhum valor será recebido agora</strong>
-          <span>O total do atendimento vai para saldo pendente.</span>
-        </div>
-      </section>
-
-      <!-- ETAPA 3 -->
-      <section v-if="activeStep === 3" class="co-section co-gap-16">
-        <div class="co-heading">
-          <h3>Saldo pendente</h3>
-          <p>Defina como o restante será cobrado.</p>
-        </div>
-
-        <div v-if="hasPendingBalance" class="co-card">
-          <div class="co-pending-head">
-            <span>Saldo em A receber</span>
-            <strong>{{ formatCurrency(remainingAmount) }}</strong>
-          </div>
-          <div class="co-pending-body">
-            <div class="co-grid-2">
-              <div class="co-field">
-                <label>Forma prevista</label>
-                <StyledSelect v-model="expectedPaymentMethod" :options="paymentMethodOptions" />
-                <span v-if="showValidation && validationIssues.expectedMethod" class="co-error" role="alert">{{ validationIssues.expectedMethod }}</span>
-              </div>
-              <div class="co-field">
-                <label>Vencimento</label>
-                <VueDatePicker
-                  :model-value="dueDatePickerModel"
-                  @update:model-value="dueDatePickerModel = $event"
-                  class="co-date"
-                  :class="{ 'has-error': showValidation && validationIssues.dueDate }"
-                  :enable-time-picker="false"
-                  locale="pt-BR"
-                  format="dd/MM/yyyy"
-                  placeholder="dd/mm/aaaa"
-                  auto-apply
-                  teleport="body"
-                  :z-index="12000"
-                  :clearable="false"
-                />
-                <span v-if="showValidation && validationIssues.dueDate" class="co-error" role="alert">{{ validationIssues.dueDate }}</span>
-              </div>
-            </div>
-
-            <Switch v-model="useInstallments" label="Parcelar saldo pendente" class="co-switch" />
-
-            <div v-if="useInstallments" class="co-installments">
-              <div class="co-field">
-                <label for="checkout-installments">Parcelas</label>
-                <input id="checkout-installments" v-model.number="installmentCount" type="number" min="1" max="24" class="co-input" />
-                <span v-if="showValidation && validationIssues.installments" class="co-error" role="alert">{{ validationIssues.installments }}</span>
-              </div>
-              <div class="co-installment-list">
-                <div v-for="(installment, index) in generatedInstallments" :key="index">
-                  <span>{{ index + 1 }}/{{ generatedInstallments.length }} · vence {{ new Date(`${installment.dueDate}T12:00:00`).toLocaleDateString('pt-BR') }}</span>
-                  <span class="co-strong">{{ formatCurrency(installment.amount) }}</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div v-else class="co-dashed">
-          <strong>Atendimento quitado</strong>
-          <span>Não há saldo para lançar em A receber.</span>
-        </div>
-
-        <div class="co-field">
-          <label>Retorno recomendado</label>
-          <StyledSelect v-model="returnInDays" :options="returnOptions" />
-        </div>
-
-        <div class="co-metrics">
-          <div><span>Total</span><strong>{{ formatCurrency(totalAmount) }}</strong></div>
-          <div><span>Recebido agora</span><strong class="text-green">{{ formatCurrency(totalPaid) }}</strong></div>
-          <div><span>Pendente</span><strong :class="{ 'text-red': hasPendingBalance }">{{ formatCurrency(remainingAmount) }}</strong></div>
-        </div>
-      </section>
-    </div>
-
+    <PatientPanel v-if="activeStep === (hasCharge ? 3 : 1)" title="Retorno recomendado"><StyledSelect v-model="returnInDays" aria-label="Retorno recomendado" :options="returnOptions" /></PatientPanel>
   </StepDrawer>
 </template>
 
-
 <style scoped>
-/* Layout fiel à página Checkout do artefato "Atendimento do médico — Redesenho".
-   Documentação: docs/atendimento.md#checkout */
-.text-red { color: var(--ds-red-700); }
-.text-green { color: var(--ds-emerald-700); }
-.strong { font-weight: 600; }
-.muted { color: var(--ds-slate-500); }
-.co-strong { font-weight: 600; font-variant-numeric: tabular-nums; }
+p, ul { margin: 0; padding: 0; list-style: none; }
+.line { border-top: 1px solid var(--ds-border); }
+li { display: flex; align-items: center; gap: var(--ds-space-3); min-height: 56px; padding: 10px var(--ds-space-4); }
+li + li { border-top: 1px solid var(--ds-border); }
+.has-tool { padding-right: var(--ds-space-2); }
+.words { flex: 1; display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+strong { font-weight: 500; }
+small { font-size: var(--ds-font-sm); font-variant-numeric: tabular-nums; color: var(--ds-text-muted); }
+b { flex: none; font-weight: 600; font-variant-numeric: tabular-nums; }
+.is-good { color: var(--ds-emerald-700); }
+.is-bad { color: var(--ds-text-danger); }
+.empty { padding: var(--ds-space-5) var(--ds-space-4); text-align: center; line-height: 1.5; color: var(--ds-text-muted); }
 
-/* Cabeçalho, barras de etapas e rodapé: StepDrawer (docs/sidebar-etapas.md). */
-.co-body { display: flex; flex-direction: column; gap: 20px; }
-.co-section { display: flex; flex-direction: column; gap: 12px; animation: co-in 220ms cubic-bezier(0.16, 1, 0.3, 1); }
-.co-gap-16 { gap: 16px; }
-@keyframes co-in { from { opacity: 0; transform: translate3d(0, 4px, 0); } to { opacity: 1; transform: none; } }
-.co-heading h3 { margin: 0; font-size: 15px; font-weight: 600; }
-.co-heading p { margin: 2px 0 0; font-size: 13px; color: var(--ds-slate-500); }
-.co-heading-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.field { display: grid; align-content: start; gap: 0.5rem; min-width: 0; }
+.field-label { font-size: 0.875rem; font-weight: 500; }
+.inside { padding: var(--ds-space-4); }
+.payment { display: grid; gap: var(--ds-space-4); padding: var(--ds-space-4); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips button { height: var(--ds-control-height-md); padding: 0 var(--ds-space-3); border: 1px solid var(--ds-border-control); border-radius: var(--ds-radius-control); background: var(--ds-control-bg); font: inherit; font-variant-numeric: tabular-nums; color: var(--ds-text-secondary); cursor: pointer; }
+.chips button:hover { border-color: var(--ds-border-control-hover); }
+.chips button[aria-checked='true'] { border-color: var(--azul-principal); background: var(--ds-surface-brand); font-weight: 500; color: var(--azul-principal); }
+.chips button:focus-visible, .tool:focus-visible, summary:focus-visible { outline: 2px solid var(--ds-border-focus); outline-offset: -2px; }
+.tool { display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: var(--ds-radius-control); background: none; color: var(--ds-text-muted); cursor: pointer; }
+.tool:hover { background: var(--ds-surface-muted); color: var(--ds-text); }
 
-.co-card { border: 1px solid var(--ds-border); border-radius: 12px; background: var(--branco); }
-.co-pad { padding: 16px; }
-.co-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 16px; }
-.co-row + .co-row { border-top: 1px solid var(--ds-border-subtle); }
-.co-row-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.co-row-title { font-weight: 500; }
-.co-row-meta { font-size: 12px; color: var(--ds-slate-500); }
-.co-row-values { text-align: right; flex-shrink: 0; }
-.co-strike { font-size: 12px; color: var(--ds-slate-500); text-decoration: line-through; font-variant-numeric: tabular-nums; }
-
-.co-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--ds-border); border-radius: 12px; overflow: hidden; }
-.co-metrics > div { padding: 12px 16px; display: flex; flex-direction: column; gap: 2px; }
-.co-metrics > div + div { border-left: 1px solid var(--ds-border-subtle); }
-.co-metrics span { font-size: 12px; color: var(--ds-slate-500); }
-.co-metrics strong { font-weight: 600; font-variant-numeric: tabular-nums; }
-
-.co-details summary {
-  display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; cursor: pointer; font-weight: 500; list-style: none;
-}
-.co-details summary::-webkit-details-marker { display: none; }
-.co-summary-label { display: flex; align-items: center; gap: 8px; }
-.co-summary-chevron { transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1); }
-.co-details[open] .co-summary-chevron { transform: rotate(90deg); }
-.co-summary-value { font-variant-numeric: tabular-nums; color: var(--ds-slate-700); }
-.co-details-body { padding: 0 16px 16px; display: flex; flex-direction: column; gap: 16px; }
-.co-cost-item { display: flex; flex-direction: column; gap: 12px; }
-.co-cost-item + .co-cost-item { border-top: 1px solid var(--ds-border-subtle); padding-top: 16px; }
-.co-cost-head { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; }
-
-.co-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.co-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.co-field > label { font-size: 13px; font-weight: 500; color: var(--ds-slate-700); }
-.co-input {
-  height: 44px; border: 1px solid var(--ds-slate-200); border-radius: 12px; padding: 0 14px; font-size: 15px; color: var(--ds-slate-900);
-  font-family: inherit; background: var(--branco); outline: none; box-sizing: border-box; width: 100%; transition: border-color 150ms ease, box-shadow 150ms ease;
-}
-.co-input:focus { border-color: var(--azul-principal); box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.3); }
-.co-input::placeholder { color: var(--ds-slate-400); }
-
-.co-money { border: 1px solid var(--ds-border); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }
-.co-money span { font-size: 12px; color: var(--ds-slate-500); display: flex; align-items: center; gap: 6px; }
-.co-money strong { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
-
-.co-new-payment { display: flex; flex-direction: column; gap: 14px; }
-.co-small-title { font-size: 13px; font-weight: 600; color: var(--ds-slate-700); }
-.co-methods { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 8px; }
-.co-btn-use { padding: 0 14px; border: 1px solid var(--ds-border); background: var(--branco); color: var(--azul-principal); font-weight: 600; }
-.co-method {
-  height: 44px; border-radius: 10px; font-size: 14px; cursor: pointer; font-family: inherit;
-  border: 1px solid var(--ds-slate-200); background: var(--branco); color: var(--ds-slate-700); font-weight: 500;
-  transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease;
-}
-.co-method:hover { border-color: var(--ds-brand-200); }
-.co-method.is-on { border-color: var(--azul-principal); background: var(--ds-indigo-50); color: var(--ds-brand-700); font-weight: 600; box-shadow: inset 0 0 0 1px var(--azul-principal); }
-.co-amount-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
-.co-amount-grid.has-credit { grid-template-columns: 1fr 1fr; }
-.co-amount {
-  height: 48px; border: 1px solid var(--ds-slate-200); border-radius: 12px; display: flex; align-items: center; gap: 8px; padding: 0 14px;
-  box-sizing: border-box; transition: border-color 150ms ease, box-shadow 150ms ease;
-}
-.co-amount:focus-within { border-color: var(--azul-principal); box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.3); }
-.co-amount span { color: var(--ds-slate-500); font-weight: 500; font-size: 15px; }
-.co-amount input { flex: 1; min-width: 0; border: none; outline: none; background: transparent; font-family: inherit; font-weight: 600; font-size: 17px; color: var(--ds-slate-900); font-variant-numeric: tabular-nums; }
-.co-quick { display: flex; gap: 8px; flex-wrap: wrap; }
-.co-quick button {
-  height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--ds-slate-200); background: var(--branco); color: var(--ds-slate-700);
-  font-size: 13px; font-weight: 500; cursor: pointer; font-family: inherit; transition: background-color 150ms ease;
-}
-.co-quick button:hover { background: var(--ds-slate-100); }
-.co-quick button.is-primary { border-color: var(--ds-brand-200); background: var(--ds-indigo-50); color: var(--ds-brand-700); }
-
-.co-received { display: flex; flex-direction: column; gap: 8px; }
-.co-received-row { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; gap: 12px; }
-.co-received-actions { display: flex; align-items: center; gap: 12px; }
-.co-icon-btn {
-  width: 32px; height: 32px; border: 1px solid var(--ds-slate-200); border-radius: 8px; background: var(--branco); color: var(--ds-slate-500);
-  display: flex; align-items: center; justify-content: center; cursor: pointer;
-}
-.co-icon-btn:hover { background: var(--ds-red-50); color: var(--ds-red-700); border-color: var(--ds-red-200); }
-
-.co-dashed { border: 1px dashed var(--ds-slate-300); border-radius: 12px; padding: 28px; text-align: center; display: flex; flex-direction: column; gap: 4px; }
-.co-dashed strong { font-weight: 600; }
-.co-dashed span { color: var(--ds-slate-500); }
-
-.co-pending-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; background: var(--ds-amber-50); border-bottom: 1px solid var(--ds-amber-200); border-radius: 12px 12px 0 0; color: var(--ds-amber-900); }
-.co-pending-head span { font-weight: 500; }
-.co-pending-head strong { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.co-pending-body { padding: 16px; display: flex; flex-direction: column; gap: 14px; }
-.co-installments { display: grid; grid-template-columns: 160px 1fr; gap: 12px; align-items: start; }
-.co-installment-list { border: 1px solid var(--ds-border-subtle); border-radius: 12px; }
-.co-installment-list > div { display: flex; justify-content: space-between; gap: 12px; padding: 10px 14px; }
-.co-installment-list > div + div { border-top: 1px solid var(--ds-border-subtle); }
-
-.co-date :deep(.dp__input) { height: 44px; border-radius: 12px; border-color: var(--ds-slate-200); font-size: 15px; font-family: inherit; }
-.co-date.has-error :deep(.dp__input) { border-color: var(--ds-red-500); box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.2); }
-.co-error { margin: 0; font-size: 13px; font-weight: 400; color: var(--ds-red-600); line-height: 1.4; }
-
-/* Switch: rótulo à esquerda em "Receber agora", menor como no desenho. */
-.co-switch { align-self: flex-start; align-items: center !important; font-size: 14px; font-weight: 500; color: var(--ds-slate-700); }
-.co-switch.is-label-first { flex-direction: row-reverse; align-self: auto; }
-.co-switch :deep(.switch-wrapper) { width: 40px; height: 22px; }
-.co-switch :deep(.switch-label) { font-size: 14px; font-weight: 500; color: var(--ds-slate-700); padding-top: 0; }
-.co-switch :deep(.switch-toggle::before) { width: 16px; height: 16px; left: 3px; bottom: 3px; }
-.co-switch :deep(.switch-input:checked + .switch-toggle::before) { transform: translateX(18px); }
-
-/* Só o botão "Adicionar pagamento" do corpo. O rodapé da sidebar é do StepDrawer. */
-.co-btn {
-  height: 40px; padding: 0 14px; border-radius: 8px; font-weight: 500; font-size: 14px; font-family: inherit;
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; white-space: nowrap;
-  transition: filter 150ms ease, background-color 150ms ease, transform 150ms ease;
-}
-.co-btn:disabled { opacity: 0.6; cursor: not-allowed; }
-.co-btn:active:not(:disabled) { transform: scale(0.98); }
-.co-btn-primary { padding: 0 18px; border: none; background: linear-gradient(180deg, var(--ds-brand-400) 0%, var(--azul-principal) 100%); color: var(--branco); font-weight: 600; }
-.co-btn-primary:hover:not(:disabled) { filter: brightness(1.05); }
-.co-btn-block { width: 100%; }
-
-.co-method:focus-visible, .co-btn:focus-visible, .co-quick button:focus-visible,
-.co-icon-btn:focus-visible, .co-details summary:focus-visible { outline: 2px solid var(--azul-principal); outline-offset: 2px; }
-
-@media (max-width: 640px) {
-  .co-methods { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .co-grid-2, .co-amount-grid.has-credit, .co-installments { grid-template-columns: 1fr; }
-  .co-metrics { grid-template-columns: 1fr; }
-  .co-metrics > div + div { border-left: none; border-top: 1px solid var(--ds-border-subtle); }
-  .co-heading-row { flex-direction: column; align-items: flex-start; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .co-section { animation: none; }
-  .co-method, .co-btn, .co-summary-chevron { transition: none; }
-}
+summary { display: flex; align-items: center; justify-content: space-between; min-height: 48px; padding: 0 var(--ds-space-4); list-style: none; font-weight: 500; cursor: pointer; }
+summary > :last-child { transition: transform .15s ease; }
+details[open] > summary > :last-child { transform: rotate(90deg); }
+.cost { display: grid; gap: var(--ds-space-3); padding: var(--ds-space-4); }
+.cost p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--ds-space-1) var(--ds-space-3); }
+@media (prefers-reduced-motion: reduce) { summary > :last-child { transition: none; } }
+@media (max-width: 640px) { li:not(.has-tool), .inside, .payment, .cost, summary { padding-inline: var(--ds-space-3); } .has-tool { padding-left: var(--ds-space-3); } }
 </style>
-

@@ -68,7 +68,7 @@ export function describeCheckoutError(error) {
 export function describeConsentApplyError(error) {
   const e = parseApiError(error)
   if (e.offline) {
-    return { field: null, code: 'offline', message: 'A conexão caiu, então nada foi enviado à paciente. A escolha continua marcada: tente de novo.' }
+    return { field: null, code: 'offline', message: 'A conexão caiu, então nada foi enviado ao paciente. A escolha continua marcada: tente de novo.' }
   }
   if (e.code === 'CONSENT_TEMPLATE_REQUIRED' || e.code === 'CONSENT_TEMPLATE_NOT_FOUND') {
     return { field: 'template', code: e.code, message: e.message }
@@ -77,7 +77,7 @@ export function describeConsentApplyError(error) {
     return { field: 'channel', code: e.code, message: e.message }
   }
   if (e.status >= 500 || !e.status) {
-    return { field: null, code: e.code || 'server', message: 'O servidor não respondeu, então nada foi enviado à paciente. A escolha continua marcada: tente de novo.' }
+    return { field: null, code: e.code || 'server', message: 'O servidor não respondeu, então nada foi enviado ao paciente. A escolha continua marcada: tente de novo.' }
   }
   return { field: null, code: e.code || 'unknown', message: e.message || 'Confira a escolha e tente de novo.' }
 }

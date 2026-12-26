@@ -1,0 +1,822 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Agendamento > confirma, cancela com motivo e muda a queixa pelos detalhes 1`] = `
+[
+  [
+    "patch",
+    "/v2/appointments/a5",
+    {
+      "status": "Confirmado",
+    },
+  ],
+  [
+    "patch",
+    "/v2/appointments/a5",
+    {
+      "cancellationReason": "Paciente desistiu",
+      "status": "Cancelado",
+    },
+  ],
+  [
+    "patch",
+    "/v2/appointments/a5",
+    {
+      "status": "Cancelado",
+    },
+  ],
+  [
+    "patch",
+    "/v2/appointments/a5",
+    {
+      "notes": "Glabela",
+    },
+  ],
+  [
+    "delete",
+    "/v2/appointments/a5",
+  ],
+]
+`;
+
+exports[`Agendamento > cria um agendamento 1`] = `
+[
+  "/v2/appointments/check-conflict",
+  {
+    "params": {
+      "doctorId": "u4",
+      "endTime": "2026-12-30T17:45:00.000Z",
+      "ignoreId": undefined,
+      "patientId": "p1",
+      "startTime": "2026-12-30T17:00:00.000Z",
+    },
+  },
+]
+`;
+
+exports[`Agendamento > cria um agendamento 2`] = `
+[
+  [
+    "post",
+    "/v2/appointments",
+    {
+      "doctor": "u4",
+      "endTime": "2026-12-30T17:45:00.000Z",
+      "isReturn": false,
+      "notes": "Avaliar olheiras",
+      "patient": "p1",
+      "reminderEnabled": {
+        "oneDayBefore": true,
+        "twoHoursBefore": true,
+      },
+      "sendReminder": true,
+      "startTime": "2026-12-30T17:00:00.000Z",
+      "type": "Primeira Consulta",
+      "unitId": "un1",
+    },
+  ],
+]
+`;
+
+exports[`Agendamento > modo rebook 1`] = `
+[
+  [
+    "patch",
+    "/v2/appointments/a5/reschedule",
+    {
+      "endTime": "2027-01-14T13:45:00.000Z",
+      "notes": "Testa",
+      "reminderEnabled": {
+        "oneDayBefore": false,
+        "twoHoursBefore": true,
+      },
+      "sendReminder": true,
+      "startTime": "2027-01-14T13:15:00.000Z",
+      "unitId": "un2",
+    },
+  ],
+]
+`;
+
+exports[`Agendamento > modo reschedule 1`] = `
+[
+  [
+    "post",
+    "/v2/appointments",
+    {
+      "doctor": "u3",
+      "endTime": "2027-01-14T13:45:00.000Z",
+      "isReturn": true,
+      "notes": "Testa",
+      "patient": "p1",
+      "reminderEnabled": {
+        "oneDayBefore": true,
+        "twoHoursBefore": true,
+      },
+      "sendReminder": true,
+      "startTime": "2027-01-14T13:15:00.000Z",
+      "type": "Retorno",
+      "unitId": "un2",
+    },
+  ],
+]
+`;
+
+exports[`Agendamento > remarcar: manda só o id do paciente, e tenta de novo depois da falha 1`] = `
+[
+  "patch",
+  "/v2/appointments/a5/reschedule",
+  {
+    "endTime": "2027-01-14T13:45:00.000Z",
+    "notes": "Testa",
+    "reminderEnabled": {
+      "oneDayBefore": false,
+      "twoHoursBefore": true,
+    },
+    "sendReminder": true,
+    "startTime": "2027-01-14T13:15:00.000Z",
+    "unitId": "un2",
+  },
+]
+`;
+
+exports[`Agendamento > retorno com o paciente inteiro: manda só o id do paciente, e tenta de novo depois da falha 1`] = `
+[
+  "post",
+  "/v2/appointments",
+  {
+    "doctor": "u3",
+    "endTime": "2027-01-14T13:45:00.000Z",
+    "isReturn": true,
+    "notes": "",
+    "patient": "p1",
+    "reminderEnabled": {
+      "oneDayBefore": true,
+      "twoHoursBefore": true,
+    },
+    "sendReminder": true,
+    "startTime": "2027-01-14T13:15:00.000Z",
+    "type": "Retorno",
+    "unitId": "un1",
+  },
+]
+`;
+
+exports[`Agendamento > retorno: manda só o id do paciente, e tenta de novo depois da falha 1`] = `
+[
+  "post",
+  "/v2/appointments",
+  {
+    "doctor": "u3",
+    "endTime": "2027-01-14T13:45:00.000Z",
+    "isReturn": true,
+    "notes": "",
+    "patient": "p1",
+    "reminderEnabled": {
+      "oneDayBefore": true,
+      "twoHoursBefore": true,
+    },
+    "sendReminder": true,
+    "startTime": "2027-01-14T13:15:00.000Z",
+    "type": "Retorno",
+    "unitId": "un1",
+  },
+]
+`;
+
+exports[`Anamnese e termo > aplica a anamnese com WhatsApp ligado 1`] = `
+[
+  [
+    "post",
+    "/v2/anamneses/patient/p1",
+    {
+      "mode": "Paciente",
+      "sendNotification": true,
+      "templateId": "t1",
+      "tokenTtlDays": 7,
+    },
+  ],
+]
+`;
+
+exports[`Anamnese e termo > aplica a anamnese sem WhatsApp 1`] = `
+[
+  [
+    "post",
+    "/v2/anamneses/patient/p1",
+    {
+      "mode": "Paciente",
+      "sendNotification": false,
+      "templateId": "t1",
+      "tokenTtlDays": 7,
+    },
+  ],
+]
+`;
+
+exports[`Anamnese e termo > aplica o termo na ficha 1`] = `
+[
+  [
+    "post",
+    "/v2/consent-terms/patient/p1",
+    {
+      "channel": "link",
+      "templateId": "mt2",
+    },
+  ],
+]
+`;
+
+exports[`Anamnese e termo > aplica o termo no atendimento 1`] = `
+[
+  [
+    "post",
+    "/v2/consent-terms/patient/p1",
+    {
+      "appointmentId": "a5",
+      "channel": "device",
+      "templateId": "mt2",
+    },
+  ],
+]
+`;
+
+exports[`Anamnese e termo > salva só as respostas preenchidas 1`] = `
+[
+  [
+    "put",
+    "/v2/anamneses/patient/p1/n1",
+    {
+      "answers": [
+        {
+          "answer": true,
+          "qId": "q1",
+          "questionTitle": "Alergia?",
+        },
+      ],
+    },
+  ],
+]
+`;
+
+exports[`Bloqueio de agenda > cria para todos, o dia inteiro 1`] = `
+[
+  [
+    "post",
+    "/v2/schedule-blocks/preview-conflicts",
+    {
+      "applyToAllDoctors": true,
+      "endAt": "2026-12-31T02:59:00.000Z",
+      "startAt": "2026-12-30T03:00:00.000Z",
+    },
+  ],
+  [
+    "post",
+    "/v2/schedule-blocks",
+    {
+      "applyToAllDoctors": true,
+      "endAt": "2026-12-31T02:59:00.000Z",
+      "isAllDay": true,
+      "notes": "Recife",
+      "requireNoConflicts": true,
+      "startAt": "2026-12-30T03:00:00.000Z",
+      "title": "Curso",
+      "type": "compromisso",
+    },
+  ],
+]
+`;
+
+exports[`Bloqueio de agenda > cria para um profissional 1`] = `
+[
+  [
+    "post",
+    "/v2/schedule-blocks/preview-conflicts",
+    {
+      "doctor": "u3",
+      "endAt": "2026-12-30T17:30:00.000Z",
+      "startAt": "2026-12-30T17:00:00.000Z",
+    },
+  ],
+  [
+    "post",
+    "/v2/schedule-blocks",
+    {
+      "doctor": "u3",
+      "endAt": "2026-12-30T17:30:00.000Z",
+      "isAllDay": false,
+      "notes": "Recife",
+      "requireNoConflicts": true,
+      "startAt": "2026-12-30T17:00:00.000Z",
+      "title": "Curso",
+      "type": "compromisso",
+    },
+  ],
+]
+`;
+
+exports[`Bloqueio de agenda > edita e avisa a tela quando há conflito 1`] = `
+[
+  [
+    "post",
+    "/v2/schedule-blocks/preview-conflicts",
+    {
+      "doctor": "u3",
+      "endAt": "2027-01-08T21:00:00.000Z",
+      "startAt": "2027-01-04T11:00:00.000Z",
+    },
+  ],
+  [
+    "patch",
+    "/v2/schedule-blocks/b1",
+    {
+      "doctor": "u3",
+      "endAt": "2027-01-08T21:00:00.000Z",
+      "isAllDay": false,
+      "notes": "",
+      "requireNoConflicts": true,
+      "startAt": "2027-01-04T11:00:00.000Z",
+      "title": "Férias",
+      "type": "ferias",
+    },
+  ],
+]
+`;
+
+exports[`Bloqueio de agenda > edita e avisa a tela quando há conflito 2`] = `
+[
+  [
+    {
+      "blockId": "b1",
+      "conflictSummary": {
+        "conflicts": [
+          {
+            "appointmentId": "a5",
+          },
+        ],
+      },
+      "conflicts": [
+        {
+          "appointmentId": "a5",
+        },
+      ],
+      "operation": "update",
+      "payload": {
+        "doctor": "u3",
+        "endAt": "2027-01-08T21:00:00.000Z",
+        "isAllDay": false,
+        "notes": "",
+        "startAt": "2027-01-04T11:00:00.000Z",
+        "title": "Férias",
+        "type": "ferias",
+      },
+    },
+  ],
+]
+`;
+
+exports[`Bloqueio de agenda > exclui, e a falha deixa a janela aberta 1`] = `
+[
+  [
+    "delete",
+    "/v2/schedule-blocks/b1",
+  ],
+  [
+    "delete",
+    "/v2/schedule-blocks/b1",
+  ],
+]
+`;
+
+exports[`Bloqueio de agenda > resolve conflito: reschedule 1`] = `
+[
+  [
+    "patch",
+    "/v2/appointments/a5/reschedule",
+    {
+      "conflictResolution": {
+        "scheduleBlockId": "b1",
+      },
+      "endTime": "2027-01-05T17:30:00.000Z",
+      "startTime": "2027-01-05T17:00:00.000Z",
+    },
+  ],
+]
+`;
+
+exports[`Bloqueio de agenda > resolve conflito: status_cancelled 1`] = `
+[
+  [
+    "patch",
+    "/v2/appointments/a5",
+    {
+      "cancellationReason": "Médico em curso",
+      "conflictResolution": {
+        "scheduleBlockId": "b1",
+      },
+      "status": "Cancelado",
+    },
+  ],
+]
+`;
+
+exports[`Bloqueio de agenda > resolve conflito: status_done 1`] = `
+[
+  [
+    "patch",
+    "/v2/appointments/a5",
+    {
+      "conflictResolution": {
+        "scheduleBlockId": "b1",
+      },
+      "status": "Realizado",
+    },
+  ],
+]
+`;
+
+exports[`Bloqueio de agenda > resolve conflito: status_no_show 1`] = `
+[
+  [
+    "patch",
+    "/v2/appointments/a5",
+    {
+      "conflictResolution": {
+        "scheduleBlockId": "b1",
+      },
+      "status": "Não Compareceu",
+    },
+  ],
+]
+`;
+
+exports[`Procedimentos e dinheiro > adiciona procedimento com desconto em porcentagem 1`] = `
+{
+  "appointmentId": "a5",
+  "clientRequestId": "string",
+  "discountValue": 56,
+  "lotesConsumo": [
+    {
+      "loteId": "l1",
+      "produtoId": "e1",
+      "quantidade": 20,
+      "snapshotLote": {
+        "dataValidade": "2027-05-01T00:00:00.000Z",
+        "nomeProduto": "Botox 100U",
+        "numeroLote": "A12",
+        "quantidadeConsumida": 20,
+      },
+    },
+  ],
+  "procedureId": "pr1",
+  "quantity": 20,
+}
+`;
+
+exports[`Procedimentos e dinheiro > adiciona procedimento com desconto em reais 1`] = `
+{
+  "appointmentId": "a5",
+  "clientRequestId": "string",
+  "discountValue": 50,
+  "lotesConsumo": [
+    {
+      "loteId": "l1",
+      "produtoId": "e1",
+      "quantidade": 20,
+      "snapshotLote": {
+        "dataValidade": "2027-05-01T00:00:00.000Z",
+        "nomeProduto": "Botox 100U",
+        "numeroLote": "A12",
+        "quantidadeConsumida": 20,
+      },
+    },
+  ],
+  "procedureId": "pr1",
+  "quantity": 20,
+}
+`;
+
+exports[`Procedimentos e dinheiro > cria orçamento com desconto e pagamento 1`] = `
+[
+  [
+    "post",
+    "/v2/budgets",
+    {
+      "globalDiscountPercentage": 10,
+      "globalDiscountValue": 0,
+      "name": "Facial",
+      "observations": "",
+      "patientId": "p1",
+      "paymentMethods": [
+        {
+          "amountCents": 97470,
+          "installments": 1,
+          "isDownPayment": false,
+          "method": "PIX",
+        },
+      ],
+      "procedures": [
+        {
+          "discountPercentage": 10,
+          "discountValue": 0,
+          "finalValue": 1008,
+          "name": "Toxina",
+          "originalValue": 1120,
+          "procedureId": "pr1",
+          "quantity": 40,
+          "unitType": "UNIT",
+        },
+        {
+          "discountPercentage": 0,
+          "discountValue": 15,
+          "finalValue": 75,
+          "name": "Kit pós",
+          "originalValue": 90,
+          "quantity": 1,
+          "unitType": "FIXED",
+        },
+      ],
+      "validUntil": "2027-01-28",
+    },
+  ],
+]
+`;
+
+exports[`Procedimentos e dinheiro > edita orçamento com desconto geral em %, entrada e parcelas; a falha não perde nada 1`] = `
+[
+  "put",
+  "/v2/budgets/or1",
+  {
+    "globalDiscountPercentage": 10,
+    "globalDiscountValue": 0,
+    "name": "Facial",
+    "observations": "Trazer exames",
+    "patientId": "p1",
+    "paymentMethods": [
+      {
+        "amountCents": 30720,
+        "dueDate": "2027-01-05",
+        "installments": 1,
+        "isDownPayment": true,
+        "method": "PIX",
+      },
+      {
+        "amountCents": 60000,
+        "description": "No dia",
+        "installments": 6,
+        "isDownPayment": false,
+        "method": "CARTAO_CREDITO",
+      },
+    ],
+    "procedures": [
+      {
+        "_id": "l1",
+        "discountPercentage": 10,
+        "discountValue": 0,
+        "finalValue": 1008,
+        "name": "Toxina",
+        "originalValue": 1120,
+        "procedureId": "pr1",
+        "quantity": 40,
+        "unitType": "UNIT",
+      },
+    ],
+    "validUntil": "2027-02-10",
+  },
+]
+`;
+
+exports[`Procedimentos e dinheiro > finaliza com custo mudado à mão 1`] = `
+[
+  [
+    {
+      "appointmentId": "a5",
+      "patientId": "p1",
+      "paymentMethods": [
+        {
+          "amount": 640.05,
+          "installments": 1,
+          "method": "DINHEIRO",
+        },
+      ],
+      "paymentPlan": {
+        "dueDate": "2026-12-28",
+        "expectedPaymentMethod": "PIX",
+        "installments": [],
+        "mode": "PARTIAL",
+        "paymentsNow": [
+          {
+            "amount": 640.05,
+            "installments": 1,
+            "method": "DINHEIRO",
+          },
+        ],
+      },
+      "procedureCostAdjustments": [
+        {
+          "_id": "d1",
+          "costOverrideReason": "Sobra",
+          "costSource": "MANUAL",
+          "inventoryCostCents": 0,
+          "procedureCostCents": 21055,
+          "procedureId": "pr1",
+          "professionalCostCents": 0,
+          "totalCostCents": 21055,
+        },
+      ],
+    },
+    {
+      "returnInDays": 0,
+    },
+  ],
+]
+`;
+
+exports[`Procedimentos e dinheiro > finaliza com nada recebido 1`] = `
+[
+  [
+    {
+      "appointmentId": "a5",
+      "patientId": "p1",
+      "paymentMethods": [],
+      "paymentPlan": {
+        "dueDate": "2026-12-28",
+        "expectedPaymentMethod": "PIX",
+        "installments": [],
+        "mode": "RECEIVE_LATER",
+        "paymentsNow": [],
+      },
+      "procedureCostAdjustments": [],
+    },
+    {
+      "returnInDays": 0,
+    },
+  ],
+]
+`;
+
+exports[`Procedimentos e dinheiro > finaliza com parte no cartão e resto parcelado 1`] = `
+[
+  [
+    {
+      "appointmentId": "a5",
+      "patientId": "p1",
+      "paymentMethods": [
+        {
+          "amount": 500,
+          "installments": 3,
+          "method": "CARTAO_CREDITO",
+        },
+      ],
+      "paymentPlan": {
+        "dueDate": "2027-01-31",
+        "expectedPaymentMethod": "PIX",
+        "installments": [
+          {
+            "amount": 260.04,
+            "dueDate": "2027-01-31",
+            "expectedPaymentMethod": "PIX",
+          },
+          {
+            "amount": 260.03,
+            "dueDate": "2027-02-28",
+            "expectedPaymentMethod": "PIX",
+          },
+          {
+            "amount": 260.03,
+            "dueDate": "2027-03-31",
+            "expectedPaymentMethod": "PIX",
+          },
+        ],
+        "mode": "INSTALLMENTS",
+        "paymentsNow": [
+          {
+            "amount": 500,
+            "installments": 3,
+            "method": "CARTAO_CREDITO",
+          },
+        ],
+      },
+      "procedureCostAdjustments": [],
+    },
+    {
+      "returnInDays": 15,
+    },
+  ],
+]
+`;
+
+exports[`Procedimentos e dinheiro > finaliza com tudo recebido 1`] = `
+[
+  [
+    {
+      "appointmentId": "a5",
+      "patientId": "p1",
+      "paymentMethods": [
+        {
+          "amount": 1280.1,
+          "installments": 1,
+          "method": "DINHEIRO",
+        },
+      ],
+      "paymentPlan": {
+        "dueDate": "2026-12-28",
+        "expectedPaymentMethod": "PIX",
+        "installments": [],
+        "mode": "PAID_NOW",
+        "paymentsNow": [
+          {
+            "amount": 1280.1,
+            "installments": 1,
+            "method": "DINHEIRO",
+          },
+        ],
+      },
+      "procedureCostAdjustments": [],
+    },
+    {
+      "returnInDays": 0,
+    },
+  ],
+]
+`;
+
+exports[`Procedimentos e dinheiro > importa o orçamento escolhido 1`] = `
+[
+  [
+    "post",
+    "/v2/budgets/or1/import",
+    {
+      "appointmentId": "a5",
+      "confirmExpired": true,
+    },
+  ],
+]
+`;
+
+exports[`Procedimentos e dinheiro > sem ver valores, orçamento, procedimento e finalizar mandam o de sempre 1`] = `
+[
+  [
+    "put",
+    "/v2/budgets/or1",
+    {
+      "name": "Facial",
+      "observations": "Trazer exames",
+      "patientId": "p1",
+      "procedures": [
+        {
+          "_id": "l1",
+          "name": "Toxina",
+          "procedureId": "pr1",
+          "quantity": 40,
+          "unitType": "UNIT",
+        },
+      ],
+      "validUntil": "2027-02-10",
+    },
+  ],
+]
+`;
+
+exports[`Procedimentos e dinheiro > sem ver valores, orçamento, procedimento e finalizar mandam o de sempre 2`] = `
+{
+  "clientRequestId": "string",
+  "discountValue": 0,
+  "procedureId": "pr2",
+  "quantity": 2,
+}
+`;
+
+exports[`Procedimentos e dinheiro > sem ver valores, orçamento, procedimento e finalizar mandam o de sempre 3`] = `
+[
+  [
+    {
+      "appointmentId": "a5",
+      "patientId": "p1",
+      "paymentMethods": [
+        {
+          "amount": 1280.1,
+          "installments": 1,
+          "method": "DINHEIRO",
+        },
+      ],
+      "paymentPlan": {
+        "dueDate": "2026-12-28",
+        "expectedPaymentMethod": "PIX",
+        "installments": [],
+        "mode": "PAID_NOW",
+        "paymentsNow": [
+          {
+            "amount": 1280.1,
+            "installments": 1,
+            "method": "DINHEIRO",
+          },
+        ],
+      },
+      "procedureCostAdjustments": [],
+    },
+    {
+      "returnInDays": 0,
+    },
+  ],
+]
+`;

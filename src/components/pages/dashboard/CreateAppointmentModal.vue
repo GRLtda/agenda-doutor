@@ -2,25 +2,14 @@
 import { ref, computed, watch, onMounted, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import { listUnits, formatUnitAddress } from '@/api/units'
-import { usePatientsStore } from '@/stores/patients'
+import { getPatientById } from '@/api/patients'
+import { usePatientOptions } from '@/composables/usePatientOptions'
 import { useAppointmentsStore } from '@/stores/appointments'
 import { useClinicStore } from '@/stores/clinic'
 import { useAuthStore } from '@/stores/auth'
 import { usePermissionsStore } from '@/stores/permissions'
 import { isHealthProfessional } from '@/permissions/memberCategory'
 import { useToast } from '@/lib/toast'
-// ✨ 1. Importar o LoaderCircle e a nova função da API
-import {
-  Calendar,
-  MapPin,
-  Bell,
-  Check,
-  Clock,
-  Plus,
-  DoorClosed,
-  Info,
-  LoaderCircle,
-} from 'lucide-vue-next'
 import { checkConflict } from '@/api/appointments'
 import { apiMessage, parseApiError } from '@/utils/apiError'
 import {
@@ -31,14 +20,21 @@ import {
   setMilliseconds,
 } from 'date-fns'
 
-import SearchableSelect from '@/components/global/SearchableSelect.vue'
-import StyledSelect from '@/components/global/StyledSelect.vue'
-import { appointmentTypeOptions } from '@/utils/appointmentReturn'
+import AnimatedIcon from '@/components/global/AnimatedIcon.vue'
+import AppButton from '@/components/global/AppButton.vue'
 import AppSkeleton from '@/components/global/AppSkeleton.vue'
-import Switch from '@/components/global/Switch.vue'
+import AppTextarea from '@/components/global/AppTextarea.vue'
+import ChoiceList from '@/components/global/ChoiceList.vue'
+import PatientInitials from '@/components/pages/pacientes/PatientInitials.vue'
+import PatientPanel from '@/components/pages/pacientes/PatientPanel.vue'
 import StepDrawer from '@/components/global/StepDrawer.vue'
-import Datepicker from '@vuepic/vue-datepicker'
-import '@vuepic/vue-datepicker/dist/main.css'
+import StyledSelect from '@/components/global/StyledSelect.vue'
+import SummaryRows from '@/components/global/SummaryRows.vue'
+import SwitchRow from '@/components/global/SwitchRow.vue'
+import AppointmentWhen from './AppointmentWhen.vue'
+import { stepIcon } from '@/components/global/stepIcon'
+import { appointmentTypeOptions } from '@/utils/appointmentReturn'
+import { phoneLabel } from '@/utils/patientSituation'
 
 const props = defineProps({
   initialData: {
@@ -48,7 +44,7 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['close', 'saved'])
-const patientsStore = usePatientsStore()
+const { people, loading: peopleLoading, failure: peopleFailure, empty: peopleEmpty, load: loadPeople, search: searchPeople } = usePatientOptions()
 const appointmentsStore = useAppointmentsStore()
 const clinicStore = useClinicStore()
 const authStore = useAuthStore()
@@ -56,7 +52,6 @@ const permissionsStore = usePermissionsStore()
 const toast = useToast()
 const router = useRouter()
 
-let debounceTimeout = null
 const currentStep = ref(1)
 const errors = ref({})
 const units = ref([])
@@ -79,7 +74,11 @@ async function loadUnits() {
 }
 async function focusFirstError() {
   await nextTick()
-  appointmentForm.value?.querySelector('.has-error input, .has-error button, button.has-error, select.has-error, textarea.has-error, .form-error')?.focus()
+  const form = appointmentForm.value
+  const field = form?.querySelector('.has-error input, .has-error button, button.has-error, select.has-error, textarea.has-error, .form-error')
+  field?.focus({ preventScroll: true })
+  // A mensagem pode ficar longe do campo (embaixo de uma lista): é ela que precisa aparecer.
+  ;(form?.querySelector('.form-error, .error-message') || field)?.scrollIntoView?.({ block: 'center' })
 }
 async function showSubmitError(error) {
   const { fields, message: apiText, code } = parseApiError(error)
@@ -105,7 +104,6 @@ async function showSubmitError(error) {
   else if (errors.value.time || errors.value.notes || errors.value.unitId) currentStep.value = 2
   await focusFirstError()
 }
-const patientSearchQuery = ref('')
 
 // ✨ 2. Novos estados para verificação de conflito
 const conflictError = ref(null)
@@ -169,12 +167,6 @@ const clinicWorkingHours = computed(() => {
   }, {})
 })
 
-const steps = [
-  { label: 'Paciente', description: 'Identificação' },
-  { label: 'Agendamento', description: 'Data, hora e local' },
-  { label: 'Lembretes', description: 'Notificações' },
-]
-
 const appointmentData = ref({
   patient: null,
   doctor: null,
@@ -197,6 +189,7 @@ async function hydrateExistingAppointment() {
   const { success, data } = await appointmentsStore.fetchAppointmentById(props.initialData._id)
   if (!success || !data) return false
 
+  if (data.patient?.name) knownPatient.value = data.patient
   appointmentData.value.patient = data.patient?._id || data.patient || appointmentData.value.patient
   appointmentData.value.doctor = data.doctor?._id || data.doctor || appointmentData.value.doctor
   appointmentData.value.unitId = data.unitId?._id || data.unitId || ''
@@ -211,6 +204,7 @@ async function hydrateExistingAppointment() {
 }
 
 onMounted(async () => {
+  if (!isEditMode.value) loadPeople()
   appointmentData.value.unitId = props.initialData?.unitId?._id || props.initialData?.unitId || ''
   if (props.initialData) {
     appointmentData.value.patient = props.initialData.patient?._id || props.initialData.patient
@@ -244,20 +238,57 @@ onMounted(async () => {
     appointmentData.value.doctor = authStore.user._id
   }
   await loadUnits()
+  // Só o id e nenhum agendamento de origem: busca o nome para a pessoa conferir. Sem ele, dá para marcar do mesmo jeito.
+  const id = appointmentData.value.patient
+  if (id && !pickedPatient.value && permissionsStore.mayRequest('pacientes.view')) {
+    try { knownPatient.value = (await getPatientById(id)).data } catch { /* fica sem o nome */ }
+  }
 })
 
+// Paciente que já veio com a janela ou com o agendamento de origem.
+const knownPatient = ref(props.initialData?.patient?.name ? props.initialData.patient : null)
 const patientOptions = computed(() => {
-  const source =
-    patientSearchQuery.value.trim().length > 0
-      ? patientsStore.searchResults
-      : patientsStore.allPatients.slice(0, 3)
-  const options = [...(source || [])]
-  const initialPatient = props.initialData?.patient
-  if (initialPatient?._id && !options.some(patient => patient._id === initialPatient._id)) {
-    options.unshift(initialPatient)
-  }
-  return options.map((p) => ({ value: p._id, label: p.name }))
+  const known = knownPatient.value
+  const options = known && !people.value.some(({ _id }) => _id === known._id) ? [known, ...people.value] : people.value
+  return options.map((p) => ({ value: p._id, label: p.name, detail: phoneLabel(p) }))
 })
+
+// Depois de escolhido, o paciente sai da lista e fica sozinho à vista; "Trocar" reabre a busca.
+const pickedPatient = ref(null)
+watch([() => appointmentData.value.patient, patientOptions], ([id, options]) => {
+  pickedPatient.value = options.find(({ value }) => value === id) || (id && pickedPatient.value?.value === id ? pickedPatient.value : null)
+}, { immediate: true })
+function changePatient() {
+  knownPatient.value = null
+  appointmentData.value.patient = null
+  searchPeople('')
+  if (!people.value.length) loadPeople()
+}
+
+// Resumo do que vai ser marcado: nas etapas e na conferência antes de confirmar.
+const formatDay = (options) => new Intl.DateTimeFormat('pt-BR', options).format(new Date(appointmentData.value.date))
+const steps = computed(() => {
+  const { startTime, endTime, sendReminder } = appointmentData.value
+  return [
+    { label: 'Paciente', description: pickedPatient.value?.label || 'Quem vai ser atendido' },
+    { label: 'Horário', description: currentStep.value > 1 && startTime && endTime ? `${formatDay({ day: 'numeric', month: 'short' })}, ${startTime} às ${endTime}` : 'Dia, hora e local' },
+    { label: 'Conferir', description: sendReminder ? 'Com lembrete' : 'Sem lembrete' },
+  ]
+})
+const summary = computed(() => {
+  const { doctor, startTime, endTime, unitId, type, notes } = appointmentData.value
+  const unit = units.value.find(({ _id }) => _id === unitId)
+  return [
+    { key: 'paciente', label: 'Paciente', value: pickedPatient.value?.label },
+    { key: 'quando', label: 'Quando', value: startTime && endTime ? `${formatDay({ weekday: 'long', day: 'numeric', month: 'long' })}\nDas ${startTime} às ${endTime}${overlapAccepted.value ? ', como encaixe' : ''}` : '' },
+    { key: 'profissional', label: 'Profissional', value: doctorOptions.value.find(({ value }) => value === doctor)?.label },
+    { key: 'onde', label: 'Onde', value: unit && [unit.name, formatUnitAddress(unit.address)].filter(Boolean).join('\n') },
+    { key: 'tipo', label: 'Tipo', value: isRebookMode.value ? '' : type || 'Pelo histórico do paciente' },
+    { key: 'queixa', label: 'Queixa', value: notes.trim() },
+  ]
+})
+
+const unitOptions = computed(() => units.value.map(({ _id, name, address, isDefault }) => ({ value: _id, label: name + (isDefault ? ' (padrão)' : ''), detail: formatUnitAddress(address) })))
 
 const doctorOptions = computed(() => {
   const staff = clinicStore.currentClinic?.staff || []
@@ -392,24 +423,6 @@ function applyDefaultTimeSelection() {
 
   appointmentData.value.startTime = defaultStartTime
   appointmentData.value.endTime = getEndTimeFromStartTime(defaultStartTime)
-}
-
-function handlePatientSearch(query) {
-  const term = String(query || '').trim()
-  patientSearchQuery.value = term
-  clearTimeout(debounceTimeout)
-
-  if (!term) {
-    patientsStore.searchPatients('')
-    if (patientsStore.allPatients.length === 0 && !patientsStore.isLoading) {
-      patientsStore.fetchAllPatients(1, 100)
-    }
-    return
-  }
-
-  debounceTimeout = setTimeout(() => {
-    patientsStore.searchPatients(term)
-  }, 250)
 }
 
 function goToCreatePatient() {
@@ -787,583 +800,152 @@ async function handleSubmit() {
     :title="isRebookMode ? 'Reagendar horário' : isRescheduleMode ? 'Agendar retorno' : 'Novo agendamento'"
     :subtitle="
       isRebookMode
-        ? 'Escolha o novo horário para o agendamento existente.'
+        ? 'Escolha o novo dia e horário.'
         : isRescheduleMode
-          ? 'Escolha uma nova data e horário para o paciente.'
-          : 'Preencha os dados para criar um novo atendimento.'
+          ? 'Escolha o dia e o horário do retorno.'
+          : 'Escolha o paciente, o dia e o horário.'
     "
     :steps="steps"
-    :finish-label="isRebookMode ? 'Confirmar remarcação' : isRescheduleMode ? 'Confirmar reagendamento' : 'Confirmar'"
-    :finish-icon="Check"
+    :finish-label="isRebookMode ? 'Confirmar remarcação' : isRescheduleMode ? 'Confirmar retorno' : 'Confirmar'"
+    :finish-icon="stepIcon('tick')"
     :loading="appointmentsStore.isLoading"
     :next-disabled="isCheckingConflict"
     :before-next="validateStep"
     @finish="handleSubmit"
     @close="$emit('close')"
   >
-    <template #default>
-      <div ref="appointmentForm" v-auto-animate class="appointment-form">
-        <p v-if="formError" class="error-message form-error" role="alert" tabindex="-1">{{ formError }}</p>
-        <div v-if="currentStep === 1" class="step-content">
-          <div>
-            <SearchableSelect
-              v-model="appointmentData.patient"
-              :options="patientOptions"
-              label="Quem é o paciente?"
-              :required="true"
-              :loading="patientsStore.isLoading"
-              @search="handlePatientSearch"
-              :error="!!errors.patient"
-              placeholder="Digite para buscar um paciente"
-              :disabled="isEditMode"
-            >
-            <template v-if="!isEditMode && permissionsStore.can('pacientes.create')" #footer>
-              <button
-              type="button"
-              class="create-patient-action"
-              @mousedown.prevent
-              @click="goToCreatePatient"
-              >
-              <Plus :size="16" />
-              Cadastrar novo paciente
-            </button>
-          </template>
-        </SearchableSelect>
-        <p v-if="errors.patient" class="error-message">{{ errors.patient }}</p>
-          </div>
+    <div ref="appointmentForm" class="appointment-form">
+      <p v-if="formError" class="error-message form-error" role="alert" tabindex="-1">{{ formError }}</p>
 
-          <!-- Seletor de Médico (Apenas para planos acima do Básico) -->
-          <div v-if="clinicStore.currentClinic?.plan !== 'basic'" class="form-group">
-            <label class="form-label">Profissional responsável <span class="required-asterisk">*</span></label>
-            <StyledSelect
-              v-model="appointmentData.doctor"
-              :options="doctorOptions"
-              placeholder="Selecione o profissional"
-              :error="!!errors.doctor"
-            />
-            <p v-if="errors.doctor" class="error-message">{{ errors.doctor }}</p>
+      <template v-if="currentStep === 1">
+        <PatientPanel title="Paciente" flush>
+          <div v-if="pickedPatient" class="picked">
+            <PatientInitials :name="pickedPatient.label" :size="40" />
+            <span><strong>{{ pickedPatient.label }}</strong><small v-if="pickedPatient.detail">{{ pickedPatient.detail }}</small></span>
+            <AppButton v-if="!isEditMode" size="sm" variant="outline" @click="changePatient">Trocar</AppButton>
           </div>
-
-          <div v-if="!isEditMode" class="form-group">
-            <label class="form-label">Tipo do atendimento</label>
-            <StyledSelect v-model="appointmentData.type" :options="appointmentTypeOptions" :error="!!errors.type" />
-            <p v-if="errors.type" class="error-message">{{ errors.type }}</p>
-          </div>
-
-          <div class="form-group">
-            <label class="form-label">Motivo / Queixa</label>
-            <textarea
-              v-model="appointmentData.notes"
-              class="notes-input" :class="{ 'has-error': errors.notes }" :aria-invalid="!!errors.notes"
-              rows="4"
-              maxlength="250"
-              placeholder="Descreva o motivo da consulta ou a queixa principal do paciente"
-            />
-            <p class="helper-text">{{ appointmentData.notes.length }}/250</p><p v-if="errors.notes" class="error-message">{{ errors.notes }}</p>
-          </div>
-        </div>
-
-        <div v-if="currentStep === 2" class="step-content">
-        <div v-if="unitsLoading || unitsError || units.length > 1" class="form-group unit-select-group">
-          <label class="form-label"><MapPin :size="16" /> Endereço de atendimento</label>
-          <div v-if="unitsLoading" aria-busy="true" aria-label="Carregando endereços">
-            <AppSkeleton height="48px" border-radius="0.75rem" />
-          </div>
-          <StyledSelect
-            v-else-if="unitsReady"
-            v-model="appointmentData.unitId"
-            :options="units.map(unit => ({ value: unit._id, name: unit.name, address: formatUnitAddress(unit.address), isDefault: unit.isDefault, label: unit.name + (unit.isDefault ? ' (Padrão)' : '') + ' — ' + formatUnitAddress(unit.address) }))"
-            :placeholder="units.length ? 'Selecione um endereço' : 'Endereço padrão da clínica'"
-            :error="errors.unitId || false"
-            @update:model-value="delete errors.unitId"
+          <ChoiceList
+            v-else
+            v-model="appointmentData.patient"
+            class="people"
+            remote
+            :options="patientOptions"
+            label="Paciente"
+            placeholder="Buscar por nome ou telefone"
+            :loading="peopleLoading"
+            :failure="peopleFailure"
+            :error="errors.patient"
+            :empty="peopleEmpty"
+            @search="searchPeople"
+            @retry="loadPeople"
           >
-            <template #selected-label="{ option, label }">
-              <div v-if="option" class="unit-option-copy">
-                <span class="unit-option-title">{{ option.name }} <span v-if="option.isDefault" class="unit-default-tag">Padrão</span></span>
-                <span class="unit-option-address" :title="option.address">{{ option.address }}</span>
-              </div>
-              <span v-else>{{ label }}</span>
+            <template #before="{ option }"><PatientInitials :name="option.label" :size="36" /></template>
+            <template #waiting><AppSkeleton width="36px" height="36px" border-radius="50%" /></template>
+            <template v-if="!isEditMode && permissionsStore.can('pacientes.create')" #footer>
+              <button type="button" class="create-patient-action" @click="goToCreatePatient"><AnimatedIcon name="addPerson" :size="18" />Cadastrar novo paciente</button>
             </template>
-            <template #option-label="{ option }">
-              <div class="unit-option-copy">
-                <span class="unit-option-title">{{ option.name }} <span v-if="option.isDefault" class="unit-default-tag">Padrão</span></span>
-                <span class="unit-option-address" :title="option.address">{{ option.address }}</span>
-              </div>
+          </ChoiceList>
+        </PatientPanel>
+
+        <PatientPanel title="Atendimento">
+          <div class="fields">
+            <!-- O plano básico tem um profissional só. -->
+            <div v-if="clinicStore.currentClinic?.plan !== 'basic'">
+              <StyledSelect v-model="appointmentData.doctor" label="Profissional" :options="doctorOptions" placeholder="Selecione o profissional" :error="!!errors.doctor" />
+              <p v-if="errors.doctor" class="error-message">{{ errors.doctor }}</p>
+            </div>
+            <div v-if="!isEditMode">
+              <StyledSelect v-model="appointmentData.type" label="Tipo" :options="appointmentTypeOptions" :error="!!errors.type" />
+              <p v-if="errors.type" class="error-message">{{ errors.type }}</p>
+            </div>
+            <AppTextarea v-model="appointmentData.notes" class="wide" label="Queixa ou motivo" placeholder="O que o paciente quer tratar" :rows="2" :maxlength="250" :error="errors.notes || ''" />
+          </div>
+        </PatientPanel>
+      </template>
+
+      <template v-if="currentStep === 2">
+        <PatientPanel title="Quando" flush>
+          <template v-if="isEditMode && pickedPatient" #actions><span class="who">{{ pickedPatient.label }}</span></template>
+          <AppointmentWhen
+            v-model:date="appointmentData.date"
+            v-model:start="appointmentData.startTime"
+            v-model:end="appointmentData.endTime"
+            :times="timeOptions"
+            :end-times="endTimeOptions"
+            :empty="noTimeSlotsAvailable ? 'Não há mais horários hoje.' : 'A clínica não abre neste dia.'"
+            :checking="isCheckingConflict"
+            :error="!!errors.time || !!conflictError"
+          />
+          <div v-if="doctorBusy" class="notice is-warning" role="status">
+            <AnimatedIcon name="alert" :size="18" />
+            <span v-if="overlapAccepted">Encaixe confirmado. O profissional terá dois pacientes nesse horário.</span>
+            <template v-else>
+              <span>O profissional já tem um paciente nesse horário.</span>
+              <AppButton size="sm" variant="outline" class="overlap-button" @click="acceptOverlap">Marcar mesmo assim</AppButton>
             </template>
-          </StyledSelect>
-          <p v-if="unitsError" role="alert" class="error-message">{{ unitsError }} <button type="button" :disabled="unitsLoading" @click="loadUnits">Tentar novamente</button></p>
-        </div>
-
-          <div v-if="isEditMode" class="form-group">
-            <label class="form-label">Motivo / Queixa</label>
-            <textarea
-              v-model="appointmentData.notes"
-              class="notes-input"
-              rows="4"
-              maxlength="250"
-              placeholder="Descreva o motivo da consulta ou a queixa principal do paciente"
-            />
-            <p class="helper-text">{{ appointmentData.notes.length }}/250</p>
           </div>
-
-          <div class="form-group">
-            <label class="form-label">
-              <Calendar :size="16" />
-              Data do Atendimento
-            </label>
-            <Datepicker
-              v-model="appointmentData.date"
-              class="appointment-datepicker"
-              locale="pt-BR"
-              format="dd/MM/yyyy"
-              :enable-time-picker="false"
-              :hide-input-icon="true"
-              auto-apply
-              :teleport="true"
-              placeholder="Selecione a data"
-            />
+          <p v-else-if="isOutsideWorkingHours && !conflictError" class="notice"><AnimatedIcon name="clock" :size="18" /><span>Esse horário é fora do expediente da clínica.</span></p>
+          <p v-if="errors.time || conflictError" class="notice is-error form-error" role="alert" tabindex="-1"><AnimatedIcon name="alert" :size="18" /><span>{{ conflictError || errors.time }}</span></p>
+          <div v-if="suggestedTimes.length > 0" class="notice">
+            <span>Horários seguintes</span>
+            <div class="suggestions"><AppButton v-for="time in suggestedTimes" :key="time.value" size="sm" variant="outline" @click="handleSuggestionClick(time.value)">{{ time.label }}</AppButton></div>
           </div>
-          <div class="form-group">
-            <label class="form-label">
-              <Clock :size="16" />
-              Horário
-            </label>
-            <div v-if="!noTimeSlotsAvailable && timeOptions.length > 0" class="time-inputs">
-              <StyledSelect
-                v-model="appointmentData.startTime"
-                :options="timeOptions"
-                placeholder="Início"
-                class="time-select"
-                :error="!!errors.time || !!conflictError"
-              />
-              <span>às</span>
-              <StyledSelect
-                v-model="appointmentData.endTime"
-                :options="endTimeOptions"
-                placeholder="Fim"
-                :disabled="!appointmentData.startTime"
-                class="time-select"
-                :error="!!errors.time || !!conflictError"
-              />
-              <LoaderCircle v-if="isCheckingConflict" :size="18" class="spinner" />
-            </div>
-            <div v-else-if="noTimeSlotsAvailable" class="warning-message">
-              <Info :size="16" /> Sem horários disponíveis para este dia após o horário atual.
-            </div>
-            <div v-else class="closed-message">
-              <DoorClosed :size="16" /> Clínica fechada neste dia.
-            </div>
-            <div v-if="isOutsideWorkingHours && !conflictError" class="warning-message">
-              <Info :size="16" />
-              Atenção: O horário selecionado está fora do expediente da clínica.
-            </div>
-            <div v-if="doctorBusy" class="warning-message overlap-warning" role="status">
-              <Info :size="16" aria-hidden="true" />
-              <span v-if="overlapAccepted">Encaixe confirmado. O profissional terá dois pacientes nesse horário.</span>
-              <template v-else>
-                <span>O profissional já tem um paciente nesse horário.</span>
-                <button type="button" class="overlap-button" @click="acceptOverlap">Marcar mesmo assim</button>
-              </template>
-            </div>
-            <p v-if="errors.time || conflictError" class="error-message">
-              {{ conflictError || errors.time }}
-            </p>
+        </PatientPanel>
 
-            <div v-if="suggestedTimes.length > 0" class="suggestions-wrapper">
-              <p class="suggestions-title">Horários alternativos sugeridos:</p>
-              <div class="suggestions-list">
-                <button
-                  v-for="time in suggestedTimes"
-                  :key="time.value"
-                  @click="handleSuggestionClick(time.value)"
-                  type="button"
-                  class="suggestion-chip"
-                >
-                  {{ time.label }}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
+        <PatientPanel v-if="unitsLoading || unitsError || units.length > 1" title="Onde" flush>
+          <div v-if="unitsLoading" class="places-loading" aria-busy="true" aria-label="Carregando endereços"><AppSkeleton height="44px" /></div>
+          <ChoiceList
+            v-else
+            v-model="appointmentData.unitId"
+            class="places"
+            :options="unitOptions"
+            label="Endereço de atendimento"
+            placeholder="Buscar endereço"
+            :failure="unitsError"
+            :error="errors.unitId"
+            @update:model-value="delete errors.unitId"
+            @retry="loadUnits"
+          />
+        </PatientPanel>
 
-        <div v-if="currentStep === 3" class="step-content">
-          <div class="reminders-card">
-            <h3 class="card-title"><Bell :size="18" /> Lembretes Automáticos</h3>
-            <div class="reminders-content">
-              <Switch
-                v-model="appointmentData.sendReminder"
-                label="Ativar envio de lembretes automáticos via WhatsApp"
-              />
-              <div
-                class="reminder-options"
-                :class="{ 'is-disabled': !appointmentData.sendReminder }"
-              >
-                <label class="checkbox-label">
-                  <input
-                    type="checkbox"
-                    v-model="appointmentData.remindersSent.oneDayBefore"
-                    :disabled="!appointmentData.sendReminder"
-                  />
-                  <span>Enviar 1 dia antes</span>
-                </label>
-                <label class="checkbox-label">
-                  <input
-                    type="checkbox"
-                    v-model="appointmentData.remindersSent.twoHoursBefore"
-                    :disabled="!appointmentData.sendReminder"
-                  />
-                  <span>Enviar 2 horas antes</span>
-                </label>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </template>
+        <PatientPanel v-if="isEditMode" title="Queixa ou motivo">
+          <AppTextarea v-model="appointmentData.notes" aria-label="Queixa ou motivo" placeholder="O que o paciente quer tratar" :rows="2" :maxlength="250" :error="errors.notes || ''" />
+        </PatientPanel>
+      </template>
 
+      <template v-if="currentStep === 3">
+        <PatientPanel title="O que vai ser marcado" flush><SummaryRows :rows="summary" /></PatientPanel>
+        <PatientPanel title="Lembretes" flush>
+          <SwitchRow v-model="appointmentData.sendReminder" label="Lembrar o paciente pelo WhatsApp" detail="A mensagem sai sozinha." />
+          <template v-if="appointmentData.sendReminder">
+            <SwitchRow v-model="appointmentData.remindersSent.oneDayBefore" label="1 dia antes" />
+            <SwitchRow v-model="appointmentData.remindersSent.twoHoursBefore" label="2 horas antes" />
+          </template>
+        </PatientPanel>
+      </template>
+    </div>
   </StepDrawer>
 </template>
 
 <style scoped>
-.unit-option-copy { display: flex; align-items: center; gap: .5rem; min-width: 0; width: 100%; text-align: left; overflow: hidden; }
-.unit-option-title { display: flex; align-items: center; flex-shrink: 0; max-width: 50%; overflow: hidden; white-space: nowrap; gap: .5rem; font-size: .875rem; font-weight: 600; color: var(--ds-slate-700); }
-.unit-option-address { display: block; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .75rem; font-weight: 400; line-height: 1.5; color: var(--ds-slate-500); }
-.unit-default-tag { display: inline-flex; padding: .125rem .375rem; border-radius: .375rem; color: var(--azul-principal); background: var(--ds-indigo-50); font-size: .625rem; font-weight: 500; }
-.unit-select-group :deep(.form-group) { margin-bottom: 0; }
-.notes-input.has-error { border-color:var(--ds-red-600) }
-
-/* Cabeçalho, etapas e rodapé: StepDrawer (docs/sidebar-etapas.md). */
-.appointment-form {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-}
-
-.step-content {
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
-}
-.form-group {
-  text-align: left;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-.form-label {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  font-weight: 500;
-  font-size: 0.875rem;
-  color: var(--ds-slate-700);
-  margin: 0;
-}
-.required-asterisk {
-  color: var(--ds-red-500);
-}
-
-.notes-input {
-  width: 100%;
-  min-height: 6.5rem;
-  padding: 0.875rem 1rem;
-  border: 1px solid var(--ds-slate-300);
-  border-radius: 0.75rem;
-  background-color: var(--branco);
-  color: var(--ds-slate-900);
-  font-size: 0.95rem;
-  line-height: 1.5;
-  resize: none;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
-}
-
-.notes-input:focus {
-  outline: none;
-  border-color: var(--azul-principal);
-  box-shadow: 0 0 0 3px rgba(59, 131, 246, 0.1);
-}
-
-.notes-input::placeholder {
-  color: var(--ds-slate-400);
-}
-
-.helper-text {
-  margin: 0.125rem 0 0;
-  font-size: 0.75rem;
-  color: var(--ds-slate-500);
-  text-align: right;
-}
-
-.error-message {
-  color: var(--ds-red-500);
-  font-size: 0.875rem;
-  margin-top: 0.5rem;
-  text-align: left;
-}
-.time-inputs {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-}
-.time-inputs span {
-  color: var(--cinza-texto);
-}
-.time-inputs .time-select {
-  flex-grow: 1;
-  min-width: 0;
-}
-
-.spinner {
-  color: var(--azul-principal);
-  animation: spin 1s linear infinite;
-  margin-left: 0.5rem;
-}
-
-@keyframes spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-
-:deep(.time-select .select-button.has-error) {
-  border-color: var(--ds-red-500) !important;
-  background-color: var(--ds-red-50);
-}
-
-.create-patient-action {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  padding: 0.75rem 1rem;
-  border: 1px solid var(--ds-slate-300);
-  border-radius: 0.75rem;
-  background: var(--ds-slate-50);
-  color: var(--azul-principal);
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.create-patient-action:hover {
-  background: var(--ds-brand-75);
-  border-color: var(--azul-principal);
-}
-
-.closed-message {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  background-color: var(--ds-red-50);
-  color: var(--ds-red-700);
-  border: 1px solid var(--ds-red-200);
-  padding: 0.75rem;
-  border-radius: 0.5rem;
-  text-align: center;
-  font-size: 0.875rem;
-}
-
-.warning-message {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  background-color: var(--ds-yellow-50);
-  color: var(--ds-yellow-700);
-  border: 1px solid var(--ds-amber-200);
-  padding: 0.75rem;
-  border-radius: 0.5rem;
-  text-align: left;
-  font-size: 0.875rem;
-  margin-top: 1rem;
-}
-
-.overlap-warning { flex-wrap: wrap; }
-.overlap-warning span { flex: 1; min-width: 12rem; }
-.overlap-button {
-  min-height: 36px;
-  padding: 0 0.875rem;
-  border: 1px solid var(--ds-yellow-700);
-  border-radius: 0.5rem;
-  background: var(--ds-surface);
-  color: var(--ds-yellow-700);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-.overlap-button:hover { background: var(--ds-amber-200); }
-.overlap-button:focus-visible { outline: 2px solid var(--ds-border-focus); outline-offset: 2px; }
-
-.reminders-card {
-  background-color: var(--ds-slate-50);
-  padding: 1.5rem;
-  border-radius: 0.75rem;
-  border: 1px solid var(--ds-slate-200);
-}
-.reminders-content {
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-}
-.card-title {
-  font-size: 1.125rem;
-  font-weight: 600;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin: 0;
-  padding-bottom: 1.5rem;
-  border-bottom: 1px solid var(--ds-slate-200);
-  margin-bottom: 1.5rem;
-}
-.reminder-options {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  transition: opacity 0.3s ease-in-out;
-  padding-left: 0.5rem;
-}
-
-.checkbox-label {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  font-size: 0.9rem;
-  color: var(--ds-slate-700);
-  cursor: pointer;
-}
-
-.reminder-options.is-disabled {
-  opacity: 0.5;
-}
-.reminder-options.is-disabled .checkbox-label {
-  cursor: not-allowed;
-  color: var(--ds-slate-400);
-}
-
-.checkbox-label input[type='checkbox'] {
-  width: 1.5rem;
-  height: 1.5rem;
-  border-radius: 0.4rem;
-  border: 2px solid var(--ds-slate-300);
-  background: var(--branco);
-  transition: border-color 0.2s, box-shadow 0.2s;
-  cursor: pointer;
-  accent-color: var(--azul-principal);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
-  position: relative;
-  appearance: none;
-  display: inline-block;
-  vertical-align: middle;
-}
-
-.checkbox-label input[type='checkbox']:checked {
-  border-color: var(--azul-principal);
-  background: var(--azul-principal);
-  box-shadow: 0 2px 6px rgba(30, 64, 175, 0.08);
-}
-
-.checkbox-label input[type='checkbox']:focus {
-  outline: none;
-  border-color: var(--azul-principal);
-  box-shadow: 0 0 0 2px var(--ds-brand-200);
-}
-
-.checkbox-label input[type='checkbox']:checked::after {
-  content: '';
-  position: absolute;
-  left: 0.45rem;
-  width: 0.35rem;
-  height: 0.7rem;
-  border: solid var(--branco);
-  border-width: 0 0.18rem 0.18rem 0;
-  transform: rotate(45deg);
-  display: block;
-}
-
-/* Sugestões */
-.suggestions-wrapper {
-  margin-top: 1rem;
-  padding: 0.75rem;
-  background-color: var(--ds-slate-50);
-  border-radius: 0.5rem;
-  border: 1px solid var(--ds-slate-200);
-}
-.suggestions-title {
-  font-size: 0.875rem;
-  font-weight: 500;
-  color: var(--ds-slate-700);
-  margin: 0 0 0.75rem 0;
-  text-align: left;
-}
-.suggestions-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-.suggestion-chip {
-  padding: 0.5rem 0.75rem;
-  font-size: 0.875rem;
-  font-weight: 500;
-  background-color: var(--branco);
-  border: 1px solid var(--ds-slate-300);
-  border-radius: 99px;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-.suggestion-chip:hover {
-  background-color: var(--ds-indigo-50);
-  border-color: var(--azul-principal);
-  color: var(--azul-principal);
-}
-
-:deep(.appointment-datepicker) {
-  width: 100%;
-}
-
-:deep(.appointment-datepicker .dp__input_wrap) {
-  width: 100%;
-}
-
-:deep(.appointment-datepicker .dp__input_icon) {
-  display: none !important;
-}
-
-:deep(.appointment-datepicker .dp__input_icon_pad) {
-  padding-inline-start: 0 !important;
-}
-
-:deep(.appointment-datepicker .dp__input) {
-  width: 100%;
-  min-height: 44px;
-  padding: 0 0.875rem;
-  border-radius: 0.75rem;
-  border-color: var(--ds-slate-300);
-  font-size: 0.95rem;
-  color: var(--ds-slate-900);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-}
-
-:deep(.appointment-datepicker .dp__input:focus) {
-  border-color: var(--azul-principal);
-  box-shadow: 0 0 0 3px rgba(59, 131, 246, 0.1);
-}
-
-/* Footer */
-
-@media (max-width: 768px) {
-  .step-content {
-    gap: 1rem;
-  }
-
-  .time-inputs {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .time-inputs span {
-    align-self: center;
-  }
-}
+.appointment-form { display: flex; flex-direction: column; gap: var(--ds-space-4); }
+.people { --choice-height: 262px; }
+.places { --choice-height: 210px; }
+.places-loading { padding: var(--ds-space-3); }
+.picked { display: flex; align-items: center; gap: var(--ds-space-3); padding: var(--ds-space-3) var(--ds-space-4); }
+.picked > span:not([aria-hidden]) { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.picked strong { overflow-wrap: anywhere; font-weight: 600; }
+.picked small, .who { font-size: var(--ds-font-sm); color: var(--ds-text-muted); }
+.who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.create-patient-action { display: flex; align-items: center; gap: var(--ds-space-3); width: 100%; min-height: 48px; padding: 0 var(--ds-space-4); border: 0; border-top: 1px solid var(--ds-border); background: none; font: inherit; font-weight: 500; color: var(--azul-principal); cursor: pointer; }
+.create-patient-action:hover { background: var(--ds-surface-subtle); }
+.create-patient-action:focus-visible { outline: 2px solid var(--ds-border-focus); outline-offset: -2px; }
+.error-message { margin: 6px 0 0; font-size: var(--ds-font-xs); font-weight: 500; color: var(--ds-text-danger); outline: none; }
+.appointment-form > .error-message { margin: 0; font-size: var(--ds-font-sm); }
+.notice { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2); min-height: 48px; margin: 0; padding: var(--ds-space-2) var(--ds-space-3); border-top: 1px solid var(--ds-border); line-height: 1.4; color: var(--ds-text-secondary); outline: none; }
+.notice > span { flex: 1; min-width: 0; }
+.notice > svg { flex-shrink: 0; }
+.is-warning > svg { color: var(--ds-amber-600); }
+.is-error, .is-error > svg { color: var(--ds-text-danger); }
+.suggestions { display: flex; flex-wrap: wrap; gap: 6px; }
 </style>

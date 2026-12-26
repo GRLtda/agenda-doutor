@@ -1,20 +1,25 @@
 <script setup>
 /** Criar e editar orçamento. Regras e erros: docs/orcamentos.md. */
 import { computed, onMounted, ref, watch } from 'vue'
-import { Pencil, Plus, Save, Trash2 } from 'lucide-vue-next'
 import { useToast } from '@/lib/toast'
+import AnimatedIcon from '@/components/global/AnimatedIcon.vue'
 import AppButton from '@/components/global/AppButton.vue'
+import AppDateField from '@/components/global/AppDateField.vue'
 import AppTextarea from '@/components/global/AppTextarea.vue'
+import ChoiceList from '@/components/global/ChoiceList.vue'
 import CurrencyInput from '@/components/global/CurrencyInput.vue'
 import FormInput from '@/components/global/FormInput.vue'
+import MoneyLines from '@/components/global/MoneyLines.vue'
 import StepDrawer from '@/components/global/StepDrawer.vue'
-import StyledSelect from '@/components/global/StyledSelect.vue'
 import BudgetPayments from '@/components/pages/orcamentos/BudgetPayments.vue'
+import PatientPanel from '@/components/pages/pacientes/PatientPanel.vue'
+import DiscountMode from './DiscountMode.vue'
+import { stepIcon } from '@/components/global/stepIcon'
 import { useMoneyMask } from '@/composables/useMoneyMask'
 import { useBudgetsStore } from '@/stores/budgets'
 import { useProceduresStore } from '@/stores/procedures'
 import { paymentDifference, paymentErrors, paymentPayload, toCents } from '@/utils/budgets'
-import { formatCatalogPrice, procedureLabel } from '@/utils/procedureCatalog'
+import { formatCatalogPrice } from '@/utils/procedureCatalog'
 
 const props = defineProps({
   patientId: { type: String, required: true },
@@ -45,9 +50,9 @@ const submitError = ref('')
 const errors = ref({})
 
 const steps = computed(() => [
-  { label: 'Identificação', description: budgetName.value.trim() || 'Dados básicos' },
+  { label: 'Orçamento', description: budgetName.value.trim() || 'Nome e validade' },
   { label: 'Procedimentos', description: `${lines.value.length} ${lines.value.length === 1 ? 'item' : 'itens'}` },
-  { label: 'Pagamento', description: 'Conclusão' },
+  { label: 'Pagamento', description: canSeeValues() && lines.value.length ? formatCurrency(totalFinal.value) : 'Como vai pagar' },
 ])
 
 const localDay = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
@@ -67,8 +72,16 @@ onMounted(async () => {
     date.setMonth(date.getMonth() + 1)
     validUntil.value = localDay(date)
   }
-  if (!proceduresStore.procedures.length) await proceduresStore.fetchProcedures()
+  if (!proceduresStore.procedures.length) loadProcedures()
 })
+const isLoadingProcedures = ref(false)
+const proceduresFailure = ref('')
+async function loadProcedures() {
+  isLoadingProcedures.value = true
+  const result = await proceduresStore.fetchProcedures()
+  isLoadingProcedures.value = false
+  proceduresFailure.value = result?.success === false ? 'Os procedimentos não carregaram. Confira a internet e tente de novo.' : ''
+}
 
 // ---------- Totais ----------
 const sumOf = (field) => lines.value.reduce((sum, line) => sum + (Number(line[field]) || 0), 0)
@@ -84,11 +97,24 @@ const totalDiscount = computed(() => Math.max(0, totalOriginal.value - totalFina
 const item = ref(null) // formulário aberto: { index, procedureId, name, unitPrice, quantity, unitType, discountMode, discount }
 const itemError = ref({})
 const itemOptions = computed(() => [
-  ...(canSeeValues() ? [{ value: CUSTOM_ITEM, label: 'Item fora do catálogo' }] : []),
+  ...(canSeeValues() ? [{ value: CUSTOM_ITEM, label: 'Item fora do catálogo', detail: 'Você escreve o nome e o valor' }] : []),
   ...proceduresStore.procedures.map((procedure) => ({
     value: procedure._id,
-    label: `${procedureLabel(procedure)} - ${formatCatalogPrice(procedure.baseValue || procedure.pricePerUnit)}`,
+    label: procedure.name,
+    detail: procedure.category,
+    price: formatCatalogPrice(procedure.baseValue || procedure.pricePerUnit),
   })),
+])
+const UNIT_LABELS = { UNIT: 'U', ML: 'mL' }
+const lineDetail = ({ quantity, unitType, discountPercentage, discountValue }) => [
+  quantity > 1 || UNIT_LABELS[unitType] ? `${Number(quantity).toLocaleString('pt-BR')} ${UNIT_LABELS[unitType] || 'un'}` : '',
+  canSeeValues() && discountPercentage > 0 ? `${Number(discountPercentage).toLocaleString('pt-BR')}% de desconto` : '',
+  canSeeValues() && discountValue > 0 ? `${formatCurrency(discountValue)} de desconto` : '',
+].filter(Boolean).join(', ')
+const totals = computed(() => [
+  { key: 'subtotal', label: 'Subtotal', value: formatCurrency(totalOriginal.value) },
+  ...(canSeeValues() && totalDiscount.value > 0 ? [{ key: 'desconto', label: 'Desconto', value: formatCurrency(totalDiscount.value), isLess: true }] : []),
+  { key: 'total', label: 'Total', value: formatCurrency(totalFinal.value), isTotal: true },
 ])
 const isCustom = computed(() => item.value?.procedureId === CUSTOM_ITEM)
 const hasQuantity = computed(() => isCustom.value || ['UNIT', 'ML'].includes(item.value?.unitType))
@@ -276,12 +302,12 @@ function toggleDiscountMode(target) {
   <!-- Cabeçalho, etapas e rodapé vêm do padrão: docs/sidebar-etapas.md -->
   <StepDrawer
     v-model:step="currentStep"
-    size="xl"
+    size="wide"
     :title="budget ? 'Editar orçamento' : 'Novo orçamento'"
-    :subtitle="budget ? 'Edite as informações do orçamento.' : 'Preencha as informações para criar o orçamento.'"
+    :subtitle="budget ? budget.name : 'Escolha os procedimentos e como vai ser pago.'"
     :steps="steps"
     :finish-label="budget ? 'Salvar alterações' : 'Criar orçamento'"
-    :finish-icon="Save"
+    :finish-icon="stepIcon('save')"
     :loading="isLoading"
     :error="submitError"
     error-title="Não foi possível salvar o orçamento."
@@ -289,136 +315,130 @@ function toggleDiscountMode(target) {
     @finish="handleSubmit"
     @close="$emit('close')"
   >
-    <div v-show="currentStep === 1" class="step">
-      <FormInput v-model="budgetName" label="Nome do orçamento" placeholder="Ex.: Tratamento facial completo" required :input-attrs="{ maxlength: 200 }" :error="errors.name || ''" />
-      <FormInput v-model="validUntil" type="date" label="Validade" :error="errors.validUntil || ''" />
-      <AppTextarea v-model="observations" label="Observações" placeholder="Informações que devem aparecer no orçamento" :maxlength="5000" :error="errors.observations || ''" />
-    </div>
+    <PatientPanel v-show="currentStep === 1" title="Dados do orçamento">
+      <div class="fields">
+        <FormInput v-model="budgetName" label="Nome" placeholder="Ex.: Tratamento facial completo" required :input-attrs="{ maxlength: 200 }" :error="errors.name || ''" />
+        <AppDateField v-model="validUntil" label="Vale até" :error="errors.validUntil || ''" />
+        <AppTextarea v-model="observations" class="wide" label="Observações" placeholder="O que deve aparecer no orçamento" :rows="3" :maxlength="5000" :error="errors.observations || ''" />
+      </div>
+    </PatientPanel>
 
     <div v-show="currentStep === 2" class="step">
-      <div class="head">
-        <h3>Procedimentos</h3>
-        <AppButton v-if="!item" variant="ghost" size="sm" @click="openItem()"><Plus :size="16" /> Adicionar</AppButton>
-      </div>
-
-      <div v-if="item" class="item-form">
-        <StyledSelect
-          v-if="item.index < 0"
+      <PatientPanel v-if="item" :title="item.index >= 0 ? 'Editar item' : 'Novo item'" flush>
+        <template #actions><AppButton v-if="item.procedureId && item.index < 0" variant="outline" size="sm" @click="chooseProcedure('')">Trocar procedimento</AppButton></template>
+        <ChoiceList
+          v-if="!item.procedureId"
+          class="catalog"
           :model-value="item.procedureId"
-          label="Procedimento"
           :options="itemOptions"
-          placeholder="Selecione"
+          label="Procedimento"
+          placeholder="Buscar procedimento"
+          :loading="isLoadingProcedures"
+          :failure="proceduresFailure"
+          empty="Nenhum procedimento cadastrado."
           :error="itemError.procedureId || ''"
           @update:model-value="chooseProcedure"
-        />
-        <strong v-else-if="!isCustom">{{ item.name }}</strong>
-        <template v-if="item.procedureId">
+          @retry="loadProcedures"
+        >
+          <template #after="{ option }"><span v-if="option.price" class="price">{{ option.price }}</span></template>
+        </ChoiceList>
+        <div v-else class="item-form">
           <FormInput v-if="isCustom" v-model="item.name" label="Nome do item" :input-attrs="{ maxlength: 200 }" :error="itemError.name || ''" />
-          <div class="row">
-            <FormInput v-if="hasQuantity" v-model="item.quantity" type="number" label="Quantidade" :input-attrs="{ min: 0.1, step: 0.1, inputmode: 'decimal' }" :error="itemError.quantity || ''" />
+          <strong v-else>{{ item.name }}</strong>
+          <div class="fields">
+            <FormInput v-if="hasQuantity" v-model="item.quantity" type="number" :label="UNIT_LABELS[item.unitType] ? `Quantidade (${UNIT_LABELS[item.unitType]})` : 'Quantidade'" :input-attrs="{ min: 0.1, step: 0.1, inputmode: 'decimal' }" :error="itemError.quantity || ''" />
             <div v-if="isCustom" class="field">
               <span class="field-label">Valor por unidade</span>
               <CurrencyInput v-model="item.unitPrice" aria-label="Valor por unidade" />
             </div>
             <div v-if="canSeeValues()" class="field">
-              <span class="field-label">
-                Desconto
-                <button type="button" class="link" @click="toggleDiscountMode('item')">{{ item.discountMode === 'percentage' ? 'Usar R$' : 'Usar %' }}</button>
-              </span>
-              <FormInput v-if="item.discountMode === 'percentage'" v-model="item.discount" type="number" :input-attrs="{ min: 0, max: 100, step: 0.01, 'aria-label': 'Desconto em porcentagem' }" :error="itemError.discount || ''" />
-              <template v-else>
-                <CurrencyInput v-model="item.discount" aria-label="Desconto em reais" :class="{ 'has-error': itemError.discount }" />
-                <span v-if="itemError.discount" class="error-text" role="alert">{{ itemError.discount }}</span>
-              </template>
+              <span class="field-label">Desconto</span>
+              <div class="discount">
+                <DiscountMode :percent="item.discountMode === 'percentage'" @change="toggleDiscountMode('item')" />
+                <FormInput v-if="item.discountMode === 'percentage'" v-model="item.discount" type="number" :input-attrs="{ min: 0, max: 100, step: 0.01, 'aria-label': 'Desconto em porcentagem' }" :error="itemError.discount || ''" />
+                <CurrencyInput v-else v-model="item.discount" aria-label="Desconto em reais" :class="{ 'has-error': itemError.discount }" />
+              </div>
+              <span v-if="item.discountMode !== 'percentage' && itemError.discount" class="error-text" role="alert">{{ itemError.discount }}</span>
             </div>
           </div>
-          <p v-if="canSeeValues()" class="preview">Valor final: <strong>{{ formatCurrency(itemFinal) }}</strong></p>
-        </template>
-        <div class="item-actions">
-          <AppButton variant="default" size="sm" @click="item = null">Cancelar</AppButton>
-          <AppButton variant="primary" size="sm" @click="saveItem">{{ item.index >= 0 ? 'Salvar item' : 'Adicionar item' }}</AppButton>
         </div>
-      </div>
+        <footer class="item-actions">
+          <p v-if="canSeeValues() && item.procedureId">Fica em <strong>{{ formatCurrency(itemFinal) }}</strong></p>
+          <AppButton variant="outline" size="sm" @click="item = null">Cancelar</AppButton>
+          <AppButton v-if="item.procedureId" variant="primary" size="sm" @click="saveItem">{{ item.index >= 0 ? 'Salvar item' : 'Adicionar item' }}</AppButton>
+        </footer>
+      </PatientPanel>
 
-      <ul v-if="lines.length" class="lines">
-        <li v-for="(line, index) in lines" :key="line._id || index">
-          <div class="line-info">
-            <span class="line-name">{{ line.name }}</span>
-            <span class="line-meta">
-              <template v-if="line.quantity > 1">{{ line.quantity }}x</template>
-              <template v-if="canSeeValues() && line.discountPercentage > 0"> -{{ line.discountPercentage }}%</template>
+      <PatientPanel v-if="lines.length || !item" title="Itens" flush>
+        <template #actions><AppButton v-if="!item && lines.length" variant="outline" size="sm" @click="openItem()"><AnimatedIcon name="add" :size="16" />Adicionar</AppButton></template>
+        <ul v-if="lines.length">
+          <li v-for="(line, index) in lines" :key="line._id || index">
+            <div class="line-info">
+              <strong>{{ line.name }}</strong>
+              <small v-if="lineDetail(line)">{{ lineDetail(line) }}</small>
+              <span v-if="lineError(index)" class="error-text" role="alert">{{ lineError(index) }}</span>
+            </div>
+            <span class="price">{{ formatCurrency(line.finalValue) }}</span>
+            <span class="tools">
+              <button v-if="canSeeValues()" type="button" :aria-label="`Editar ${line.name}`" title="Editar" @click="openItem(index)"><AnimatedIcon name="edit" :size="18" /></button>
+              <button type="button" :aria-label="`Remover ${line.name}`" title="Remover" @click="removeLine(index)"><AnimatedIcon name="trash" :size="18" /></button>
             </span>
-            <span v-if="lineError(index)" class="error-text" role="alert">{{ lineError(index) }}</span>
-          </div>
-          <div class="line-values">
-            <span v-if="canSeeValues() && line.originalValue > line.finalValue" class="strike">{{ formatCurrency(line.originalValue) }}</span>
-            <strong>{{ formatCurrency(line.finalValue) }}</strong>
-            <button v-if="canSeeValues()" type="button" class="icon-btn" :aria-label="`Editar ${line.name}`" @click="openItem(index)"><Pencil :size="14" /></button>
-            <button type="button" class="icon-btn is-danger" :aria-label="`Remover ${line.name}`" @click="removeLine(index)"><Trash2 :size="14" /></button>
-          </div>
-        </li>
-      </ul>
-      <p v-else-if="!item" class="empty">Nenhum procedimento adicionado.</p>
+          </li>
+        </ul>
+        <div v-else class="empty">
+          <p>Comece pelo primeiro procedimento.</p>
+          <AppButton variant="outline" @click="openItem()"><AnimatedIcon name="add" :size="16" />Adicionar</AppButton>
+        </div>
+      </PatientPanel>
       <p v-if="errors.procedures" class="error-text" role="alert">{{ errors.procedures }}</p>
     </div>
 
     <div v-show="currentStep === 3" class="step">
       <template v-if="canSeeValues()">
-        <div class="field discount">
-          <span class="field-label">
-            Desconto no total
-            <button type="button" class="link" @click="toggleDiscountMode('total')">{{ discountMode === 'percentage' ? 'Usar R$' : 'Usar %' }}</button>
-          </span>
-          <FormInput v-if="discountMode === 'percentage'" v-model="globalDiscount" type="number" :input-attrs="{ min: 0, max: 100, step: 0.01, 'aria-label': 'Desconto no total em porcentagem' }" :error="discountError" />
-          <template v-else>
-            <CurrencyInput :model-value="Number(globalDiscount) || 0" aria-label="Desconto no total em reais" :class="{ 'has-error': discountError }" @update:model-value="globalDiscount = $event" />
-            <span v-if="discountError" class="error-text" role="alert">{{ discountError }}</span>
-          </template>
-          <span class="hint">Aplicado depois dos descontos de cada procedimento.</span>
-        </div>
+        <PatientPanel title="Desconto no total" hint="depois do desconto de cada item">
+          <div class="discount">
+            <DiscountMode :percent="discountMode === 'percentage'" @change="toggleDiscountMode('total')" />
+            <FormInput v-if="discountMode === 'percentage'" v-model="globalDiscount" type="number" :input-attrs="{ min: 0, max: 100, step: 0.01, 'aria-label': 'Desconto no total em porcentagem' }" :error="discountError" />
+            <CurrencyInput v-else :model-value="Number(globalDiscount) || 0" aria-label="Desconto no total em reais" :class="{ 'has-error': discountError }" @update:model-value="globalDiscount = $event" />
+          </div>
+          <span v-if="discountMode !== 'percentage' && discountError" class="error-text" role="alert">{{ discountError }}</span>
+        </PatientPanel>
         <BudgetPayments v-model="payments" :total="totalFinal" :errors="paymentFieldErrors" :error="errors.paymentMethods || ''" />
       </template>
-      <p v-else class="empty">Descontos e formas de pagamento são definidos por quem tem permissão para ver valores.</p>
+      <p v-else class="empty">Desconto e pagamento ficam com quem pode ver os valores.</p>
     </div>
 
-    <dl v-if="currentStep > 1 && lines.length" class="totals">
-      <dt>Subtotal</dt><dd>{{ formatCurrency(totalOriginal) }}</dd>
-      <template v-if="canSeeValues() && totalDiscount > 0"><dt>Desconto</dt><dd class="discount-value">-{{ formatCurrency(totalDiscount) }}</dd></template>
-      <dt class="final">Total</dt><dd class="final">{{ formatCurrency(totalFinal) }}</dd>
-    </dl>
+    <PatientPanel v-if="currentStep > 1 && lines.length" title="Total do orçamento" flush><MoneyLines :rows="totals" /></PatientPanel>
   </StepDrawer>
 </template>
 
 <style scoped>
-.step { display: flex; flex-direction: column; gap: 1.25rem; }
-.step :deep(.form-group) { margin-bottom: 0; }
-.head, .line-values, .item-actions { display: flex; align-items: center; gap: 0.5rem; }
-.head { justify-content: space-between; }
-h3 { margin: 0; font-size: 0.875rem; font-weight: 600; color: var(--ds-slate-700); }
-.item-form { display: flex; flex-direction: column; gap: 1rem; padding: 1rem; border: 1px solid var(--ds-slate-200); border-radius: 0.75rem; background: var(--ds-slate-50); }
-.item-actions { justify-content: flex-end; }
-.row { display: flex; gap: 0.75rem; align-items: flex-start; }
-.row > * { flex: 1; min-width: 0; }
-.field { display: flex; flex-direction: column; gap: 0.5rem; }
-.field-label { display: flex; justify-content: space-between; font-size: 0.875rem; font-weight: 500; color: var(--ds-slate-700); }
-.link { border: 0; padding: 0; background: none; color: var(--azul-principal); font: inherit; font-size: 0.8125rem; cursor: pointer; }
-.link:hover { text-decoration: underline; }
-.hint, .line-meta { font-size: 0.8125rem; color: var(--ds-slate-500); }
-.preview { margin: 0; font-size: 0.875rem; color: var(--ds-slate-700); }
-.lines { display: flex; flex-direction: column; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
-.lines li { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem; border: 1px solid var(--ds-slate-200); border-radius: 0.75rem; background: var(--ds-slate-50); }
-.line-info { display: flex; flex-direction: column; min-width: 0; }
-.line-name { font-weight: 600; color: var(--ds-slate-900); overflow-wrap: anywhere; }
-.strike { font-size: 0.8125rem; color: var(--ds-slate-500); text-decoration: line-through; }
-.icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border: 0; border-radius: 0.5rem; background: none; color: var(--ds-slate-500); cursor: pointer; }
-.icon-btn:hover { background: var(--ds-slate-100); color: var(--ds-slate-900); }
-.icon-btn.is-danger:hover { background: var(--ds-red-50); color: var(--ds-red-600); }
-.icon-btn:focus-visible, .link:focus-visible { outline: 2px solid var(--azul-principal); outline-offset: 2px; }
-.empty { margin: 0; padding: 1rem; text-align: center; font-size: 0.875rem; color: var(--ds-slate-500); background: var(--ds-slate-50); border: 1px dashed var(--ds-slate-300); border-radius: 0.75rem; }
-.error-text { margin: 0; font-size: 0.8125rem; color: var(--ds-red-600); }
-.totals { display: grid; grid-template-columns: 1fr auto; gap: 0.5rem 1rem; margin: 1.25rem 0 0; padding: 1rem 1.25rem; border: 1px solid var(--ds-slate-200); border-radius: 0.75rem; font-size: 0.9375rem; color: var(--ds-slate-500); }
-.totals dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
-.discount-value { color: var(--ds-red-600); }
-.final { font-weight: 700; font-size: 1.125rem; color: var(--ds-slate-900); }
-@media (max-width: 600px) { .row { flex-direction: column; align-items: stretch; } }
+p, ul { margin: 0; padding: 0; list-style: none; }
+.step { display: flex; flex-direction: column; gap: var(--ds-space-4); }
+.catalog { --choice-height: 330px; }
+.price { flex: none; font-weight: 600; font-variant-numeric: tabular-nums; }
+.item-form { display: grid; gap: var(--ds-space-4); padding: var(--ds-space-4); }
+.item-form > strong { font-size: var(--ds-font-md); font-weight: 600; }
+.item-actions { display: flex; align-items: center; justify-content: flex-end; gap: var(--ds-space-2); padding: var(--ds-space-3) var(--ds-space-4); border-top: 1px solid var(--ds-border); }
+.item-actions p { flex: 1; color: var(--ds-text-muted); }
+.item-actions strong { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ds-text); }
+.field { display: grid; align-content: start; gap: 0.5rem; min-width: 0; }
+.field-label { font-size: 0.875rem; font-weight: 500; }
+.discount { display: flex; align-items: flex-start; gap: var(--ds-space-2); }
+.discount > :last-child { flex: 1; min-width: 0; }
+li { display: flex; align-items: center; gap: var(--ds-space-3); min-height: 60px; padding: 10px var(--ds-space-2) 10px var(--ds-space-4); }
+li + li { border-top: 1px solid var(--ds-border); }
+.line-info { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.line-info strong { overflow-wrap: anywhere; font-weight: 500; }
+small { font-size: var(--ds-font-sm); font-variant-numeric: tabular-nums; color: var(--ds-text-muted); }
+.tools { display: flex; }
+.tools button { display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: var(--ds-radius-control); background: none; color: var(--ds-text-muted); cursor: pointer; }
+.tools button:hover { background: var(--ds-surface-muted); color: var(--ds-text); }
+.tools button:focus-visible { outline: 2px solid var(--ds-border-focus); outline-offset: -2px; }
+.empty { display: grid; justify-items: center; gap: var(--ds-space-3); padding: var(--ds-space-8) var(--ds-space-4); text-align: center; line-height: 1.5; color: var(--ds-text-muted); }
+.error-text { display: block; margin-top: 6px; font-size: var(--ds-font-sm); color: var(--ds-text-danger); }
+@media (max-width: 640px) {
+  li { gap: var(--ds-space-2); padding-left: var(--ds-space-3); }
+  .item-form, .item-actions { padding-inline: var(--ds-space-3); }
+}
 </style>
