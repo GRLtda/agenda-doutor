@@ -17,7 +17,8 @@ export interface FunnelCardDetail extends FunnelCard { history: HistoryItem[] }
 export interface FunnelColumn { stage: FunnelStage; total: number; valueCents: number | null; cards: FunnelCard[] }
 export interface BoardData { settings: { enabled: boolean; startedAt: string | null }; columns: FunnelColumn[] }
 export interface ContactCard { enabled: boolean; notLead: boolean; card: FunnelCard | null }
-export interface CardAlert { tone: 'danger' | 'warning' | 'info' | 'success'; text: string }
+/** `text` é a frase inteira (detalhes e chat); `lead` é a mesma coisa em destaque + complemento (cartão e lista). */
+export interface CardAlert { tone: 'danger' | 'warning' | 'info' | 'success'; text: string; lead: [string, string]; waiting?: true }
 
 export const STAGES: ReadonlyArray<{ key: FunnelStage; label: string; empty: string }> = [
   { key: 'new', label: 'Novo contato', empty: 'Quem chamar no WhatsApp e não for paciente aparece aqui.' },
@@ -55,13 +56,10 @@ export function elapsed(since: string, now = Date.now()): string {
   return days === 1 ? '1 dia' : `${days} dias`
 }
 
-function appointmentText(at: string, now: number): string {
+function appointmentDay(at: string, now: number): string {
   const day = chatDateParts(at)
   const today = chatDateParts(new Date(now))
-  if (!day || !today) return ''
-  const diff = day.days - today.days
-  const label = diff === 1 ? 'Amanhã' : dayLabel(at, new Date(now))
-  return `${label}, ${timeHM(at)}`
+  return day && today && day.days - today.days === 1 ? 'Amanhã' : dayLabel(at, new Date(now))
 }
 
 const isParked = (card: FunnelCard, now: number): boolean =>
@@ -70,25 +68,35 @@ const isParked = (card: FunnelCard, now: number): boolean =>
 /** Avisos do cartão, do mais urgente para o menos. A cor nunca vem sozinha: sempre há texto. */
 export function cardAlerts(card: FunnelCard, now = Date.now()): CardAlert[] {
   const alerts: CardAlert[] = []
-  if (card.stage === 'won') return card.closedAt ? [{ tone: 'success', text: `Fechou em ${shortDate(card.closedAt).slice(0, 9)}` }] : []
-  if (card.missedAt && card.stage === 'talking') alerts.push({ tone: 'danger', text: 'Faltou ou cancelou' })
-  if (card.budgetRejected && card.stage === 'deciding') alerts.push({ tone: 'danger', text: 'Recusou o orçamento' })
+  if (card.stage === 'won') return card.closedAt ? [{ tone: 'success', text: `Fechou em ${shortDate(card.closedAt).slice(0, 9)}`, lead: [shortDate(card.closedAt).slice(0, 9), 'fechou'] }] : []
+  if (card.missedAt && card.stage === 'talking') alerts.push({ tone: 'danger', text: 'Faltou ou cancelou', lead: ['Faltou', 'ou cancelou'] })
+  if (card.budgetRejected && card.stage === 'deciding') alerts.push({ tone: 'danger', text: 'Recusou o orçamento', lead: ['Recusou', 'o orçamento'] })
   if (card.waitingSince) {
     const waited = now - new Date(card.waitingSince).getTime()
-    if (waited < 5 * MINUTE) alerts.push({ tone: 'info', text: 'Chamou agora' })
-    else alerts.push({ tone: waited >= HOUR ? 'danger' : 'warning', text: `Sem resposta há ${elapsed(card.waitingSince, now)}` })
+    if (waited < 5 * MINUTE) alerts.push({ tone: 'info', text: 'Chamou agora', lead: ['Agora', 'chamou'], waiting: true })
+    else alerts.push({ tone: waited >= HOUR ? 'danger' : 'warning', text: `Sem resposta há ${elapsed(card.waitingSince, now)}`, lead: [elapsed(card.waitingSince, now), 'sem resposta'], waiting: true })
   }
   if (card.appointmentAt && card.stage === 'scheduled') {
     const past = new Date(card.appointmentAt).getTime() < now
-    alerts.push(past ? { tone: 'warning', text: 'O horário passou. Veio?' } : { tone: 'info', text: appointmentText(card.appointmentAt, now) })
+    const day = appointmentDay(card.appointmentAt, now)
+    const time = timeHM(card.appointmentAt)
+    alerts.push(past ? { tone: 'warning', text: 'O horário passou. Veio?', lead: [time, `${day.toLowerCase()}. Veio?`] } : { tone: 'info', text: `${day}, ${time}`, lead: [time, day.toLowerCase()] })
   }
   if (!alerts.length && isParked(card, now)) {
-    alerts.push({ tone: 'warning', text: `Parado há ${elapsed(card.stageChangedAt, now)}` })
+    alerts.push({ tone: 'warning', text: `Parado há ${elapsed(card.stageChangedAt, now)}`, lead: [elapsed(card.stageChangedAt, now), 'parado'] })
   }
   return alerts.slice(0, 2)
 }
 
-/** Filtros rápidos do topo: quem precisa de uma ação da clínica. */
+/** O que se lê primeiro no cartão e na lista. Quem espera resposta vem antes; sem aviso nenhum, há quanto tempo está na etapa. */
+export function cardLead(card: FunnelCard, now = Date.now()): { lead: string; hint: string; tone: CardAlert['tone'] | ''; also: string } {
+  const alerts = cardAlerts(card, now)
+  const main = alerts.find(alert => alert.waiting) ?? alerts[0]
+  const [lead, hint] = main?.lead ?? [elapsed(card.stageChangedAt, now), 'na etapa']
+  return { lead, hint, tone: main?.tone ?? '', also: alerts.find(alert => alert !== main)?.text ?? '' }
+}
+
+/** Filtros do topo: quem precisa de uma ação da clínica. */
 export type FunnelFilter = 'waiting' | 'rebook' | 'parked'
 export const FILTERS: ReadonlyArray<{ key: FunnelFilter; label: string }> = [
   { key: 'waiting', label: 'Sem resposta' },

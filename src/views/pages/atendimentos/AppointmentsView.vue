@@ -7,7 +7,7 @@ import { useAppointmentsStore } from '@/stores/appointments'
 import { getAppointmentById } from '@/api/appointments'
 import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import { User, CalendarDays, Plus, CheckCircle, Clock, Search, Check, Play, X, CalendarPlus, AlertCircle, Ban, LayoutGrid, List, Activity, Calendar, Settings } from 'lucide-vue-next'
+import { User, CalendarDays, Plus, CheckCircle, Clock, Search, Check, Play, X, CalendarPlus, AlertCircle, Ban, Activity, Calendar, Settings } from 'lucide-vue-next'
 import { formatPhone } from '@/directives/phone-mask'
 import CreateAppointmentModal from '@/components/pages/dashboard/CreateAppointmentModal.vue'
 import AppointmentDetailsModal from '@/components/pages/dashboard/AppointmentDetailsModal.vue'
@@ -19,6 +19,9 @@ import EarlyStartDialog from '@/components/pages/atendimentos/EarlyStartDialog.v
 import { useEarlyStart } from '@/composables/useEarlyStart'
 import AppButton from '@/components/global/AppButton.vue'
 import AppSkeleton from '@/components/global/AppSkeleton.vue'
+import BoardCard from '@/components/global/BoardCard.vue'
+import BoardColumn from '@/components/global/BoardColumn.vue'
+import BoardViewSwitch from '@/components/global/BoardViewSwitch.vue'
 import AppTableList from '@/components/global/AppTableList.vue'
 import CancelAppointmentSheet from '@/components/pages/dashboard/CancelAppointmentSheet.vue'
 import PatientPhoneDisplay from '@/components/global/PatientPhoneDisplay.vue'
@@ -26,6 +29,7 @@ import { formatTime } from '@/utils/format'
 import { APPOINTMENT_STATUSES } from '@/utils/appointmentStatus'
 import { useCreateFromQuery } from '@/composables/useCreateFromQuery'
 import { useAgendaLive } from '@/composables/useAgendaLive'
+import { useBoardDrag } from '@/composables/useBoardDrag'
 import { useCardFlight } from '@/composables/useCardFlight'
 
 // Ações aparecem só com a permissão do cargo (docs/permissoes.md).
@@ -57,17 +61,6 @@ const searchQuery = ref('')
 const viewMode = ref('kanban') // 'kanban' | 'list'
 const early = useEarlyStart()
 const pendingStatusUpdates = ref(new Set())
-const canUseKanbanDrag = ref(false)
-const draggedAppointment = ref(null)
-const dragOriginalStatus = ref(null)
-const dragPosition = ref({ x: 0, y: 0 })
-const dragStartPosition = ref({ x: 0, y: 0 })
-const activeDropStatus = ref(null)
-const isDraggingCard = ref(false)
-const suppressCardClick = ref(false)
-let dragPointerId = null
-let kanbanDragMediaQuery = null
-
 // Data Inicial: Hoje
 const today = new Date()
 const dateRange = ref([today, today])
@@ -134,9 +127,7 @@ const appointmentsActiveFiltersCount = computed(() => {
 // Definição das colunas do Kanban
 const kanbanColumns = APPOINTMENT_STATUSES
 
-const draggedColumn = computed(() => {
-  return kanbanColumns.find(column => column.key === dragOriginalStatus.value) || kanbanColumns[0]
-})
+const colorOf = status => kanbanColumns.find(column => column.key === status)?.color ?? kanbanColumns[0].color
 
 function getStatusIcon(status) {
   switch (status) {
@@ -286,7 +277,7 @@ function isStatusPending(appointmentId) {
 
 // O cartão voa até a coluna nova. Na lista não há cartão: só troca a situação.
 const board = ref(null)
-const fly = useCardFlight(id => [...(board.value?.querySelectorAll('.appointment-card:not(.card-leave-active)') ?? [])].find(card => card.dataset.id === id))
+const fly = useCardFlight(id => [...(board.value?.querySelectorAll('.board-card:not(.card-leave-active)') ?? [])].find(card => card.dataset.id === id))
 function moveCard(appointment, status, options) {
   return fly(appointment._id, () => appointmentsStore.updateLocalStatus(appointment._id, status), options)
 }
@@ -326,7 +317,7 @@ async function persistStatusChange(appointment, newStatus, { successMessage = nu
 }
 
 // Alguém da equipe (ou o paciente, pelo WhatsApp) mudou a agenda: o cartão anda sozinho aqui também.
-const isActing = () => Boolean(draggedAppointment.value || pendingStatusUpdates.value.size)
+const isActing = () => Boolean(dragged.value || pendingStatusUpdates.value.size)
 useAgendaLive(async () => {
   const fresh = await appointmentsStore.peekAppointments()
   if (!fresh) return fresh === null
@@ -432,80 +423,13 @@ function handleEditAction(eventData) {
 // Arrastar muda o status: exige editar ou cancelar; o destino é conferido ao soltar.
 const canDragCards = computed(() => can('atendimentos.edit') || can('atendimentos.cancelar'))
 
-function isFinePointerDragEnabled(event) {
-  return canUseKanbanDrag.value && canDragCards.value && event.pointerType !== 'touch' && event.button === 0
-}
+const { hasMouse, dragged, isDragging, over, position, start: startCardDrag, wasDragging } = useBoardDrag({
+  allowed: appointment => canDragCards.value && !isStatusPending(appointment?._id),
+  columnOf: appointment => appointment.status,
+  drop: dropCard,
+})
 
-function getDropStatusFromPoint(x, y) {
-  const element = document.elementFromPoint(x, y)
-  return element?.closest?.('[data-kanban-status]')?.dataset?.kanbanStatus || null
-}
-
-function startCardDrag(appointment, event) {
-  if (!isFinePointerDragEnabled(event) || isStatusPending(appointment?._id)) return
-
-  draggedAppointment.value = appointment
-  dragOriginalStatus.value = appointment.status
-  dragPointerId = event.pointerId
-  dragStartPosition.value = { x: event.clientX, y: event.clientY }
-  dragPosition.value = { x: event.clientX, y: event.clientY }
-
-  window.addEventListener('pointermove', handleCardDragMove, { passive: false })
-  window.addEventListener('pointerup', finishCardDrag)
-  window.addEventListener('pointercancel', cancelCardDrag)
-}
-
-function handleCardDragMove(event) {
-  if (!draggedAppointment.value || event.pointerId !== dragPointerId) return
-
-  const distanceX = event.clientX - dragStartPosition.value.x
-  const distanceY = event.clientY - dragStartPosition.value.y
-  const distance = Math.hypot(distanceX, distanceY)
-
-  if (!isDraggingCard.value && distance < 6) return
-
-  event.preventDefault()
-  isDraggingCard.value = true
-  document.body.classList.add('is-kanban-card-dragging')
-  dragPosition.value = { x: event.clientX, y: event.clientY }
-  activeDropStatus.value = getDropStatusFromPoint(event.clientX, event.clientY)
-}
-
-function cleanupCardDrag() {
-  window.removeEventListener('pointermove', handleCardDragMove)
-  window.removeEventListener('pointerup', finishCardDrag)
-  window.removeEventListener('pointercancel', cancelCardDrag)
-  dragPointerId = null
-  activeDropStatus.value = null
-  document.body.classList.remove('is-kanban-card-dragging')
-}
-
-function cancelCardDrag() {
-  cleanupCardDrag()
-  draggedAppointment.value = null
-  dragOriginalStatus.value = null
-  isDraggingCard.value = false
-}
-
-async function finishCardDrag(event) {
-  if (!draggedAppointment.value || event.pointerId !== dragPointerId) return
-
-  const appointment = draggedAppointment.value
-  const targetStatus = isDraggingCard.value
-    ? getDropStatusFromPoint(event.clientX, event.clientY)
-    : null
-  const shouldDrop = Boolean(targetStatus && targetStatus !== dragOriginalStatus.value)
-
-  cleanupCardDrag()
-  draggedAppointment.value = null
-  dragOriginalStatus.value = null
-  suppressCardClick.value = isDraggingCard.value
-  isDraggingCard.value = false
-  window.setTimeout(() => {
-    suppressCardClick.value = false
-  }, 80)
-
-  if (!shouldDrop) return
+async function dropCard(appointment, targetStatus, from) {
   if (!can(targetStatus === 'Cancelado' ? 'atendimentos.cancelar' : 'atendimentos.edit')) return
 
   if (targetStatus === 'Cancelado') {
@@ -515,16 +439,11 @@ async function finishCardDrag(event) {
 
   if (['Iniciado', 'Realizado'].includes(targetStatus) && !(await early.confirmEarly(appointment))) return
   // Sai de onde a pessoa soltou, no mesmo ponto do cartão que ela segurava.
-  persistStatusChange(appointment, targetStatus, { from: { x: event.clientX + 14, y: event.clientY + 14 } })
+  persistStatusChange(appointment, targetStatus, { from })
 }
 
 function handleCardClick(appointment) {
-  if (isDraggingCard.value || suppressCardClick.value) return
-  openDetailsModal(appointment)
-}
-
-function syncKanbanDragCapability() {
-  canUseKanbanDrag.value = Boolean(kanbanDragMediaQuery?.matches)
+  if (!wasDragging()) openDetailsModal(appointment)
 }
 
 function handleReschedule(appointment) {
@@ -629,9 +548,6 @@ watch(() => route.query.appointment, id => {
 watch(() => [authStore.user?._id, authStore.user?.clinic?._id || authStore.user?.clinic], closeDetailsModal)
 
 onMounted(async () => {
-  kanbanDragMediaQuery = window.matchMedia('(hover: hover) and (pointer: fine)')
-  syncKanbanDragCapability()
-  kanbanDragMediaQuery.addEventListener('change', syncKanbanDragCapability)
   applyAppointmentsFiltersFromQuery()
   // Deixa os watchers rodarem ainda como hidratação; senão a agenda é buscada duas vezes.
   await nextTick()
@@ -643,14 +559,11 @@ onMounted(async () => {
 onUnmounted(() => {
   detailsController?.abort()
   detailsVersion++
-
-  kanbanDragMediaQuery?.removeEventListener('change', syncKanbanDragCapability)
-  cleanupCardDrag()
 })
 </script>
 
 <template>
-  <div class="appointments-page" :class="{ 'is-kanban-card-dragging': isDraggingCard }">
+  <div class="appointments-page">
     <header class="page-header">
       <div>
         <h1 class="title">Atendimentos</h1>
@@ -669,28 +582,7 @@ onUnmounted(() => {
         </div> -->
 
         <!-- ✨ View Switcher -->
-        <div class="view-switcher">
-          <button
-            @click="viewMode = 'kanban'"
-            class="view-btn"
-            :class="{ active: viewMode === 'kanban' }"
-            title="Ver em quadro"
-            aria-label="Ver em quadro"
-            :aria-pressed="viewMode === 'kanban'"
-          >
-            <LayoutGrid :size="18" />
-          </button>
-          <button
-            @click="viewMode = 'list'"
-            class="view-btn"
-            :class="{ active: viewMode === 'list' }"
-            title="Ver em lista"
-            aria-label="Ver em lista"
-            :aria-pressed="viewMode === 'list'"
-          >
-            <List :size="18" />
-          </button>
-        </div>
+        <BoardViewSwitch v-model="viewMode" />
 
       </div>
     </header>
@@ -717,159 +609,101 @@ onUnmounted(() => {
       <!-- Kanban Board -->
       <div v-if="viewMode === 'kanban'" class="kanban-container">
         <div ref="board" class="kanban-board">
-          <div
+          <BoardColumn
             v-for="column in kanbanColumns"
             :key="column.key"
-            class="kanban-column"
-            :class="{ 'is-drop-target': activeDropStatus === column.key }"
             :data-kanban-status="column.key"
+            :label="column.label"
+            :icon="column.icon"
+            :color="column.color"
+            :count="appointmentsByStatus[column.key].length"
+            :empty="appointmentsByStatus[column.key].length ? '' : 'Nenhum atendimento'"
+            :loading="appointmentsStore.isLoading"
+            :is-drop-target="over === column.key"
           >
-            <!-- Column Header -->
-            <div class="column-header" :style="{ '--column-color': column.color, '--column-bg': column.bgColor }">
-              <div class="column-title-wrapper">
-                <component :is="column.icon" :size="16" class="column-icon" />
-                <span class="column-title">{{ column.label }}</span>
-              </div>
-              <AppSkeleton v-if="appointmentsStore.isLoading" width="16px" height="14px" />
-              <span v-else class="column-count">{{ appointmentsByStatus[column.key]?.length || 0 }}</span>
-            </div>
+            <BoardCard
+              v-for="appt in appointmentsByStatus[column.key]"
+              :key="appt._id"
+              :data-id="appt._id"
+              :lead="formatTime(appt.startTime)"
+              :hint="`até ${formatTime(appt.endTime)}`"
+              :name="appt.patient.name"
+              :color="column.color"
+              :is-draggable="hasMouse && canDragCards"
+              :is-drag-source="isDragging && dragged?._id === appt._id"
+              :is-pending="isStatusPending(appt._id)"
+              @pointerdown="startCardDrag(appt, $event)"
+              @click="handleCardClick(appt)"
+            >
+              <PatientPhoneDisplay
+                v-if="appt.patient.phone"
+                :phone="appt.patient.phone"
+                :country-code="appt.patient.countryCode"
+                :show-flag="false"
+                :show-d-d-i="!/^\+?55$/.test(appt.patient.countryCode || '55')"
+                class="patient-phone"
+              />
+              <span v-else class="patient-phone">Sem telefone</span>
 
-            <!-- Column Content -->
-            <div class="column-content">
-              <!-- Skeleton Loading -->
-              <template v-if="appointmentsStore.isLoading">
-                <div v-for="n in 2" :key="`skel-${column.key}-${n}`" class="skeleton-card">
-                  <div class="skeleton-line"><AppSkeleton width="48px" height="18px" /><AppSkeleton width="58px" height="11px" /></div>
-                  <AppSkeleton width="70%" height="14px" />
-                  <AppSkeleton width="52%" height="11px" />
-                  <AppSkeleton height="32px" border-radius="8px" />
-                </div>
-              </template>
-
-              <!-- Appointment Cards -->
-              <template v-else>
-                <TransitionGroup name="card" tag="div" class="cards-wrapper">
-                  <div
-                    v-for="appt in appointmentsByStatus[column.key]"
-                    :key="appt._id"
-                    class="appointment-card"
-                    :data-id="appt._id"
-                    :class="{
-                      'is-drag-source': isDraggingCard && draggedAppointment?._id === appt._id,
-                      'is-status-pending': isStatusPending(appt._id),
-                      'is-draggable': canUseKanbanDrag && canDragCards
-                    }"
-                    @pointerdown="startCardDrag(appt, $event)"
-                    @click="handleCardClick(appt)"
+              <template v-if="hasCardActions(appt)" #footer>
+                <template v-if="appt.status === 'Agendado'">
+                  <AppButton
+                    v-if="can('atendimentos.edit')"
+                    @click.stop="handleStatusChange(appt, 'Confirmado')"
+                    variant="primary"
+                    size="sm"
+                    title="Confirmar Chegada"
+                    class="flex-grow"
+                    :disabled="isStatusPending(appt._id)"
+                    :loading="isStatusPending(appt._id)"
                   >
-                    <div class="card-time" :style="{ '--time-color': column.color }">
-                      <strong>{{ formatTime(appt.startTime) }}</strong>
-                      <span>até {{ formatTime(appt.endTime) }}</span>
-                    </div>
-                    <div class="card-header">
-                      <div class="patient-info">
-                        <div class="patient-details">
-                          <span class="patient-name" :title="appt.patient.name">{{ appt.patient.name }}</span>
-                          <PatientPhoneDisplay
-                             v-if="appt.patient.phone"
-                             :phone="appt.patient.phone"
-                             :country-code="appt.patient.countryCode"
-                             :show-flag="false"
-                             :show-d-d-i="!/^\+?55$/.test(appt.patient.countryCode || '55')"
-                             class="patient-phone"
-                          />
-                          <span v-else class="patient-phone">Sem telefone</span>
-                        </div>
-                      </div>
-                      <div class="status-wrapper">
-                        <span
-                          :class="['status-badge-pill', useStatusBadge(appt.status).badgeClass]"
-                          :style="useStatusBadge(appt.status).badgeStyle"
-                        >
-                          <component :is="getStatusIcon(appt.status)" :size="12" />
-                          {{ useStatusBadge(appt.status).displayText }}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div class="card-footer" v-if="hasCardActions(appt)">
-                      <template v-if="appt.status === 'Agendado'">
-                        <AppButton
-                          v-if="can('atendimentos.edit')"
-                          @click.stop="handleStatusChange(appt, 'Confirmado')"
-                          variant="primary"
-                          size="sm"
-                          title="Confirmar Chegada"
-                          class="flex-grow"
-                          :disabled="isStatusPending(appt._id)"
-                          :loading="isStatusPending(appt._id)"
-                        >
-                          <Check :size="16" /> Confirmar
-                        </AppButton>
-                        <AppButton
-                          v-if="can('atendimentos.cancelar')"
-                          @click.stop="initiateCancel(appt)"
-                          variant="dangerous"
-                          size="sm"
-                          title="Cancelar"
-                          aria-label="Cancelar atendimento"
-                          class="cancel-btn"
-                          :disabled="isStatusPending(appt._id)"
-                        >
-                          <X :size="18" />
-                        </AppButton>
-                      </template>
-                      <template v-else-if="appt.status === 'Confirmado'">
-                        <AppButton v-if="can('atendimentos.iniciar')" @click.stop="goToAppointmentPage(appt)" variant="secondary" size="sm" class="flex-grow" :disabled="isStatusPending(appt._id)">
-                          <Play :size="16" /> Iniciar
-                        </AppButton>
-                      </template>
-                      <template v-else-if="appt.status === 'Iniciado'">
-                        <AppButton v-if="can('atendimentos.iniciar')" @click.stop="goToAppointmentPage(appt)" variant="progress" size="sm" class="flex-grow" :disabled="isStatusPending(appt._id)">
-                          <Play :size="16" /> Continuar
-                        </AppButton>
-                      </template>
-                      <template v-else-if="appt.status === 'Não Compareceu'">
-                        <AppButton v-if="can('atendimentos.create')" @click.stop="rebookAppointment(appt)" variant="warning" size="sm" class="flex-grow" :disabled="isStatusPending(appt._id)">
-                          <CalendarPlus :size="16" /> Reagendar
-                        </AppButton>
-                      </template>
-                      <template v-else>
-                        <AppButton @click.stop="can('atendimentos.iniciar') ? goToAppointmentPage(appt) : openDetailsModal(appt)" variant="default" size="sm" class="flex-grow" :disabled="isStatusPending(appt._id)">
-                          Ver detalhes
-                        </AppButton>
-                      </template>
-                    </div>
-                  </div>
-                </TransitionGroup>
-
-                <!-- Empty column state -->
-                <div v-if="!appointmentsByStatus[column.key]?.length" class="empty-column">
-                  <component :is="column.icon" :size="24" class="empty-icon" />
-                  <span>Nenhum atendimento</span>
-                </div>
+                    <Check :size="16" /> Confirmar
+                  </AppButton>
+                  <AppButton
+                    v-if="can('atendimentos.cancelar')"
+                    @click.stop="initiateCancel(appt)"
+                    variant="dangerous"
+                    size="sm"
+                    title="Cancelar"
+                    aria-label="Cancelar atendimento"
+                    class="is-icon"
+                    :disabled="isStatusPending(appt._id)"
+                  >
+                    <X :size="18" />
+                  </AppButton>
+                </template>
+                <template v-else-if="appt.status === 'Confirmado'">
+                  <AppButton v-if="can('atendimentos.iniciar')" @click.stop="goToAppointmentPage(appt)" variant="secondary" size="sm" class="flex-grow" :disabled="isStatusPending(appt._id)">
+                    <Play :size="16" /> Iniciar
+                  </AppButton>
+                </template>
+                <template v-else-if="appt.status === 'Iniciado'">
+                  <AppButton v-if="can('atendimentos.iniciar')" @click.stop="goToAppointmentPage(appt)" variant="progress" size="sm" class="flex-grow" :disabled="isStatusPending(appt._id)">
+                    <Play :size="16" /> Continuar
+                  </AppButton>
+                </template>
+                <template v-else-if="appt.status === 'Não Compareceu'">
+                  <AppButton v-if="can('atendimentos.create')" @click.stop="rebookAppointment(appt)" variant="warning" size="sm" class="flex-grow" :disabled="isStatusPending(appt._id)">
+                    <CalendarPlus :size="16" /> Reagendar
+                  </AppButton>
+                </template>
+                <template v-else>
+                  <AppButton @click.stop="can('atendimentos.iniciar') ? goToAppointmentPage(appt) : openDetailsModal(appt)" variant="default" size="sm" class="flex-grow" :disabled="isStatusPending(appt._id)">
+                    Ver detalhes
+                  </AppButton>
+                </template>
               </template>
-            </div>
-          </div>
+            </BoardCard>
+          </BoardColumn>
         </div>
-        <div
-          v-if="isDraggingCard && draggedAppointment"
-          class="drag-ghost-card"
-          :style="{
-            '--ghost-color': draggedColumn.color,
-            transform: `translate3d(${dragPosition.x + 14}px, ${dragPosition.y + 14}px, 0)`
-          }"
-        >
-          <div class="ghost-header">
-            <div class="patient-details">
-              <div class="card-time" :style="{ '--time-color': draggedColumn.color }">
-                <strong>{{ formatTime(draggedAppointment.startTime) }}</strong>
-                <span>até {{ formatTime(draggedAppointment.endTime) }}</span>
-              </div>
-              <span class="patient-name">{{ draggedAppointment.patient?.name || 'Paciente' }}</span>
-            </div>
-          </div>
-        </div>
+        <BoardCard
+          v-if="isDragging"
+          :ghost-at="position"
+          :lead="formatTime(dragged.startTime)"
+          :hint="`até ${formatTime(dragged.endTime)}`"
+          :name="dragged.patient?.name || 'Paciente'"
+          :color="colorOf(dragged.status)"
+        />
       </div>
       <!-- ✨ List View -->
       <div v-else-if="viewMode === 'list'" class="list-container">
@@ -1144,199 +978,8 @@ onUnmounted(() => {
   width: 100%;
 }
 
-/* Kanban Column */
 .kanban-column {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  background-color: var(--ds-surface-subtle);
-  border-radius: 16px;
-  border: 1px solid transparent;
   height: 75vh;
-  transition: border-color 0.22s ease, box-shadow 0.22s ease, background-color 0.22s ease;
-}
-
-.kanban-column.is-drop-target {
-  background-color: var(--branco);
-  border-color: var(--ds-brand-200);
-  box-shadow: inset 0 0 0 1px rgba(59, 130, 246, 0.1), 0 6px 16px rgba(15, 23, 42, 0.04);
-}
-
-.column-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--ds-space-3);
-  overflow: hidden;
-  gap: var(--ds-space-2);
-}
-
-.column-title-wrapper {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-width: 0;
-  overflow: hidden;
-}
-
-.column-icon {
-  color: var(--column-color);
-}
-
-.column-title {
-  font-weight: 600;
-  font-size: var(--ds-font-base);
-  color: var(--ds-text);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  flex-shrink: 1;
-}
-
-.column-count {
-  padding: 0 var(--ds-space-2);
-  color: var(--ds-text-muted);
-  font-size: var(--ds-font-sm);
-  font-weight: 500;
-}
-
-.column-content {
-  flex: 1;
-  overflow-y: auto;
-  padding: var(--ds-space-1) var(--ds-space-2) var(--ds-space-2);
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  scrollbar-width: none; /* cartão estreito: a barra roubaria a largura do telefone */
-}
-
-.column-content::-webkit-scrollbar {
-  display: none;
-}
-
-.cards-wrapper {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-/* Appointment Card */
-.appointment-card {
-  background-color: var(--ds-surface);
-  border: 1px solid var(--ds-border);
-  border-radius: var(--ds-radius-md);
-  padding: 0.6rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-  transition: all 0.2s ease;
-  cursor: pointer;
-  touch-action: manipulation;
-  user-select: none;
-}
-
-.appointment-card:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-  border-color: var(--ds-slate-300);
-}
-
-.appointment-card.is-draggable {
-  cursor: grab;
-}
-
-.appointment-card.is-draggable:active {
-  cursor: grabbing;
-}
-
-.appointments-page.is-kanban-card-dragging,
-.appointments-page.is-kanban-card-dragging *,
-:global(body.is-kanban-card-dragging),
-:global(body.is-kanban-card-dragging *) {
-  cursor: grabbing !important;
-}
-
-.appointment-card.is-drag-source {
-  opacity: 0.35;
-  transform: scale(0.98);
-  box-shadow: inset 0 0 0 1px rgba(59, 130, 246, 0.18);
-}
-
-.appointment-card.is-status-pending {
-  opacity: 0.74;
-}
-
-.drag-ghost-card {
-  position: fixed;
-  top: 0;
-  left: 0;
-  z-index: 3000;
-  width: min(260px, calc(100vw - 32px));
-  pointer-events: none;
-  background: rgba(255, 255, 255, 0.94);
-  border: 1px solid rgba(148, 163, 184, 0.35);
-  border-top-color: color-mix(in srgb, var(--ghost-color) 45%, var(--branco));
-  border-radius: 14px;
-  padding: 0.65rem;
-  box-shadow: 0 18px 44px rgba(15, 23, 42, 0.18), 0 0 0 4px rgba(255, 255, 255, 0.35);
-  backdrop-filter: blur(10px);
-  animation: dragBubbleIn 0.16s cubic-bezier(0.2, 0.9, 0.2, 1.2);
-  will-change: transform;
-}
-
-.ghost-header {
-  display: flex;
-  align-items: center;
-  gap: 0.55rem;
-}
-
-.card-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-}
-
-.patient-info {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  flex: 1;
-  min-width: 0;
-}
-
-.card-time {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  color: var(--ds-text-muted);
-  font-size: var(--ds-font-xs);
-  font-variant-numeric: tabular-nums;
-}
-
-/* Mesma cor do ícone da coluna, a pedido do produto. */
-.card-time strong {
-  color: var(--time-color);
-  font-size: var(--ds-font-lg);
-  font-weight: 600;
-  line-height: 1.2;
-}
-
-.patient-details {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  max-width: 100%;
-}
-
-.patient-name {
-  font-weight: 500;
-  color: var(--ds-text);
-  font-size: var(--ds-font-base);
-  line-height: 1.2;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .patient-phone {
@@ -1347,151 +990,9 @@ onUnmounted(() => {
   text-overflow: ellipsis;
 }
 
-.status-wrapper {
-  flex-shrink: 0;
-}
-
-.status-badge-pill {
-  display: none;
-}
-
-.card-footer {
-  display: flex;
-  gap: 6px;
-  margin-top: auto;
-  padding-top: 0.4rem;
-}
-
-/* Uma linha só: a ação ocupa o espaço e o Cancelar é um X. */
-.card-footer > button {
-  flex: 1 1 0;
-  min-width: 0;
-  padding: 0 6px;
-  font-size: var(--ds-font-sm);
-}
-
-.card-footer > .cancel-btn {
-  flex: 0 0 var(--ds-control-height-sm);
-  padding: 0;
-}
-
-.flex-grow {
-  flex-grow: 1;
-}
-
-/* Empty Column State */
-.empty-column {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 2rem 1rem;
-  color: var(--ds-slate-400);
-  gap: 0.5rem;
-  text-align: center;
-}
-
-.empty-icon {
-  opacity: 0.5;
-}
-
-.empty-column span {
-  font-size: 0.85rem;
-}
-
-/* Empty State */
-.empty-state {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  padding: 4rem 2rem;
-  background-color: var(--branco);
-  border-radius: 1rem;
-  border: 1px dashed var(--ds-slate-200);
-}
-
-.empty-state-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 80px;
-  height: 80px;
-  border-radius: 50%;
-  background-color: var(--ds-slate-50);
-  margin-bottom: 1.5rem;
-  color: var(--ds-slate-400);
-}
-
-.empty-state-title {
-  font-size: 1.25rem;
-  font-weight: 600;
-  color: var(--ds-slate-800);
-  margin-bottom: 0.5rem;
-}
-
-.empty-state-text {
-  color: var(--ds-slate-500);
-  max-width: 400px;
-  margin-bottom: 1.5rem;
-}
-
-/* Skeleton Card */
-.skeleton-card {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: var(--ds-space-3);
-  border: 1px solid var(--ds-border);
-  border-radius: var(--ds-radius-md);
-  background-color: var(--ds-surface);
-}
-.skeleton-line { display: flex; align-items: flex-end; gap: 6px; }
+/* Carregando a lista */
 .skeleton-row { display: flex; align-items: center; gap: var(--ds-space-4); padding: var(--ds-space-4); border-bottom: 1px solid var(--ds-border); }
 .skeleton-row > span { display: flex; flex: 1; flex-direction: column; gap: 6px; min-width: 0; }
-
-/* Voo entre colunas (useCardFlight): a cópia vai no body; o cartão guarda o lugar, invisível. */
-.appointment-card[data-flight] { opacity: 0; pointer-events: none; transition: none; transform: none; }
-.appointment-card[data-flight].card-leave-active { position: absolute; }
-.appointment-card.is-flying { position: fixed; z-index: 900; margin: 0; pointer-events: none; border-color: var(--ds-slate-300); box-shadow: var(--ds-shadow-xl); transition: none; animation: card-lift 200ms var(--ds-ease-out); }
-@keyframes card-lift { from { box-shadow: 0 0 0 transparent; } }
-:global(.card-stamp) { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; height: var(--ds-control-height-sm); border-radius: var(--ds-radius-control); background: linear-gradient(180deg, color-mix(in srgb, var(--stamp) 78%, var(--branco)), var(--stamp)); color: var(--branco); font-size: 0.875rem; font-weight: 600; animation: card-stamp 320ms cubic-bezier(0.34, 1.5, 0.5, 1); }
-:global(.card-stamp svg) { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
-:global(.card-stamp path) { stroke-dasharray: 1; animation: card-check 260ms 100ms ease-out both; }
-@keyframes card-stamp { from { transform: scale(0.94); } }
-@keyframes card-check { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
-
-/* Card Transitions */
-.card-enter-active,
-.card-leave-active {
-  transition: opacity 0.24s ease, transform 0.34s cubic-bezier(0.18, 0.89, 0.32, 1.16);
-}
-
-.card-enter-from {
-  opacity: 0;
-  transform: translateY(-10px) scale(0.98);
-}
-
-.card-leave-to {
-  opacity: 0;
-  transform: translateX(18px) scale(0.98);
-}
-
-.card-move {
-  transition: transform 0.34s cubic-bezier(0.18, 0.89, 0.32, 1.16);
-}
-
-@keyframes dragBubbleIn {
-  from {
-    opacity: 0;
-    /* filter: blur(1px); */
-  }
-  to {
-    opacity: 1;
-    /* filter: blur(0); */
-  }
-}
 
 /* Responsividade */
 @media (max-width: 1400px) {
@@ -1522,47 +1023,6 @@ onUnmounted(() => {
 .date-separator {
   color: var(--ds-slate-400);
   font-size: 0.85rem;
-}
-
-.view-switcher {
-  display: flex;
-  flex-shrink: 0;
-  gap: 2px;
-  height: var(--ds-control-height-md); /* igual ao período ao lado */
-  padding: 3px;
-  background: var(--ds-surface-muted);
-  border-radius: var(--ds-radius-control);
-  border: 1px solid var(--ds-border);
-}
-
-.view-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 32px;
-  border: none;
-  background: transparent;
-  color: var(--ds-text-muted);
-  border-radius: 7px;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.view-btn:hover {
-  background: rgba(255,255,255,0.5);
-  color: var(--ds-slate-700);
-}
-
-.view-btn:focus-visible {
-  outline: 2px solid var(--ds-border-focus);
-  outline-offset: 1px;
-}
-
-.view-btn.active {
-  background: white;
-  color: var(--azul-principal);
-  box-shadow: 0 1px 2px rgba(0,0,0,0.05);
 }
 
 /* ✨ List View Styles */

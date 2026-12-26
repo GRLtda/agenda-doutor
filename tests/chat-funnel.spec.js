@@ -2,11 +2,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { cardAlerts, elapsed, funnelFieldErrors, historyText, matchesFilter, matchesSearch, money } from '@/features/funnel/funnel'
+import { cardAlerts, cardLead, elapsed, funnelFieldErrors, historyText, matchesFilter, matchesSearch, money } from '@/features/funnel/funnel'
 import { usePermissionsStore } from '@/stores/permissions'
 import * as api from '@/api/funnel'
 import FunnelView from '@/views/pages/marketing/pages/FunnelView.vue'
 import FunnelContactSection from '@/features/funnel/components/FunnelContactSection.vue'
+import FunnelFilter from '@/features/funnel/components/FunnelFilter.vue'
+import FunnelLostDrawer from '@/features/funnel/components/FunnelLostDrawer.vue'
 import FunnelCardDrawer from '@/features/funnel/components/FunnelCardDrawer.vue'
 
 const { toast, query, replace } = vi.hoisted(() => ({ toast: { success: vi.fn(), error: vi.fn() }, query: {}, replace: vi.fn() }))
@@ -36,6 +38,14 @@ describe('avisos do cartão', () => {
     expect(texts({ stageChangedAt: before(3 * 1440), waitingSince: before(1) })).toEqual(['info: Chamou agora'])
     expect(texts({ stage: 'won', closedAt: before(60), waitingSince: before(500) })[0]).toContain('success: Fechou em')
   })
+  it('destaque: quem espera resposta vem primeiro, e sem aviso mostra o tempo na etapa', () => {
+    const lead = extra => cardLead(card(extra), NOW)
+    expect(lead({ missedAt: before(60), waitingSince: before(130) })).toEqual({ lead: '2 h', hint: 'sem resposta', tone: 'danger', also: 'Faltou ou cancelou' })
+    expect(lead({ stage: 'scheduled', appointmentAt: '2026-12-25T17:00:00Z' })).toEqual({ lead: '14:00', hint: 'amanhã', tone: 'info', also: '' })
+    expect(lead({ stage: 'scheduled', appointmentAt: before(60) })).toMatchObject({ lead: '11:00', hint: 'hoje. Veio?', tone: 'warning' })
+    expect(lead({ stageChangedAt: before(3 * 1440) })).toMatchObject({ lead: '3 dias', hint: 'parado', tone: 'warning' })
+    expect(lead({})).toMatchObject({ lead: '1 h', hint: 'na etapa', tone: '' })
+  })
   it('filtros rápidos separam quem precisa de ação', () => {
     const waiting = card({ waitingSince: before(30), stageChangedAt: before(9000) })
     expect(matchesFilter(waiting, 'waiting', NOW)).toBe(true)
@@ -57,13 +67,25 @@ describe('avisos do cartão', () => {
 
 const wrappers = []
 const show = (component, options = {}) => { const w = mount(component, { global: { stubs: { RouterLink: { template: '<a><slot /></a>' }, teleport: true } }, ...options }); wrappers.push(w); return w }
+// Arraste com mouse: aperta no cartão, anda e solta em cima da coluna.
+async function drag(w, card, column) {
+  document.elementFromPoint = () => column.element
+  const send = (type, x) => window.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), { pointerId: 1, clientX: x, clientY: 0 }))
+  await card.trigger('pointerdown', { button: 0, pointerId: 1, pointerType: 'mouse', clientX: 0, clientY: 0 })
+  send('pointermove', 40)
+  await w.vm.$nextTick()
+  const hasGhost = w.find('.drag-ghost-card').exists()
+  send('pointerup', 40)
+  await w.vm.$nextTick()
+  return hasGhost
+}
 const grant = (...permissions) => usePermissionsStore().applyFromServer({ isOwner: false, permissions })
 
 describe('telas do funil', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
-    window.matchMedia = vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+    window.matchMedia = vi.fn(query => ({ matches: query.includes('hover'), addEventListener: vi.fn(), removeEventListener: vi.fn() }))
   })
   afterEach(() => { wrappers.splice(0).forEach(w => w.unmount()); vi.unstubAllGlobals() })
 
@@ -93,8 +115,9 @@ describe('telas do funil', () => {
     await flushPromises()
     let reject
     api.moveCard.mockReturnValue(new Promise((_, no) => { reject = no }))
-    await w.find('.funnel-card').trigger('dragstart')
-    await w.findAll('.kanban-column')[3].trigger('drop')
+    expect(await drag(w, w.find('.funnel-card'), w.findAll('.kanban-column')[3])).toBe(true)
+    await w.find('.funnel-card').trigger('click') // o clique de quem soltou não abre o cartão
+    expect(replace).not.toHaveBeenCalled()
     expect(w.findAll('.kanban-column')[3].text()).toContain('José Lima')
     expect(api.moveCard).toHaveBeenCalledWith('f1', 'deciding')
     api.getBoard.mockRejectedValue({ response: { status: 503, data: {} } }) // nem a recarga funciona
@@ -109,8 +132,54 @@ describe('telas do funil', () => {
     api.getBoard.mockResolvedValue(board([card()]))
     const w = show(FunnelView)
     await flushPromises()
-    expect(w.find('.funnel-card').attributes('draggable')).toBe('false')
+    expect(w.find('.funnel-card').classes()).not.toContain('is-draggable')
+    expect(await drag(w, w.find('.funnel-card'), w.findAll('.kanban-column')[3])).toBe(false)
+    expect(api.moveCard).not.toHaveBeenCalled()
     expect(w.text()).not.toContain('Adicionar')
+  })
+
+  it('valor só aparece com a permissão de ver valores, no quadro e na lista', async () => {
+    api.getBoard.mockResolvedValue(board([card({ valueCents: 120000 })]))
+    for (const [permissions, shown] of [[['funil.view'], false], [['funil.view', 'financeiro.valores'], true]]) {
+      grant(...permissions)
+      const w = show(FunnelView)
+      await flushPromises()
+      expect(w.text().includes('1.200')).toBe(shown)
+      await w.find('[aria-label="Ver em lista"]').trigger('click')
+      expect(w.find('.funnel-list').text().includes('1.200')).toBe(shown)
+      await w.find('[aria-label="Ver em quadro"]').trigger('click')
+    }
+  })
+
+  it('busca sem resultado mostra um aviso só, e Ver todos volta', async () => {
+    grant('funil.view')
+    api.getBoard.mockResolvedValue(board([card()]))
+    const w = show(FunnelView)
+    await flushPromises()
+    await w.find('[aria-label="Buscar no funil"]').trigger('click')
+    await w.find('.search input').setValue('zzz')
+    expect(w.text()).toContain('Ninguém encontrado')
+    await w.findAll('button').find(b => b.text() === 'Ver todos').trigger('click')
+    expect(w.findAll('.funnel-card')).toHaveLength(1)
+  })
+
+  it('funil sem ninguém: cada coluna explica quem aparece nela', async () => {
+    grant('funil.view')
+    api.getBoard.mockResolvedValue(board([]))
+    const w = show(FunnelView)
+    await flushPromises()
+    expect(w.findAll('.kanban-column')[1].text()).toContain('Vem para cá quando a clínica responde.')
+  })
+
+  it('não fecharam: mostra o motivo e abre o cartão', async () => {
+    grant('funil.view')
+    api.getLostCards.mockResolvedValue({ items: [card({ outcome: 'lost', lostReason: 'price', valueCents: 5000 })], pagination: { page: 1, pages: 1, total: 1 } })
+    const w = show(FunnelLostDrawer)
+    await flushPromises()
+    expect(w.text()).toContain('Achou caro')
+    expect(w.text()).not.toContain('R$')
+    await w.find('.funnel-lost__item').trigger('click')
+    expect(w.emitted('open')).toEqual([['f1']])
   })
 
   it('erro ao abrir mostra tentar de novo', async () => {
@@ -134,7 +203,7 @@ describe('telas do funil', () => {
     expect(second.text()).toContain('Remarcar')
     await second.findAll('button').find(b => b.text() === 'Remarcar').trigger('click')
     expect(replace).not.toHaveBeenCalled()
-    w.findComponent({ name: 'StyledSelect' }).vm.$emit('update:modelValue', 'rebook')
+    w.findComponent(FunnelFilter).vm.$emit('update:modelValue', 'rebook')
     await flushPromises()
     expect(w.findAll('.funnel-card')).toHaveLength(1)
     expect(w.text()).toContain('Rita Alves')

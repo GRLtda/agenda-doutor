@@ -18,6 +18,8 @@ const props = defineProps({
   label: { type: String, default: '' },
   // Visual do gatilho com texto: 'outline' (branco com borda) ou 'primary' (gradiente azul do AppButton).
   labelVariant: { type: String, default: 'outline', validator: (v) => ['outline', 'primary'].includes(v) },
+  // Três pontos com a borda e a altura dos botões ao lado (topo de uma tela).
+  boxed: { type: Boolean, default: false },
 })
 const menuId = Symbol('actions-menu')
 const isOpen = computed(() => activeMenu.value === menuId)
@@ -154,7 +156,7 @@ onUnmounted(() => {
         ref="trigger"
         type="button"
         class="btn-icon"
-        :class="{ 'has-label': label, 'is-primary': label && labelVariant === 'primary' }"
+        :class="{ 'has-label': label || boxed, 'is-boxed': boxed, 'is-primary': label && labelVariant === 'primary' }"
         :aria-label="label || 'Abrir ações'"
         :aria-expanded="isOpen"
         :disabled="disabled"
@@ -212,6 +214,8 @@ onUnmounted(() => {
   font-size: 0.875rem;
   font-weight: 500;
 }
+.btn-icon.is-boxed { width: var(--ds-control-height-sm); padding: 0; }
+@media (max-width: 768px) { .btn-icon.is-boxed { width: var(--ds-control-height-md); height: var(--ds-control-height-md); } }
 .btn-icon.has-label.is-primary {
   border-color: transparent;
   background: linear-gradient(180deg, var(--ds-brand-400) 0%, var(--azul-principal) 100%);

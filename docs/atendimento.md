@@ -37,6 +37,15 @@ agendamento e ao abrir o atendimento pelo endereço; “Voltar” não inicia na
 
 ## Quadro de Atendimentos
 
+O quadro é feito de peças que o [Funil](funil.md) também usa. Mudou uma, confira as duas telas:
+
+| Peça | Papel |
+|---|---|
+| `BoardColumn.vue` | Coluna: ícone na cor, nome, `count`, carregando, `empty` (texto da coluna vazia) e destaque de destino. A tela dá a altura e o `data-kanban-status` |
+| `BoardCard.vue` | Cartão: `lead` em destaque na cor, `hint`, `name`, detalhe (espaço padrão) e ações (`footer`; botão só com ícone leva a classe `is-icon`). Com `ghost-at`, é a cópia que segue o mouse. A tela dá o `data-id` |
+| `BoardViewSwitch.vue` | Os dois ícones quadro/lista; `size` `md` ou `sm`, conforme os botões ao lado |
+| `useBoardDrag.js` | Arrastar com o mouse: `allowed`, `columnOf` e `drop(item, coluna, de)`; `wasDragging()` evita abrir o cartão ao soltar |
+
 Ao mudar de situação, o cartão voa até a coluna nova ([useCardFlight](../src/composables/useCardFlight.js)):
 
 - **Confirmar:** o botão vira a situação nova, na cor dela, com o check desenhado; o cartão levanta, atravessa e pousa no horário certo. O número da coluna dá um pulo.

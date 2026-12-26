@@ -35,7 +35,8 @@ export function useFunnel(onError: (message: string) => void) {
   }
   const refresh = () => load({ silent: true })
 
-  async function move(card: FunnelCard, stage: FunnelStage) {
+  /** `fly` anima a troca de coluna (useCardFlight); sem ele, o cartão só muda de lugar. */
+  async function move(card: FunnelCard, stage: FunnelStage, fly: (change: () => void) => Promise<void> = async change => change()) {
     if (!board.value || card.stage === stage) return
     const from = board.value.columns.find(column => column.stage === card.stage)
     const to = board.value.columns.find(column => column.stage === stage)
@@ -43,18 +44,24 @@ export function useFunnel(onError: (message: string) => void) {
     moving++
     version++
     const place = from.cards.findIndex(item => item.id === card.id)
-    from.cards = from.cards.filter(item => item.id !== card.id)
-    from.total--
-    to.cards = [{ ...card, stage, stageChangedAt: new Date().toISOString(), closedAt: stage === 'won' ? new Date().toISOString() : null }, ...to.cards]
-    to.total++
+    const flight = fly(() => {
+      from.cards = from.cards.filter(item => item.id !== card.id)
+      from.total--
+      to.cards = [{ ...card, stage, stageChangedAt: new Date().toISOString(), closedAt: stage === 'won' ? new Date().toISOString() : null }, ...to.cards]
+      to.total++
+    })
     try {
       await api.moveCard(card.id, stage)
+      await flight
     } catch (err) {
+      await flight
       // Volta na hora, sem depender de a recarga abaixo funcionar.
-      to.cards = to.cards.filter(item => item.id !== card.id)
-      to.total--
-      from.cards = [...from.cards.slice(0, Math.max(0, place)), card, ...from.cards.slice(Math.max(0, place))]
-      from.total++
+      void fly(() => {
+        to.cards = to.cards.filter(item => item.id !== card.id)
+        to.total--
+        from.cards = [...from.cards.slice(0, Math.max(0, place)), card, ...from.cards.slice(Math.max(0, place))]
+        from.total++
+      })
       onError(funnelErrorMessage(err, 'Não conseguimos mover o cartão. Tente de novo.'))
     } finally {
       moving--
