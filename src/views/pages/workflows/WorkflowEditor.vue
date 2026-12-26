@@ -18,7 +18,8 @@ import { messageSourceEvents } from '@/utils/workflowMessageVariables'
 import WorkflowLoading from '@/components/pages/workflows/WorkflowLoading.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
 import { layoutWorkflow } from '@/utils/workflowLayout'
-import { ArrowLeft, Save, Play, Plus, Trash2, X, MessageSquare, Zap, Clock, GitBranch, Search, Check, AlertCircle, CalendarDays, CalendarCheck, CalendarX, MousePointerClick, FileText, Stethoscope, CheckCircle2, Circle, ArrowRight, SlidersHorizontal, Copy, Network, Undo2, Unplug } from 'lucide-vue-next'
+import { Play, MessageSquare, Clock, CalendarDays, CalendarCheck, CalendarX, MousePointerClick, FileText, Stethoscope, CheckCircle2, Circle } from 'lucide-vue-next'
+import AnimatedIcon from '@/components/global/AnimatedIcon.vue'
 import AppButton from '@/components/global/AppButton.vue'
 import { useToast } from '@/lib/toast'
 
@@ -645,7 +646,7 @@ const graphDirty = computed(() => initialized.value && graphSnapshot(nodes.value
 const paletteOpen = ref(true)
 const paletteSearch = ref('')
 const filteredSteps = computed(() => workflowSteps.filter(step => (!pendingSource.value || step.type !== 'event') && (!pendingSource.value?.edgeId || !['end_flow','restart_flow'].includes(step.subtype)) && `${step.title} ${step.description}`.toLowerCase().includes(paletteSearch.value.toLowerCase())))
-const stepIcons = { event: Zap, action: MessageSquare, wait: Clock, condition: GitBranch, control: Plus }
+const stepIcons = { event: 'flash', action: 'chat', wait: 'clock', condition: 'branch', control: 'refresh' }
 const saveState = computed(() => isLoading.value ? 'Carregando…' : saveError.value || (isSaving.value ? 'Salvando…' : draftDirty.value ? 'Etapa em edição' : graphDirty.value ? 'Alterações pendentes' : 'Tudo salvo'))
 let disposed = false
 let fitTimer
@@ -677,19 +678,19 @@ onUnmounted(() => { disposed = true; stopSimulation(); clearTimeout(fitTimer); c
 <template>
   <div class="workflow-editor-page">
     <header class="editor-header">
-      <div class="header-left"><button class="header-icon-btn" aria-label="Voltar para workflows" @click="goBack"><ArrowLeft :size="18" /></button><div class="header-heading"><span class="workflow-name">{{ workflowsStore.currentWorkflow?.name || 'Carregando workflow…' }}</span><span class="workflow-status-badge" :class="{ active: workflowsStore.currentWorkflow?.isActive }">{{ workflowsStore.currentWorkflow?.isActive ? 'Publicado' : workflowsStore.currentWorkflow?.status === 'inactive' ? 'Inativo' : 'Rascunho' }}</span></div></div>
-      <div v-if="canEdit" class="header-right"><AppButton variant="outline" aria-label="Desfazer última alteração" :disabled="!undoHistory.length || isLoading" @click="undoChange"><Undo2 :size="16" /><span>Desfazer</span></AppButton><span class="save-state" :class="{ error: saveError }" role="status"><Check v-if="!isLoading && !saveError && !isSaving && !graphDirty && !draftDirty" :size="14" />{{ saveState }}</span><AppButton variant="outline" aria-label="Salvar rascunho" :disabled="isSaving || isLoading" @click="handleSave"><Save :size="16" /><span>Salvar</span></AppButton><AppButton variant="primary" aria-label="Publicar fluxo" :disabled="isSaving || isLoading || !workflowsStore.currentWorkflow" @click="handleToggleStatus"><Play :size="15" /><span>{{ workflowsStore.currentWorkflow?.isActive ? 'Publicar versão' : 'Publicar' }}</span></AppButton></div>
+      <div class="header-left"><button class="header-icon-btn" aria-label="Voltar para as automações" @click="goBack"><AnimatedIcon name="back" :size="18" /></button><div class="header-heading"><span class="workflow-name">{{ workflowsStore.currentWorkflow?.name || 'Carregando…' }}</span><span class="workflow-status-badge" :class="{ active: workflowsStore.currentWorkflow?.isActive, off: workflowsStore.currentWorkflow?.status === 'inactive' }">{{ workflowsStore.currentWorkflow?.isActive ? 'Ligada' : workflowsStore.currentWorkflow?.status === 'inactive' ? 'Desligada' : 'Rascunho' }}</span></div></div>
+      <div v-if="canEdit" class="header-right"><AppButton size="sm" variant="outline" aria-label="Desfazer última alteração" :disabled="!undoHistory.length || isLoading" @click="undoChange"><AnimatedIcon name="undo" :size="16" /><span>Desfazer</span></AppButton><span class="save-state" :class="{ error: saveError }" role="status"><AnimatedIcon name="tick" v-if="!isLoading && !saveError && !isSaving && !graphDirty && !draftDirty" :size="14" />{{ saveState }}</span><AppButton size="sm" variant="outline" aria-label="Salvar rascunho" :disabled="isSaving || isLoading" @click="handleSave"><AnimatedIcon name="save" :size="16" /><span>Salvar</span></AppButton><AppButton size="sm" variant="primary" aria-label="Publicar fluxo" :disabled="isSaving || isLoading || !workflowsStore.currentWorkflow" @click="handleToggleStatus"><AnimatedIcon name="play" :size="16" /><span>{{ workflowsStore.currentWorkflow?.isActive ? 'Publicar versão' : 'Publicar' }}</span></AppButton></div>
     </header>
     <div class="editor-layout">
       <div v-if="canEdit && saveError && !isDrawerOpen" class="save-failure" role="alert">{{ saveError }} <button @click="handleSave">Tentar novamente</button></div>
-      <button v-if="canEdit" class="palette-toggle" :aria-expanded="paletteOpen" @click="paletteOpen = !paletteOpen; if (!paletteOpen) pendingSource = null"><Plus :size="16" />Adicionar etapa</button>
+      <button v-if="canEdit" class="palette-toggle" :aria-expanded="paletteOpen" @click="paletteOpen = !paletteOpen; if (!paletteOpen) pendingSource = null"><AnimatedIcon name="add" :size="16" />Adicionar etapa</button>
       <aside v-if="canEdit && paletteOpen" class="nodes-sidebar" aria-label="Etapas disponíveis">
-        <div class="sidebar-header"><div><h3>{{ pendingSource ? 'Escolha a próxima etapa' : 'Adicionar etapa' }}</h3><p>{{ pendingSource ? (pendingSource.edgeId ? 'A etapa será inserida entre as duas existentes.' : 'A nova etapa será conectada automaticamente.') : 'Clique para adicionar ou arraste para o fluxo.' }}</p></div><button class="header-icon-btn" aria-label="Recolher etapas" @click="paletteOpen = false; pendingSource = null"><X :size="16" /></button></div>
-        <div class="palette-search"><Search :size="15" /><input v-model="paletteSearch" aria-label="Buscar etapa" placeholder="Buscar etapa" /></div>
-        <div class="nodes-list"><button v-for="step in filteredSteps" :key="step.subtype" class="node-item" :disabled="isLoading" draggable="true" @dragstart="onDragStart($event, step.type, step.subtype)" @click="addStepFromMenu(step)"><div class="node-item-icon" :class="`icon-${step.type}`"><component :is="stepIcons[step.type]" :size="17" /></div><div class="node-item-content"><span class="node-item-label">{{ step.title }}</span><span class="node-item-desc">{{ step.description }}</span></div><Plus :size="14" class="step-add-icon" /></button><p v-if="!filteredSteps.length" class="palette-no-results">Nenhuma etapa encontrada.</p></div>
+        <div class="sidebar-header"><div><h3>{{ pendingSource ? 'Escolha a próxima etapa' : 'Adicionar etapa' }}</h3><p>{{ pendingSource ? (pendingSource.edgeId ? 'A etapa será inserida entre as duas existentes.' : 'A nova etapa será conectada automaticamente.') : 'Clique para adicionar ou arraste para o fluxo.' }}</p></div><button class="header-icon-btn" aria-label="Recolher etapas" @click="paletteOpen = false; pendingSource = null"><AnimatedIcon name="cancel" :size="16" /></button></div>
+        <div class="palette-search"><AnimatedIcon name="search" :size="15" /><input v-model="paletteSearch" aria-label="Buscar etapa" placeholder="Buscar etapa" /></div>
+        <div class="nodes-list"><button v-for="step in filteredSteps" :key="step.subtype" class="node-item" :disabled="isLoading" draggable="true" @dragstart="onDragStart($event, step.type, step.subtype)" @click="addStepFromMenu(step)"><div class="node-item-icon" :class="`icon-${step.type}`"><AnimatedIcon :name="stepIcons[step.type]" :size="17" /></div><div class="node-item-content"><span class="node-item-label">{{ step.title }}</span><span class="node-item-desc">{{ step.description }}</span></div><AnimatedIcon name="add" :size="14" class="step-add-icon" /></button><p v-if="!filteredSteps.length" class="palette-no-results">Nenhuma etapa encontrada.</p></div>
       </aside>
       <div class="editor-container" @drop="onDrop" @dragover="onDragOver">
-        <div v-if="workflowsStore.error && !workflowsStore.currentWorkflow" class="loading-overlay editor-error" role="alert"><p>Não foi possível carregar este fluxo.</p><AppButton variant="outline" @click="reloadEditor">Tentar novamente</AppButton></div>
+        <div v-if="workflowsStore.error && !workflowsStore.currentWorkflow" class="loading-overlay editor-error" role="alert"><p>Não foi possível carregar este fluxo.</p><AppButton size="sm" variant="outline" @click="reloadEditor">Tentar novamente</AppButton></div>
         <WorkflowLoading v-else-if="isLoading" />
 
         <VueFlow @node-context-menu="openContextMenu" @pane-context-menu="event => openContextMenu({ event })"
@@ -708,40 +709,40 @@ onUnmounted(() => { disposed = true; stopSimulation(); clearTimeout(fitTimer); c
           @edges-change="persistCanvasRemoval"
         >
           <Background pattern-color="#171717" :gap="20" :size="1" />
-          <Controls :show-interactive="false"><button class="vue-flow__controls-button simulation-button" title="Simular fluxo" aria-label="Simular fluxo" @click="runSimulation"><Play :size="17" /></button></Controls>
+          <Controls :show-interactive="false"><button class="vue-flow__controls-button simulation-button" title="Simular fluxo" aria-label="Simular fluxo" @click="runSimulation"><AnimatedIcon name="play" :size="17" /></button></Controls>
         </VueFlow>
       </div>
     </div>
 
     <div v-if="contextMenu" class="canvas-context-menu" :style="{ left: contextMenu.x + 'px', top: contextMenu.y + 'px' }" role="menu" aria-label="Opções do fluxo" @contextmenu.prevent>
-      <template v-if="canEdit && contextMenu.edgeId"><button role="menuitem" @click="disconnectContextEdge"><Unplug :size="16" />Desconectar ligação</button><button role="menuitem" class="edge-delete-action" @click="deleteContextTarget"><Trash2 :size="16" />Excluir etapa de destino</button></template>
-      <button v-if="canEdit && contextMenu.nodeId" role="menuitem" @click="copyContextNode"><Copy :size="16" />Copiar etapa</button>
-      <button v-if="canEdit && contextMenu.nodeId" role="menuitem" class="edge-delete-action" @click="deleteContextNode"><Trash2 :size="16" />Excluir etapa</button>
-      <button v-if="canEdit" role="menuitem" @click="organizeFlow"><Network :size="16" />Reorganizar etapas</button>
-      <button role="menuitem" @click="runSimulation"><Play :size="16" />Simular fluxo</button>
-      <button v-if="canEdit && !contextMenu.nodeId && !contextMenu.edgeId" role="menuitem" @click="paletteOpen = true; contextMenu = null"><Plus :size="16" />Adicionar etapa</button>
+      <template v-if="canEdit && contextMenu.edgeId"><button role="menuitem" @click="disconnectContextEdge"><AnimatedIcon name="unlink" :size="16" />Desconectar ligação</button><button role="menuitem" class="edge-delete-action" @click="deleteContextTarget"><AnimatedIcon name="trash" :size="16" />Excluir etapa de destino</button></template>
+      <button v-if="canEdit && contextMenu.nodeId" role="menuitem" @click="copyContextNode"><AnimatedIcon name="copy" :size="16" />Copiar etapa</button>
+      <button v-if="canEdit && contextMenu.nodeId" role="menuitem" class="edge-delete-action" @click="deleteContextNode"><AnimatedIcon name="trash" :size="16" />Excluir etapa</button>
+      <button v-if="canEdit" role="menuitem" @click="organizeFlow"><AnimatedIcon name="workflow" :size="16" />Reorganizar etapas</button>
+      <button role="menuitem" @click="runSimulation"><AnimatedIcon name="play" :size="16" />Simular fluxo</button>
+      <button v-if="canEdit && !contextMenu.nodeId && !contextMenu.edgeId" role="menuitem" @click="paletteOpen = true; contextMenu = null"><AnimatedIcon name="add" :size="16" />Adicionar etapa</button>
     </div>
     <section v-if="simulation" class="simulation-panel" aria-label="Simulação do fluxo">
-      <div class="simulation-heading"><span class="simulation-heading-icon"><Play :size="20" /></span><div><span class="inspector-eyebrow">Revisão da jornada</span><h2>Simulação do fluxo</h2></div><button class="header-icon-btn" aria-label="Fechar simulação" @click="closeSimulation"><X :size="18" /></button></div>
+      <div class="simulation-heading"><span class="simulation-heading-icon"><AnimatedIcon name="play" :size="20" /></span><div><span class="inspector-eyebrow">Revisão da jornada</span><h2>Simulação do fluxo</h2></div><button class="header-icon-btn" aria-label="Fechar simulação" @click="closeSimulation"><AnimatedIcon name="cancel" :size="18" /></button></div>
       <p class="simulation-note">Verificação dos caminhos, sem enviar mensagens ou alterar pacientes.</p>
-      <div class="simulation-status" :class="{ 'has-errors': visibleSimulationIssues.length }" role="status"><strong>{{ simulationRunning ? 'Verificando etapas…' : visibleSimulationIssues.length ? 'Correções necessárias' : 'Verificação concluída' }}</strong><span>{{ simulationRunning ? `${simulationIndex + 1} de ${simulationOrder.length} etapas` : `${simulationOrder.length} etapas verificadas` }}</span><div class="simulation-progress"><div :style="{ width: simulationProgress + '%' }"></div></div><button v-if="simulationRunning" class="simulation-skip" @click="skipSimulation">Pular para o resultado <ArrowRight :size="14" /></button></div>
+      <div class="simulation-status" :class="{ 'has-errors': visibleSimulationIssues.length }" role="status"><strong>{{ simulationRunning ? 'Verificando etapas…' : visibleSimulationIssues.length ? 'Correções necessárias' : 'Verificação concluída' }}</strong><span>{{ simulationRunning ? `${simulationIndex + 1} de ${simulationOrder.length} etapas` : `${simulationOrder.length} etapas verificadas` }}</span><div class="simulation-progress"><div :style="{ width: simulationProgress + '%' }"></div></div><button v-if="simulationRunning" class="simulation-skip" @click="skipSimulation">Pular para o resultado <AnimatedIcon name="next" :size="14" /></button></div>
       <div class="simulation-results" aria-live="polite">
         <h3 v-if="visibleSimulationIssues.length">{{ visibleSimulationIssues.length }} ponto(s) para corrigir</h3>
-        <button v-for="(issue, i) in visibleSimulationIssues" :key="i" class="simulation-issue" @click="focusSimulationNode(issue.nodeId)"><AlertCircle :size="18" /><span><strong>{{ issue.title }}</strong>{{ issue.message }}</span><ArrowRight :size="15" /></button>
+        <button v-for="(issue, i) in visibleSimulationIssues" :key="i" class="simulation-issue" @click="focusSimulationNode(issue.nodeId)"><AnimatedIcon name="alert" :size="18" /><span><strong>{{ issue.title }}</strong>{{ issue.message }}</span><AnimatedIcon name="next" :size="15" /></button>
         <h3>Etapas da jornada</h3>
-        <ol class="simulation-timeline"><li v-for="(step, i) in simulation.steps" :key="step.nodeId" :class="{ 'step-error': simulationVisual.errors.has(step.nodeId), 'step-current': simulationVisual.current === step.nodeId, 'step-reviewed': simulationReviewed.has(step.nodeId) }"><span class="timeline-marker"><AlertCircle v-if="simulationVisual.errors.has(step.nodeId)" :size="16" /><Check v-else-if="simulationReviewed.has(step.nodeId)" :size="16" /><span v-else>{{ i + 1 }}</span></span><button @click="focusSimulationNode(step.nodeId)"><strong>{{ step.title }}</strong><span>{{ step.description }}</span><small>{{ simulationVisual.current === step.nodeId ? 'Verificando agora' : simulationVisual.errors.has(step.nodeId) ? 'Precisa corrigir' : simulationReviewed.has(step.nodeId) ? 'Verificada' : 'Aguardando verificação' }}</small></button></li></ol>
+        <ol class="simulation-timeline"><li v-for="(step, i) in simulation.steps" :key="step.nodeId" :class="{ 'step-error': simulationVisual.errors.has(step.nodeId), 'step-current': simulationVisual.current === step.nodeId, 'step-reviewed': simulationReviewed.has(step.nodeId) }"><span class="timeline-marker"><AnimatedIcon name="alert" v-if="simulationVisual.errors.has(step.nodeId)" :size="16" /><AnimatedIcon name="tick" v-else-if="simulationReviewed.has(step.nodeId)" :size="16" /><span v-else>{{ i + 1 }}</span></span><button @click="focusSimulationNode(step.nodeId)"><strong>{{ step.title }}</strong><span>{{ step.description }}</span><small>{{ simulationVisual.current === step.nodeId ? 'Verificando agora' : simulationVisual.errors.has(step.nodeId) ? 'Precisa corrigir' : simulationReviewed.has(step.nodeId) ? 'Verificada' : 'Aguardando verificação' }}</small></button></li></ol>
         <p v-if="!simulationRunning" class="simulation-note">Modelos e serviços também serão validados na execução real.</p>
       </div>
     </section>
     <!-- Side Drawer for Node Editing -->
     <aside v-if="isDrawerOpen" :class="`inspector-${selectedNode?.type || 'action'}`" class="node-inspector" aria-label="Configurar etapa">
-      <div class="inspector-heading"><div class="drawer-header"><div class="inspector-title-group"><span class="inspector-step-icon"><component :is="stepIcons[selectedNode?.type] || SlidersHorizontal" :size="20" /></span><div><span class="inspector-eyebrow">Configurar etapa</span><h2>{{ selectedNode ? stepTitle(selectedNode.subtype) : 'Detalhes' }}</h2></div></div><button class="header-icon-btn" aria-label="Fechar configuração" @click="closeDrawer()"><X :size="18" /></button></div></div>
+      <div class="inspector-heading"><div class="drawer-header"><div class="inspector-title-group"><span class="inspector-step-icon"><AnimatedIcon :name="stepIcons[selectedNode?.type] || 'sliders'" :size="20" /></span><div><span class="inspector-eyebrow">Configurar etapa</span><h2>{{ selectedNode ? stepTitle(selectedNode.subtype) : 'Detalhes' }}</h2></div></div><button class="header-icon-btn" aria-label="Fechar configuração" @click="closeDrawer()"><AnimatedIcon name="cancel" :size="18" /></button></div></div>
       <div v-if="selectedNode" class="node-edit-form" :inert="!canEdit"><p v-if="nodeError || saveError" class="node-error" role="alert">{{ nodeError || saveError }}</p>
 
         <!-- Node Description Section -->
         <div class="node-description-card" v-if="selectedNode.subtype === 'send_message'">
           <div class="description-icon">
-            <MessageSquare :size="20" />
+            <AnimatedIcon name="chat" :size="20" />
           </div>
           <div class="description-content">
             <h4>Enviar Mensagem via WhatsApp</h4>
@@ -763,7 +764,7 @@ onUnmounted(() => { disposed = true; stopSimulation(); clearTimeout(fitTimer); c
 
             <WorkflowMessageVariableWarning :template="selectedMessageTemplate" :events="selectedMessageEvents" :support="workflowsStore.catalog?.messageVariableSupport" />
             <div class="field-hint">
-              <span class="hint-icon" aria-hidden="true"><AlertCircle :size="14" /></span>
+              <span class="hint-icon" aria-hidden="true"><AnimatedIcon name="alert" :size="14" /></span>
               <span>Os modelos são criados em <strong>Marketing → Modelos</strong>. Eles podem conter variáveis como {paciente}, {data_consulta}, etc.</span>
             </div>
           </div>
@@ -781,7 +782,7 @@ onUnmounted(() => { disposed = true; stopSimulation(); clearTimeout(fitTimer); c
         <template v-else-if="selectedNode.subtype === 'request_media'">
           <div class="node-description-card">
             <div class="description-icon">
-              <MessageSquare :size="20" />
+              <AnimatedIcon name="chat" :size="20" />
             </div>
             <div class="description-content">
               <h4>Pedir Foto ou Arquivo</h4>
@@ -806,7 +807,7 @@ onUnmounted(() => { disposed = true; stopSimulation(); clearTimeout(fitTimer); c
           <!-- Description Card -->
           <div class="node-description-card node-description-event">
             <div class="description-icon event-icon">
-              <Zap :size="20" />
+              <AnimatedIcon name="flash" :size="20" />
             </div>
             <div class="description-content">
               <h4>Quando esta jornada começa?</h4>
@@ -828,7 +829,7 @@ onUnmounted(() => { disposed = true; stopSimulation(); clearTimeout(fitTimer); c
                   Todos
                 </button>
               </div>
-              <div class="procedure-search"><Search :size="15" /><input v-model="procedureSearch" placeholder="Buscar procedimento" aria-label="Buscar procedimento" /></div>
+              <div class="procedure-search"><AnimatedIcon name="search" :size="15" /><input v-model="procedureSearch" placeholder="Buscar procedimento" aria-label="Buscar procedimento" /></div>
               <div v-if="procedureOptions.length === 0" class="empty-inline">
                 Nenhum procedimento cadastrado para esta clinica.
               </div>
@@ -848,7 +849,7 @@ onUnmounted(() => { disposed = true; stopSimulation(); clearTimeout(fitTimer); c
             </div>
 
             <div v-if="selectedNode.config.eventType === 'procedure_completed'" class="field-hint">
-              <span class="hint-icon" aria-hidden="true"><AlertCircle :size="14" /></span>
+              <span class="hint-icon" aria-hidden="true"><AnimatedIcon name="alert" :size="14" /></span>
               <span>Deixe em branco para disparar em qualquer procedimento. Selecione múltiplos para criar uma combo (ex: Botox + Fios). O workflow só dispara quando TODOS forem realizados juntos.</span>
             </div>
           </div>
@@ -868,7 +869,7 @@ onUnmounted(() => { disposed = true; stopSimulation(); clearTimeout(fitTimer); c
           <!-- Description Card -->
           <div class="node-description-card node-description-wait">
             <div class="description-icon wait-icon">
-              <Clock :size="20" />
+              <AnimatedIcon name="clock" :size="20" />
             </div>
             <div class="description-content">
               <h4>Tempo de Espera</h4>
@@ -928,7 +929,7 @@ onUnmounted(() => { disposed = true; stopSimulation(); clearTimeout(fitTimer); c
             </div>
 
             <div class="field-hint">
-              <span class="hint-icon" aria-hidden="true"><AlertCircle :size="14" /></span>
+              <span class="hint-icon" aria-hidden="true"><AnimatedIcon name="alert" :size="14" /></span>
               <span>Defina pelo menos um valor. O tempo total será a soma de dias + horas + minutos.</span>
             </div>
           </div>
@@ -946,7 +947,7 @@ onUnmounted(() => { disposed = true; stopSimulation(); clearTimeout(fitTimer); c
         <template v-else-if="selectedNode.subtype === 'wait_event'">
           <div class="node-description-card node-description-wait">
             <div class="description-icon wait-icon">
-              <Clock :size="20" />
+              <AnimatedIcon name="clock" :size="20" />
             </div>
             <div class="description-content">
               <h4>Esperar Acontecimento</h4>
@@ -1027,7 +1028,7 @@ onUnmounted(() => { disposed = true; stopSimulation(); clearTimeout(fitTimer); c
         <template v-else-if="selectedNode.subtype === 'condition_rules'">
           <div class="node-description-card">
             <div class="description-icon">
-              <GitBranch :size="20" />
+              <AnimatedIcon name="branch" :size="20" />
             </div>
             <div class="description-content">
               <h4>Escolha entre dois caminhos</h4>
@@ -1036,7 +1037,7 @@ onUnmounted(() => { disposed = true; stopSimulation(); clearTimeout(fitTimer); c
           </div>
 
           <div class="form-section">
-            <h3 class="section-title"><SlidersHorizontal :size="16" /> Condição para continuar</h3>
+            <h3 class="section-title"><AnimatedIcon name="sliders" :size="16" /> Condição para continuar</h3>
             <div class="form-group">
               <label>O que deseja verificar?</label>
               <StyledSelect
@@ -1074,8 +1075,8 @@ onUnmounted(() => { disposed = true; stopSimulation(); clearTimeout(fitTimer); c
 
             <div class="condition-paths" aria-label="Caminhos do resultado">
               <p>O que acontece depois?</p>
-              <div class="condition-path path-yes"><CheckCircle2 :size="17" /><div><strong>Sim, atende</strong><span>Segue pela saída verde.</span></div><ArrowRight :size="16" /></div>
-              <div class="condition-path path-no"><X :size="17" /><div><strong>Não atende</strong><span>Segue pela saída vermelha.</span></div><ArrowRight :size="16" /></div>
+              <div class="condition-path path-yes"><AnimatedIcon name="tickCircle" :size="17" /><div><strong>Sim, atende</strong><span>Segue pela saída verde.</span></div><AnimatedIcon name="next" :size="16" /></div>
+              <div class="condition-path path-no"><AnimatedIcon name="cancel" :size="17" /><div><strong>Não atende</strong><span>Segue pela saída vermelha.</span></div><AnimatedIcon name="next" :size="16" /></div>
               <small>Conecte cada saída à próxima etapa no fluxo.</small>
             </div>
           </div>
@@ -1084,8 +1085,8 @@ onUnmounted(() => { disposed = true; stopSimulation(); clearTimeout(fitTimer); c
         <template v-else-if="selectedNode.subtype === 'restart_flow' || selectedNode.subtype === 'end_flow'">
           <div class="node-description-card">
             <div class="description-icon">
-              <Play v-if="selectedNode.subtype === 'restart_flow'" :size="20" />
-              <X v-else :size="20" />
+              <AnimatedIcon name="play" v-if="selectedNode.subtype === 'restart_flow'" :size="20" />
+              <AnimatedIcon name="cancel" v-else :size="20" />
             </div>
             <div class="description-content">
               <h4>{{ selectedNode.subtype === 'restart_flow' ? 'Recomecar Fluxo' : 'Finalizar Fluxo' }}</h4>
@@ -1097,7 +1098,7 @@ onUnmounted(() => { disposed = true; stopSimulation(); clearTimeout(fitTimer); c
         <template v-else-if="selectedNode.subtype === 'restart_on_event'">
           <div class="node-description-card">
             <div class="description-icon">
-              <Zap :size="20" />
+              <AnimatedIcon name="flash" :size="20" />
             </div>
             <div class="description-content">
               <h4>Reiniciar se acontecer</h4>
@@ -1121,7 +1122,7 @@ onUnmounted(() => { disposed = true; stopSimulation(); clearTimeout(fitTimer); c
                   Qualquer procedimento
                 </button>
               </div>
-              <div class="procedure-search"><Search :size="15" /><input v-model="procedureSearch" placeholder="Buscar procedimento" aria-label="Buscar procedimento" /></div>
+              <div class="procedure-search"><AnimatedIcon name="search" :size="15" /><input v-model="procedureSearch" placeholder="Buscar procedimento" aria-label="Buscar procedimento" /></div>
               <div v-if="procedureOptions.length === 0" class="empty-inline">
                 Nenhum procedimento cadastrado para esta clinica.
               </div>
@@ -1212,9 +1213,9 @@ onUnmounted(() => { disposed = true; stopSimulation(); clearTimeout(fitTimer); c
       <div class="inspector-footer">
         <div class="drawer-footer">
           <button v-if="canEdit" class="btn-delete" @click="deleteSelectedNode">
-            <Trash2 :size="16" /> Excluir etapa
+            <AnimatedIcon name="trash" :size="16" /> Excluir etapa
           </button>
-          <span v-if="canEdit" class="autosave-caption" role="status"><Check :size="14" />{{ saveError ? 'Falha ao salvar' : isSaving ? 'Salvando…' : graphDirty ? 'Salvamento automático' : 'Alterações salvas' }}</span>
+          <span v-if="canEdit" class="autosave-caption" role="status"><AnimatedIcon name="tick" :size="14" />{{ saveError ? 'Falha ao salvar' : isSaving ? 'Salvando…' : graphDirty ? 'Salvamento automático' : 'Alterações salvas' }}</span>
         </div>
       </div>
     </aside>
@@ -1227,7 +1228,7 @@ onUnmounted(() => { disposed = true; stopSimulation(); clearTimeout(fitTimer); c
 .workflow-editor-page { height: 100%; min-height: 0; display: flex; flex-direction: column; position: relative; overflow: hidden; background: var(--ds-slate-50); }
 .editor-header { flex-shrink: 0; min-height: 64px; margin: 12px 12px 0; padding: 10px 14px; background: var(--branco); border: 1px solid var(--ds-slate-200); border-radius: 14px; display: flex; align-items: center; justify-content: space-between; gap: 16px; box-shadow: 0 2px 8px color-mix(in srgb, var(--ds-slate-900) 2%, transparent); z-index: 12; }
 .header-left, .header-right, .header-heading { display: flex; align-items: center; gap: 10px; min-width: 0; }.header-left { flex: 1; }.header-right { flex-shrink: 0; }.workflow-name { color: var(--ds-slate-800); font-size: .9rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 320px; }
-.workflow-status-badge { font-size: .65rem; color: var(--ds-slate-500); background: var(--ds-slate-100); border-radius: 5px; padding: 3px 6px; white-space: nowrap; }.workflow-status-badge.active { color: var(--ds-emerald-800); background: var(--ds-slate-100); }
+.workflow-status-badge { display: flex; align-items: center; gap: 6px; font-size: var(--ds-font-sm); color: var(--ds-text-muted); white-space: nowrap; }.workflow-status-badge::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--ds-amber-500); }.workflow-status-badge.active::before { background: var(--ds-emerald-500); }.workflow-status-badge.off::before { background: var(--ds-slate-400); }
 .header-icon-btn { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 32px; height: 32px; border: 0; border-radius: 8px; background: transparent; color: var(--ds-slate-500); cursor: pointer; }.header-icon-btn:hover { background: var(--ds-slate-100); }.header-icon-btn:focus-visible, .node-item:focus-visible { outline: 2px solid var(--azul-principal); outline-offset: 2px; }
 .save-state { display: flex; align-items: center; gap: 5px; font-size: .75rem; color: var(--ds-slate-500); max-width: 230px; }.save-state.error { color: var(--ds-red-700); }
 .editor-layout { flex: 1; min-height: 0; position: relative; overflow: hidden; }.editor-container, .vue-flow-basic { width: 100%; height: 100%; }.editor-container { position: relative; }
@@ -1246,7 +1247,7 @@ onUnmounted(() => { disposed = true; stopSimulation(); clearTimeout(fitTimer); c
 .loading-overlay { position: absolute; inset: 0; background: var(--ds-slate-50); z-index: 8; }.skeleton-nodes { position: relative; width: 100%; height: 100%; }.skeleton-node { position: absolute; width: 240px; height: 100px; background: var(--ds-slate-200); border-radius: 12px; }.skeleton-line { position: absolute; width: 2px; background: var(--ds-slate-200); }
 :deep(.vue-flow__controls) { left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; border: 1px solid var(--ds-slate-200); border-radius: 10px; overflow: hidden; box-shadow: 0 4px 12px color-mix(in srgb, var(--ds-slate-900) 3%, transparent); }:deep(.vue-flow__controls-button) { width: 34px; height: 34px; border: 0; border-right: 1px solid var(--ds-border-subtle); background: var(--branco); color: var(--ds-slate-500); }:deep(.vue-flow__edge-path) { stroke-width: 1.5; }:deep(.vue-flow__edge-text) { font-size: 10px; fill: var(--ds-slate-500); }
 @media(max-width:1100px) { .save-state { display: none; }.nodes-sidebar { width: 240px; }.node-inspector { width: 330px; } }
-@media(max-width:768px) { .editor-header { margin: 8px 8px 0; padding: 8px; min-height: 60px; gap: 6px; }.header-heading { flex-direction: column; align-items: flex-start; gap: 3px; }.workflow-name { max-width: 140px; font-size: .75rem; }.header-right { gap: 6px; }.header-right :deep(.app-button) { padding: 0 8px; font-size: .7rem; }.header-right :deep(.app-button .button-content > span) { display: none; }.nodes-sidebar { top: 12px; left: 10px; bottom: 70px; width: min(290px, calc(100% - 20px)); }.node-inspector { top: auto; bottom: 12px; right: 10px; width: calc(100% - 20px); max-width: none; height: min(65dvh, 560px); }.palette-toggle { left: 10px; }.time-inputs-grid { grid-template-columns: 1fr; } }
+@media(max-width:768px) { .editor-header { margin: 8px 8px 0; padding: 8px; min-height: 60px; gap: 6px; }.header-heading { flex-direction: column; align-items: flex-start; gap: 3px; }.workflow-name { max-width: 140px; font-size: .75rem; }.header-right { gap: 6px; }.header-right :deep(.app-button) { min-width: 40px; height: 40px; min-height: 40px; padding: 0 8px; font-size: .7rem; }.editor-header .header-icon-btn { width: 40px; height: 40px; }.header-right :deep(.app-button .button-content > span) { display: none; }.nodes-sidebar { top: 12px; left: 10px; bottom: 70px; width: min(290px, calc(100% - 20px)); }.node-inspector { top: auto; bottom: 12px; right: 10px; width: calc(100% - 20px); max-width: none; height: min(65dvh, 560px); }.palette-toggle { left: 10px; }.time-inputs-grid { grid-template-columns: 1fr; } }
 @media(prefers-reduced-motion:reduce) { .node-item { transition: none; } }
 
 .node-item { border: 1px solid var(--ds-slate-200); margin-bottom: 8px; padding: 12px; align-items: center; box-shadow: 0 2px 3px color-mix(in srgb, var(--ds-slate-900) 2%, transparent); }

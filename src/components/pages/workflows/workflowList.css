@@ -1,0 +1,15 @@
+/* O que a lista de automações e a de execuções têm igual. */
+.split { --split-list: max(420px, 46cqi); }
+/* A busca aberta fica com a linha toda. */
+.tools { display: flex; flex-shrink: 0; align-items: center; gap: var(--ds-space-2); }
+.tools:has(.search) { flex: 1; }
+.tools > .search { flex: 1; width: auto; }
+.tools:has(.search) .extra, .automations:has(.search) :deep(header > div) { display: none; }
+ul { margin: 0; padding: 0; list-style: none; }
+h3 { position: sticky; z-index: 1; top: 0; margin: 0; padding: 6px var(--ds-space-4); background: var(--ds-surface-subtle); font-size: var(--ds-font-xs); font-weight: 600; color: var(--ds-text-muted); }
+li + li, .waiting + .waiting { border-top: 1px solid var(--ds-border); }
+.waiting { display: flex; align-items: center; gap: var(--ds-space-3); min-height: 62px; padding: 10px var(--ds-space-4); }
+.waiting span { display: grid; flex: 1; gap: 8px; }
+.blank { padding: var(--ds-space-2); border-radius: 16px; background: var(--ds-surface-subtle); }
+.blank > * { border: 1px solid var(--ds-border); border-radius: var(--ds-radius-md); background: var(--ds-surface); }
+@container (max-width: 940px) { .split { --split-list: clamp(320px, 45cqi, 420px); } }

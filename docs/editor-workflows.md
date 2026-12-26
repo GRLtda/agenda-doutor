@@ -6,6 +6,10 @@ e contratos da API v2 permanecem existentes; esta mudança não altera o motor.
 
 ## Interface
 
+Os botões do cabeçalho têm a mesma altura (`size="sm"`) e a situação aparece como Ligada, Rascunho ou Desligada, as
+mesmas palavras da [lista](listagem-workflows.md). Os ícones são do `AnimatedIcon`; só as opções dos seletores ainda usam
+os antigos, porque o `StyledSelect` recebe o ícone como componente.
+
 O seletor de mensagens usa `MessageTemplateSelect`: menu com largura mínima de
 400 px, limitado à janela com margem de 8 px, e ação centralizada “Criar novo modelo”
 no rodapé, com contorno/fundo/raio iguais ao cadastro de paciente no novo agendamento.
@@ -36,6 +40,11 @@ sem erros de console. O build de produção passou. A revisão não enviou mensa
   cabeçalho discreto e resumo, sem faixas laterais/gradientes. O bloco de início
   também mostra o evento escolhido. Saídas de condição preservam Sim/Não;
   espera por evento preserva resposta/prazo. Encerrar não oferece nova saída.
+- Esperar um período: os campos preenchidos somam na menor unidade usada (1 dia e 2 horas viram 26 horas). Mês sozinho
+  continua mês; junto de outro campo conta 30 dias. A conta fica em `src/utils/workflowWait.js`.
+- Simular também avisa a segunda ligação da mesma saída e o segundo começo do mesmo evento, que a API não segue. É só
+  aviso: salvar e publicar continuam iguais.
+- "Recomeçar quando acontecer" para a execução; ela só volta ao início se o evento também for um começo.
 - Ao clicar em bloco, abre painel flutuante à direita, mantendo o canvas visível.
   Campos arredondados, explicações e rótulos substituem IDs/tipos no cabeçalho.
   No celular, o painel fica na parte inferior com conteúdo rolável e ações fixas.

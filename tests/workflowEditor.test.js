@@ -39,6 +39,13 @@ test('Simulação aponta condição incompleta, caminho ausente, mensagem sem mo
   assert(result.issues.some(i=>i.message.includes('acaba aqui')))
   assert(result.issues.some(i=>i.nodeId==='loose'))
 })
+test('Simulação avisa a ligação e o começo que a API não segue', () => {
+  const nodes = [node('s','event_trigger',{eventType:'appointment_created'}),node('s2','event_trigger',{eventType:'appointment_created'}),node('a','end_flow'),node('b','end_flow'),node('r','restart_on_event',{eventType:'appointment_canceled'})]
+  const { issues } = simulateWorkflow(nodes,[edge('s','a'),edge('s','b',null),edge('s','r'),edge('s2','b')])
+  assert.deepEqual(issues.filter(i=>i.message.includes('não roda')).map(i=>i.nodeId),['s','s2'])
+  const other = nodes.map(n=>n.id==='s2'?node('s2','event_trigger',{eventType:'whatsapp_inbound'}):n)
+  assert(!simulateWorkflow(other,[edge('s','a'),edge('s2','b')]).issues.some(i=>i.message.includes('não roda')))
+})
 test('Simulação termina em ciclos, ligações inválidas e falta de início', () => {
   const result = simulateWorkflow([node('s','event_trigger',{eventType:'manual_started'}),node('w','wait_days',{days:0})],[edge('s','w'),edge('w','s'),edge('w','missing')])
   assert(result.issues.some(i=>i.message.includes('repetir sem parar')))

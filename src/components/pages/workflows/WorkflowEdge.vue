@@ -1,7 +1,7 @@
 <script setup>
 import { computed, inject, ref, onUnmounted } from 'vue'
 import { BaseEdge, EdgeLabelRenderer, getBezierPath } from '@vue-flow/core'
-import { Plus } from 'lucide-vue-next'
+import AnimatedIcon from '@/components/global/AnimatedIcon.vue'
 const props=defineProps(['id','sourceX','sourceY','targetX','targetY','sourcePosition','targetPosition','markerEnd','style','label','selected'])
 const insert=inject('workflowInsertEdge',null), menu=inject('workflowEdgeMenu',null)
 const hovered=ref(false)
@@ -14,7 +14,7 @@ onUnmounted(()=>clearTimeout(timer))
 <template>
  <g @mouseenter="enter" @mouseleave="leave" @contextmenu.prevent.stop="menu?.(id,$event)">
   <BaseEdge :id="id" :path="geometry[0]" :marker-end="markerEnd" :style="{...style,stroke:hovered?'#0057ff':style?.stroke || '#94a3b8',strokeWidth:hovered?2:1.5}" :interaction-width="24" />
-  <EdgeLabelRenderer><div class="workflow-edge-tools nodrag nopan" :style="{transform:`translate(-50%, -50%) translate(${geometry[1]}px, ${geometry[2]}px)`}" @mouseenter="enter" @mouseleave="leave" @contextmenu.prevent.stop="menu?.(id,$event)"><span v-if="label && !hovered" class="workflow-edge-label">{{label}}</span><button v-if="hovered || selected" class="insert-edge-button" aria-label="Inserir etapa nesta ligação" title="Inserir etapa nesta ligação" @pointerdown.stop @click.stop="insert?.(id)"><Plus :size="16" /></button></div></EdgeLabelRenderer>
+  <EdgeLabelRenderer><div class="workflow-edge-tools nodrag nopan" :style="{transform:`translate(-50%, -50%) translate(${geometry[1]}px, ${geometry[2]}px)`}" @mouseenter="enter" @mouseleave="leave" @contextmenu.prevent.stop="menu?.(id,$event)"><span v-if="label && !hovered" class="workflow-edge-label">{{label}}</span><button v-if="hovered || selected" class="insert-edge-button" aria-label="Inserir etapa nesta ligação" title="Inserir etapa nesta ligação" @pointerdown.stop @click.stop="insert?.(id)"><AnimatedIcon name="add" :size="16" /></button></div></EdgeLabelRenderer>
  </g>
 </template>
 <style scoped>

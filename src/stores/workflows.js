@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import workflowsApi from '@/api/workflows'
 import { useToast } from '@/lib/toast'
+import { waitFromApi, waitToApi } from '@/utils/workflowWait'
 
 const toast = useToast()
 let draftSaveQueue = Promise.resolve()
@@ -90,13 +91,7 @@ function configFromV2(node) {
         config.procedure_codes = config.procedureIds || []
     }
 
-    if (node.family === 'wait' && node.type === 'duration') {
-        const amount = Number(config.amount || 1)
-        if (config.unit === 'minutes') config.minutes = amount
-        else if (config.unit === 'hours') config.hours = amount
-        else if (config.unit === 'months') config.months = amount
-        else config.days = amount
-    }
+    if (node.family === 'wait' && node.type === 'duration') return waitFromApi(config)
 
     return config
 }
@@ -186,14 +181,12 @@ function nodeToV2(node) {
     }
 
     if (subtype === 'wait_days') {
-        const amount = Number(config.months || config.days || config.hours || config.minutes || config.amount || 1)
-        const unit = config.months ? 'months' : config.hours ? 'hours' : config.minutes ? 'minutes' : (config.unit || 'days')
         return {
             key,
             family: 'wait',
             type: 'duration',
             label: node.label || node.name || 'Esperar tempo',
-            config: { ...config, amount, unit },
+            config: waitToApi(config),
             position: node.position,
         }
     }

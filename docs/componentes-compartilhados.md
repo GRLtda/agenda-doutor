@@ -175,7 +175,7 @@ As fundações de bordas, cores, fontes e skeleton ficam no
   seleção" com botões soltos (`#buttons`) e o menu "Ações ▾" (`#actions`, itens
   `.dropdown-item`; use `.delete` na exclusão). Props: `count`, `item-singular`,
   `item-plural`, `position` (`floating` padrão, `top`, `bottom`, `inline`), `show-count`,
-  `show-clear`, `actions-label`, `menu-width`, `feminine` ("automações selecionadas"); evento `clear`. No modo `floating` a
+  `show-clear`, `actions-label`, `menu-width`, `feminine` ("automações selecionadas"), `short-count` (no celular, "2 selecionadas" e X de 40px); evento `clear`. No modo `floating` a
   cápsula é teletransportada para o `<body>` (`position: fixed`, centro do rodapé da janela,
   `z-index: 6500`: acima dos modais de configurações e do perfil, abaixo de gavetas, menus e
   confirmações), então `overflow`/`transform` da tabela, de modais ou de gavetas não a prendem.

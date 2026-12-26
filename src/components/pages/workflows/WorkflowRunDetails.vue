@@ -1,84 +1,162 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
-import { VueFlow, Handle, Position } from '@vue-flow/core'
-import { Controls } from '@vue-flow/controls'
-import '@vue-flow/controls/dist/style.css'
-import { Workflow, UserRound, CalendarDays, Clock3, CircleCheck, AlertCircle, Layers, History, Square, MessageSquare, GitBranch, Zap, RotateCcw, Plus, Minus, Maximize2 } from 'lucide-vue-next'
-import { Background } from '@vue-flow/background'
-import '@vue-flow/core/dist/style.css'
-import '@vue-flow/core/dist/theme-default.css'
+// Execução aberta: em que pé está, por que falhou, o que aconteceu em cada passo e o desenho do caminho.
+// Usada na tela de execuções e ao lado do atendimento. Documentação: docs/execucoes-workflows.md
+import { computed, defineAsyncComponent, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import api from '@/api/workflows'
+import AnimatedIcon from '@/components/global/AnimatedIcon.vue'
 import AppButton from '@/components/global/AppButton.vue'
 import AppSkeleton from '@/components/global/AppSkeleton.vue'
-import { useWorkflowPolling } from '@/composables/useWorkflowPolling'
+import PatientPanel from '@/components/pages/pacientes/PatientPanel.vue'
 import { usePermissions } from '@/composables/usePermissions'
-import dagre from 'dagre'
-import { runStatusLabels as labels, activeRunStatuses, formatRunDate as date } from '@/utils/workflowRuns'
+import { useWorkflowPolling } from '@/composables/useWorkflowPolling'
+import { dayKey, dayLabel, timeHM } from '@/features/chat/chatFormat'
+import { activeRunStatuses, runProblem, runStatusLabels, runStepColor } from '@/utils/workflowRuns'
+
 const props = defineProps({ runId: { type: String, required: true } })
 const emit = defineEmits(['changed', 'view-appointment'])
-const { data, loading, error, refresh } = useWorkflowPolling(() => props.runId, async () => (await api.getRunById(props.runId)).data.data)
-const familyLabels = { trigger: 'Gatilho', action: 'Ação', wait: 'Espera', condition: 'Condição', control: 'Controle' }
-const familyIcons = { trigger: Zap, action: MessageSquare, wait: Clock3, condition: GitBranch, control: RotateCcw }
+const WorkflowRunGraph = defineAsyncComponent(() => import('./WorkflowRunGraph.vue'))
 const { can } = usePermissions()
-const confirming = ref(false), canceling = ref(false), cancelError = ref('')
-watch(() => props.runId, () => { confirming.value = false; cancelError.value = '' })
-const graph = computed(() => {
-  if (!data.value?.graph) return { nodes: [], edges: [] }
-  const { graph, run, steps } = data.value
-  const layout = new dagre.graphlib.Graph().setDefaultEdgeLabel(() => ({}))
-  layout.setGraph({ rankdir: 'TB', nodesep: 40, ranksep: 40 })
-  graph.nodes.forEach(n => layout.setNode(n.key, { width: 220, height: 82 }))
-  graph.edges.forEach(e => { if (layout.hasNode(e.source) && layout.hasNode(e.target)) layout.setEdge(e.source, e.target) })
-  dagre.layout(layout)
-  return { nodes: graph.nodes.map(n => {
-    const position = layout.node(n.key)
-    const status = run.currentNodeKeys.includes(n.key) ? 'running' : [...steps].reverse().find(s => s.nodeKey === n.key)?.status || 'pending'
-    return { id: n.key, type: 'execution', data: { label: n.label, family: n.family, status }, label: n.label, class: run.currentNodeKeys.includes(n.key) ? 'execution-current' : steps.some(s => s.nodeKey === n.key && s.status === 'success') ? 'execution-success' : '', position: { x: position.x - 110, y: position.y - 41 }, style: { width: '220px' } }
-  }), edges: graph.edges.map((e, i) => ({ ...e, id: e.key || `edge-${i}` })) }
-})
-async function cancel() {
-  if (canceling.value) return
-  const id = props.runId
-  canceling.value = true; cancelError.value = ''
-  try { await api.cancelRun(id); if (id === props.runId) { confirming.value = false; await refresh(); emit('changed') } }
-  catch { if (id === props.runId) cancelError.value = 'Não foi possível interromper. Tente novamente.' }
-  finally { canceling.value = false }
+const router = useRouter()
+const { data, loading, error, refresh } = useWorkflowPolling(() => props.runId, async () => (await api.getRunById(props.runId)).data.data)
+const run = computed(() => data.value?.run)
+const steps = computed(() => data.value?.steps || [])
+const isActive = computed(() => activeRunStatuses.includes(run.value?.status))
+const problem = computed(() => (run.value?.status === 'failed' ? runProblem(steps.value) : null))
+const showGraph = ref(false)
+
+/** Hoje, 14:20 */
+const when = value => (value ? `${dayLabel(value)}, ${timeHM(value)}` : '')
+const facts = computed(() => [
+  ['Começou', when(run.value.startedAt)],
+  run.value.finishedAt ? ['Terminou', when(run.value.finishedAt)] : ['Última mudança', when(run.value.lastActivityAt)],
+  ...(run.value.appointment ? [['Consulta', when(run.value.appointment.startTime)]] : []),
+])
+/** A hora do passo; o dia só aparece quando muda em relação ao passo de cima. */
+const timeOf = (step, i) => {
+  const at = step.startedAt || step.createdAt
+  const before = steps.value[i - 1]
+  return before && dayKey(before.startedAt || before.createdAt) === dayKey(at) ? timeHM(at) : when(at)
+}
+function noteOf(step) {
+  if (step.status === 'waiting') return step.dueAt ? `Esperando até ${when(step.dueAt)}.` : 'Esperando acontecer.'
+  if (step.status === 'canceled') return 'Parou aqui.'
+  if (step.status === 'skipped') return 'Foi pulado.'
+  if (step.status === 'failed') return step.error || 'Não funcionou.'
+  return step.status === 'success' ? '' : 'Acontecendo agora.'
+}
+
+// ---- Parar ----
+const isAsking = ref(false)
+const isStopping = ref(false)
+const stopError = ref('')
+async function stop() {
+  if (isStopping.value) return
+  isStopping.value = true
+  stopError.value = ''
+  try {
+    await api.cancelRun(props.runId)
+    isAsking.value = false
+    await refresh()
+    emit('changed')
+  } catch { stopError.value = 'Não foi possível parar. Tente de novo.' } finally { isStopping.value = false }
 }
 </script>
+
 <template>
-  <div class="execution-detail">
-    <div v-if="loading" class="detail-skeleton" aria-busy="true"><AppSkeleton height="150px" /><AppSkeleton height="320px" /><AppSkeleton height="100px" /></div>
-    <div v-if="error" class="execution-notice is-error" role="alert"><AlertCircle :size="18" /><span>{{ error }}</span><AppButton variant="outline" @click="refresh">Tentar novamente</AppButton></div>
-    <template v-if="data">
-      <section class="execution-summary" aria-label="Resumo da execução">
-        <div class="summary-heading"><span class="summary-icon"><Workflow :size="21" /></span><div class="summary-title"><span class="eyebrow">Execução de workflow</span><h3>{{ data.run.workflowName }}</h3></div><span class="status-badge" :class="data.run.status">{{ labels[data.run.status] }}</span></div>
-        <div class="summary-subject"><span><UserRound :size="15" />{{ data.run.patientName || 'Paciente não informado' }}</span><span v-if="data.run.appointment"><CalendarDays :size="15" />{{ date(data.run.appointment.startTime) }}</span></div>
-        <AppButton v-if="data.run.appointment?._id" variant="outline" size="sm" class="view-appointment-button" @click="emit('view-appointment', data.run.appointment._id)"><CalendarDays :size="14" />Ver atendimento</AppButton><div class="execution-dates"><div><span><Clock3 :size="13" />Início</span><strong>{{ date(data.run.startedAt) }}</strong></div><div><span><History :size="13" />Última atividade</span><strong>{{ date(data.run.lastActivityAt) }}</strong></div><div v-if="data.run.finishedAt"><span><CircleCheck :size="13" />Término</span><strong>{{ date(data.run.finishedAt) }}</strong></div></div>
-      </section>
-      <div v-if="data.error" class="execution-notice is-error" role="alert"><AlertCircle :size="18" /><p>{{ data.error }}</p></div>
-      <div v-else-if="data.stopReason" class="execution-notice"><AlertCircle :size="18" /><p>{{ data.stopReason }}</p></div>
-      <section class="execution-section graph-section">
-        <div class="section-heading"><span class="section-heading-icon"><Layers :size="17" /></span><div><h4>Fluxo executado</h4><p>Etapas da versão usada nesta execução</p></div><span v-if="data.version" class="version-badge">Versão {{ data.version }}</span></div>
-        <div class="graph-legend"><span><i class="legend-current"></i>Em andamento</span><span><i class="legend-success"></i>Concluída</span><span><i class="legend-failed"></i>Falhou</span></div>
-        <div v-if="graph.nodes.length" class="run-canvas" aria-label="Grafo da versão executada, somente leitura"><VueFlow :key="runId" :nodes="graph.nodes" :edges="graph.edges" :nodes-draggable="false" :nodes-connectable="false" :edges-updatable="false" :elements-selectable="false" fit-view-on-init :max-zoom="1.5">
-          <Background :gap="16" color="#cbd5e1" /><Controls :show-interactive="false"><template #icon-zoom-in><Plus :size="14" /><span class="sr-only">Aumentar zoom</span></template><template #icon-zoom-out><Minus :size="14" /><span class="sr-only">Diminuir zoom</span></template><template #icon-fit-view><Maximize2 :size="14" /><span class="sr-only">Enquadrar fluxo</span></template></Controls>
-          <template #node-execution="{ data: node }"><div class="execution-node" :class="node.status"><Handle type="target" :position="Position.Top" /><div class="node-family"><component :is="familyIcons[node.family] || Layers" :size="13" /><span>{{ familyLabels[node.family] || 'Etapa' }}</span><span class="node-status-dot"></span></div><strong>{{ node.label }}</strong><Handle type="source" :position="Position.Bottom" /></div></template>
-        </VueFlow></div>
-        <p v-else class="section-empty">Grafo histórico indisponível.</p>
-      </section>
-      <section class="execution-section history-section">
-        <div class="section-heading"><span class="section-heading-icon"><History :size="17" /></span><div><h4>Histórico de etapas</h4><p>Acompanhe o que aconteceu nesta execução</p></div></div>
-        <ol class="execution-timeline"><li v-for="step in data.steps" :key="step._id" :class="step.status"><span class="timeline-marker"><CircleCheck v-if="step.status === 'success'" :size="15" /><AlertCircle v-else-if="step.status === 'failed'" :size="15" /><Clock3 v-else :size="15" /></span><div class="timeline-content"><div class="timeline-title"><strong>{{ step.label || data.graph?.nodes.find(n => n.key === step.nodeKey)?.label || 'Etapa' }}</strong><span class="status-badge" :class="step.status">{{ labels[step.status] }}</span></div><div class="timeline-meta"><span>Tentativa {{ step.attempt }}</span><span>{{ date(step.startedAt || step.createdAt) }}<template v-if="step.finishedAt"> → {{ date(step.finishedAt) }}</template></span></div><div v-if="step.dueAt || step.wait" class="wait-info"><Clock3 :size="13" /><span v-if="step.wait">Espera {{ { duration: 'por duração', event: 'por evento', date: 'por data' }[step.wait.mode] }}</span><span v-if="step.dueAt">até {{ date(step.dueAt) }}</span></div><p v-if="step.error" class="step-error">{{ step.error }}</p></div></li></ol>
-        <p v-if="!data.steps.length" class="section-empty">Nenhuma etapa registrada.</p>
-      </section>
-      <div v-if="can('workflows.edit') && activeRunStatuses.includes(data.run.status)" class="cancel-area">
-        <template v-if="!confirming"><div><strong>Interromper esta execução</strong><p>Impede que as próximas etapas sejam executadas.</p></div><AppButton variant="outline" class="interrupt-button" @click="confirming = true"><Square :size="14" />Interromper execução</AppButton></template>
-        <div v-else class="cancel-confirmation" role="group" aria-label="Confirmar interrupção"><strong>Deseja interromper a execução?</strong><p>As próximas etapas não serão executadas. Mensagens já enviadas e ações já iniciadas não serão desfeitas.</p><div class="confirm-actions"><AppButton variant="outline" :disabled="canceling" @click="confirming = false">Voltar</AppButton><AppButton variant="dangerous" :disabled="canceling" @click="cancel">{{ canceling ? 'Interrompendo…' : 'Confirmar interrupção' }}</AppButton></div></div>
-      </div>
-      <p v-if="cancelError" class="execution-notice is-error" role="alert">{{ cancelError }}</p>
+  <PatientPanel class="run-details" :title="run ? run.patientName || 'Sem paciente' : error ? 'Execução' : ''" flush :aria-busy="loading">
+    <template #actions>
+      <span v-if="run" class="tools">
+        <AppButton v-if="run.appointment?._id" size="sm" variant="outline" @click="emit('view-appointment', run.appointment._id)"><AnimatedIcon name="calendar" :size="16" />Ver atendimento</AppButton>
+        <slot name="actions" :run="run" />
+      </span>
     </template>
-  </div>
+
+    <div v-if="loading" class="ghost" aria-label="Carregando a execução"><AppSkeleton width="140px" height="28px" /><AppSkeleton height="10px" border-radius="99px" /><AppSkeleton width="64%" height="14px" /><AppSkeleton v-for="n in 4" :key="n" :width="`${72 - (n % 3) * 14}%`" height="14px" /></div>
+    <div v-else class="reader ds-enter" tabindex="0" role="region" :aria-label="run ? `Execução de ${run.workflowName}` : 'Execução'">
+      <div v-if="error" class="stale" role="alert"><span>{{ run ? 'Parou de se atualizar.' : 'Não encontramos esta execução, ou ela não carregou.' }}</span><AppButton size="sm" variant="outline" @click="refresh">Tentar de novo</AppButton></div>
+      <template v-if="run">
+        <section class="status">
+          <p class="answer"><strong>{{ runStatusLabels[run.status] }}</strong><span>{{ run.workflowName }}</span></p>
+          <div class="track" aria-hidden="true"><i v-for="step in steps.slice(-20)" :key="step._id" :style="{ background: runStepColor(step.status) }" /><i v-if="isActive || !steps.length" /></div>
+          <template v-if="problem">
+            <p>{{ problem.text }}</p>
+            <template v-if="problem.isMessage">
+              <p class="quiet">Confira o telefone do paciente e se o WhatsApp da clínica está conectado.{{ can('marketing.view') ? ' O motivo certo fica no histórico de envios.' : '' }}</p>
+              <span class="tools">
+                <AppButton v-if="can('marketing.view')" size="sm" variant="outline" @click="router.push({ name: 'marketing-logs' })"><AnimatedIcon name="history" :size="16" />Histórico de envios</AppButton>
+                <AppButton v-if="can('marketing.conexao')" size="sm" variant="outline" @click="router.push({ name: 'marketing-conexao' })">Ver conexão</AppButton>
+              </span>
+            </template>
+          </template>
+          <p v-else-if="run.status === 'canceled'">Foi parada antes do fim.</p>
+          <p v-else-if="run.status === 'restarted'">Esta parou porque a automação recomeçou do início.</p>
+          <p v-else-if="run.status === 'interrupted'">Uma regra da automação parou antes do fim.</p>
+        </section>
+
+        <dl><div v-for="[label, value] in facts" :key="label"><dt>{{ label }}</dt><dd>{{ value || 'Sem data' }}</dd></div></dl>
+
+        <section>
+          <h3>O que aconteceu</h3>
+          <p v-if="!steps.length" class="quiet">Nenhum passo ainda.</p>
+          <ol v-else>
+            <li v-for="(step, i) in steps" :key="step._id">
+              <i :style="{ background: runStepColor(step.status) }" />
+              <div><p>{{ step.label || 'Passo' }}<small v-if="step.attempt > 1"> {{ step.attempt }}ª tentativa</small></p><small v-if="noteOf(step)" :class="{ 'is-bad': step.status === 'failed' }">{{ noteOf(step) }}</small></div>
+              <time :datetime="step.startedAt || step.createdAt">{{ timeOf(step, i) }}</time>
+            </li>
+          </ol>
+          <AppButton v-if="data.graph?.nodes.length" size="sm" variant="outline" class="draw" :aria-expanded="showGraph" @click="showGraph = !showGraph">{{ showGraph ? 'Esconder desenho' : 'Ver desenho do caminho' }}</AppButton>
+          <WorkflowRunGraph v-if="showGraph" :graph="data.graph" :steps="steps" :current="run.currentNodeKeys" />
+        </section>
+
+        <section v-if="can('workflows.edit') && isActive" class="stop">
+          <AppButton v-if="!isAsking" size="sm" variant="outline" @click="isAsking = true"><AnimatedIcon name="pause" :size="16" />Parar esta execução</AppButton>
+          <div v-else role="group" aria-label="Confirmar parada">
+            <strong>Parar esta execução?</strong>
+            <p class="quiet">Os próximos passos não acontecem. O que já foi enviado continua enviado.</p>
+            <span class="tools"><AppButton size="sm" variant="outline" :disabled="isStopping" @click="isAsking = false">Voltar</AppButton><AppButton size="sm" variant="dangerous" :loading="isStopping" @click="stop">Parar</AppButton></span>
+          </div>
+          <p v-if="stopError" class="is-bad" role="alert">{{ stopError }}</p>
+        </section>
+      </template>
+    </div>
+  </PatientPanel>
 </template>
+
 <style scoped>
-.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}.execution-detail{display:flex;flex-direction:column;gap:16px;color:var(--ds-slate-600);font-size:.8125rem;line-height:1.5}.execution-detail h3,.execution-detail h4,.execution-detail p{margin:0}.detail-skeleton{display:grid;gap:16px}.execution-summary,.execution-section{background:var(--branco);border:1px solid var(--ds-slate-200);border-radius:12px;overflow:hidden}.execution-summary{padding:18px}.summary-heading{display:flex;align-items:center;gap:12px}.summary-icon,.section-heading-icon{display:flex;align-items:center;justify-content:center;flex-shrink:0;border-radius:10px;background:var(--ds-brand-75);color:var(--azul-principal)}.summary-icon{height:44px;width:44px}.summary-title{flex:1;min-width:0}.eyebrow{font-size:.68rem;color:var(--ds-slate-500);font-weight:500}.summary-title h3{font-size:1rem;font-weight:650;color:var(--ds-slate-900);overflow-wrap:anywhere}.summary-subject{display:flex;flex-wrap:wrap;gap:8px 20px;padding:16px 0;color:var(--ds-slate-600)}.summary-subject>span{display:flex;align-items:center;gap:7px}.summary-subject svg{color:var(--ds-slate-400);flex-shrink:0}.view-appointment-button{margin-bottom:14px}.execution-dates{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;padding-top:14px;border-top:1px solid var(--ds-slate-100)}.execution-dates>div{display:flex;flex-direction:column;gap:4px}.execution-dates span{display:flex;align-items:center;gap:5px;color:var(--ds-slate-500);font-size:.7rem}.execution-dates strong{font-weight:500;font-size:.75rem;color:var(--ds-slate-700)}.status-badge{display:inline-flex;align-items:center;flex-shrink:0;white-space:nowrap;border-radius:20px;padding:3px 9px;background:var(--ds-slate-100);color:var(--ds-slate-500);font-size:.7rem;font-weight:500}.status-badge.running,.status-badge.queued{background:var(--ds-brand-75);color:var(--azul-principal)}.status-badge.waiting{background:var(--ds-amber-50);color:var(--ds-amber-700)}.status-badge.completed,.status-badge.success{background:var(--ds-green-50);color:var(--ds-green-700)}.status-badge.failed{background:var(--ds-red-50);color:var(--ds-red-600)}.section-heading{display:flex;align-items:center;gap:10px;padding:16px 18px;border-bottom:1px solid var(--ds-slate-100)}.section-heading-icon{width:34px;height:34px;background:var(--ds-slate-50);color:var(--ds-slate-500)}.section-heading>div{flex:1;min-width:0}.section-heading h4{font-size:.875rem;font-weight:600;color:var(--ds-slate-900)}.section-heading p{font-size:.7rem;color:var(--ds-slate-500);margin-top:2px}.version-badge{font-size:.68rem;color:var(--ds-slate-500);border:1px solid var(--ds-slate-200);border-radius:6px;padding:3px 7px;white-space:nowrap}.graph-legend{display:flex;flex-wrap:wrap;gap:14px;padding:12px 18px;font-size:.68rem;color:var(--ds-slate-500)}.graph-legend span{display:flex;align-items:center;gap:5px}.graph-legend i,.node-status-dot{width:7px;height:7px;border-radius:50%;background:var(--ds-slate-300)}.legend-current{background:var(--ds-blue-500)!important}.legend-success{background:var(--ds-green-500)!important}.legend-failed{background:var(--ds-red-500)!important}.run-canvas{height:360px;background:var(--ds-slate-50);border-top:1px solid var(--ds-slate-100)}.execution-node{position:relative;background:var(--branco);border:1px solid var(--ds-slate-300);border-radius:10px;overflow:visible;box-shadow:0 2px 6px color-mix(in srgb, var(--ds-slate-900) 3%, transparent);min-height:82px;color:var(--ds-slate-700)}.node-family{display:flex;align-items:center;gap:6px;padding:8px 12px;background:var(--ds-slate-50);border-radius:9px 9px 0 0;border-bottom:1px solid var(--ds-slate-100);color:var(--ds-slate-500);font-size:11px}.node-status-dot{margin-left:auto}.execution-node>strong{display:block;padding:10px 12px;font-size:13px;font-weight:600;line-height:1.4;overflow-wrap:anywhere}.execution-node.running,.execution-node.waiting{border-color:var(--ds-blue-500)}.execution-node.running .node-family,.execution-node.waiting .node-family{background:var(--ds-brand-75);color:var(--azul-principal)}.execution-node.running .node-status-dot,.execution-node.waiting .node-status-dot{background:var(--ds-blue-500)}.execution-node.success{border-color:var(--ds-green-300)}.execution-node.success .node-status-dot{background:var(--ds-green-500)}.execution-node.failed{border-color:var(--ds-red-300)}.execution-node.failed .node-family{background:var(--ds-red-50);color:var(--ds-red-600)}.execution-node.failed .node-status-dot{background:var(--ds-red-500)}.execution-detail :deep(.vue-flow__handle){width:6px;height:6px;border:1px solid var(--ds-slate-400);background:white}.execution-detail :deep(.vue-flow__edge-path){stroke:var(--ds-slate-400)}.execution-detail :deep(.vue-flow__controls){box-shadow:0 2px 6px color-mix(in srgb, var(--ds-slate-900) 7%, transparent);border:1px solid var(--ds-slate-200);border-radius:7px;overflow:hidden}.execution-timeline{list-style:none;margin:0;padding:18px}.execution-timeline>li{position:relative;display:flex;gap:12px;padding-bottom:20px}.execution-timeline>li:last-child{padding-bottom:0}.execution-timeline>li:not(:last-child):before{content:'';position:absolute;top:28px;bottom:0;left:13px;width:1px;background:var(--ds-slate-200)}.timeline-marker{display:flex;align-items:center;justify-content:center;flex-shrink:0;width:28px;height:28px;border:1px solid var(--ds-slate-200);border-radius:50%;background:var(--ds-slate-50);color:var(--ds-slate-500);z-index:1}.success .timeline-marker{background:var(--ds-green-50);color:var(--ds-green-600);border-color:var(--ds-green-200)}.failed .timeline-marker{background:var(--ds-red-50);color:var(--ds-red-600);border-color:var(--ds-red-200)}.waiting .timeline-marker,.running .timeline-marker{background:var(--ds-brand-75);color:var(--azul-principal);border-color:var(--ds-brand-200)}.timeline-content{flex:1;min-width:0;padding-top:2px}.timeline-title{display:flex;align-items:center;justify-content:space-between;gap:8px}.timeline-title>strong{font-size:.8rem;color:var(--ds-slate-700);font-weight:600;overflow-wrap:anywhere}.timeline-meta{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:6px;font-size:.68rem;color:var(--ds-slate-500)}.wait-info{display:flex;align-items:center;flex-wrap:wrap;gap:5px;margin-top:8px;font-size:.7rem;color:var(--ds-slate-500)}.step-error{margin-top:8px!important;padding:8px 10px;background:var(--ds-red-50);border-radius:6px;color:var(--ds-red-700);font-size:.75rem}.execution-notice{display:flex;align-items:center;gap:9px;border:1px solid var(--ds-slate-200);border-radius:10px;padding:12px 14px;background:var(--ds-slate-50);color:var(--ds-slate-500)}.execution-notice svg{flex-shrink:0}.execution-notice.is-error{border-color:var(--ds-red-200);background:var(--ds-red-50);color:var(--ds-red-700)}.section-empty{padding:20px;color:var(--ds-slate-500)}.cancel-area{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px;border:1px solid var(--ds-slate-200);border-radius:12px;background:var(--branco)}.cancel-area strong{font-weight:600;color:var(--ds-slate-700);font-size:.8rem}.cancel-area p{font-size:.75rem;color:var(--ds-slate-500);margin-top:4px}.interrupt-button{color:var(--ds-red-600);border-color:var(--ds-red-200)}.confirm-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:14px;flex-wrap:wrap}.cancel-confirmation{width:100%}@media(max-width:600px){.execution-summary{padding:14px}.summary-heading{flex-wrap:wrap}.summary-heading .status-badge{margin-left:56px}.execution-dates{grid-template-columns:1fr}.timeline-title{align-items:flex-start;flex-wrap:wrap}.section-heading{padding:14px}.version-badge{margin-left:auto}.section-heading p{display:none}.cancel-area{align-items:flex-start;flex-direction:column}.execution-timeline{padding:14px}.run-canvas{height:320px}}
+p, h3, dl, dd, ol { margin: 0; padding: 0; list-style: none; }
+.tools { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2); }
+.reader { font-size: var(--ds-font-base); line-height: 1.5; }
+.reader:focus-visible { outline: 2px solid var(--ds-border-focus); outline-offset: -2px; }
+section { padding: var(--ds-space-4); }
+section + section, dl, dl + section { border-top: 1px solid var(--ds-border); }
+.quiet { color: var(--ds-text-muted); }
+p small { margin-left: var(--ds-space-2); }
+small, dt, time { font-size: var(--ds-font-sm); color: var(--ds-text-muted); }
+.is-bad { color: var(--ds-danger-text); }
+.ghost { display: grid; gap: var(--ds-space-4); padding: var(--ds-space-4); }
+.stale { display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-3); padding: var(--ds-space-2) var(--ds-space-4); border-bottom: 1px solid var(--ds-border); font-size: var(--ds-font-sm); color: var(--ds-danger-text); }
+
+.status { display: grid; justify-items: start; gap: var(--ds-space-3); }
+.answer { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px var(--ds-space-3); width: 100%; }
+.answer strong { font-size: 1.5rem; font-weight: 600; letter-spacing: -0.03em; line-height: 1.2; }
+.answer span { font-size: var(--ds-font-sm); color: var(--ds-text-muted); }
+.track { display: flex; gap: 3px; width: 100%; height: 10px; border-radius: 99px; overflow: hidden; }
+.track i { flex: 1; border-radius: 3px; background: var(--ds-surface-muted); }
+
+dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: var(--ds-space-3) var(--ds-space-4); padding: var(--ds-space-4); }
+dd { font-weight: 500; }
+h3 { margin-bottom: var(--ds-space-3); font-size: var(--ds-font-base); font-weight: 600; }
+li { position: relative; display: flex; gap: var(--ds-space-3); padding-bottom: var(--ds-space-4); }
+/* O fio passa pelo meio das bolinhas e para na última. */
+li:not(:last-child)::before { content: ''; position: absolute; top: 12px; bottom: -6px; left: 4px; width: 2px; background: var(--ds-border); }
+li > i { position: relative; flex: none; width: 10px; height: 10px; margin-top: 6px; border-radius: 50%; }
+li > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+li time { flex: none; font-variant-numeric: tabular-nums; line-height: 22px; }
+.draw + * { margin-top: var(--ds-space-3); }
+.stop strong { font-weight: 600; }
+.stop .tools { margin-top: var(--ds-space-3); }
+/* Ao lado da lista o conteúdo rola por dentro; no celular e dentro do atendimento, quem rola é a tela. */
+@container (min-width: 621px) { .reader { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; } }
 </style>

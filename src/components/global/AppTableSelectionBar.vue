@@ -13,6 +13,8 @@ const props = defineProps({
   itemPlural: { type: String, default: 'itens' },
   // Nome feminino: "3 automações selecionadas".
   feminine: { type: Boolean, default: false },
+  // No celular tira o nome do item ("2 selecionadas") e deixa o X com o tamanho do dedo.
+  shortCount: { type: Boolean, default: false },
   // Onde a barra fica: 'floating' (padrão: cápsula solta sobre a tela, centralizada no rodapé da
   // janela, fora da tabela), 'top' (sobre as linhas), 'bottom' (entre as linhas e a paginação)
   // ou 'inline' (sem posição própria, você encaixa onde quiser).
@@ -29,19 +31,19 @@ const props = defineProps({
 })
 defineEmits(['clear'])
 
-const countText = computed(
-  () => `${props.count} ${props.count === 1 ? props.itemSingular : props.itemPlural} selecionad${props.feminine ? 'a' : 'o'}${props.count === 1 ? '' : 's'}`,
-)
+const itemName = computed(() => (props.count === 1 ? props.itemSingular : props.itemPlural))
+const selectedWord = computed(() => `selecionad${props.feminine ? 'a' : 'o'}${props.count === 1 ? '' : 's'}`)
+const countText = computed(() => `${props.count} ${itemName.value} ${selectedWord.value}`)
 </script>
 
 <template>
   <!-- A cápsula flutuante vai para o <body> para não ficar presa ao overflow nem ao transform
        da tabela, de modal ou de gaveta; assim ela fica fixa no centro, no rodapé da janela. -->
   <Teleport to="body" :disabled="position !== 'floating'">
-  <div class="selection-bar" :class="`is-${position}`" role="region" :aria-label="`Ações para ${countText}`">
+  <div class="selection-bar" :class="[`is-${position}`, { 'is-short': shortCount }]" role="region" :aria-label="`Ações para ${countText}`">
     <div class="selection-info">
       <span v-if="showCount" class="selection-count" aria-live="polite">
-        <span class="selection-badge" aria-hidden="true">{{ count }}</span>{{ countText.slice(String(count).length + 1) }}
+        <span class="selection-badge" aria-hidden="true">{{ count }}</span><span><span class="selection-item">{{ itemName + ' ' }}</span>{{ selectedWord }}</span>
       </span>
       <button v-if="showClear" type="button" class="selection-clear" @click="$emit('clear')">
         <X :size="14" aria-hidden="true" />Limpar seleção
@@ -132,5 +134,8 @@ const countText = computed(
   .selection-bar { padding: var(--ds-space-2) var(--ds-space-4); }
   .selection-clear { font-size: 0; gap: 0; }
   .selection-clear :deep(svg) { width: 16px; height: 16px; }
+  .is-short .selection-item { display: none; }
+  .is-short .selection-info { gap: var(--ds-space-1); }
+  .is-short .selection-clear { flex: none; justify-content: center; width: 40px; height: 40px; padding: 0; }
 }
 </style>

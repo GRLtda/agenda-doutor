@@ -235,7 +235,6 @@ describe('sidebars com etapas usam o StepDrawer', () => {
     'src/components/pages/procedimentos/ProcedureFormDrawer.vue',
     'src/components/modals/ImportBudgetModal.vue',
     'src/components/financeiro/FinanceiroBaixaDrawer.vue',
-    'src/components/financeiro/FinanceiroResumoDrawer.vue',
     'src/components/pages/appointments/ImportFacialPlanningDrawer.vue',
     'src/components/pages/pacientes/FacialPlanningNameDrawer.vue',
     'src/components/pages/calendario/ScheduleBlockModal.vue',
@@ -249,14 +248,12 @@ describe('sidebars com etapas usam o StepDrawer', () => {
     'src/components/pages/pacientes/modals/AssignConsentTermModal.vue',
     'src/components/pages/pacientes/modals/ViewConsentTermModal.vue',
     'src/components/pages/workflows/WorkflowCatalog.vue',
+    'src/components/pages/workflows/WorkflowFormDrawer.vue',
     'src/features/funnel/components/FunnelLostDrawer.vue',
     'src/views/pages/atendimentos/InProgressAppointmentView.vue',
     'src/views/pages/calendario.vue',
-    'src/views/pages/estoque/KitsListView.vue',
-    'src/views/pages/estoque/ProdutoDetailView.vue',
-    'src/views/pages/estoque/ProdutosListView.vue',
-    'src/views/pages/workflows/WorkflowRunsView.vue',
-    'src/views/pages/workflows/WorkflowsListView.vue',
+    'src/components/estoque/KitFormDrawer.vue',
+    'src/components/estoque/StockForms.vue',
   ]
 
   it.each(files)('%s não monta cabeçalho, etapas ou rodapé à mão', (file) => {

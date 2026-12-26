@@ -4,13 +4,15 @@ import { AlertTriangle, Pause, Square, Clock3, Check } from 'lucide-vue-next'
 import BottomSheet from '@/components/global/BottomSheet.vue'
 import AppButton from '@/components/global/AppButton.vue'
 import api from '@/api/workflows'
-const props = defineProps({ action: { type: String, required: true }, ids: { type: Array, required: true }, workflowName: { type: String, default: 'este fluxo' } })
+const props = defineProps({ action: { type: String, required: true }, ids: { type: Array, required: true }, workflowName: { type: String, default: 'esta automação' } })
 const emit = defineEmits(['close', 'complete'])
 const mode = ref('new_only'), busy = ref(false), error = ref(''), remaining = ref(0), sheet = ref(null)
 let deadline = 0, timer, opener
 const destructive = computed(() => props.action === 'cancel_runs' || props.action === 'archive' || (props.action === 'deactivate' && mode.value === 'cancel_all'))
-const title = computed(() => ({ cancel_runs: 'Cancelar todas as execuções?', deactivate: 'Como deseja inativar o fluxo?', archive: 'Excluir workflows?', activate: 'Ativar workflows?' })[props.action])
-const confirmLabel = computed(() => ({ cancel_runs: 'Cancelar todas as execuções', deactivate: mode.value === 'new_only' ? 'Inativar para novos atendimentos' : 'Cancelar execuções e inativar', archive: 'Excluir workflows', activate: 'Ativar workflows' })[props.action])
+const isMany = computed(() => props.ids.length > 1)
+const noun = computed(() => (isMany.value ? 'as automações' : 'a automação'))
+const title = computed(() => ({ cancel_runs: 'Parar o que está andando?', deactivate: `Desligar ${noun.value}?`, archive: `Excluir ${noun.value}?`, activate: `Ligar ${noun.value}?` })[props.action])
+const confirmLabel = computed(() => ({ cancel_runs: 'Parar tudo', deactivate: mode.value === 'new_only' ? 'Desligar' : 'Parar tudo e desligar', archive: 'Excluir', activate: 'Ligar' })[props.action])
 function resetDelay() {
   clearInterval(timer); deadline = Date.now() + (destructive.value ? 3000 : 0)
   const tick = () => { remaining.value = Math.max(0, Math.ceil((deadline - Date.now()) / 1000)) }
@@ -28,7 +30,7 @@ async function submit() {
       const { data } = await api.bulkAction([...props.ids], props.action, props.action === 'deactivate' ? { deactivationMode: mode.value } : {})
       emit('complete', { action: props.action, mode: mode.value, results: data.data.results || [] })
     }
-  } catch { error.value = 'Não foi possível concluir a ação. Tente novamente.' }
+  } catch { error.value = 'Não deu certo. Tente de novo.' }
   finally { busy.value = false }
 }
 function trapFocus(event) {
@@ -43,13 +45,13 @@ onUnmounted(() => { clearInterval(timer); document.removeEventListener('keydown'
 </script>
 <template>
   <Teleport to="body"><BottomSheet ref="sheet" :title="title" :show-close="!busy" class="workflow-action-sheet" :class="{ busy }" role="dialog" aria-modal="true" :aria-label="title" @close="close">
-    <div class="action-context"><span class="action-icon"><Pause v-if="action === 'deactivate'" :size="22" /><AlertTriangle v-else :size="22" /></span><div><strong>{{ ids.length > 1 ? `${ids.length} workflows selecionados` : workflowName }}</strong><p v-if="action === 'cancel_runs'">Todas as execuções em andamento deste fluxo serão canceladas, independentemente dos filtros de período, status ou página. O fluxo continua com seu estado atual e poderá iniciar novas execuções se estiver ativo.</p><p v-else-if="action === 'deactivate'">Escolha o que acontece com os atendimentos que já estão no fluxo.</p><p v-else-if="action === 'archive'">Os workflows serão arquivados e suas execuções em andamento serão canceladas.</p><p v-else>Os workflows serão ativados. Rascunhos sem versão publicada serão publicados.</p></div></div>
-    <div v-if="action === 'deactivate'" class="mode-options" role="radiogroup" aria-label="Modo de inativação">
-      <button type="button" role="radio" :aria-checked="mode === 'new_only'" :disabled="busy" :class="{ selected: mode === 'new_only' }" @click="mode = 'new_only'"><Pause :size="19" /><span><strong>Apenas novos atendimentos</strong><small>Impede novos inícios. As execuções que já estão em andamento continuam normalmente.</small></span><Check v-if="mode === 'new_only'" :size="18" /></button>
-      <button type="button" role="radio" :aria-checked="mode === 'cancel_all'" :disabled="busy" :class="{ selected: mode === 'cancel_all' }" @click="mode = 'cancel_all'"><Square :size="18" /><span><strong>Cancelar execuções e inativar</strong><small>Interrompe as execuções existentes e impede novos inícios.</small></span><Check v-if="mode === 'cancel_all'" :size="18" /></button>
+    <div class="action-context"><span class="action-icon"><Pause v-if="action === 'deactivate'" :size="22" /><AlertTriangle v-else :size="22" /></span><div><strong>{{ isMany ? `${ids.length} automações selecionadas` : workflowName }}</strong><p v-if="action === 'cancel_runs'">Para todas as execuções em andamento desta automação, mesmo as que não aparecem no filtro. Se ela estiver ligada, continua ligada e pode começar de novo.</p><p v-else-if="action === 'deactivate'">Escolha o que acontece com o que já está andando.</p><p v-else-if="action === 'archive'">{{ isMany ? 'Elas saem' : 'Ela sai' }} da lista e o que está andando para.</p><p v-else>{{ isMany ? 'Elas passam' : 'Ela passa' }} a funcionar sozinha{{ isMany ? 's' : '' }}. Rascunho que nunca foi publicado é publicado agora.</p></div></div>
+    <div v-if="action === 'deactivate'" class="mode-options" role="radiogroup" aria-label="Como desligar">
+      <button type="button" role="radio" :aria-checked="mode === 'new_only'" :disabled="busy" :class="{ selected: mode === 'new_only' }" @click="mode = 'new_only'"><Pause :size="19" /><span><strong>Só não começar de novo</strong><small>O que já está andando continua até o fim.</small></span><Check v-if="mode === 'new_only'" :size="18" /></button>
+      <button type="button" role="radio" :aria-checked="mode === 'cancel_all'" :disabled="busy" :class="{ selected: mode === 'cancel_all' }" @click="mode = 'cancel_all'"><Square :size="18" /><span><strong>Parar tudo agora</strong><small>O que já está andando também para.</small></span><Check v-if="mode === 'cancel_all'" :size="18" /></button>
     </div>
-    <p v-if="destructive" class="action-warning">Mensagens já enviadas e ações já iniciadas não serão desfeitas.</p>
-    <p v-if="remaining" class="countdown" aria-live="polite"><Clock3 :size="14" />Leia a confirmação. Você poderá continuar em {{ remaining }}s.</p>
+    <p v-if="destructive" class="action-warning">O que já foi enviado continua enviado.</p>
+    <p v-if="remaining" class="countdown" aria-live="polite"><Clock3 :size="14" />Leia com calma. Dá para continuar em {{ remaining }}s.</p>
     <p v-if="error" class="action-error" role="alert">{{ error }}</p>
     <template #footer><div class="action-footer"><AppButton variant="outline" :disabled="busy" @click="close">Voltar</AppButton><AppButton :variant="destructive ? 'dangerous' : 'primary'" :disabled="busy || remaining > 0" :loading="busy" @click="submit">{{ confirmLabel }}<template v-if="remaining"> ({{ remaining }}s)</template></AppButton></div></template>
   </BottomSheet></Teleport>

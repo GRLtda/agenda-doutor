@@ -5,7 +5,7 @@ GET /v2/workflows/catalog. Não há dados/grafos duplicados no frontend; fonte e
 contrato: [backend](../../api-clinic/docs/WORKFLOW_CATALOG.md). Exibe carregamento,
 erro com nova tentativa e resultado vazio. O X do cabeçalho do catálogo só aparece no
 celular (até 768px); no desktop o fechamento é o círculo externo e o botão
-"Cancelar" do rodapé. “Usar workflow” (rodapé) só aparece com um modelo aberto.
+"Cancelar" do rodapé. “Usar modelo” (rodapé) só aparece com um modelo aberto.
 
 A miniatura usa fundo cinza, início centralizado no topo, duas conexões para nós
 inferiores e continuação parcialmente cortada com fade. É ilustrativa, de até

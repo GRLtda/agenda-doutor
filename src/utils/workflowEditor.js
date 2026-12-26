@@ -4,11 +4,22 @@ export const workflowSteps = [
   { type: 'wait', subtype: 'wait_days', category: 'Esperar', title: 'Esperar um período', description: 'Defina quanto tempo esperar antes de continuar.' },
   { type: 'wait', subtype: 'wait_event', category: 'Esperar', title: 'Esperar uma resposta', description: 'Espere uma mensagem ou outra ação do paciente.' },
   { type: 'condition', subtype: 'condition_rules', category: 'Decidir', title: 'Verificar uma condição', description: 'Siga caminhos diferentes para Sim e Não.' },
-  { type: 'control', subtype: 'restart_on_event', category: 'Organizar', title: 'Recomeçar quando acontecer', description: 'Reinicie a jornada quando o evento se repetir.' },
+  { type: 'control', subtype: 'restart_on_event', category: 'Organizar', title: 'Recomeçar quando acontecer', description: 'Pare esta automação quando o evento acontecer. Ela só volta ao início se ele também for um começo.' },
   { type: 'control', subtype: 'restart_flow', category: 'Organizar', title: 'Recomeçar este fluxo', description: 'Volte ao início desta automação.' },
   { type: 'control', subtype: 'end_flow', category: 'Organizar', title: 'Encerrar', description: 'Termine a jornada neste ponto.' },
 ]
 export const stepTitle = subtype => workflowSteps.find(step => step.subtype === subtype)?.title || (subtype === 'request_media' ? 'Solicitar uma foto' : 'Configurar etapa')
+/** De cada saída a API segue só a primeira ligação, na ordem em que foram salvas. Devolve as outras. */
+export function ignoredEdges(edges) {
+  const taken = new Set()
+  return edges.filter(({ source, sourceHandle }) => {
+    const exit = `${source}|${sourceHandle || 'default'}`
+    return taken.has(exit) || !taken.add(exit)
+  })
+}
+/** Começos do mesmo evento dividem uma execução só, e ela segue o primeiro. Recebe e devolve [{ key, type, ids, first }]. */
+export const ignoredStarts = starts => starts.filter((start, i) => start.first && starts.slice(0, i).some(({ type, ids, first }) =>
+  first && first !== start.first && type === start.type && ids.every(id => start.ids.includes(id))))
 export function graphSnapshot(nodes, edges) {
   return JSON.stringify({ nodes: nodes.map(node => ({ id: node.id, position: node.position, data: node.data })),
     edges: edges.map(edge => ({ id: edge.id, source: edge.source, target: edge.target, sourceHandle: edge.sourceHandle || null, targetHandle: edge.targetHandle || null })) })
@@ -55,7 +66,7 @@ export function simulateWorkflow(nodes, edges) {
       if (!config.eventType || !(Number(config.timeoutAmount) > 0)) report(node, 'Escolha a resposta esperada e um prazo maior que zero.')
       for (const [handle,name] of [['received','Resposta recebida'],['timeout','Prazo encerrado']]) if (!outgoing.some(edge => edge.sourceHandle === handle)) report(node, `O caminho “${name}” está sem próxima etapa.`)
     }
-    if (subtype === 'restart_on_event' && !config.eventType) report(node, 'Escolha o evento que reinicia a jornada.')
+    if (subtype === 'restart_on_event' && !config.eventType) report(node, 'Escolha o evento que faz a automação parar.')
     if (subtype === 'end_flow') { description = 'Encerra a jornada.'; if (outgoing.length) report(node, 'Uma etapa de encerrar não deve ter saída.') }
     if (subtype === 'restart_flow') description = 'Volta ao início da jornada.'
     if (!outgoing.length && !['end_flow','restart_flow'].includes(subtype)) report(node, 'O caminho acaba aqui. Conecte outra etapa ou adicione “Encerrar”.')
@@ -65,6 +76,14 @@ export function simulateWorkflow(nodes, edges) {
     active.delete(node.id)
   }
   starts.forEach(walk)
+  for (const { source, target } of ignoredEdges(edges)) {
+    const next = byId.get(target)
+    // “Parar quando acontecer” vale a execução inteira, mesmo sem ser seguido.
+    const isRule = next?.data.subtype === 'restart_on_event' && !edges.some(edge => edge.source === target)
+    if (byId.has(source) && next && !isRule) report(byId.get(source), `A ligação com “${stepTitle(next.data.subtype)}” não roda: só o primeiro caminho é seguido.`)
+  }
+  const startsRead = starts.map(({ id, data: { config = {} } }) => ({ key: id, type: config.eventType, ids: (config.procedure_codes || config.procedureIds || []).map(String), first: edges.find(edge => edge.source === id)?.target }))
+  for (const { key } of ignoredStarts(startsRead)) report(byId.get(key), 'Este começo não roda: outro igual vem antes, e só o primeiro é seguido.')
   nodes.filter(node => !visited.has(node.id)).forEach(node => report(node, 'Esta etapa está solta: conecte-a a um caminho que parte do início.'))
   return { issues, steps }
 }

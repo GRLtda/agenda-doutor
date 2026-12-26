@@ -2,7 +2,7 @@
 import { Handle, Position } from '@vue-flow/core'
 import { computed, inject } from 'vue'
 import { stepTitle } from '@/utils/workflowEditor'
-import { MessageSquare, Clock, GitBranch, Zap, MoreHorizontal, CheckCircle, AlertCircle, Star, Plus } from 'lucide-vue-next'
+import AnimatedIcon from '@/components/global/AnimatedIcon.vue'
 
 // Check if node is event trigger type
 
@@ -29,14 +29,14 @@ function addNext(handle = null) { requestNext?.(props.id, handle) }
 const simulationError = computed(() => simulation?.value?.errors.has(props.id))
 const simulationCurrent = computed(() => simulation?.value?.current === props.id)
 const simulationReviewed = computed(() => simulation?.value?.reviewed.has(props.id))
-const iconComponent = computed(() => {
+const iconName = computed(() => {
   switch (props.data.type) {
-    case 'event': return Zap
-    case 'action': return MessageSquare
-    case 'condition': return GitBranch
-    case 'wait': return Clock
-    case 'control': return MoreHorizontal
-    default: return MessageSquare
+    case 'event': return 'flash'
+    case 'action': return 'chat'
+    case 'condition': return 'branch'
+    case 'wait': return 'clock'
+    case 'control': return 'refresh'
+    default: return 'chat'
   }
 })
 
@@ -101,20 +101,8 @@ const details = computed(() => {
   }
 
   if (props.data.subtype === 'wait_days') {
-    const waitValue = config.months || config.days || config.hours || config.minutes
-    if (!waitValue) return 'Configurar tempo de espera'
-    
-    if (config.months) return `Aguardar ${config.months} mês(es)`
-    if (config.days) {
-      return `Aguardar ${config.days} dia(s)`
-    }
-    if (config.hours) {
-      return `Aguardar ${config.hours} hora(s)`
-    }
-    if (config.minutes) {
-      return `Aguardar ${config.minutes} minuto(s)`
-    }
-    return 'Configurar tempo de espera'
+    const parts = [['months', 'mês(es)'], ['days', 'dia(s)'], ['hours', 'hora(s)'], ['minutes', 'minuto(s)']].filter(([key]) => config[key]).map(([key, name]) => `${config[key]} ${name}`)
+    return parts.length ? `Aguardar ${parts.join(' e ')}` : 'Configurar tempo de espera'
   }
   
   if (props.data.subtype === 'send_message') {
@@ -180,11 +168,11 @@ const details = computed(() => {
 <template>
   <div class="workflow-node" :class="[nodeColor, { selected, 'simulation-error': simulationError, 'simulation-current': simulationCurrent, 'simulation-reviewed': simulationReviewed }]">
     <Handle v-if="!isEventTrigger" type="target" :position="Position.Top" class="handle" />
-    <div class="node-heading"><span class="node-family"><component :is="iconComponent" :size="14" />{{ familyLabel }}</span><MoreHorizontal :size="15" class="node-menu-icon" aria-hidden="true" /></div>
+    <div class="node-heading"><span class="node-family"><AnimatedIcon :name="iconName" :size="14" />{{ familyLabel }}</span><AnimatedIcon name="more" :size="15" class="node-menu-icon" aria-hidden="true" /></div>
     <div class="node-body"><div class="node-title">{{ formattedLabel }}</div><div v-if="details" class="node-subtitle">{{ details }}</div></div>
-    <div v-if="branchHandles.length" class="branch-handles"><div v-for="branch in branchHandles" :key="branch.id" class="branch-handle-wrap"><span>{{ branch.label }}</span><Handle :id="branch.id" type="source" :position="Position.Bottom" class="handle branch-handle" /><div v-if="!hasConnection(branch.id)" class="next-step-stub branch-stub"><span></span><button class="nodrag nopan" :aria-label="`Adicionar etapa: ${branch.label}`" @pointerdown.stop @click.stop="addNext(branch.id)"><Plus :size="15" /></button></div></div></div>
-    <div v-if="simulationError || simulationCurrent" class="node-simulation-status"><AlertCircle v-if="simulationError" :size="15" />{{ simulationError ? 'Precisa corrigir' : 'Verificando etapa…' }}</div>
-    <div v-if="!branchHandles.length && data.subtype !== 'end_flow' && !hasConnection()" class="next-step-stub"><span></span><button class="nodrag nopan" aria-label="Adicionar próxima etapa" @pointerdown.stop @click.stop="addNext()"><Plus :size="15" /></button></div>
+    <div v-if="branchHandles.length" class="branch-handles"><div v-for="branch in branchHandles" :key="branch.id" class="branch-handle-wrap"><span>{{ branch.label }}</span><Handle :id="branch.id" type="source" :position="Position.Bottom" class="handle branch-handle" /><div v-if="!hasConnection(branch.id)" class="next-step-stub branch-stub"><span></span><button class="nodrag nopan" :aria-label="`Adicionar etapa: ${branch.label}`" @pointerdown.stop @click.stop="addNext(branch.id)"><AnimatedIcon name="add" :size="15" /></button></div></div></div>
+    <div v-if="simulationError || simulationCurrent" class="node-simulation-status"><AnimatedIcon name="alert" v-if="simulationError" :size="15" />{{ simulationError ? 'Precisa corrigir' : 'Verificando etapa…' }}</div>
+    <div v-if="!branchHandles.length && data.subtype !== 'end_flow' && !hasConnection()" class="next-step-stub"><span></span><button class="nodrag nopan" aria-label="Adicionar próxima etapa" @pointerdown.stop @click.stop="addNext()"><AnimatedIcon name="add" :size="15" /></button></div>
     <Handle v-if="!branchHandles.length && data.subtype !== 'end_flow'" type="source" :position="Position.Bottom" class="handle" />
   </div>
 </template>

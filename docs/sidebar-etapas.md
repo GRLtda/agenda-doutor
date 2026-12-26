@@ -168,7 +168,6 @@ altere o `step` para a primeira etapa inválida e mostre o erro no campo.
 | Acessos de um membro | `src/components/pages/configuracoes/permissions/MemberAccessDrawer.vue` | `size="xl"`; leitura (`hide-finish`) quando o ator não pode alterar. Conteúdo sem padding próprio. |
 | Duplicar / Apagar cargo | `src/components/pages/configuracoes/permissions/RolesManager.vue` | `size="sm"`. |
 | Registrar recebimento/pagamento | `src/components/financeiro/FinanceiroBaixaDrawer.vue` | Etapa única, `size="md"`. |
-| Resumo da conta | `src/components/financeiro/FinanceiroResumoDrawer.vue` | Leitura (`hide-finish` quando não há saldo); ação final “Registrar recebimento/pagamento”. |
 | Importar planejamento facial | `src/components/pages/appointments/ImportFacialPlanningDrawer.vue` | Etapa única. Erros de carga na lista e de importação na faixa. |
 | Novo planejamento facial | `src/components/pages/pacientes/FacialPlanningNameDrawer.vue` | `size="sm"`, `teleport-to` para a tela cheia do atendimento. `loading` e `error` na ficha: a falha aparece na faixa. |
 | Novo/Editar bloqueio de agenda | `src/components/pages/calendario/ScheduleBlockModal.vue` | “Excluir” no meio (só na edição). Falhas na faixa. |
@@ -179,11 +178,11 @@ altere o `step` para a primeira etapa inválida e mostre o erro no campo.
 | Detalhes do agendamento | `src/components/pages/dashboard/AppointmentDetailsModal.vue` | `actions-footer`: ação principal à esquerda (Confirmar, Iniciar atendimento ou Continuar), depois Cancelar e Excluir (só ícone, vermelho; pede confirmação com um segundo toque). Subtítulo com o dia e o horário (“07/12/2026 às 10:30”) como etiqueta cinza (`subtitle-badge`). No `aside`, “N de M”, anterior, próximo e, por último, ver execuções, lado a lado; sem lista de agendamentos (`totalCount` 0) o contador e as setas não aparecem. Painel secundário de execuções e folha de cancelamento no slot `overlay`. |
 | Aplicar anamnese / Aplicar termo | `AssignAnamnesisModal.vue`, `AssignConsentTermModal.vue` (`pacientes/modals`) | Dois estados: aplicar e “anexada/aplicado”, ambos com a celebração (`success`, `StepSuccess`, `StepLinkCard`). Falha ao gerar o link na faixa. |
 | Termo de consentimento (leitura) | `src/components/pages/pacientes/modals/ViewConsentTermModal.vue` | Baixar PDF (ação final) e Enviar ao paciente (meio), só se assinado. |
-| Catálogo de workflows | `src/components/pages/workflows/WorkflowCatalog.vue` | Lista de modelos e detalhe na mesma etapa; “Usar workflow” só com um modelo aberto. |
-| Novo/Editar workflow, Detalhes da execução | `WorkflowsListView.vue`, `WorkflowRunsView.vue` | Execução é leitura (`hide-finish`), `size="xl"`. |
+| Catálogo de workflows | `src/components/pages/workflows/WorkflowCatalog.vue` | Lista de modelos e detalhe na mesma etapa; “Usar modelo” só com um modelo aberto. |
+| Nova automação, Mudar nome e descrição | `src/components/pages/workflows/WorkflowFormDrawer.vue` | Uma etapa, com nome e descrição. |
 | Filtros e opções do calendário | `src/views/pages/calendario.vue` | “Aplicar filtros” fecha o painel. |
 | Notas do paciente (atendimento) | `src/views/pages/atendimentos/InProgressAppointmentView.vue` | Leitura. |
-| Novo/Editar kit, produto; Editar produto, Registrar entrada, Baixa administrativa | `KitsListView.vue`, `ProdutosListView.vue`, `ProdutoDetailView.vue` (`views/pages/estoque`) | Falhas e campos obrigatórios na faixa de erro. |
+| Novo/Editar kit, produto; Editar produto, Registrar entrada, Baixa administrativa | `KitFormDrawer.vue`, `StockForms.vue` (`components/estoque`) | Falhas e campos obrigatórios na faixa de erro. |
 | Importar orçamento (aba Procedimentos) | `src/components/modals/ImportBudgetModal.vue` | **Etapa única**: sem barras de etapa, só título, lista e rodapé (Cancelar / Importar orçamento). Erro de importação na faixa do rodapé. |
 
 ## Celebração de conclusão
