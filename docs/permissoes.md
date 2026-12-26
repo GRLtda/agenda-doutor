@@ -75,7 +75,7 @@ Toda rota autenticada em `src/router/dashboard.js` declara `meta.permission`, `m
 - **Busca da barra superior:** atalhos e pacientes recentes por permissão; a Lia só aparece com `lia.use` (`/v2/lia/access`). Sugestões financeiras da Lia exigem `lia.relatorios` e `financeiro.view`.
 - **Assinatura:** menu do usuário, aba do perfil, alerta financeiro por WhatsApp do perfil, aviso de pagamento, consulta de status e o aviso "Período de Avaliação" do menu lateral por `assinatura.manage`.
 - **Conta própria (qualquer membro logado, sem permissão de módulo):** Perfil (informações pessoais, Segurança com 2FA, passkeys e redefinição de senha, Experiências Conectadas, Dispositivos Conectados e E-mails/preferências de e-mail) e Ajuda. Só a aba **Armazenamento** do perfil e o medidor de uso do menu do usuário exigem `configuracoes.armazenamento` (`/storage/summary` também aceita `galeria.edit` e `prontuarios.anexos`, mas o detalhe só `configuracoes.armazenamento`).
-- **Kits na lista de procedimentos:** coluna e atalho exigem `estoque.view`.
+- **Kits em Procedimentos:** “Produtos usados” e o atalho para os kits exigem `estoque.view`.
 - **Módulos:** botões de criar em procedimentos, financeiro, estoque, marketing e workflows.
 - **Preço de venda do catálogo:** aparece para quem vê o procedimento (lista de procedimentos, adicionar no atendimento, adicionar no orçamento), mesmo sem `financeiro.valores`. Custo, comissão, desconto, totais e pagamentos continuam ocultos, e sem a permissão os valores do procedimento não são editáveis. Helper: `src/utils/procedureCatalog.js`.
 

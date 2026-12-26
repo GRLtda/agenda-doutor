@@ -163,7 +163,7 @@ altere o `step` para a primeira etapa inválida e mostre o erro no campo.
 | Novo/Editar orçamento | `src/components/modals/BudgetModal.vue` | `size="xl"`. |
 | Nova conta a receber / despesa / Editar conta | `src/components/financeiro/FinanceiroContaDrawer.vue` | `size="xl"`. Erros nos campos após a primeira tentativa. |
 | Novo/Editar/Remarcar/Reagendar agendamento | `src/components/pages/dashboard/CreateAppointmentModal.vue` | `size="lg"`. Na edição usa `first-step="2"`. |
-| Novo/Editar procedimento | `src/views/pages/procedimentos/ProceduresListView.vue` | `size="xl"`. |
+| Novo/Editar procedimento | `src/components/pages/procedimentos/ProcedureFormDrawer.vue` | `size="xl"`. |
 | Editar cargo / Novo cargo | `src/components/pages/configuracoes/permissions/RoleEditorDrawer.vue` | `size="xxl"`, etapa única com menu lateral próprio; leitura (`hide-finish`) para cargo protegido. |
 | Acessos de um membro | `src/components/pages/configuracoes/permissions/MemberAccessDrawer.vue` | `size="xl"`; leitura (`hide-finish`) quando o ator não pode alterar. Conteúdo sem padding próprio. |
 | Duplicar / Apagar cargo | `src/components/pages/configuracoes/permissions/RolesManager.vue` | `size="sm"`. |
