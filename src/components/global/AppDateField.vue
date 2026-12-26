@@ -14,6 +14,7 @@ const props = defineProps({
   required: Boolean,
   disabled: Boolean,
   error: { type: String, default: '' },
+  min: { type: String, default: '' }, // primeiro dia aceito, 'aaaa-mm-dd'
 })
 const model = defineModel({ type: String, default: '' })
 const id = useId()
@@ -42,7 +43,12 @@ function type(event) {
   const typed = digits.length === 8 ? `${digits.slice(4)}-${digits.slice(2, 4)}-${digits.slice(0, 2)}` : ''
   send(parse(typed) ? typed : '')
 }
-const shownError = computed(() => (wasLeft.value && text.value && !date.value ? 'Use uma data que exista, como 31/01/2027.' : props.error))
+const shownError = computed(() => {
+  if (wasLeft.value && text.value && !date.value) return 'Use uma data que exista, como 31/01/2027.'
+  if (props.error) return props.error
+  return wasLeft.value && date.value && props.min && model.value.slice(0, 10) < props.min ? `Escolha a partir de ${toText(props.min)}.` : ''
+})
+const firstDay = computed(() => parse(props.min) || undefined)
 
 const open = ref(false)
 const isPhone = useMediaQuery('(max-width: 768px)')
@@ -76,12 +82,12 @@ function keepButton(event) { if (root.value?.contains(event.target)) event.preve
       <PopoverPortal :to="target">
         <!-- O visual fica na caixa interna: a raiz do PopoverContent não recebe o CSS com escopo. -->
         <PopoverContent align="end" :side-offset="8" :collision-padding="12" style="z-index: 12000; outline: none" :aria-label="label || ariaLabel || 'Data'" @interact-outside="keepButton">
-          <div class="menu"><CalendarMini :model-value="date || new Date()" :blank="!date" free focus @update:model-value="choose" /></div>
+          <div class="menu"><CalendarMini :min="firstDay" :model-value="date || new Date()" :blank="!date" free focus @update:model-value="choose" /></div>
         </PopoverContent>
       </PopoverPortal>
     </PopoverRoot>
     <Teleport v-if="isPhone && open" :to="target">
-      <BottomSheet :title="label || ariaLabel || 'Data'" @close="open = false"><div class="sheet"><CalendarMini :model-value="date || new Date()" :blank="!date" free focus @update:model-value="choose" /></div></BottomSheet>
+      <BottomSheet :title="label || ariaLabel || 'Data'" @close="open = false"><div class="sheet"><CalendarMini :min="firstDay" :model-value="date || new Date()" :blank="!date" free focus @update:model-value="choose" /></div></BottomSheet>
     </Teleport>
     <p v-if="shownError" :id="`${id}-erro`" class="error error-message" role="alert">{{ shownError }}</p>
   </div>

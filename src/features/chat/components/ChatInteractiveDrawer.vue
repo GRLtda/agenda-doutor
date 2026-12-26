@@ -3,12 +3,16 @@
 // e guardado no servidor; o WhatsApp só devolve qual opção foi escolhida. Contrato: api-clinic/docs/chat/BOTOES.md
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useToast } from '@/lib/toast'
-import { ImagePlus, Plus, Send, Trash2 } from 'lucide-vue-next'
+import AnimatedIcon from '@/components/global/AnimatedIcon.vue'
+import ChipChoice from '@/components/global/ChipChoice.vue'
+import RowTool from '@/components/global/RowTool.vue'
 import StepDrawer from '@/components/global/StepDrawer.vue'
 import FormInput from '@/components/global/FormInput.vue'
 import AppTextarea from '@/components/global/AppTextarea.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
 import AppButton from '@/components/global/AppButton.vue'
+import PatientPanel from '@/components/pages/pacientes/PatientPanel.vue'
+import { stepIcon } from '@/components/global/stepIcon'
 import { getConversationAppointments } from '@/api/chat'
 import ChatMessage from './ChatMessage.vue'
 import { useChatStore } from '@/stores/chat'
@@ -49,6 +53,10 @@ const actions = [
   { value: 'cancel_appointment', label: 'Cancelar consulta (pede confirmação)' },
   { value: 'reschedule_request', label: 'Pedir para remarcar' },
 ]
+const presets = computed(() => INTERACTIVE_PRESETS.map(preset => {
+  const isBlocked = needsAppointment(preset) && !appointments.value.length
+  return { value: preset.id, label: preset.label, disabled: isBlocked, title: isBlocked ? 'O paciente vinculado precisa ter uma consulta futura.' : undefined }
+}))
 const isList = computed(() => form.value.kind === 'list')
 const maxOptions = computed(() => (isList.value ? 10 : 3))
 
@@ -120,99 +128,73 @@ async function finish() {
     title="Mensagem com botões"
     :subtitle="`${contactName(conversation.contact)} responde só tocando em uma opção.`"
     finish-label="Enviar"
-    :finish-icon="Send"
+    :finish-icon="stepIcon('send')"
     :loading="sending"
     :error="error"
     error-title="Confira a mensagem."
     @finish="finish"
     @close="emit('close')"
   >
-    <div class="ix">
-      <section class="ix__preview" aria-label="Prévia da mensagem">
-        <span class="ix__preview-label">Prévia</span>
+    <PatientPanel title="Como vai chegar" flush>
+      <div class="preview" aria-label="Prévia da mensagem">
         <ChatMessage v-if="previewImage" :message="previewImage" :can-reply="false" />
         <ChatMessage :message="previewMessage" :first="!previewImage" :can-reply="false" />
-      </section>
-
-      <div class="ix__presets" role="radiogroup" aria-label="Modelos prontos">
-        <button
-          v-for="p in INTERACTIVE_PRESETS"
-          :key="p.id"
-          type="button"
-          role="radio"
-          class="ix__preset"
-          :class="{ 'is-selected': presetId === p.id }"
-          :aria-checked="presetId === p.id"
-          :disabled="needsAppointment(p) && !appointments.length"
-          :title="needsAppointment(p) && !appointments.length ? 'O paciente vinculado precisa ter uma consulta futura.' : ''"
-          @click="choosePreset(p.id)"
-        >{{ p.label }}</button>
       </div>
+    </PatientPanel>
 
-      <StyledSelect :model-value="form.kind" label="Formato" :options="kindOptions" @update:model-value="setKind" />
-      <div class="ix__image">
-        <span class="ix__label">Imagem (opcional)</span>
-        <div v-if="image" class="ix__image-row">
-          <img :src="image.url" alt="Imagem escolhida" />
-          <AppButton variant="outline" size="sm" @click="imageInput.click()">Trocar</AppButton>
-          <AppButton variant="ghost" size="sm" :icon="Trash2" @click="dropImage">Remover</AppButton>
+    <PatientPanel title="Começar de um modelo"><ChipChoice :model-value="presetId" :options="presets" label="Modelos prontos" @update:model-value="choosePreset" /></PatientPanel>
+
+    <PatientPanel title="Mensagem">
+      <div class="fields">
+        <ChipChoice class="wide" :model-value="form.kind" :options="kindOptions" label="Formato" @update:model-value="setKind" />
+        <FormInput v-model="form.title" class="wide" label="Título (até 60)" placeholder="Ex.: Nossa clínica" />
+        <AppTextarea v-model="form.body" class="wide" label="Texto" :rows="3" :maxlength="1024" placeholder="Explique o que a pessoa deve escolher" />
+        <FormInput v-model="form.footer" :class="{ wide: !isList }" label="Rodapé (opcional)" />
+        <FormInput v-if="isList" v-model="form.buttonText" label="Abre a lista (até 20)" />
+        <div class="wide photo">
+          <img v-if="image" :src="image.url" alt="Imagem escolhida" />
+          <AppButton size="sm" variant="outline" @click="imageInput.click()"><AnimatedIcon name="addPhoto" :size="16" />{{ image ? 'Trocar imagem' : 'Pôr uma imagem' }}</AppButton>
+          <RowTool v-if="image" icon="trash" label="Remover imagem" @click="dropImage" />
+          <p v-if="imageError" class="error" role="alert">{{ imageError }}</p>
+          <p v-else-if="image">A imagem chega primeiro e os botões logo abaixo dela.</p>
+          <input ref="imageInput" type="file" accept="image/jpeg,image/png" class="sr-only" tabindex="-1" aria-hidden="true" @change="onImage" />
         </div>
-        <button v-else type="button" class="ix__image-add" @click="imageInput.click()"><ImagePlus :size="18" aria-hidden="true" /> Escolher imagem</button>
-        <p v-if="imageError" class="ix__error" role="alert">{{ imageError }}</p>
-        <p v-else-if="image" class="ix__hint">A imagem chega primeiro e os botões logo abaixo dela.</p>
-        <input ref="imageInput" type="file" accept="image/jpeg,image/png" class="sr-only" tabindex="-1" aria-hidden="true" @change="onImage" />
       </div>
-      <FormInput v-model="form.title" label="Título (até 60)" placeholder="Ex.: Nossa clínica" />
-      <AppTextarea v-model="form.body" label="Mensagem" :rows="3" :maxlength="1024" placeholder="Explique o que a pessoa deve escolher" />
-      <FormInput v-model="form.footer" label="Rodapé (opcional)" />
-      <FormInput v-if="isList" v-model="form.buttonText" label="Texto que abre a lista (até 20)" />
+    </PatientPanel>
 
-      <fieldset v-for="(option, i) in form.options" :key="i" class="ix__option">
-        <legend>{{ isList ? 'Opção' : 'Botão' }} {{ i + 1 }}</legend>
+    <PatientPanel v-for="(option, i) in form.options" :key="i" :title="`${isList ? 'Opção' : 'Botão'} ${i + 1}`">
+      <template v-if="form.options.length > 1" #actions><RowTool icon="trash" :label="`Remover ${isList ? 'opção' : 'botão'} ${i + 1}`" @click="removeOption(i)" /></template>
+      <div class="fields">
         <FormInput v-model="option.label" :label="`Texto (até ${isList ? 24 : 20})`" />
-        <FormInput v-if="isList" v-model="option.description" label="Descrição (opcional, até 72)" />
+        <FormInput v-if="isList" v-model="option.description" label="Descrição (até 72)" />
         <StyledSelect v-if="!isList" :model-value="option.kind" label="Tipo" :options="optionKinds" @update:model-value="setOptionKind(option, $event)" />
-        <FormInput v-if="option.kind === 'url'" v-model="option.url" label="Link (https://)" />
-        <FormInput v-if="option.kind === 'call'" v-model="option.phone" label="Telefone" />
+        <FormInput v-if="option.kind === 'url'" v-model="option.url" class="wide" label="Link (https://)" />
+        <FormInput v-if="option.kind === 'call'" v-model="option.phone" class="wide" label="Telefone" />
         <template v-if="option.kind === 'reply'">
-          <StyledSelect v-model="option.action.type" label="Quando o paciente tocar" :options="actions" />
-          <AppTextarea v-if="option.action.type === 'info'" v-model="option.action.text" label="Texto enviado em resposta" :rows="2" :maxlength="1024" />
+          <StyledSelect v-model="option.action.type" class="wide" label="Quando o paciente tocar" :options="actions" />
+          <AppTextarea v-if="option.action.type === 'info'" v-model="option.action.text" class="wide" label="Texto enviado em resposta" :rows="2" :maxlength="1024" />
           <StyledSelect
             v-if="['confirm_appointment', 'cancel_appointment', 'reschedule_request'].includes(option.action.type)"
             v-model="option.action.appointmentId"
+            class="wide"
             label="Consulta"
             :options="appointmentOptions"
             :placeholder="patientLinked ? 'Sem consulta futura' : 'Vincule um paciente à conversa'"
           />
         </template>
-        <AppButton v-if="form.options.length > 1" variant="ghost" size="sm" :icon="Trash2" @click="removeOption(i)">Remover</AppButton>
-      </fieldset>
-      <AppButton v-if="form.options.length < maxOptions" variant="outline" :icon="Plus" @click="addOption">Adicionar {{ isList ? 'opção' : 'botão' }}</AppButton>
-    </div>
+      </div>
+    </PatientPanel>
+    <AppButton v-if="form.options.length < maxOptions" variant="outline" @click="addOption"><AnimatedIcon name="add" :size="16" />Adicionar {{ isList ? 'opção' : 'botão' }}</AppButton>
   </StepDrawer>
 </template>
 
 <style scoped>
-.ix { display: flex; flex-direction: column; gap: var(--ds-space-4); min-width: 0; }
-.ix__preview { position: relative; display: flex; flex-direction: column; padding: var(--ds-space-8) var(--ds-space-4) var(--ds-space-4); border-radius: var(--ds-radius-md); background: var(--ds-chat-bg); }
-.ix__preview :deep(.chat-msg__wrap) { max-width: 88%; }
-.ix__preview :deep(.chat-msg) { pointer-events: none; }
-.ix__preview :deep(.chat-msg__visual) { height: 130px; aspect-ratio: auto !important; }
-.ix__preview-label { position: absolute; top: var(--ds-space-2); left: var(--ds-space-3); font-size: var(--ds-font-xs); font-weight: 600; color: var(--ds-text-muted); }
-.ix__image { display: flex; flex-direction: column; gap: var(--ds-space-2); }
-.ix__label { font-size: var(--ds-font-sm); font-weight: 500; color: var(--ds-text-secondary); }
-.ix__image-row { display: flex; align-items: center; gap: var(--ds-space-2); }
-.ix__image-row img { width: 64px; height: 64px; object-fit: cover; border-radius: var(--ds-radius-sm); }
-.ix__image-add { display: flex; align-items: center; justify-content: center; gap: var(--ds-space-2); min-height: 48px; border: 1px dashed var(--ds-border-control-hover); border-radius: var(--ds-radius-control); background: var(--ds-surface); color: var(--azul-principal); font: inherit; font-size: var(--ds-font-sm); font-weight: 600; cursor: pointer; }
-.ix__image-add:hover { border-color: var(--azul-principal); background: var(--ds-brand-50); }
-.ix__image-add:focus-visible { outline: none; box-shadow: var(--ds-ring); }
-.ix__hint { margin: 0; font-size: var(--ds-font-xs); color: var(--ds-text-muted); }
-.ix__error { margin: 0; font-size: var(--ds-font-sm); color: var(--ds-text-danger); }
-.ix__presets { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); }
-.ix__preset { padding: 6px var(--ds-space-3); border: 1px solid var(--ds-border); border-radius: 999px; background: var(--ds-surface); font: inherit; font-size: var(--ds-font-sm); color: var(--ds-text); cursor: pointer; }
-.ix__preset:focus-visible { outline: none; box-shadow: var(--ds-ring); }
-.ix__preset.is-selected { border-color: var(--ds-border-focus); background: var(--ds-surface-brand); }
-.ix__preset:disabled { opacity: 0.5; cursor: not-allowed; }
-.ix__option { display: flex; flex-direction: column; gap: var(--ds-space-3); min-width: 0; margin: 0; padding: var(--ds-space-3); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-md); }
-.ix__option legend { padding: 0 var(--ds-space-2); font-size: var(--ds-font-xs); font-weight: 700; color: var(--ds-text-muted); }
+.preview { display: flex; flex-direction: column; padding: var(--ds-space-4); background: var(--ds-chat-bg); }
+.preview :deep(.chat-msg__wrap) { max-width: 88%; }
+.preview :deep(.chat-msg) { pointer-events: none; }
+.preview :deep(.chat-msg__visual) { height: 130px; aspect-ratio: auto !important; }
+.photo { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2); }
+.photo img { width: 40px; height: 40px; border-radius: var(--ds-radius-sm); object-fit: cover; }
+.photo p { flex-basis: 100%; margin: 0; font-size: var(--ds-font-sm); color: var(--ds-text-muted); }
+.photo .error { color: var(--ds-text-danger); }
 </style>

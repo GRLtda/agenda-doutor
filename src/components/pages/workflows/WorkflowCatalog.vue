@@ -1,8 +1,13 @@
 <script setup>
+// Começar uma automação por um modelo pronto: escolher o modelo, depois a mensagem. Documentação: docs/workflows.md
 import { ref, computed, onMounted, onUnmounted, markRaw } from 'vue'
 import { useRouter } from 'vue-router'
-import { Search, MessageSquare, ArrowRight, ArrowLeft, } from 'lucide-vue-next'
+import AnimatedIcon from '@/components/global/AnimatedIcon.vue'
+import AppSearchInput from '@/components/global/AppSearchInput.vue'
 import StepDrawer from '@/components/global/StepDrawer.vue'
+import StepDrawerAction from '@/components/global/StepDrawerAction.vue'
+import PatientPanel from '@/components/pages/pacientes/PatientPanel.vue'
+import { stepIcon } from '@/components/global/stepIcon'
 import AppSkeleton from '@/components/global/AppSkeleton.vue'
 import AppButton from '@/components/global/AppButton.vue'
 import MessageTemplateSelect from '@/components/global/MessageTemplateSelect.vue'
@@ -17,7 +22,7 @@ const workflowCatalog = ref([]), catalogLoading = ref(true), catalogError = ref(
 const search = ref(''), selected = ref(null), templateId = ref(''), fieldError = ref(''), creating = ref(false), failure = ref('')
 const normalize = value => value.normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase()
 const filtered = computed(()=>workflowCatalog.value.filter(item=>normalize(`${item.name} ${item.description} ${item.category}`).includes(normalize(search.value))))
-const options = computed(()=>templates.templates.map(item=>({value:item._id,label:item.name,icon:markRaw(MessageSquare)})))
+const options = computed(()=>templates.templates.map(item=>({value:item._id,label:item.name,icon:markRaw(stepIcon('chat'))})))
 const variableSupport = ref(null)
 const selectedTemplate = computed(() => templates.templates.find(item => item._id === templateId.value))
 let disposed = false
@@ -40,14 +45,56 @@ async function create() {
 }
 </script>
 <template>
-  <StepDrawer size="xl" title="Modelos prontos" subtitle="Escolha uma automação para começar." :hide-finish="!selected" finish-label="Usar modelo" :finish-icon="ArrowRight" error-title="Não foi possível criar." :loading="creating" :finish-disabled="templates.isLoading" :error="failure" @finish="create" @close="emit('close')">
-    <template v-if="!selected"><div class="catalog-search"><Search :size="17" /><input v-model="search" placeholder="Buscar modelo" aria-label="Buscar modelo" /></div><div v-if="catalogLoading" class="catalog-grid" aria-label="Carregando modelos"><div v-for="i in 4" :key="i" class="catalog-card"><AppSkeleton width="45%" height="14px" /><AppSkeleton width="75%" height="20px" /><AppSkeleton width="100%" height="32px" /><AppSkeleton width="100%" height="172px" /></div></div><div v-else-if="catalogError" class="catalog-empty" role="alert">{{catalogError}}<button class="catalog-back" @click="loadCatalog">Tentar de novo</button></div><div v-else class="catalog-grid"><button v-for="item in filtered" :key="item.id" class="catalog-card" @click="choose(item)"><span class="catalog-category">{{item.category}}</span><h3>{{item.name}}</h3><p>{{item.description}}</p><WorkflowCatalogPreview :steps="item.preview" /><span class="catalog-use">Escolher modelo <ArrowRight :size="14" /></span></button></div><p v-if="!catalogLoading && !catalogError && !filtered.length" class="catalog-empty">Nenhum modelo encontrado. Tente outra busca.</p></template>
-    <div v-else class="catalog-detail"><button class="catalog-back" :disabled="creating" @click="selected=null"><ArrowLeft :size="16" />Voltar aos modelos</button><span class="catalog-category">{{selected.category}}</span><h3>{{selected.name}}</h3><p>{{selected.description}}</p><WorkflowCatalogPreview :steps="selected.preview" /><div class="catalog-message"><h4>Qual mensagem enviar?</h4><MessageTemplateSelect v-model="templateId" label="Modelo de WhatsApp" :options="options" :error="fieldError" :required="true" :disabled="creating" @update:model-value="fieldError=''" @create="emit('close')" /><WorkflowMessageVariableWarning :template="selectedTemplate" :events="selected?.eventType ? [selected.eventType] : []" :support="variableSupport" /><p v-if="templates.isLoading">Carregando mensagens…</p><p v-else-if="templates.error">Não foi possível carregar as mensagens. <button class="catalog-back" @click="templates.fetchTemplates()">Tentar de novo</button></p><p v-else-if="!options.length">Crie um modelo em Marketing → Modelos para usar esta automação.</p></div><p class="catalog-note">A automação é criada como rascunho. Ajuste os prazos, os procedimentos e a mensagem antes de publicar.</p></div>
+  <StepDrawer size="xl" title="Modelos prontos" :subtitle="selected ? 'Escolha a mensagem e ajuste o resto depois.' : 'Escolha uma automação para começar.'" :hide-finish="!selected" finish-label="Usar modelo" :finish-icon="stepIcon('tick')" error-title="Não foi possível criar." :loading="creating" :finish-disabled="templates.isLoading" :error="failure" @finish="create" @close="emit('close')">
+    <template v-if="selected" #footer-middle><StepDrawerAction :icon="stepIcon('back')" label="Outro modelo" :disabled="creating" @click="selected = null" /></template>
+
+    <template v-if="!selected">
+      <AppSearchInput v-model="search" placeholder="Buscar modelo" aria-label="Buscar modelo" />
+      <div v-if="catalogLoading" class="grid" role="status" aria-label="Carregando modelos" aria-busy="true"><AppSkeleton v-for="n in 4" :key="n" height="280px" border-radius="16px" /></div>
+      <div v-else-if="catalogError" class="state" role="alert"><p>{{ catalogError }}</p><AppButton size="sm" variant="outline" @click="loadCatalog"><AnimatedIcon name="refresh" :size="16" />Tentar de novo</AppButton></div>
+      <div v-else-if="!filtered.length" class="state"><p>{{ search.trim() ? `Nada com “${search.trim()}”.` : 'Nenhum modelo pronto por enquanto.' }}</p></div>
+      <div v-else class="grid">
+        <button v-for="item in filtered" :key="item.id" type="button" class="model" @click="choose(item)">
+          <span><strong>{{ item.name }}</strong><small>{{ item.category }}</small></span>
+          <p>{{ item.description }}</p>
+          <WorkflowCatalogPreview :steps="item.preview" />
+        </button>
+      </div>
+    </template>
+
+    <template v-else>
+      <PatientPanel :title="selected.name" :hint="selected.category">
+        <p class="about">{{ selected.description }}</p>
+        <WorkflowCatalogPreview :steps="selected.preview" />
+      </PatientPanel>
+      <PatientPanel title="Qual mensagem enviar?">
+        <div class="message">
+          <MessageTemplateSelect v-model="templateId" label="Modelo de WhatsApp" :options="options" :error="fieldError" :required="true" :disabled="creating" @update:model-value="fieldError = ''" @create="emit('close')" />
+          <WorkflowMessageVariableWarning :template="selectedTemplate" :events="selected?.eventType ? [selected.eventType] : []" :support="variableSupport" />
+          <p v-if="templates.isLoading">Carregando mensagens…</p>
+          <div v-else-if="templates.error" class="retry"><p>As mensagens não carregaram.</p><AppButton size="sm" variant="outline" @click="templates.fetchTemplates()">Tentar de novo</AppButton></div>
+          <p v-else-if="!options.length">Crie um modelo em Marketing, Modelos, para usar esta automação.</p>
+        </div>
+      </PatientPanel>
+      <p class="note">Ela nasce como rascunho. Ajuste os prazos, os procedimentos e a mensagem antes de publicar.</p>
+    </template>
   </StepDrawer>
 </template>
-<style scoped>
-.catalog-detail>p {font-size:.8rem;color:var(--ds-slate-600);line-height:1.6;margin-top:5px;}.catalog-search {display:flex;align-items:center;gap:10px;border:1px solid var(--ds-slate-200);border-radius:10px;padding:11px 12px;margin-bottom:20px;color:var(--ds-slate-500);}.catalog-search input {width:100%;min-width:0;outline:none;font-size:.85rem;}.catalog-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;}.catalog-card {text-align:left;padding:18px;border:1px solid var(--ds-slate-200);border-radius:12px;display:flex;flex-direction:column;gap:10px;background:white;}.catalog-card:hover,.catalog-card:focus-visible {border-color:var(--azul-principal);box-shadow:0 0 0 2px color-mix(in srgb, var(--azul-principal) 5%, transparent);outline:none;}.catalog-category {font-size:.65rem;letter-spacing:.03em;font-weight:600;color:var(--ds-brand-700);}.catalog-card h3,.catalog-detail h3 {font-size:.95rem;font-weight:650;color:var(--ds-slate-900);}.catalog-card>p {font-size:.75rem;color:var(--ds-slate-600);line-height:1.6;flex:1;}.catalog-use {display:flex;align-items:center;gap:8px;color:var(--azul-principal);font-size:.75rem;font-weight:600;}.catalog-back {display:flex;align-items:center;gap:7px;font-size:.8rem;color:var(--azul-principal);margin-bottom:24px;}.catalog-detail h3 {font-size:1.1rem;margin-top:8px;}.catalog-message {padding:18px;border:1px solid var(--ds-slate-200);border-radius:12px;margin:24px 0;}.catalog-message h4 {font-size:.85rem;font-weight:600;margin-bottom:16px;}.catalog-message p,.catalog-note {font-size:.75rem;color:var(--ds-slate-600);line-height:1.6;}.catalog-empty {text-align:center;padding:32px;color:var(--ds-slate-600);}
-@media(max-width:768px) {.catalog-grid {grid-template-columns:1fr;}}
 
-.template-placeholder-icon { flex-shrink: 0; color: var(--ds-slate-500); }.create-message-template { display: flex; align-items: center; gap: 8px; width: 100%; padding: 10px 12px; color: var(--azul-principal); font-size: .8rem; font-weight: 600; text-align: left; border-radius: 7px; }.create-message-template:hover, .create-message-template:focus-visible { background: var(--ds-brand-75); outline: none; }
+<style scoped>
+p { margin: 0; line-height: 1.5; }
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ds-space-4); }
+.model { display: flex; flex-direction: column; gap: var(--ds-space-2); padding: var(--ds-space-4); border: 1px solid var(--ds-border); border-radius: 16px; background: var(--ds-surface); font: inherit; font-size: var(--ds-font-base); color: var(--ds-text); text-align: left; cursor: pointer; transition: border-color var(--ds-duration-base) ease; }
+.model:hover { border-color: var(--azul-principal); }
+.model:focus-visible { outline: 2px solid var(--ds-border-focus); outline-offset: 2px; }
+.model > span { display: grid; gap: 2px; }
+.model strong { font-weight: 600; }
+.model p { flex: 1; font-size: var(--ds-font-sm); color: var(--ds-text-secondary); }
+small, .note, .message p { font-size: var(--ds-font-sm); color: var(--ds-text-muted); }
+.about { margin-bottom: var(--ds-space-4); color: var(--ds-text-secondary); }
+.message { display: grid; gap: var(--ds-space-3); }
+.retry { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ds-space-2); }
+.state { display: grid; justify-items: center; gap: var(--ds-space-3); padding: var(--ds-space-12) var(--ds-space-4); text-align: center; color: var(--ds-text-muted); }
+@media (max-width: 768px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) { .model { transition: none; } }
 </style>

@@ -2,7 +2,7 @@
 // Respostas rápidas: atalho (/endereco), título e texto. Criar/editar/apagar com chat.quick_replies_manage.
 import { computed, onMounted, ref } from 'vue'
 import { useToast } from '@/lib/toast'
-import { Pencil, Plus, Trash2, Zap } from 'lucide-vue-next'
+import AnimatedIcon from '@/components/global/AnimatedIcon.vue'
 import StepDrawer from '@/components/global/StepDrawer.vue'
 import AppButton from '@/components/global/AppButton.vue'
 import AppSkeleton from '@/components/global/AppSkeleton.vue'
@@ -10,7 +10,8 @@ import AppSearchInput from '@/components/global/AppSearchInput.vue'
 import AppTextarea from '@/components/global/AppTextarea.vue'
 import AppConfirmDialog from '@/components/global/AppConfirmDialog.vue'
 import FormInput from '@/components/global/FormInput.vue'
-import ChatEmpty from './ChatEmpty.vue'
+import RowTool from '@/components/global/RowTool.vue'
+import PatientPanel from '@/components/pages/pacientes/PatientPanel.vue'
 import { useChatStore } from '@/stores/chat'
 import { chatErrorMessage, chatFieldErrors } from '../chatFormat'
 
@@ -82,38 +83,27 @@ async function confirmDelete() {
 </script>
 
 <template>
-  <StepDrawer size="md" title="Respostas rápidas" subtitle="Textos prontos. No chat, digite / e o atalho para usar." cancel-label="Fechar" hide-finish @close="emit('close')">
-    <div class="qr">
-      <div v-if="form" class="qr__form">
+  <StepDrawer size="md" title="Respostas rápidas" subtitle="No chat, digite / e o atalho para usar." cancel-label="Fechar" hide-finish @close="emit('close')">
+    <PatientPanel v-if="form" :title="form.id ? 'Editar resposta' : 'Nova resposta'">
+      <div class="fields">
         <FormInput :model-value="form.shortcut" label="Atalho" placeholder="endereco" required :error="errors.shortcut" @update:model-value="normalizeShortcut" />
         <FormInput v-model="form.title" label="Título" placeholder="Endereço da clínica" required :error="errors.title" @update:model-value="errors = { ...errors, title: '' }" />
-        <AppTextarea v-model="form.text" label="Texto" placeholder="Estamos na Rua…" :rows="4" :max-rows="10" :maxlength="4096" :error="errors.text" @update:model-value="errors = { ...errors, text: '' }" />
-        <div class="qr__actions">
-          <AppButton variant="ghost" @click="form = null">Cancelar</AppButton>
-          <AppButton variant="primary" :loading="saving" @click="save">{{ form.id ? 'Salvar resposta' : 'Criar resposta' }}</AppButton>
-        </div>
+        <AppTextarea v-model="form.text" class="wide" label="Texto" placeholder="Estamos na Rua…" :rows="4" :max-rows="10" :maxlength="4096" :error="errors.text" @update:model-value="errors = { ...errors, text: '' }" />
+        <div class="buttons wide"><AppButton size="sm" variant="outline" @click="form = null">Cancelar</AppButton><AppButton size="sm" variant="primary" :loading="saving" @click="save">{{ form.id ? 'Salvar resposta' : 'Criar resposta' }}</AppButton></div>
       </div>
-      <div v-else class="qr__bar">
-        <AppSearchInput v-model="search" placeholder="Buscar resposta" />
-        <AppButton v-if="canManage" variant="outline" size="lg" @click="edit(null)"><Plus :size="16" aria-hidden="true" /> Nova</AppButton>
-      </div>
+    </PatientPanel>
 
-      <div v-if="loading" class="qr__list"><AppSkeleton v-for="n in 3" :key="n" height="64px" /></div>
-      <div v-else-if="loadError" class="qr__state" role="alert"><p>{{ loadError }}</p><AppButton variant="outline" @click="load">Tentar de novo</AppButton></div>
-      <ChatEmpty v-else-if="!list.length" small :icon="Zap" :title="search ? 'Nada encontrado' : 'Nenhuma resposta rápida'" :text="search ? 'Tente outro atalho ou palavra.' : 'Crie respostas para endereço, horários e preparo dos procedimentos.'" />
-      <ul v-else class="qr__list">
-        <li v-for="r in list" :key="r.id" class="qr__item">
-          <div class="qr__body">
-            <span class="qr__top"><strong>/{{ r.shortcut }}</strong> {{ r.title }}</span>
-            <p>{{ r.text }}</p>
-          </div>
-          <template v-if="canManage">
-            <button type="button" class="qr__icon" :aria-label="`Editar /${r.shortcut}`" @click="edit(r)"><Pencil :size="15" aria-hidden="true" /></button>
-            <button type="button" class="qr__icon is-danger" :aria-label="`Apagar /${r.shortcut}`" @click="toDelete = r"><Trash2 :size="15" aria-hidden="true" /></button>
-          </template>
-        </li>
-      </ul>
-    </div>
+    <PatientPanel title="Respostas" flush>
+      <template v-if="canManage && !form" #actions><AppButton size="sm" variant="outline" @click="edit(null)"><AnimatedIcon name="add" :size="16" />Nova resposta</AppButton></template>
+      <AppSearchInput v-if="chat.quickReplies.length > 5" v-model="search" class="find" placeholder="Buscar resposta" aria-label="Buscar resposta" />
+      <template v-if="loading"><div v-for="n in 4" :key="n" class="row" aria-hidden="true"><div class="words"><AppSkeleton width="45%" height="14px" /><AppSkeleton width="80%" height="12px" /></div></div></template>
+      <div v-else-if="loadError" class="state" role="alert"><p>{{ loadError }}</p><AppButton size="sm" variant="outline" @click="load"><AnimatedIcon name="refresh" :size="16" />Tentar de novo</AppButton></div>
+      <div v-else-if="!list.length" class="state"><p>{{ search.trim() ? `Nada com “${search.trim()}”.` : 'Nenhuma resposta ainda. Comece pelo endereço, pelos horários e pelo preparo dos procedimentos.' }}</p></div>
+      <div v-for="r in list" v-else :key="r.id" class="row">
+        <div class="words"><span><b>/{{ r.shortcut }}</b> {{ r.title }}</span><p>{{ r.text }}</p></div>
+        <span v-if="canManage" class="tools"><RowTool icon="edit" :label="`Editar /${r.shortcut}`" @click="edit(r)" /><RowTool icon="trash" :label="`Apagar /${r.shortcut}`" @click="toDelete = r" /></span>
+      </div>
+    </PatientPanel>
     <AppConfirmDialog
       :model-value="!!toDelete"
       :title="`Apagar /${toDelete?.shortcut || ''}?`"
@@ -127,20 +117,14 @@ async function confirmDelete() {
 </template>
 
 <style scoped>
-.qr { display: flex; flex-direction: column; gap: var(--ds-space-4); }
-.qr__bar { display: flex; gap: var(--ds-space-2); }
-.qr__bar :deep(.app-button) { gap: 6px; flex-shrink: 0; }
-.qr__form { display: flex; flex-direction: column; gap: var(--ds-space-3); padding: var(--ds-space-4); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-md); background: var(--ds-surface-subtle); }
-.qr__actions { display: flex; justify-content: flex-end; gap: var(--ds-space-2); }
-.qr__list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--ds-space-2); }
-.qr__item { display: flex; align-items: flex-start; gap: var(--ds-space-1); padding: var(--ds-space-3); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-md); }
-.qr__body { flex: 1; min-width: 0; }
-.qr__top { font-size: var(--ds-font-sm); color: var(--ds-text-secondary); }
-.qr__top strong { color: var(--azul-principal); margin-right: var(--ds-space-1); }
-.qr__body p { margin: 4px 0 0; font-size: var(--ds-font-sm); color: var(--ds-text-muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-wrap; }
-.qr__icon { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; flex-shrink: 0; border: 0; border-radius: var(--ds-radius-full); background: transparent; color: var(--ds-text-muted); cursor: pointer; }
-.qr__icon:hover { background: var(--ds-surface-subtle); color: var(--ds-text); }
-.qr__icon.is-danger:hover { color: var(--ds-text-danger); }
-.qr__state { display: flex; flex-direction: column; align-items: center; gap: var(--ds-space-3); color: var(--ds-text-muted); font-size: var(--ds-font-sm); }
-.qr__state p { margin: 0; }
+.buttons { display: flex; justify-content: flex-end; gap: var(--ds-space-2); }
+.find { width: auto; margin: var(--ds-space-3); }
+.row { display: flex; align-items: center; gap: var(--ds-space-2); min-height: 60px; padding: 10px var(--ds-space-2) 10px var(--ds-space-4); }
+.row + .row, .find + * { border-top: 1px solid var(--ds-border); }
+.words { flex: 1; display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+b { margin-right: 4px; font-weight: 600; color: var(--azul-principal); }
+.words p { display: -webkit-box; overflow: hidden; margin: 0; font-size: var(--ds-font-sm); line-height: 1.45; color: var(--ds-text-muted); -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.tools { display: flex; }
+.state { display: grid; justify-items: center; gap: var(--ds-space-3); padding: var(--ds-space-6) var(--ds-space-4); text-align: center; line-height: 1.5; color: var(--ds-text-muted); }
+.state p { margin: 0; }
 </style>

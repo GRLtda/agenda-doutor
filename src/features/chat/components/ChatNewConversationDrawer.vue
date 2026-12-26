@@ -1,13 +1,14 @@
 <script setup>
 // Nova conversa em 2 etapas: 1) paciente (busca) ou celular; 2) primeira mensagem ou resposta rápida.
 import { computed, onMounted, ref } from 'vue'
-import { Send } from 'lucide-vue-next'
 import StepDrawer from '@/components/global/StepDrawer.vue'
 import AppTabs from '@/components/global/AppTabs.vue'
 import FormInput from '@/components/global/FormInput.vue'
 import PhoneInputWithDDI from '@/components/global/PhoneInputWithDDI.vue'
 import AppTextarea from '@/components/global/AppTextarea.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
+import PatientPanel from '@/components/pages/pacientes/PatientPanel.vue'
+import { stepIcon } from '@/components/global/stepIcon'
 import ChatPatientPicker from './ChatPatientPicker.vue'
 import { useChatStore } from '@/stores/chat'
 import { chatErrorCode, chatErrorMessage, chatFieldErrors } from '../chatFormat'
@@ -36,8 +37,8 @@ function applyReply(id) {
 }
 
 const steps = computed(() => [
-  { label: 'Para quem', description: mode.value === 'patient' ? (patient.value?.name || '') : (phone.value ? `+${ddi.value} ${phone.value}` : '') },
-  { label: 'Mensagem', description: '' },
+  { label: 'Para quem', description: mode.value === 'patient' ? (patient.value?.name || 'Paciente ou celular') : (phone.value ? `+${ddi.value} ${phone.value}` : 'Paciente ou celular') },
+  { label: 'Mensagem', description: message.value.trim() ? 'Pronta para enviar' : 'Se quiser' },
 ])
 
 function validateStep1() {
@@ -90,7 +91,7 @@ async function finish() {
     subtitle="Mande a primeira mensagem pelo WhatsApp da clínica."
     :steps="steps"
     finish-label="Iniciar conversa"
-    :finish-icon="Send"
+    :finish-icon="stepIcon('send')"
     :loading="saving"
     :before-next="beforeNext"
     :error="error"
@@ -99,28 +100,31 @@ async function finish() {
     @close="emit('close')"
   >
     <template #default="{ step: current }">
-      <div v-if="current === 1" class="new-conv">
+      <template v-if="current === 1">
         <AppTabs v-model="mode" :items="[{ value: 'patient', label: 'Paciente' }, { value: 'phone', label: 'Celular' }]" @update:model-value="errors = {}" />
-        <template v-if="mode === 'patient'">
-          <ChatPatientPicker v-model="patient" @update:model-value="errors = {}" />
-          <p v-if="errors.patient" class="new-conv__error" role="alert">{{ errors.patient }}</p>
-        </template>
-        <template v-else>
-          <PhoneInputWithDDI v-model="phone" v-model:country-code="ddi" label="Celular" required :error="errors.phone" @update:model-value="errors = {}" />
-          <FormInput v-model="name" label="Nome (opcional)" placeholder="Como o contato vai aparecer no chat" />
-        </template>
-      </div>
-      <div v-else class="new-conv">
-        <StyledSelect :model-value="replyId" :options="replyOptions" label="Resposta rápida" @update:model-value="applyReply" />
-        <AppTextarea v-model="message" label="Mensagem" placeholder="Olá! Aqui é da clínica…" :rows="4" :max-rows="10" :maxlength="4096" />
-        <p class="new-conv__hint">Sem mensagem, a conversa só é aberta e você escreve depois.</p>
-      </div>
+        <PatientPanel v-if="mode === 'patient'" title="Paciente" flush>
+          <ChatPatientPicker v-model="patient" :field-error="errors.patient" @update:model-value="errors = {}" />
+        </PatientPanel>
+        <PatientPanel v-else title="Contato">
+          <div class="fields">
+            <PhoneInputWithDDI v-model="phone" v-model:country-code="ddi" class="wide" label="Celular" required :error="errors.phone" @update:model-value="errors = {}" />
+            <FormInput v-model="name" class="wide" label="Nome (opcional)" placeholder="Como vai aparecer no chat" />
+          </div>
+        </PatientPanel>
+      </template>
+      <PatientPanel v-else title="Primeira mensagem" hint="opcional">
+        <div class="fields">
+          <StyledSelect v-if="chat.quickReplies.length" class="wide" :model-value="replyId" :options="replyOptions" label="Resposta rápida" @update:model-value="applyReply" />
+          <div class="wide">
+            <AppTextarea v-model="message" label="Mensagem" placeholder="Olá! Aqui é da clínica…" :rows="5" :max-rows="10" :maxlength="4096" />
+            <p class="help">Sem mensagem, a conversa só é aberta e você escreve depois.</p>
+          </div>
+        </div>
+      </PatientPanel>
     </template>
   </StepDrawer>
 </template>
 
 <style scoped>
-.new-conv { display: flex; flex-direction: column; gap: var(--ds-space-4); }
-.new-conv__error { margin: 0; font-size: var(--ds-font-sm); color: var(--ds-text-danger); }
-.new-conv__hint { margin: 0; font-size: var(--ds-font-sm); color: var(--ds-text-muted); }
+.help { margin: 6px 0 0; font-size: var(--ds-font-sm); line-height: 1.4; color: var(--ds-text-muted); }
 </style>

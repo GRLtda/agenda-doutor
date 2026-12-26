@@ -5,12 +5,13 @@
  * Ver docs/permissoes.md#tela-de-gestão.
  */
 import { computed, onMounted, ref, watch } from 'vue'
-import { AlertTriangle, Search, Save } from 'lucide-vue-next'
+import AppSearchInput from '@/components/global/AppSearchInput.vue'
 import StepDrawer from '@/components/global/StepDrawer.vue'
 import TeamAvatar from '@/components/global/TeamAvatar.vue'
-import FormInput from '@/components/global/FormInput.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
 import StyledMultiSelect from '@/components/global/StyledMultiSelect.vue'
+import PatientPanel from '@/components/pages/pacientes/PatientPanel.vue'
+import { stepIcon } from '@/components/global/stepIcon'
 import { PERMISSION_CATALOG, PERMISSION_ENTRIES, isDoctorOnlyPermission } from '@/permissions/catalog'
 import type { GrantedScope, PermissionKey, PermissionModule } from '@/permissions/catalog'
 import { headlineSummary, summarizeModule } from '@/permissions/summary'
@@ -144,94 +145,88 @@ async function save(): Promise<void> {
 <template>
   <StepDrawer
     size="xl"
+    aside-beside-title
     :title="`Acessos de ${member.name}`"
     :subtitle="member.email"
     :hide-finish="!member.canManage"
     :cancel-label="member.canManage ? 'Cancelar' : 'Fechar'"
     finish-label="Salvar acessos"
-    :finish-icon="Save"
+    :finish-icon="stepIcon('tick')"
     :loading="saving"
     :error="formError"
     error-title="Não foi possível salvar os acessos."
     @finish="save"
     @close="emit('close')"
   >
-    <template #aside><TeamAvatar :person="member" :size="40" /></template>
-    <div class="member-access">
-      <div v-if="!member.canManage" class="member-access__alert" role="note">
-        <AlertTriangle :size="18" aria-hidden="true" />
-        <span v-if="member.isSelf">Você não pode alterar os próprios acessos. Peça a outra pessoa responsável.</span>
-        <span v-else-if="member.baseRole === 'owner'">O proprietário sempre tem acesso total e não pode ter o acesso reduzido.</span>
-        <span v-else>Este membro tem os mesmos acessos que você ou mais, então só o proprietário pode alterá-lo.</span>
-      </div>
+    <!-- O topo da janela põe os textos soltos em bloco; aqui é a foto. -->
+    <template #aside><TeamAvatar :person="member" :size="40" style="display: inline-flex" /></template>
+    <p v-if="!member.canManage" class="note" role="note">
+      <template v-if="member.isSelf">Você não pode alterar os próprios acessos. Peça a outra pessoa responsável.</template>
+      <template v-else-if="member.baseRole === 'owner'">O proprietário sempre tem acesso total e não pode ter o acesso reduzido.</template>
+      <template v-else>Este membro tem os mesmos acessos que você ou mais, então só o proprietário pode alterá-lo.</template>
+    </p>
 
-      <div class="member-access__fields">
+    <PatientPanel title="Cargo e unidades">
+      <div class="fields">
         <StyledSelect v-model="roleId" label="Cargo" :options="roleOptions" :disabled="!member.canManage" :error="fieldErrors.roleId || false" @update:model-value="fieldErrors = {}" />
         <div>
           <StyledMultiSelect v-model="unitIds" label="Unidades em que atua" :options="unitOptions" placeholder="Nenhuma unidade" :error="Boolean(fieldErrors.unitIds)" />
-          <p v-if="fieldErrors.unitIds" class="member-access__field-error" role="alert">{{ fieldErrors.unitIds }}</p>
-          <p class="member-access__hint">Usado quando o cargo libera algo "só das unidades do membro".</p>
+          <p v-if="fieldErrors.unitIds" class="error" role="alert">{{ fieldErrors.unitIds }}</p>
+          <p class="help">Vale quando o cargo libera algo só das unidades da pessoa.</p>
         </div>
       </div>
+    </PatientPanel>
 
-      <section class="member-access__summary" aria-live="polite">
-        <h3>O que {{ member.name.split(' ')[0] }} vê e faz</h3>
-        <p>{{ headline }}</p>
-      </section>
+    <PatientPanel :title="`O que ${member.name.split(' ')[0]} vê e faz`"><p class="headline" aria-live="polite">{{ headline }}</p></PatientPanel>
+    <PermissionIssues :issues="issues" :fix-label="fixLabel" @fix="fixAll" />
 
-      <PermissionIssues :issues="issues" :fix-label="fixLabel" @fix="fixAll" />
+    <AppSearchInput v-model="search" placeholder="Buscar permissão" aria-label="Buscar permissão" />
+    <p v-if="fieldErrors.deny" class="error" role="alert">{{ fieldErrors.deny }}</p>
 
-      <FormInput v-model="search" label="Buscar permissão" placeholder="Ex.: financeiro, estoque" :icon="Search" />
-      <p v-if="fieldErrors.deny" class="member-access__field-error" role="alert">{{ fieldErrors.deny }}</p>
-
-      <section v-for="group in visibleModules" :key="group.module" class="member-module" :aria-labelledby="`mem-${group.module}`">
-        <header class="member-module__header">
-          <h4 :id="`mem-${group.module}`">{{ group.label }}</h4>
-          <p>{{ group.summary }}</p>
-        </header>
-        <ul class="member-module__list">
-          <li v-for="entry in group.entries" :key="entry.key" class="member-row">
-            <div class="member-row__text">
-              <span class="member-row__label">{{ entry.label }}</span>
-              <span class="member-row__state">{{ effective[entry.key] ? 'Liberado' : 'Sem acesso' }}{{ selectedRole?.permissions.some((p) => p.key === entry.key) ? ' (o cargo libera)' : '' }}</span>
-              <span v-if="issueOf.get(entry.key)" class="member-row__blocked">{{ issueOf.get(entry.key)!.message }}</span>
-              <span v-if="member.canManage && needsDoctor(entry.key)" class="member-row__blocked">Só pode ser liberado para quem tem cargo de médico.</span>
-              <span v-else-if="member.canManage && !canGrant(entry.key)" class="member-row__blocked">Você não tem esse acesso, então não pode liberá-lo.</span>
-            </div>
-            <StyledSelect
-              :model-value="modes[entry.key] ?? 'role'"
-              :options="canGrant(entry.key) ? modeOptions : modeOptions.filter((o) => o.value !== 'grant')"
-              :label="`Exceção para ${entry.label}`"
-              :disabled="!member.canManage"
-              @update:model-value="setMode(entry.key, $event)"
-            />
-          </li>
-        </ul>
-      </section>
-    </div>
+    <PatientPanel v-for="group in visibleModules" :key="group.module" :title="group.label" flush>
+      <p class="summary">{{ group.summary }}</p>
+      <ul>
+        <li v-for="entry in group.entries" :key="entry.key">
+          <div class="words">
+            <strong>{{ entry.label }}</strong>
+            <small>{{ effective[entry.key] ? 'Liberado' : 'Sem acesso' }}{{ roleGives(entry.key) ? ' (o cargo libera)' : '' }}</small>
+            <small v-if="issueOf.get(entry.key)" class="warn">{{ issueOf.get(entry.key)!.message }}</small>
+            <small v-if="member.canManage && needsDoctor(entry.key)" class="warn">Só pode ser liberado para quem tem cargo de médico.</small>
+            <small v-else-if="member.canManage && !canGrant(entry.key)" class="warn">Você não tem esse acesso, então não pode liberá-lo.</small>
+          </div>
+          <StyledSelect
+            class="mode"
+            :model-value="modes[entry.key] ?? 'role'"
+            :options="canGrant(entry.key) ? modeOptions : modeOptions.filter((o) => o.value !== 'grant')"
+            :aria-label="`Exceção para ${entry.label}`"
+            :disabled="!member.canManage"
+            @update:model-value="setMode(entry.key, $event)"
+          />
+        </li>
+      </ul>
+    </PatientPanel>
+    <p v-if="!visibleModules.length" class="help is-empty">Nada com “{{ search.trim() }}”.</p>
   </StepDrawer>
 </template>
 
 <style scoped>
-/* O StepDrawer já dá o espaçamento do corpo: sem padding próprio aqui. */
-.member-access { display: flex; flex-direction: column; gap: var(--ds-space-5, 1.25rem); }
-.member-access__fields { display: grid; gap: var(--ds-space-4, 1rem); }
-@media (min-width: 900px) { .member-access__fields { grid-template-columns: 1fr 1fr; } }
-.member-access__alert { display: flex; gap: 0.5rem; align-items: center; padding: 0.75rem 1rem; border-radius: var(--ds-radius-md, 10px); background: var(--ds-warning-bg, #fff7ed); color: var(--ds-warning-text, #9a3412); }
-.member-access__summary { padding: 0.75rem 1rem; border-radius: var(--ds-radius-md, 10px); background: var(--ds-surface-muted, #f3f4f6); }
-.member-access__summary h3 { margin: 0 0 0.25rem; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ds-text-muted, #6b7280); }
-.member-access__summary p { margin: 0; }
-.member-access__hint { margin: 0.35rem 0 0; font-size: 0.8rem; color: var(--ds-text-muted, #6b7280); }
-.member-access__field-error { margin: 0.35rem 0 0; color: var(--ds-danger, #b91c1c); font-size: 0.85rem; }
-.member-module { border: 1px solid var(--ds-border, #e5e7eb); border-radius: var(--ds-radius-md, 10px); }
-.member-module__header { padding: 0.75rem 1rem; border-bottom: 1px solid var(--ds-border, #e5e7eb); }
-.member-module__header h4 { margin: 0; }
-.member-module__header p { margin: 0.25rem 0 0; font-size: 0.85rem; color: var(--ds-text-muted, #6b7280); }
-.member-module__list { list-style: none; margin: 0; padding: 0; }
-.member-row { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.6rem 1rem; flex-wrap: wrap; }
-.member-row + .member-row { border-top: 1px solid var(--ds-border-subtle, #f3f4f6); }
-.member-row__text { display: flex; flex-direction: column; gap: 0.15rem; flex: 1; min-width: 12rem; }
-.member-row__label { font-weight: 600; }
-.member-row__state { font-size: 0.85rem; color: var(--ds-text-muted, #6b7280); }
-.member-row__blocked { font-size: 0.8rem; color: var(--ds-warning-text, #9a3412); }
+.note { margin: 0; padding: var(--ds-space-3) var(--ds-space-4); border-radius: var(--ds-radius-md); background: var(--ds-warning-bg); line-height: 1.5; color: var(--ds-warning-text); }
+.headline { margin: 0; line-height: 1.5; }
+.help { margin: 6px 0 0; font-size: var(--ds-font-sm); line-height: 1.4; color: var(--ds-text-muted); }
+.is-empty { text-align: center; }
+.error { margin: 6px 0 0; font-size: var(--ds-font-sm); color: var(--ds-text-danger); }
+.summary { margin: 0; padding: var(--ds-space-3) var(--ds-space-4); font-size: var(--ds-font-sm); line-height: 1.45; color: var(--ds-text-muted); }
+ul { margin: 0; padding: 0; list-style: none; }
+li { display: flex; align-items: center; gap: var(--ds-space-4); min-height: 60px; padding: 10px var(--ds-space-4); border-top: 1px solid var(--ds-border); font-size: var(--ds-font-base); }
+.words { flex: 1; display: grid; gap: 2px; min-width: 0; }
+strong { font-weight: 500; }
+small { font-size: var(--ds-font-sm); line-height: 1.4; color: var(--ds-text-muted); }
+.warn { color: var(--ds-warning-text); }
+.mode { flex: none; width: 170px; }
+@media (max-width: 640px) {
+  li { flex-wrap: wrap; gap: var(--ds-space-2); padding-inline: var(--ds-space-3); }
+  .summary { padding-inline: var(--ds-space-3); }
+  .words { flex-basis: 100%; }
+  .mode { width: 100%; }
+}
 </style>

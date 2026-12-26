@@ -1,14 +1,17 @@
 <script setup>
+// Convite para a equipe: e-mail e cargo; depois, o link para mandar. Documentação: docs/equipe.md
 import { ref, onMounted, computed } from 'vue'
 import { useEmployeesStore } from '@/stores/employees'
 import { usePlanAccess } from '@/composables/usePlanAccess'
 import { useUnsavedSettings } from '@/composables/useSettingsWindow'
 import { useToast } from '@/lib/toast'
 import FormInput from '@/components/global/FormInput.vue'
-import StyledSelect from '@/components/global/StyledSelect.vue'
-import AppButton from '@/components/global/AppButton.vue'
+import ChoiceList from '@/components/global/ChoiceList.vue'
+import StepLinkCard from '@/components/global/StepLinkCard.vue'
+import SummaryRows from '@/components/global/SummaryRows.vue'
+import PatientPanel from '@/components/pages/pacientes/PatientPanel.vue'
 import StepSuccess from '@/components/global/StepSuccess.vue'
-import { Copy, CheckCircle2, Share2, Mail, User, Calendar, Clock } from 'lucide-vue-next'
+import { stepIcon } from '@/components/global/stepIcon'
 import StepDrawer from '@/components/global/StepDrawer.vue'
 import StepDrawerAction from '@/components/global/StepDrawerAction.vue'
 import { fetchRoles } from '@/api/permissions'
@@ -34,7 +37,7 @@ const roleOptions = computed(() => {
   if (clinicRoles.value.length) {
     return clinicRoles.value
       .filter((r) => !r.isProtected && !(currentPlan.value === 'basic' && r.baseRole === 'medico'))
-      .map((r) => ({ value: r._id, label: r.name }))
+      .map((r) => ({ value: r._id, label: r.name, detail: r.description || '' }))
   }
   const options = [
     { value: 'recepcionista', label: 'Recepcionista' },
@@ -72,6 +75,12 @@ const formattedRole = computed(() => {
   const selected = roleOptions.value.find((r) => r.value === role.value)
   return selected ? selected.label : role.value
 })
+
+const summary = computed(() => [
+  { key: 'email', label: 'Enviado para', value: email.value },
+  { key: 'cargo', label: 'Cargo', value: formattedRole.value },
+  { key: 'validade', label: 'Vale até', value: expirationDate.value },
+])
 
 function validateEmail(email) {
   const re =
@@ -163,227 +172,39 @@ async function shareLink() {
   <StepDrawer
     size="lg"
     :title="generatedLink ? 'Convite criado' : 'Convidar novo membro'"
-    :subtitle="generatedLink ? 'O link de acesso foi gerado com sucesso.' : 'Envie um convite para um novo funcionário.'"
+    :subtitle="generatedLink ? 'O link de acesso está pronto.' : 'A pessoa recebe um link para entrar na clínica.'"
     :cancel-label="generatedLink ? 'Fechar' : 'Cancelar'"
     :finish-label="generatedLink ? (linkCopied ? 'Copiado' : 'Copiar link') : 'Gerar convite'"
-    :finish-icon="generatedLink ? (linkCopied ? CheckCircle2 : Copy) : Mail"
+    :finish-icon="stepIcon(generatedLink ? (linkCopied ? 'tick' : 'copy') : 'mail')"
     :loading="employeesStore.isLoading"
     :success="!!generatedLink"
     @finish="generatedLink ? copyLink() : handleInvite()"
     @close="$emit('close')"
   >
     <template v-if="generatedLink && canShare" #footer-middle>
-      <StepDrawerAction :icon="Share2" label="Compartilhar" @click="shareLink" />
+      <StepDrawerAction :icon="stepIcon('send')" label="Compartilhar" @click="shareLink" />
     </template>
 
+    <Transition name="ds-step" mode="out-in">
+      <div v-if="!generatedLink" key="form" class="step">
+        <PatientPanel title="Quem vai entrar">
+          <FormInput v-model="email" label="E-mail" type="email" placeholder="email@exemplo.com" :error="validationError || ''" @update:model-value="validationError = null" />
+        </PatientPanel>
+        <PatientPanel title="Cargo" hint="define o que a pessoa vê e faz" flush>
+          <ChoiceList v-model="role" class="roles" :options="roleOptions" :search-from="10" label="Cargo do membro" placeholder="Buscar cargo" :error="roleError" @update:model-value="roleError = ''" />
+        </PatientPanel>
+      </div>
 
-    <div class="drawer-body-padded">
-      <Transition name="ds-step" mode="out-in">
-        <div v-if="!generatedLink" key="form">
-          <FormInput
-            v-model="email"
-            label="E-mail do Convidado"
-            type="email"
-            placeholder="email@exemplo.com"
-            :error="validationError || ''"
-            @update:model-value="validationError = null"
-          />
-          <div style="margin-top: 1.5rem">
-            <StyledSelect v-model="role" :options="roleOptions" label="Cargo do membro" :error="roleError || false" @update:model-value="roleError = ''" />
-            <p v-if="roleError" class="role-error" role="alert">{{ roleError }}</p>
-          </div>
-        </div>
-
-        <div v-else key="done" class="success-body">
-          <StepSuccess
-            title="Convite criado com sucesso"
-            text="Também enviamos por e-mail. Se preferir, mande o link: a pessoa cria a conta ou entra com a que já tem."
-            label="Convite criado com sucesso"
-          />
-
-          <div class="details-card">
-            <div class="detail-item">
-              <div class="detail-icon"><Mail :size="20" /></div>
-              <div class="detail-text">
-                <span class="label">Enviado para</span>
-                <span class="value">{{ email }}</span>
-              </div>
-            </div>
-
-            <div class="detail-row">
-              <div class="detail-item half">
-                <div class="detail-icon"><User :size="20" /></div>
-                <div class="detail-text">
-                  <span class="label">Cargo</span>
-                  <span class="value highlight">{{ formattedRole }}</span>
-                </div>
-              </div>
-              <div class="detail-item half">
-                <div class="detail-icon"><Calendar :size="20" /></div>
-                <div class="detail-text">
-                  <span class="label">Válido até</span>
-                  <span class="value">{{ expirationDate }}</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="link-card">
-            <span class="form-label">Link de acesso</span>
-            <div class="link-wrapper">
-              <FormInput
-                class="link-input"
-                :model-value="generatedLink"
-                :input-attrs="{ readonly: true, 'aria-label': 'Link de acesso do convite' }"
-              />
-              <AppButton
-                size="lg"
-                :variant="linkCopied ? 'secondary' : 'outline'"
-                :title="linkCopied ? 'Copiado' : 'Copiar link'"
-                @click="copyLink"
-              >
-                <CheckCircle2 v-if="linkCopied" :size="16" />
-                <Copy v-else :size="16" />
-                {{ linkCopied ? 'Copiado' : 'Copiar' }}
-              </AppButton>
-            </div>
-            <p class="info">
-              <Clock :size="16" aria-hidden="true" />
-              {{ linkCopied ? 'Link copiado para a área de transferência.' : 'O link expira automaticamente em 7 dias.' }}
-            </p>
-          </div>
-        </div>
-      </Transition>
-    </div>
-
+      <div v-else key="done" class="step">
+        <StepSuccess title="Convite criado com sucesso" text="Também enviamos por e-mail. Se preferir, mande o link: a pessoa cria a conta ou entra com a que já tem." label="Convite criado com sucesso" />
+        <PatientPanel title="Convite" flush><SummaryRows class="details-card" :rows="summary" /></PatientPanel>
+        <StepLinkCard label="Link de acesso" input-label="Link de acesso do convite" :link="generatedLink" :copied="linkCopied" hint="O link vale por 7 dias." @copy="copyLink" />
+      </div>
+    </Transition>
   </StepDrawer>
 </template>
 
 <style scoped>
-.drawer-body-padded {
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-}
-
-.success-body {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
-/* Card de Detalhes */
-.details-card {
-  background-color: var(--ds-slate-50);
-  border: 1px solid var(--ds-slate-200);
-  border-radius: 1rem;
-  padding: 1.25rem;
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
-}
-
-.detail-row {
-  display: flex;
-  gap: 1rem;
-}
-
-.detail-item {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.detail-item.half {
-  flex: 1;
-  min-width: 0;
-}
-
-.detail-icon {
-  width: 36px;
-  height: 36px;
-  background: var(--branco);
-  border: 1px solid var(--ds-slate-200);
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--ds-slate-500);
-  flex-shrink: 0;
-}
-
-.detail-text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.detail-text .label {
-  font-size: 0.75rem;
-  color: var(--ds-slate-400);
-  font-weight: 600;
-  text-transform: uppercase;
-  margin-bottom: 2px;
-}
-
-.detail-text .value {
-  font-size: 0.95rem;
-  color: var(--ds-slate-800);
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.detail-text .value.highlight {
-  color: var(--azul-principal);
-}
-
-/* Link de acesso */
-.link-card {
-  background: var(--ds-slate-50);
-  border: 1px solid var(--ds-slate-200);
-  border-radius: 8px;
-  padding: 1rem;
-}
-
-.form-label {
-  display: block;
-  margin-bottom: 0.5rem;
-  font-weight: 500;
-  font-size: 0.875rem;
-}
-
-.link-wrapper {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.5rem;
-}
-
-.link-input {
-  flex: 1;
-  min-width: 0;
-}
-
-.info {
-  display: flex;
-  align-items: center;
-  gap: 0.375rem;
-  font-size: 0.875rem;
-  color: var(--cinza-texto);
-  margin: 0.5rem 0 0;
-}
-
-@media (max-width: 640px) {
-  .detail-row {
-    flex-direction: column;
-    gap: 1rem;
-  }
-}
-
-.role-error {
-  margin: 0.35rem 0 0;
-  color: var(--ds-danger, #b91c1c);
-  font-size: 0.85rem;
-}
+.step { display: grid; gap: var(--ds-space-4); }
+.roles { --choice-height: none; }
 </style>

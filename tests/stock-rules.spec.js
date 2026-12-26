@@ -64,3 +64,18 @@ it('entrada recusa quantidade quebrada e mostra no campo o lote repetido', async
   await wrapper.vm.$nextTick()
   expect(wrapper.text()).toContain('O lote L1 já está no estoque.')
 })
+
+it('lote: a validade começa amanhã, digitada ou escolhida no mês', async () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 26, 7) })
+  try {
+    wrapper = mount(FormLote, { props: { modelValue: { produtoId: 'p1', numeroLote: 'A', saldoInicial: 1, dataValidade: '' }, produtos: [produto], 'onUpdate:modelValue': value => wrapper.setProps({ modelValue: value }) } })
+    const date = wrapper.get('.date-field input')
+    await date.setValue('26/12/2026')
+    expect(wrapper.vm.validate()).toBe(false)
+    await flushPromises()
+    expect(wrapper.text()).toContain('A validade deve ser uma data futura')
+    await date.setValue('27/12/2026')
+    expect(wrapper.vm.validate()).toBe(true)
+    expect(wrapper.props('modelValue').dataValidade).toBe('2026-12-27T12:00:00.000Z')
+  } finally { vi.useRealTimers() }
+})

@@ -4,9 +4,11 @@ import { ref } from 'vue'
 import { useToast } from '@/lib/toast'
 import StepDrawer from '@/components/global/StepDrawer.vue'
 import AppTabs from '@/components/global/AppTabs.vue'
-import CurrencyInput from '@/components/global/CurrencyInput.vue'
 import FormInput from '@/components/global/FormInput.vue'
+import MoneyField from '@/components/global/MoneyField.vue'
 import PhoneInputWithDDI from '@/components/global/PhoneInputWithDDI.vue'
+import PatientPanel from '@/components/pages/pacientes/PatientPanel.vue'
+import { stepIcon } from '@/components/global/stepIcon'
 import ChatPatientPicker from '@/features/chat/components/ChatPatientPicker.vue'
 import { usePermissions } from '@/composables/usePermissions'
 import { createCard } from '@/api/funnel'
@@ -59,25 +61,20 @@ async function save() {
 </script>
 
 <template>
-  <StepDrawer size="md" title="Colocar no funil" subtitle="Para quem ligou, veio pelo Instagram ou já é paciente." finish-label="Colocar no funil" :loading="saving" :error="error" error-title="Não foi possível colocar no funil." @finish="save" @close="emit('close')">
-    <div class="funnel-new">
-      <AppTabs v-if="tabs.length > 1" v-model="mode" :items="tabs" @update:model-value="errors = {}" />
-      <template v-if="mode === 'patient'">
-        <ChatPatientPicker :model-value="patient" @update:model-value="patient = $event || undefined; errors = {}" />
-        <p v-if="errors.patient" class="funnel-new__error" role="alert">{{ errors.patient }}</p>
-      </template>
-      <template v-else>
-        <FormInput v-model="name" label="Nome" required placeholder="Nome da pessoa" :error="errors.name" />
-        <PhoneInputWithDDI v-model="phone" v-model:country-code="ddi" label="Celular (opcional)" :error="errors.phone" />
-      </template>
-      <FormInput v-model="interest" label="Interesse (opcional)" placeholder="Ex.: botox, preenchimento" :input-attrs="{ maxlength: 120 }" :error="errors.interest" />
-      <div v-if="can('financeiro.valores')" class="funnel-new__money"><span>Valor estimado (opcional)</span><CurrencyInput v-model="value" /><p v-if="errors.valueCents" class="funnel-new__error" role="alert">{{ errors.valueCents }}</p></div>
-    </div>
+  <StepDrawer size="md" title="Colocar no funil" subtitle="Para quem ligou, veio pelo Instagram ou já é paciente." finish-label="Colocar no funil" :finish-icon="stepIcon('funnel')" :loading="saving" :error="error" error-title="Não foi possível colocar no funil." @finish="save" @close="emit('close')">
+    <AppTabs v-if="tabs.length > 1" v-model="mode" :items="tabs" @update:model-value="errors = {}" />
+    <PatientPanel v-if="mode === 'patient'" title="Paciente" flush><ChatPatientPicker :model-value="patient" :field-error="errors.patient" @update:model-value="patient = $event || undefined; errors = {}" /></PatientPanel>
+    <PatientPanel v-else title="Pessoa">
+      <div class="fields">
+        <FormInput v-model="name" class="wide" label="Nome" required placeholder="Nome da pessoa" :error="errors.name" />
+        <PhoneInputWithDDI v-model="phone" v-model:country-code="ddi" class="wide" label="Celular (opcional)" :error="errors.phone" />
+      </div>
+    </PatientPanel>
+    <PatientPanel title="O que procura" hint="opcional">
+      <div class="fields">
+        <FormInput v-model="interest" :class="{ wide: !can('financeiro.valores') }" label="Interesse" placeholder="Ex.: botox" :input-attrs="{ maxlength: 120 }" :error="errors.interest" />
+        <MoneyField v-if="can('financeiro.valores')" v-model="value" label="Valor estimado" :error="errors.valueCents" />
+      </div>
+    </PatientPanel>
   </StepDrawer>
 </template>
-
-<style scoped>
-.funnel-new { display: flex; flex-direction: column; gap: var(--ds-space-4); }
-.funnel-new__error { margin: 0; font-size: var(--ds-font-sm); color: var(--ds-text-danger); }
-.funnel-new__money { display: flex; flex-direction: column; gap: 6px; font-size: var(--ds-font-sm); font-weight: 500; color: var(--ds-text-secondary); }
-</style>

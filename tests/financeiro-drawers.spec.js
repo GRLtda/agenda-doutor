@@ -30,12 +30,18 @@ beforeEach(() => {
 
 it('editar mantém o profissional, limpa o que foi apagado e pergunta sobre as próximas', async () => {
   const wrapper = await render(ContaDrawer, { tipo: 'PAYABLE', conta: conta({ recurrence: { active: true } }), categorias: [] })
-  await wrapper.find('input[name="apply-to-next"]').setValue(true)
+  wrapper.findComponent({ name: 'StepDrawer' }).vm.$emit('update:step', 3)
+  await flushPromises()
+  await wrapper.find('input[aria-label="Mudar também as próximas"]').setValue(true)
   await finish(wrapper)
   const [payload] = wrapper.emitted('save')[0]
   expect(payload).toMatchObject({ scope: 'FUTURE', notes: null, party: { type: 'PROFESSIONAL', userId: 'u1' } })
   expect(payload).not.toHaveProperty('source')
-  expect((await render(ContaDrawer, { tipo: 'PAYABLE', conta: conta(), categorias: [] })).find('input[name="apply-to-next"]').exists()).toBe(false)
+  const single = await render(ContaDrawer, { tipo: 'PAYABLE', conta: conta(), categorias: [] })
+  single.findComponent({ name: 'StepDrawer' }).vm.$emit('update:step', 3)
+  await flushPromises()
+  expect(single.text()).toContain('Confira')
+  expect(single.text()).not.toContain('próximas')
 })
 
 it('conta a receber não mostra o campo de fornecedor', async () => {
@@ -47,25 +53,45 @@ it('erro da API aparece no campo e some ao editar', async () => {
   const wrapper = await render(ContaDrawer, { tipo: 'PAYABLE', conta: conta(), categorias: [] })
   await wrapper.setProps({ errors: { amountCents: 'Menor que o já baixado.' } })
   expect(wrapper.text()).toContain('Menor que o já baixado.')
-  await wrapper.find('input[type="number"]').setValue('200')
+  await wrapper.find('.currency-input').setValue('200,00')
   expect(wrapper.text()).not.toContain('Menor que o já baixado.')
 })
 
 it('renomeia a categoria sem criar outra', async () => {
   const wrapper = await render(ContaDrawer, { tipo: 'PAYABLE', conta: conta(), categorias: [{ _id: 'k1', name: 'Limpesa' }] })
-  const select = wrapper.findAllComponents({ name: 'StyledSelect' })[0]
-  await select.find('button, [role="combobox"], .select-trigger').trigger('click')
-  await flushPromises()
-  const rename = document.querySelector('[aria-label="Renomear Limpesa"]') || wrapper.find('[aria-label="Renomear Limpesa"]').element
-  rename.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
-  await flushPromises()
-  const input = document.querySelector('.category-footer-input') || wrapper.find('.category-footer-input').element
-  expect(input.value).toBe('Limpesa')
-  input.value = 'Limpeza'
-  input.dispatchEvent(new Event('input'))
-  input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
+  await wrapper.get('[aria-label="Renomear Limpesa"]').trigger('click')
+  const input = wrapper.get('.category-form input')
+  expect(input.element.value).toBe('Limpesa')
+  await input.setValue('Limpeza')
+  await input.trigger('keydown', { key: 'Enter' })
   await flushPromises()
   expect(mocks.store.updateCategoria).toHaveBeenCalledWith('k1', { name: 'Limpeza' })
+})
+
+it('excluir categoria pergunta antes e tira a escolha', async () => {
+  mocks.store.deleteCategoria = vi.fn().mockResolvedValue({ success: true })
+  const wrapper = await render(ContaDrawer, { tipo: 'PAYABLE', conta: conta(), categorias: [{ _id: 'k1', name: 'Limpeza' }, { _id: 'k2', name: 'Fixa', isDefault: true }] })
+  expect(wrapper.find('[aria-label="Excluir Fixa"]').exists()).toBe(false)
+  await wrapper.get('[aria-label="Excluir Limpeza"]').trigger('click')
+  expect(mocks.store.deleteCategoria).not.toHaveBeenCalled()
+  const dialog = wrapper.findComponent({ name: 'AppConfirmDialog' })
+  expect(dialog.props('modelValue')).toBe(true)
+  dialog.vm.$emit('confirm')
+  await flushPromises()
+  expect(mocks.store.deleteCategoria).toHaveBeenCalledWith('k1')
+  await finish(wrapper)
+  expect(wrapper.emitted('save')[0][0].categoryId).toBe(null)
+})
+
+it('baixa: o que passa do saldo volta para o saldo, no campo e no envio', async () => {
+  const wrapper = await render(BaixaDrawer, { conta: conta() })
+  const field = wrapper.get('.currency-input')
+  await field.setValue('R$ 1000,000')
+  await flushPromises()
+  expect(field.element.value.replace(/\s/g, ' ')).toBe('R$ 100,00')
+  await field.setValue('R$ 25,50')
+  await finish(wrapper)
+  expect(wrapper.emitted('save')[0][0].amountCents).toBe(2550)
 })
 
 it('comprovante: confere tipo e segue junto da baixa', async () => {
@@ -76,4 +102,27 @@ it('comprovante: confere tipo e segue junto da baixa', async () => {
   await pick(wrapper, file)
   await finish(wrapper)
   expect(wrapper.emitted('save')[0][1]).toBe(file)
+})
+
+it('baixa: só diz que quita quando quita; centavos faltando aparecem', async () => {
+  const wrapper = await render(BaixaDrawer, { conta: conta({ amountCents: 1000000, remainingAmountCents: 1000000 }) })
+  const text = () => wrapper.get('.owed p').text().replace(/\s/g, ' ')
+  const bar = () => wrapper.get('.track .after').element.style.width
+  expect(text()).toContain('fica quitada')
+  expect(bar()).toBe('100%')
+  await wrapper.get('.currency-input').setValue('R$ 9.999,99')
+  await flushPromises()
+  expect(text()).toBe('Com este valor, ainda falta pagar R$ 0,01.')
+  expect(bar()).toBe('99%')
+})
+
+it('competência: a recusa da API abre a etapa 2 e aparece no campo', async () => {
+  const wrapper = await render(ContaDrawer, { tipo: 'PAYABLE', conta: conta(), categorias: [] })
+  await wrapper.setProps({ errors: { competenceDate: 'Mês já fechado.' } })
+  const field = wrapper.findAll('.date-field').find(item => item.text().includes('Competência'))
+  expect(field.get('[role=alert]').text()).toBe('Mês já fechado.')
+  await field.get('input').setValue('05022030')
+  expect(field.find('[role=alert]').exists()).toBe(false)
+  await finish(wrapper)
+  expect(wrapper.emitted('save')[0][0].competenceDate).toBe('2030-02-05')
 })

@@ -38,7 +38,7 @@ import { usePermissionsStore } from '@/stores/permissions'
 
 const me = (permissions: string[], isOwner = false) => ({ permissionsVersion: 'v', permissions, permissionScopes: Object.fromEntries(permissions.map((p) => [p, 'all'])), isOwner, role: { id: null, key: 'x', name: 'X', isSystem: false }, unitIds: [], catalogVersion: 1 })
 const role = (over: Record<string, unknown> = {}) => ({ _id: 'r1', key: 'fin', name: 'Financeiro', description: '', baseRole: 'recepcionista', permissions: [{ key: 'financeiro.view', scope: 'all' }], isSystem: false, systemKey: null, isProtected: false, revision: 3, memberCount: 2, updatedAt: null, ...over })
-const switchFor = (w: ReturnType<typeof mount>, label: string) => w.findAll('.ds-switch').find((s) => s.attributes('data-label') === label)!
+const switchFor = (w: ReturnType<typeof mount>, label: string) => w.findAll('.ds-switch').find((s) => s.attributes('aria-label') === label)!
 const nameField = (w: ReturnType<typeof mount>) => w.findAll('.ds-input').find((f) => f.attributes('data-label') === 'Nome do cargo')!
 const goTo = async (w: ReturnType<typeof mount>, area: string) => {
   await w.findAll('.rail-item').find((b) => b.text().startsWith(area))!.trigger('click')
@@ -50,6 +50,47 @@ beforeEach(() => {
 })
 
 describe('editor de cargo', () => {
+  it('a área Resumo abre as permissões dela, e não a Visão geral', async () => {
+    usePermissionsStore().applyFromServer(me([], true))
+    const w = mount(RoleEditorDrawer, { props: { role: role(), roles: [] }, global: { stubs } })
+    await goTo(w, 'Resumo')
+    expect(switchFor(w, 'Ver o painel')).toBeTruthy()
+    await goTo(w, 'Visão geral')
+    expect(w.findAll('.area').length).toBeGreaterThan(5)
+  })
+
+  it('no celular a área toma a tela, um voltar mostra a lista e o erro de nome leva aos dados', async () => {
+    window.matchMedia = ((query: string) => ({ matches: query.includes('max-width'), media: query, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia
+    try {
+      usePermissionsStore().applyFromServer(me([], true))
+      const w = mount(RoleEditorDrawer, { props: { role: role(), roles: [] }, global: { stubs }, attachTo: document.body })
+      await flushPromises()
+      const shown = () => [w.get('.rail').isVisible(), w.get('.content').isVisible()]
+      expect(shown()).toEqual([true, false])
+      await goTo(w, 'Agenda')
+      await flushPromises()
+      expect(shown()).toEqual([false, true])
+      expect(switchFor(w, 'Ver agenda').isVisible()).toBe(true)
+      await w.findAll('.back')[0]!.trigger('click')
+      expect(shown()).toEqual([true, false])
+      await goTo(w, 'Dados do cargo')
+      await w.get('.go').trigger('click')
+      await w.findAll('.area').find((b) => b.text().startsWith('Agenda'))!.trigger('click')
+      expect(switchFor(w, 'Ver agenda').isVisible()).toBe(true)
+      await goTo(w, 'Dados do cargo')
+      await nameField(w).find('input').setValue('')
+      await w.get('.back').trigger('click')
+      w.findComponent({ name: 'StepDrawer' }).vm.$emit('finish')
+      await flushPromises()
+      expect(shown()).toEqual([false, true])
+      expect(nameField(w).attributes('data-error')).toContain('nome')
+      expect(api.updateRole).not.toHaveBeenCalled()
+      w.unmount()
+    } finally {
+      delete (window as { matchMedia?: unknown }).matchMedia
+    }
+  })
+
   it('monta o cargo pela matriz e envia permissões e alcance', async () => {
     usePermissionsStore().applyFromServer(me([], true))
     api.createRole.mockImplementation(async (input) => ({ ...role(), ...input, _id: 'novo' }))
@@ -106,10 +147,10 @@ describe('editor de cargo', () => {
   it('busca encontra a permissão em qualquer área sem sair da tela', async () => {
     usePermissionsStore().applyFromServer(me([], true))
     const w = mount(RoleEditorDrawer, { props: { role: role(), roles: [] }, global: { stubs } })
-    const search = w.findAll('.ds-input').find((f) => f.attributes('data-label') === 'Buscar permissão')!
-    await search.find('input').setValue('estornar')
+    const search = w.get('input[aria-label="Buscar permissão"]')
+    await search.setValue('estornar')
     expect(switchFor(w, 'Estornar')).toBeTruthy()
-    await search.find('input').setValue('zzzz')
+    await search.setValue('zzzz')
     expect(w.text()).toContain('Nenhuma permissão encontrada')
   })
 
@@ -117,7 +158,7 @@ describe('editor de cargo', () => {
     usePermissionsStore().applyFromServer(me([], true))
     const modelo = role({ _id: 'r2', name: 'Recepção', permissions: [{ key: 'agenda.view', scope: 'all' }, { key: 'pacientes.view', scope: 'unit' }] })
     const w = mount(RoleEditorDrawer, { props: { role: null, roles: [modelo] }, global: { stubs } })
-    await w.findAll('.preset').find((b) => b.text() === 'Recepção')!.trigger('click')
+    await w.findAll('.chip-choice button').find((b) => b.text() === 'Recepção')!.trigger('click')
     expect(w.text()).toContain('2 de')
     expect(w.text()).toContain('Copiamos as permissões de "Recepção"')
   })
@@ -143,7 +184,7 @@ describe('acessos do membro', () => {
     const w = mount(MemberAccessDrawer, { props: { member: member(), roles: [role()] }, global: { stubs } })
     await flushPromises()
     expect(w.text()).toContain('O que Ana vê e faz')
-    const select = w.findAll('.ds-select').find((s) => s.attributes('data-label') === 'Exceção para Ver financeiro')!
+    const select = w.findAll('.ds-select').find((s) => s.attributes('aria-label') === 'Exceção para Ver financeiro')!
     await select.find('input').setValue('deny')
     expect(w.text()).toMatch(/não acessa o financeiro/i)
     await w.findAll('button').find((b) => b.text() === 'Salvar acessos')!.trigger('click')

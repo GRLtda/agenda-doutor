@@ -1,21 +1,19 @@
 <script setup>
+// Montar um modelo de anamnese: perguntas, respostas possíveis e perguntas que só aparecem conforme a resposta.
 import { ref, onMounted, computed } from 'vue'
 import { useAnamnesisStore } from '@/stores/anamnesis'
 import { apiMessage } from '@/utils/apiError'
-import {
-  Plus,
-  Trash2,
-  ChevronRight,
-  ChevronDown,
-  CornerDownRight,
-  Split,
-} from 'lucide-vue-next'
+import AnimatedIcon from '@/components/global/AnimatedIcon.vue'
 import FormInput from '@/components/global/FormInput.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
 import AppButton from '@/components/global/AppButton.vue'
 import { useToast } from '@/lib/toast'
 import StepDrawer from '@/components/global/StepDrawer.vue'
 import AppSkeleton from '@/components/global/AppSkeleton.vue'
+import RowTool from '@/components/global/RowTool.vue'
+import PatientPanel from '@/components/pages/pacientes/PatientPanel.vue'
+import { stepIcon } from '@/components/global/stepIcon'
+import AnamnesisOptions from './AnamnesisOptions.vue'
 
 const props = defineProps({
   templateIdToEdit: { type: String, default: null },
@@ -27,6 +25,7 @@ const toast = useToast()
 
 const isLoading = ref(true)
 const submitError = ref('')
+const isSaving = ref(false)
 const drawerTitle = computed(() => {
   if (isEditMode.value) return 'Editar modelo de anamnese'
   if (props.templateToDuplicate) return 'Duplicar modelo de anamnese'
@@ -40,15 +39,21 @@ const validationErrors = ref(new Set())
 const isEditMode = computed(() => !!props.templateIdToEdit && !props.templateToDuplicate)
 
 const questionTypes = [
-  { value: 'text', label: 'Texto Curto' },
-  { value: 'long_text', label: 'Texto Longo' },
+  { value: 'text', label: 'Texto curto' },
+  { value: 'long_text', label: 'Texto longo' },
   { value: 'yes_no', label: 'Sim / Não' },
   { value: 'yes_no_dontknow', label: 'Sim / Não / Não sei' },
-  { value: 'single_choice', label: 'Múltipla Escolha (1 resposta)' },
-  { value: 'multiple_choice', label: 'Múltipla Escolha (várias respostas)' },
+  { value: 'single_choice', label: 'Escolher uma resposta' },
+  { value: 'multiple_choice', label: 'Escolher várias respostas' },
 ]
 
+const hasChoices = (question) => ['single_choice', 'multiple_choice'].includes(question.questionType)
+// O aviso some assim que a pergunta é escrita.
+const titleError = (question) => (validationErrors.value.has(question._tempId) && !question.title?.trim() ? 'Escreva a pergunta.' : '')
 const isYesNo = (question) => ['yes_no', 'yes_no_dontknow'].includes(question.questionType)
+
+// Trocar o tipo da pergunta mantém as condições dela; com erro, elas voltam a aparecer para poder corrigir.
+const hasGroupError = (question) => (question.conditionalQuestions || []).some((group) => (group.questions || []).some(titleError))
 
 function generateQId() {
   return 'q_' + Math.random().toString(36).substring(2, 9)
@@ -287,12 +292,12 @@ function cleanPayload(questionArray) {
 }
 
 async function handleSubmit() {
+  if (isSaving.value) return
   submitError.value = ''
   validationErrors.value.clear()
   let isFormValid = true
 
   if (!templateName.value) {
-    toast.error('Por favor, dê um nome ao modelo.')
     validationErrors.value.add('templateName')
     isFormValid = false
   }
@@ -302,9 +307,8 @@ async function handleSubmit() {
   }
 
   if (!isFormValid) {
-    toast.error(
-      'Existem campos obrigatórios não preenchidos. Verifique os campos em vermelho.'
-    )
+    for (const question of questions.value) if (hasGroupError(question)) openConditionalGroups.value[question._tempId] = true
+    toast.error('Falta preencher os campos em vermelho.')
     return
   }
 
@@ -315,6 +319,7 @@ async function handleSubmit() {
     questions: preparedQuestions,
   }
 
+  isSaving.value = true
   try {
     if (isEditMode.value) {
       await anamnesisStore.updateTemplate(
@@ -329,6 +334,7 @@ async function handleSubmit() {
     emit('close')
   } catch (error) {
     console.error('Erro ao salvar o modelo:', error)
+    isSaving.value = false // no sucesso segue travado: a janela está fechando
     submitError.value = apiMessage(error, 'O modelo não foi salvo porque a conexão caiu. Suas perguntas continuam aqui; tente de novo.')
   }
 }
@@ -338,638 +344,88 @@ async function handleSubmit() {
   <StepDrawer
     size="xl"
     :title="drawerTitle"
-    subtitle="Configure as perguntas, opções e regras do seu modelo de anamnese."
+    subtitle="Monte as perguntas que o paciente vai responder."
     :finish-label="isEditMode ? 'Salvar alterações' : 'Criar modelo'"
+    :finish-icon="stepIcon('tick')"
     error-title="Não foi possível salvar."
+    :loading="isSaving"
     :error="submitError"
     @finish="handleSubmit"
     @close="emit('close')"
   >
+    <div v-if="isLoading" class="waiting" role="status" aria-label="Carregando modelo" aria-busy="true"><AppSkeleton height="130px" border-radius="16px" /><AppSkeleton v-for="n in 2" :key="n" height="180px" border-radius="16px" /></div>
 
-      <div class="drawer-body-padded">
-        <div v-if="isLoading" class="skeleton-wrapper">
-          <!-- Nome do Modelo Skeleton -->
-           <div class="mb-6">
-              <AppSkeleton width="150px" height="1rem" class="mb-2" />
-              <AppSkeleton width="100%" height="42px" />
-           </div>
-           
-           <hr class="separator" />
+    <template v-else>
+      <PatientPanel title="Modelo">
+        <FormInput v-model="templateName" label="Nome" placeholder="Ex.: Anamnese facial" required :error="validationErrors.has('templateName') && !templateName ? 'Dê um nome ao modelo.' : ''" />
+      </PatientPanel>
 
-           <!-- Questions List Skeleton -->
-           <div class="flex flex-col gap-6">
-              <div v-for="i in 2" :key="i" class="question-card">
-                 <div class="flex items-start gap-4">
-                    <AppSkeleton width="20px" height="20px" class="mt-2" borderRadius="50%" />
-                    <div class="flex-grow flex gap-4">
-                       <div class="flex-grow">
-                          <AppSkeleton width="80px" height="0.8rem" class="mb-2" />
-                          <AppSkeleton width="100%" height="42px" />
-                       </div>
-                       <div class="w-[220px]">
-                          <AppSkeleton width="100px" height="0.8rem" class="mb-2" />
-                          <AppSkeleton width="100%" height="42px" />
-                       </div>
+      <PatientPanel v-for="(question, qIndex) in questions" :key="question._tempId" :title="`Pergunta ${qIndex + 1}`">
+        <template #actions><RowTool icon="trash" :label="`Remover pergunta ${qIndex + 1}`" @click="removeQuestion(qIndex)" /></template>
+        <div class="question">
+          <div class="ask">
+            <FormInput v-model="question.title" label="O que perguntar" placeholder="Ex.: Você tem alguma alergia?" :error="titleError(question)" />
+            <StyledSelect v-model="question.questionType" label="Como responde" :options="questionTypes" />
+          </div>
+          <AnamnesisOptions v-if="hasChoices(question)" :options="question.options" @write="(index, text) => { question.options[index] = text }" @add="addOption(qIndex)" @remove="removeOption(qIndex, $event)" />
+
+          <template v-if="isYesNo(question) || hasGroupError(question)">
+            <AppButton class="toggle" size="sm" variant="outline" :aria-expanded="Boolean(openConditionalGroups[question._tempId])" @click="toggleConditionalGroup(question._tempId)">
+              Perguntas conforme a resposta<template v-if="question.conditionalQuestions?.length"> ({{ question.conditionalQuestions.length }})</template>
+              <AnimatedIcon class="fold" name="next" :size="16" :class="{ flip: openConditionalGroups[question._tempId] }" />
+            </AppButton>
+
+            <div v-if="openConditionalGroups[question._tempId]" class="groups">
+              <section v-for="(group, gIndex) in question.conditionalQuestions" :key="group._tempId" class="group" :aria-label="`Condição ${gIndex + 1}`">
+                <header>
+                  <span>Se responder</span>
+                  <StyledSelect v-model="group.showWhenAnswerIs" class="when" aria-label="Se responder" :options="getConditionOptions(question)" />
+                  <span class="then">perguntar:</span>
+                  <RowTool class="end" icon="trash" label="Remover esta condição" @click="removeConditionalQuestionGroup(qIndex, gIndex)" />
+                </header>
+                <div v-for="(subQuestion, sIndex) in group.questions" :key="subQuestion._tempId" class="sub">
+                  <div class="sub-line">
+                    <div class="ask">
+                      <FormInput v-model="subQuestion.title" placeholder="Ex.: Quais alergias?" :input-attrs="{ 'aria-label': 'Pergunta' }" :error="titleError(subQuestion)" />
+                      <StyledSelect v-model="subQuestion.questionType" aria-label="Como responde" :options="questionTypes" />
                     </div>
-                 </div>
-              </div>
-           </div>
-        </div>
-
-        <div v-else>
-        <FormInput
-          label="Nome do Modelo"
-          v-model="templateName"
-          placeholder="Ex: Anamnese Adulto Completa"
-          required
-          :class="{ 'has-error': validationErrors.has('templateName') }"
-        />
-
-        <hr class="separator" />
-
-        <div class="questions-list">
-          <div
-            v-for="(question, qIndex) in questions"
-            :key="question._tempId"
-            class="question-card"
-          >
-            <div class="question-header">
-              <span class="question-number">{{ qIndex + 1 }}.</span>
-              <div class="form-group-inline">
-                <FormInput
-                  label="Pergunta"
-                  v-model="question.title"
-                  placeholder="Ex: Você tem alguma alergia?"
-                  class="question-title-input"
-                  :class="{ 'has-error': validationErrors.has(question._tempId) }"
-                />
-                <StyledSelect
-                  label="Tipo de Resposta"
-                  v-model="question.questionType"
-                  :options="questionTypes"
-                  class="question-type-select"
-                />
-              </div>
-              <AppButton
-                variant="dangerous"
-                size="sm"
-                @click="removeQuestion(qIndex)"
-                title="Remover Pergunta"
-                class="mt-6"
-              >
-                <Trash2 :size="18" />
-              </AppButton>
-            </div>
-
-            <div
-              v-if="
-                question.questionType === 'single_choice' ||
-                question.questionType === 'multiple_choice'
-              "
-              class="options-wrapper"
-            >
-              <label class="options-label">Opções de Resposta</label>
-              <div
-                v-for="(option, oIndex) in question.options"
-                :key="oIndex"
-                class="option-input-wrapper"
-              >
-                <FormInput
-                  :label="`Opção ${oIndex + 1}`"
-                  :hideLabel="true"
-                  v-model="question.options[oIndex]"
-                  placeholder="Digite o texto da opção"
-                />
-                <AppButton
-                  variant="dangerous"
-                  size="sm"
-                  @click="removeOption(qIndex, oIndex)"
-                  class="mt-0 p-1"
-                >
-                  <Trash2 :size="16" />
-                </AppButton>
-              </div>
-              <AppButton variant="secondary" size="sm" @click="addOption(qIndex)" class="mt-2">
-                <Plus :size="16" /> Adicionar Opção
-              </AppButton>
-            </div>
-
-            <div
-              class="conditional-section"
-              v-if="
-                isYesNo(question)"
-            >
-              <button
-                class="btn-toggle-conditional"
-                @click="toggleConditionalGroup(question._tempId)"
-              >
-                <ChevronRight
-                  :size="16"
-                  v-if="!openConditionalGroups[question._tempId]"
-                />
-                <ChevronDown :size="16" v-else />
-                Perguntas Condicionais
-                <span
-                  class="badge"
-                  v-if="question.conditionalQuestions?.length > 0"
-                >
-                  {{ question.conditionalQuestions.length }}
-                </span>
-              </button>
-
-              <div
-                class="conditional-groups-wrapper"
-                v-if="openConditionalGroups[question._tempId]"
-              >
-                <div
-                  v-for="(group, gIndex) in question.conditionalQuestions"
-                  :key="group._tempId"
-                  class="conditional-group"
-                >
-                  <div class="group-header">
-                    <div class="condition-row">
-                      <div class="condition-label-box">
-                        <Split :size="16" class="text-blue-500" />
-                        <span>Se a resposta for:</span>
-                      </div>
-                      <StyledSelect
-                        :hideLabel="true"
-                        v-model="group.showWhenAnswerIs"
-                        :options="getConditionOptions(question)"
-                        class="condition-select"
-                      />
-                      <button
-                        class="btn-icon btn-delete-option ml-auto"
-                        @click="removeConditionalQuestionGroup(qIndex, gIndex)"
-                        title="Remover este grupo condicional"
-                      >
-                        <Trash2 :size="16" />
-                      </button>
-                    </div>
-
-                    <div class="sub-questions-divider">
-                      <span class="divider-label">Perguntas deste grupo</span>
-                      <hr />
-                    </div>
+                    <RowTool icon="trash" label="Remover pergunta" @click="removeConditionalQuestion(qIndex, gIndex, sIndex)" />
                   </div>
-
-                  <div class="sub-question-list">
-                    <div
-                      v-for="(subQuestion, sIndex) in group.questions"
-                      :key="subQuestion._tempId"
-                      class="sub-question-card"
-                    >
-                      <CornerDownRight :size="18" class="sub-q-icon" />
-
-                      <div class="sub-question-content-wrapper">
-                        <div class="form-group-inline">
-                          <FormInput
-                            label="Sub-Pergunta"
-                            :hideLabel="true"
-                            v-model="subQuestion.title"
-                            placeholder="Ex: Quais alergias?"
-                            class="question-title-input"
-                            :class="{
-                              'has-error': validationErrors.has(subQuestion._tempId),
-                            }"
-                          />
-                          <StyledSelect
-                            label="Tipo da Sub-Pergunta"
-                            :hideLabel="true"
-                            v-model="subQuestion.questionType"
-                            :options="questionTypes"
-                            class="question-type-select"
-                          />
-                        </div>
-
-                        <div
-                          v-if="
-                            subQuestion.questionType === 'single_choice' ||
-                            subQuestion.questionType === 'multiple_choice'
-                          "
-                          class="options-wrapper sub-options-wrapper"
-                        >
-                          <div
-                            v-for="(option, oIndex) in subQuestion.options"
-                            :key="oIndex"
-                            class="option-input-wrapper"
-                          >
-                            <FormInput
-                              :label="`Opção ${oIndex + 1}`"
-                              :hideLabel="true"
-                              v-model="subQuestion.options[oIndex]"
-                              placeholder="Digite o texto da opção"
-                            />
-                            <button
-                              class="btn-icon btn-delete-option"
-                              @click="
-                                removeSubQuestionOption(
-                                  qIndex,
-                                  gIndex,
-                                  sIndex,
-                                  oIndex
-                                )
-                              "
-                            >
-                              <Trash2 :size="16" />
-                            </button>
-                          </div>
-                          <button
-                            class="add-option-btn"
-                            @click="
-                              addSubQuestionOption(qIndex, gIndex, sIndex)
-                            "
-                          >
-                            <Plus :size="16" /> Adicionar Opção
-                          </button>
-                        </div>
-                      </div>
-                      <button
-                        class="btn-icon btn-delete"
-                        @click="
-                          removeConditionalQuestion(qIndex, gIndex, sIndex)
-                        "
-                        title="Remover Sub-Pergunta"
-                      >
-                        <Trash2 :size="16" />
-                      </button>
-                    </div>
-                  </div>
-                  <AppButton
-                    variant="secondary"
-                    size="sm"
-                    @click="addConditionalQuestion(qIndex, gIndex)"
-                    class="mt-2"
-                  >
-                    <Plus :size="16" /> Adicionar Sub-Pergunta
-                  </AppButton>
+                  <AnamnesisOptions v-if="hasChoices(subQuestion)" :options="subQuestion.options" @write="(index, text) => { subQuestion.options[index] = text }" @add="addSubQuestionOption(qIndex, gIndex, sIndex)" @remove="removeSubQuestionOption(qIndex, gIndex, sIndex, $event)" />
                 </div>
-
-                <AppButton
-                  variant="secondary"
-                  size="sm"
-                  @click="addConditionalQuestionGroup(qIndex)"
-                  class="mt-4"
-                >
-                  <Plus :size="16" /> Adicionar Outra Condição
-                </AppButton>
-              </div>
+                <AppButton class="toggle" size="sm" variant="outline" @click="addConditionalQuestion(qIndex, gIndex)"><AnimatedIcon name="add" :size="16" />Pergunta</AppButton>
+              </section>
+              <AppButton class="toggle" size="sm" variant="outline" @click="addConditionalQuestionGroup(qIndex)"><AnimatedIcon name="add" :size="16" />{{ question.conditionalQuestions?.length ? 'Outra condição' : 'Condição' }}</AppButton>
             </div>
-            </div>
+          </template>
         </div>
+      </PatientPanel>
 
-        </div>
-
-        <AppButton variant="secondary" @click="addNewQuestion" class="btn-add-main" :disabled="isLoading">
-          <Plus :size="20" />
-          Adicionar Pergunta Principal
-        </AppButton>
-      </div>
-
+      <AppButton variant="outline" @click="addNewQuestion"><AnimatedIcon name="add" :size="18" />Nova pergunta</AppButton>
+    </template>
   </StepDrawer>
 </template>
 
 <style scoped>
-
-.separator {
-  border: 0;
-  border-top: 1px solid var(--ds-slate-200);
-  margin: 1.5rem 0;
-}
-
-.questions-list {
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-}
-
-.question-card {
-  background: var(--branco);
-  border: 1px solid var(--ds-slate-200);
-  border-radius: 0.75rem;
-  padding: 1.5rem;
-  transition: box-shadow 0.2s ease;
-}
-.question-card:focus-within {
-  border-color: var(--azul-principal-leve);
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
-}
-
-.question-header {
-  display: flex;
-  align-items: flex-start;
-  gap: 1rem;
-  width: 100%;
-}
-
-.question-number {
-  font-family: var(--fonte-titulo);
-  font-size: 1.125rem;
-  font-weight: 600;
-  color: var(--azul-principal);
-  /* padding-top: 0.75rem; */
-}
-
-.form-group-inline {
-  display: flex;
-  flex-grow: 1;
-  gap: 1rem;
-  align-items: flex-end;
-}
-.question-title-input {
-  flex-grow: 1;
-}
-.question-type-select {
-  width: 220px;
-  flex-shrink: 0;
-  margin-bottom: 1.25em;
-}
-
-.btn-icon {
-  padding: 0.5rem;
-  background: none;
-  border: none;
-  border-radius: 50%;
-  cursor: pointer;
-  color: var(--cinza-texto);
-  transition:
-    background-color 0.2s ease,
-    color 0.2s ease,
-    transform 0.2s ease;
-  margin-top: 1.75rem;
-}
-.btn-icon:hover {
-  background-color: var(--ds-slate-100);
-  color: var(--preto);
-  transform: scale(1.05);
-}
-.btn-icon.btn-delete:hover {
-  background-color: var(--ds-red-100);
-  color: var(--ds-red-500);
-  transform: scale(1.05);
-}
-.btn-icon.btn-delete-option {
-  color: var(--ds-slate-400);
-  margin-top: 0;
-  padding: 0.25rem;
-}
-.btn-icon.btn-delete-option:hover {
-  background-color: var(--ds-red-100);
-  color: var(--ds-red-500);
-  transform: scale(1.05);
-}
-
-.options-wrapper {
-  padding-left: 2.5rem;
-  margin-top: 1rem;
-  border-top: 1px solid var(--ds-slate-100);
-  padding-top: 1rem;
-}
-.options-label {
-  display: block;
-  font-weight: 500;
-  color: var(--ds-slate-700);
-  margin-bottom: 0.75rem;
-  font-size: 0.9rem;
-}
-.option-input-wrapper {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-.option-input-wrapper .form-group {
-  flex-grow: 1;
-  margin-bottom: 0.5rem;
-}
-
-.add-option-btn {
-  background: none;
-  border: none;
-  color: var(--azul-principal);
-  font-weight: 600;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  margin-top: 0.5rem;
-  font-size: 0.9rem;
-  padding: 0.4rem 0.6rem;
-  border-radius: 0.375rem;
-  transition: background-color 0.2s ease;
-}
-.add-option-btn:hover {
-  background-color: var(--ds-indigo-50);
-}
-
-.btn-add-main {
-  width: 100%;
-  margin-top: 2rem;
-  justify-content: center;
-}
-
-.btn-toggle-conditional {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  background: none;
-  border: none;
-  cursor: pointer;
-  font-weight: 600;
-  color: var(--cinza-texto);
-  font-size: 0.9rem;
-  padding: 0.25rem 0.5rem;
-  border-radius: 0.25rem;
-  transition:
-    background-color 0.2s ease,
-    color 0.2s ease;
-}
-.btn-toggle-conditional:hover {
-  background-color: var(--ds-slate-100);
-  color: var(--preto);
-}
-.badge {
-  background-color: var(--ds-indigo-100);
-  color: var(--ds-indigo-600);
-  font-size: 0.75rem;
-  font-weight: 600;
-  padding: 0.1rem 0.4rem;
-  border-radius: 0.5rem;
-  margin-left: 0.25rem;
-}
-
-.conditional-groups-wrapper {
-  margin-top: 1rem;
-  padding-left: 1rem;
-  border-left: 2px solid var(--ds-slate-200);
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-}
-
-.conditional-group {
-  background-color: var(--ds-slate-50);
-  border-radius: 0.5rem;
-  padding: 1rem;
-  border: 1px solid var(--ds-slate-200);
-}
-
-.group-header {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  margin-bottom: 1rem;
-}
-
-.condition-row {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  width: 100%;
-}
-
-.condition-label-box {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: 0.9rem;
-  font-weight: 600;
-  color: var(--ds-slate-700);
-  background-color: var(--ds-indigo-50);
-  border-radius: 6px;
-  border: 1px solid var(--ds-indigo-100);
-  height: 38px;
-  padding: 0 0.75rem;
-}
-
-.text-blue-500 {
-  color: var(--azul-principal);
-}
-
-.sub-questions-divider {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  margin-top: 0.25rem;
-}
-
-.sub-questions-divider hr {
-  flex-grow: 1;
-  border: 0;
-  border-top: 1px dashed var(--ds-slate-300);
-}
-
-.divider-label {
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--ds-slate-500);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-.condition-select {
-  width: 180px;
-  flex-shrink: 0;
-}
-
-.ml-auto {
-  margin-left: auto;
-}
-
-.condition-row .btn-icon {
-  margin-top: 0;
-}
-
-.sub-question-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-.sub-question-card {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.75rem;
-}
-.sub-q-icon {
-  color: var(--ds-slate-400);
-  flex-shrink: 0;
-  margin-top: 0.85rem;
-}
-.sub-question-card .form-group-inline {
-  align-items: flex-start;
-}
-.sub-question-card .btn-icon {
-  margin-top: 0.5rem;
-}
-
-.sub-question-content-wrapper {
-  flex-grow: 1;
-  display: flex;
-  flex-direction: column;
-}
-
-.sub-options-wrapper {
-  padding-left: 0;
-  margin-top: 0.75rem;
-  border-top: 1px solid var(--ds-slate-100);
-  padding-top: 0.75rem;
-}
-
-.has-error :deep(input),
-.has-error :deep(textarea) {
-  border-color: var(--ds-red-500) !important;
-  background-color: var(--ds-red-100) !important;
-}
-
-.has-error :deep(input:focus),
-.has-error :deep(textarea:focus) {
-  border-color: var(--ds-red-500) !important;
-  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.2) !important;
-}
-
-@media (max-width: 768px) {
-  .question-header {
-    gap: 0.5rem;
-  }
-
-  .form-group-inline {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0.5rem;
-    align-items: flex-start;
-  }
-
-  .question-type-select {
-    width: 100%;
-    margin-bottom: 0;
-  }
-
-  .btn-icon {
-    margin-top: 0.5rem;
-  }
-
-  .options-wrapper {
-    padding-left: 1rem;
-    margin-top: 1rem;
-  }
-
-  .group-header {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.75rem;
-    margin-bottom: 0.75rem;
-  }
-
-  .condition-select {
-    width: 100%;
-  }
-
-  .group-header .btn-icon {
-    margin-left: 0;
-    align-self: flex-end;
-  }
-
-  .sub-q-icon {
-    margin-top: 0.5rem;
-  }
+.waiting, .question, .groups { display: grid; gap: var(--ds-space-4); }
+.ask { display: grid; grid-template-columns: minmax(0, 1fr) 230px; align-items: start; gap: var(--ds-space-3); }
+.toggle { justify-self: start; }
+.fold { transform: rotate(90deg); }
+.fold.flip { transform: rotate(-90deg); }
+/* O traço liga as perguntas condicionais à pergunta de cima. */
+.groups { padding-left: var(--ds-space-4); border-left: 2px solid var(--ds-border); }
+.group { display: grid; gap: var(--ds-space-3); }
+.group + .group { padding-top: var(--ds-space-4); border-top: 1px solid var(--ds-border); }
+.group > header { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2); font-size: var(--ds-font-base); font-weight: 500; }
+.when { width: 130px; }
+.end { margin-left: auto; }
+.sub { display: grid; gap: var(--ds-space-3); }
+.sub-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: var(--ds-space-1); }
+/* A lixeira fica no meio do campo, mesmo com erro embaixo dele. */
+.sub-line > :last-child { margin-top: calc((var(--ds-control-height) - 40px) / 2); }
+@media (max-width: 640px) {
+  .ask { grid-template-columns: minmax(0, 1fr); }
+  .groups { padding-left: var(--ds-space-3); }
+  .then { display: none; }
 }
 </style>

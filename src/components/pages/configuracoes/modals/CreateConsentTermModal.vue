@@ -1,6 +1,7 @@
 <script setup>
+// Escrever um modelo de termo, com dados do paciente que entram sozinhos. Documentação: docs/termos-e-anamneses.md
 import { procedureLabel } from '@/utils/procedureCatalog'
-import { ref, onMounted, onBeforeUnmount, computed, watch } from 'vue'
+import { ref, onMounted, onBeforeUnmount, computed } from 'vue'
 import { useConsentTermsStore } from '@/stores/consent-terms'
 import { apiMessage } from '@/utils/apiError'
 import { useToast } from '@/lib/toast'
@@ -8,6 +9,9 @@ import StepDrawer from '@/components/global/StepDrawer.vue'
 import FormInput from '@/components/global/FormInput.vue'
 import StyledMultiSelect from '@/components/global/StyledMultiSelect.vue'
 import { useProceduresStore } from '@/stores/procedures'
+import AppSkeleton from '@/components/global/AppSkeleton.vue'
+import PatientPanel from '@/components/pages/pacientes/PatientPanel.vue'
+import { stepIcon } from '@/components/global/stepIcon'
 import EditorToolbar from '@/components/shared/EditorToolbar.vue'
 
 // TipTap imports
@@ -72,9 +76,11 @@ const consentTermsStore = useConsentTermsStore()
 const toast = useToast()
 
 const isLoading = ref(false)
+const isOpening = ref(true) // só ao abrir; salvando, o texto continua à vista
 const submitError = ref('')
 const templateName = ref('')
-const activeTab = ref('variables') // 'variables' ou 'formatting'
+const nameError = ref('')
+const contentError = ref('')
 
 const isEditMode = computed(() => !!props.templateIdToEdit)
 
@@ -85,13 +91,13 @@ const procedureOptions = computed(() => proceduresStore.procedures.map((p) => ({
 
 // Tags disponíveis para inserção
 const availableTags = [
-  { tag: '{paciente}', label: 'Nome Completo do Paciente' },
-  { tag: '{primeiro_nome}', label: 'Primeiro Nome' },
-  { tag: '{cpf}', label: 'CPF do Paciente' },
-  { tag: '{data_nascimento}', label: 'Data de Nascimento' },
-  { tag: '{data_atual}', label: 'Data Atual' },
-  { tag: '{clinica}', label: 'Nome da Clínica' },
-  { tag: '{nome_medico}', label: 'Nome do Profissional' },
+  { tag: '{paciente}', label: 'Nome completo' },
+  { tag: '{primeiro_nome}', label: 'Primeiro nome' },
+  { tag: '{cpf}', label: 'CPF' },
+  { tag: '{data_nascimento}', label: 'Data de nascimento' },
+  { tag: '{data_atual}', label: 'Data de hoje' },
+  { tag: '{clinica}', label: 'Nome da clínica' },
+  { tag: '{nome_medico}', label: 'Nome do profissional' },
 ]
 
 // Formato de tag para exibir no editor (estilizado como highlight)
@@ -181,6 +187,7 @@ onMounted(async () => {
   } finally {
     setTimeout(() => {
       isLoading.value = false
+      isOpening.value = false
     }, 300)
   }
 })
@@ -196,15 +203,16 @@ function focusEditor() {
 }
 
 async function handleSubmit() {
-  submitError.value = ''
+  if (isLoading.value) return
+  submitError.value = nameError.value = contentError.value = ''
   if (!templateName.value.trim()) {
-    toast.error('O nome do modelo é obrigatório.')
+    nameError.value = 'Dê um nome ao modelo.'
     return
   }
   
   const content = editor.value?.getHTML() || ''
   if (!content.trim() || content === '<p></p>') {
-    toast.error('O conteúdo do modelo é obrigatório.')
+    contentError.value = 'Escreva o texto do termo.'
     return
   }
 
@@ -236,343 +244,67 @@ async function handleSubmit() {
   <StepDrawer
     size="xl"
     :title="isEditMode ? 'Editar modelo' : 'Novo modelo de termo'"
-    subtitle="Crie um modelo de termo de consentimento com texto formatado e variáveis dinâmicas."
+    subtitle="O paciente lê e assina este texto."
     :finish-label="isEditMode ? 'Salvar alterações' : 'Criar modelo'"
+    :finish-icon="stepIcon('tick')"
     error-title="Não foi possível salvar."
     :loading="isLoading"
     :error="submitError"
     @finish="handleSubmit"
     @close="emit('close')"
   >
+    <div v-if="isOpening" class="waiting" role="status" aria-label="Carregando modelo" aria-busy="true"><AppSkeleton height="190px" border-radius="16px" /><AppSkeleton height="420px" border-radius="16px" /></div>
 
-    <!-- Loading State -->
-    <div v-if="isLoading" class="loading-state">
-      <div class="spinner"></div>
-      <p>Carregando...</p>
-    </div>
-
-    <!-- Content -->
-    <div v-else class="drawer-content">
-      <FormInput
-        v-model="templateName"
-        label="Nome do Modelo"
-        placeholder="Ex: Termo de Consentimento para Procedimentos Estéticos"
-      />
-
-      <div class="procedures-link">
-        <StyledMultiSelect
-          v-model="linkedProcedures"
-          label="Procedimentos que pedem este termo"
-          :options="procedureOptions"
-          placeholder="Nenhum (opcional)"
-        />
-        <p class="procedures-link-hint">No atendimento, o termo aparece como “Sugerido” quando um destes procedimentos está na consulta.</p>
-      </div>
-
-      <div class="editor-section">
-        <div class="editor-container">
-          <label class="editor-label">Conteúdo do Termo</label>
-          <div class="rich-editor-wrapper">
-            <EditorToolbar v-if="editor" :editor="editor" />
-            <div class="rich-editor-content" @click="focusEditor">
-              <EditorContent v-if="editor" :editor="editor" style="height: 100%; outline: none;" />
-            </div>
+    <template v-else>
+      <PatientPanel title="Modelo">
+        <div class="fields">
+          <FormInput v-model="templateName" label="Nome" placeholder="Ex.: Termo de toxina botulínica" :error="nameError" @update:model-value="nameError = ''" />
+          <div>
+            <StyledMultiSelect v-model="linkedProcedures" label="Procedimentos que pedem este termo" :options="procedureOptions" placeholder="Nenhum (opcional)" />
+            <p class="help">No atendimento deles, o termo aparece como sugerido.</p>
           </div>
         </div>
+      </PatientPanel>
 
-        <!-- Painel de Variáveis - Agora embaixo -->
-        <div class="tags-panel">
-          <div class="tags-panel-header">
-            <span class="tags-panel-title">Variáveis Dinâmicas</span>
-            <span class="tags-panel-hint">Clique para inserir no texto</span>
-          </div>
-          <div class="tags-list-horizontal">
-            <button
-              v-for="item in availableTags"
-              :key="item.tag"
-              @click="insertTag(item.tag)"
-              class="tag-button-compact"
-              :title="item.label"
-            >
-              <span class="tag-code">{{ item.tag }}</span>
-            </button>
-          </div>
+      <PatientPanel title="Texto do termo" flush>
+        <EditorToolbar v-if="editor" :editor="editor" />
+        <div class="paper" @click="focusEditor"><EditorContent v-if="editor" :editor="editor" /></div>
+        <div class="tags">
+          <p>Toque para pôr no texto. O sistema troca pelo dado de cada paciente.</p>
+          <div><button v-for="item in availableTags" :key="item.tag" type="button" :title="`Entra no texto como ${item.tag}`" @click="insertTag(item.tag)">{{ item.label }}</button></div>
         </div>
-      </div>
-    </div>
-
+        <p v-if="contentError" class="error" role="alert">{{ contentError }}</p>
+      </PatientPanel>
+    </template>
   </StepDrawer>
 </template>
 
 <style scoped>
+.waiting { display: grid; gap: var(--ds-space-4); }
+.help { margin: 6px 0 0; font-size: var(--ds-font-sm); line-height: 1.4; color: var(--ds-text-muted); }
+.paper { overflow-y: auto; min-height: 300px; max-height: 60vh; padding: var(--ds-space-5) var(--ds-space-6); font-size: var(--ds-font-md); line-height: 1.6; cursor: text; }
+.tags { display: grid; gap: var(--ds-space-3); padding: var(--ds-space-3) var(--ds-space-4); border-top: 1px solid var(--ds-border); }
+.tags p { margin: 0; font-size: var(--ds-font-sm); line-height: 1.4; color: var(--ds-text-muted); }
+.tags > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.tags button { min-height: 32px; padding: 0 10px; border: 1px solid var(--ds-border-control); border-radius: var(--ds-radius-sm); background: var(--ds-control-bg); font: inherit; font-size: var(--ds-font-sm); color: var(--ds-text-secondary); cursor: pointer; }
+.tags button:hover { border-color: var(--ds-border-control-hover); color: var(--ds-text); }
+.tags button:focus-visible { outline: 2px solid var(--ds-border-focus); outline-offset: 1px; }
+.error { margin: 0; padding: var(--ds-space-3) var(--ds-space-4); border-top: 1px solid var(--ds-border-danger); font-size: var(--ds-font-xs); font-weight: 500; color: var(--ds-text-danger); }
 
-h2 {
-  font-size: 1.25rem;
-  font-weight: 600;
-  color: var(--preto);
-  margin: 0;
-}
-
-.mb-4 {
-  margin-bottom: 1rem;
-}
-
-.editor-section {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  flex: 1;
-  min-height: 400px;
-}
-
-.editor-container {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-}
-
-.editor-label {
-  display: block;
-  font-weight: 500;
-  font-size: 0.875rem;
-  color: var(--preto);
-  margin-bottom: 0.5rem;
-}
-
-.rich-editor-wrapper {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  border: 1px solid var(--ds-slate-300);
-  border-radius: 0.75rem;
-  overflow: hidden;
-  background-color: var(--branco);
-  transition: border-color 0.2s, box-shadow 0.2s;
-}
-
-.rich-editor-wrapper:focus-within {
-  border-color: var(--azul-principal);
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
-}
-
-.rich-editor-content {
-  flex: 1;
-  overflow-y: auto;
-  padding: 1rem;
-  min-height: 300px;
-  cursor: text;
-}
-
-.rich-editor-content :deep(.ProseMirror) {
-  min-height: 100%;
-  outline: none;
-}
-
-.rich-editor-content :deep(.ProseMirror p) {
-  margin: 0 0 0.75rem 0;
-}
-
-.rich-editor-content :deep(.ProseMirror h1) {
-  font-size: 1.5rem;
-  font-weight: 600;
-  margin: 0 0 1rem 0;
-  color: var(--preto);
-}
-
-.rich-editor-content :deep(.ProseMirror h2) {
-  font-size: 1.25rem;
-  font-weight: 600;
-  margin: 0 0 0.75rem 0;
-  color: var(--preto);
-}
-
-.rich-editor-content :deep(.variable-tag) {
-  background-color: var(--ds-indigo-50);
-  color: var(--azul-principal);
-  padding: 0.125rem 0.375rem;
-  border-radius: 0.25rem;
-  font-family: 'Fira Code', 'Consolas', monospace;
-  font-size: 0.875rem;
-  font-weight: 500;
-  display: inline-block;
-  margin: 0 0.1rem;
-  user-select: all; /* Facilita selecionar a tag inteira */
-}
-
-.rich-editor-content :deep(.variable-tag.ProseMirror-selectednode) {
-  background-color: var(--ds-brand-100); /* Azul um pouco mais escuro para indicar seleção */
-  color: var(--azul-principal) !important; /* Força a cor do texto */
-  outline: 1px solid var(--azul-principal);
-}
-
-.rich-editor-content :deep(.ProseMirror h3) {
-  font-size: 1.1rem;
-  font-weight: 600;
-  margin: 0 0 0.5rem 0;
-  color: var(--preto);
-}
-
-.rich-editor-content :deep(.ProseMirror ul),
-.rich-editor-content :deep(.ProseMirror ol) {
-  padding-left: 1.5rem;
-  margin: 0 0 0.75rem 0;
-}
-
-.rich-editor-content :deep(.ProseMirror li) {
-  margin-bottom: 0.25rem;
-}
-
-.rich-editor-content :deep(.ProseMirror blockquote) {
-  border-left: 3px solid var(--azul-principal);
-  padding-left: 1rem;
-  margin: 0 0 0.75rem 0;
-  color: var(--cinza-texto);
-}
-
-.rich-editor-content :deep(.ProseMirror strong),
-.rich-editor-content :deep(.ProseMirror b) {
-  font-weight: 700;
-  color: var(--preto);
-}
-
-.rich-editor-content :deep(.ProseMirror em),
-.rich-editor-content :deep(.ProseMirror i) {
-  font-style: italic;
-}
-
-.rich-editor-content :deep(.ProseMirror s),
-.rich-editor-content :deep(.ProseMirror strike),
-.rich-editor-content :deep(.ProseMirror del) {
-  text-decoration: line-through;
-}
-
-.rich-editor-content :deep(.ProseMirror code) {
-  background-color: var(--ds-slate-100);
-  color: var(--ds-fuchsia-600); /* Roxo para destacar código */
-  padding: 0.125rem 0.25rem;
-  border-radius: 0.25rem;
-  font-family: 'Fira Code', 'Consolas', monospace;
-  font-size: 0.875em;
-}
-
-/* Tags Panel - Layout Horizontal */
-.tags-panel {
-  background: var(--ds-slate-50);
-  border: 1px solid var(--ds-slate-200);
-  border-radius: 0.75rem;
-  padding: 0.75rem 1rem;
-}
-
-.tags-panel-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 0.75rem;
-}
-
-.tags-panel-title {
-  font-size: 0.875rem;
-  font-weight: 500;
-  color: var(--preto);
-}
-
-.tags-panel-hint {
-  font-size: 0.75rem;
-  color: var(--cinza-texto);
-}
-
-.tags-list-horizontal {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.tag-button-compact {
-  display: flex;
-  align-items: center;
-  padding: 0.375rem 0.625rem;
-  background: var(--branco);
-  border: 1px solid var(--ds-slate-200);
-  border-radius: 0.5rem;
-  cursor: pointer;
-  transition: border-color 0.2s, background-color 0.2s;
-}
-
-.tag-button-compact:hover {
-  border-color: var(--azul-principal);
-  background-color: var(--ds-indigo-50);
-}
-
-.tag-button-compact .tag-code {
-  font-family: 'Fira Code', 'Consolas', monospace;
-  font-size: 0.75rem;
-  color: var(--azul-principal);
-}
-
-.tag-code {
-  font-family: 'Fira Code', 'Consolas', monospace;
-  font-size: 0.75rem;
-  color: var(--azul-principal);
-  background: var(--ds-indigo-50);
-  padding: 0.125rem 0.375rem;
-  border-radius: 0.25rem;
-}
-
-.tag-label {
-  font-size: 0.75rem;
-  color: var(--cinza-texto);
-}
-
-/* Loading State */
-.loading-state {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 4rem;
-  gap: 1rem;
-}
-
-.spinner {
-  width: 40px;
-  height: 40px;
-  border: 4px solid var(--azul-principal);
-  border-bottom-color: transparent;
-  border-radius: 50%;
-  animation: spin 1s linear infinite;
-}
-
-@keyframes spin {
-  to { transform: rotate(360deg); }
-}
-
-@media (max-width: 768px) {
-
-  .editor-section {
-    display: flex;
-    flex-direction: column;
-    gap: 1rem;
-    min-height: auto;
-  }
-
-  .tags-panel {
-    order: 1;
-    max-height: none;
-  }
-
-  .tab-content {
-    max-height: 200px;
-    overflow-y: auto;
-  }
-
-  .editor-container {
-    order: 2;
-  }
-
-  .rich-editor-content {
-    min-height: 250px;
-  }
-}
-.procedures-link { display: flex; flex-direction: column; gap: 0.375rem; }
-.procedures-link-hint { margin: 0; font-size: 0.75rem; color: var(--ds-slate-500); }
+.paper :deep(.ProseMirror) { min-height: 100%; outline: none; }
+.paper :deep(.ProseMirror p) { margin: 0 0 0.75rem; }
+.paper :deep(.ProseMirror :is(h1, h2, h3)) { margin: 0 0 0.75rem; font-weight: 600; line-height: 1.3; color: var(--ds-text); }
+.paper :deep(.ProseMirror h1) { font-size: 1.5rem; }
+.paper :deep(.ProseMirror h2) { font-size: 1.25rem; }
+.paper :deep(.ProseMirror h3) { font-size: 1.1rem; }
+.paper :deep(.ProseMirror :is(ul, ol)) { margin: 0 0 0.75rem; padding-left: 1.5rem; }
+.paper :deep(.ProseMirror ul) { list-style: disc; }
+.paper :deep(.ProseMirror ol) { list-style: decimal; }
+.paper :deep(.ProseMirror li) { margin-bottom: 0.25rem; }
+.paper :deep(.ProseMirror blockquote) { margin: 0 0 0.75rem; padding-left: 1rem; border-left: 3px solid var(--ds-border-control); color: var(--ds-text-secondary); }
+.paper :deep(.ProseMirror strong) { font-weight: 700; }
+.paper :deep(.ProseMirror code) { padding: 0.125rem 0.25rem; border-radius: 0.25rem; background: var(--ds-surface-muted); font-size: 0.875em; }
+.paper :deep(.variable-tag) { display: inline-block; margin: 0 0.1rem; padding: 0 0.375rem; border-radius: 0.25rem; background: var(--ds-surface-brand); font-size: 0.9em; font-weight: 500; color: var(--azul-principal); user-select: all; }
+.paper :deep(.variable-tag.ProseMirror-selectednode) { outline: 1px solid var(--azul-principal); }
+@media (max-width: 640px) { .paper { min-height: 250px; padding: var(--ds-space-4) var(--ds-space-3); } .tags { padding-inline: var(--ds-space-3); } .tags button { min-height: 40px; } }
 </style>

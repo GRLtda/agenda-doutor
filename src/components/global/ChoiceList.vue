@@ -20,7 +20,7 @@ const props = defineProps({
   error: { type: String, default: '' }, // erro do campo
 })
 const emit = defineEmits(['search', 'retry'])
-const selected = defineModel({ type: [String, Number], default: null })
+const selected = defineModel({ type: /** @type {import('vue').PropType<string | number | null>} */ ([String, Number]), default: null })
 const id = useId()
 
 const text = ref('')

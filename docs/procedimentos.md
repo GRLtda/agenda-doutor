@@ -18,6 +18,7 @@ Tela `/procedimentos` (`procedimentos.view`): o que a clínica oferece, por quan
 - **Busca:** nome, categoria ou descrição, dentro da categoria escolhida.
 - **Aberto:** o primeiro já vem aberto em tela larga. Em até 620px de espaço, abre no toque e toma a tela.
 - **Depois de salvar:** em tela larga o procedimento fica aberto e à vista; o filtro só sai se o esconderia. `?create=1` abre a janela.
+- **Salvar sem nome ou preço:** a janela volta para a etapa e mostra o erro no campo.
 - **Excluir** pergunta antes. É exclusão lógica: atendimentos e orçamentos antigos não mudam.
 
 ## Quanto sobra

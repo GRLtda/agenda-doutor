@@ -178,7 +178,7 @@ describe('telas do funil', () => {
     await flushPromises()
     expect(w.text()).toContain('Achou caro')
     expect(w.text()).not.toContain('R$')
-    await w.find('.funnel-lost__item').trigger('click')
+    await w.find('.panel button').trigger('click')
     expect(w.emitted('open')).toEqual([['f1']])
   })
 

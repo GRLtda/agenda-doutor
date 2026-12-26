@@ -28,6 +28,8 @@ const props = defineProps({
   // e os botões do meio logo depois (ex.: Detalhes do agendamento: Confirmar, Cancelar, Excluir).
   // O fechar fica no círculo de fora (web) ou no X do cabeçalho (celular).
   actionsFooter: { type: Boolean, default: false },
+  // No celular, o espaço `aside` fica ao lado do título (ex.: foto), em vez de descer para uma linha própria.
+  asideBesideTitle: { type: Boolean, default: false },
   // Painel secundário ao lado (ex.: Detalhes do agendamento > Execuções). Conteúdo no slot "secondary".
   secondaryOpen: { type: Boolean, default: false },
   secondaryLabel: { type: String, default: 'Painel secundário' },
@@ -131,7 +133,7 @@ watch(() => props.success, (on) => {
           <h2>{{ title }}</h2>
           <p v-if="subtitle" :class="{ 'is-badge': subtitleBadge }">{{ subtitle }}</p>
         </div>
-        <div v-if="$slots.aside" class="sd-aside"><slot name="aside" /></div>
+        <div v-if="$slots.aside" class="sd-aside" :class="{ 'is-beside': asideBesideTitle }"><slot name="aside" /></div>
         <!-- Só no celular. Na web o SideDrawer já desenha o botão redondo fora do painel. -->
         <button type="button" class="sd-close" aria-label="Fechar" @click="close"><X :size="18" /></button>
       </header>
@@ -335,6 +337,7 @@ watch(() => props.success, (on) => {
     padding-top: 10px;
     border-top: 1px solid var(--ds-border-subtle);
   }
+  .sd-aside.is-beside { order: -1; flex: none; padding-top: 0; border-top: 0; }
   .sd-aside :slotted(strong) { font-size: var(--ds-font-xl); }
 
   .sd-step-label { font-size: var(--ds-font-sm); }

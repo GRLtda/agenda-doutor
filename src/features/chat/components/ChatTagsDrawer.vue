@@ -2,14 +2,15 @@
 // Gerenciar tags do chat: lista com cor, nome e quantos contatos; criar, editar e apagar (chat.tags_manage).
 import { computed, onMounted, ref } from 'vue'
 import { useToast } from '@/lib/toast'
-import { Check, Pencil, Plus, Tag, Trash2 } from 'lucide-vue-next'
+import AnimatedIcon from '@/components/global/AnimatedIcon.vue'
 import StepDrawer from '@/components/global/StepDrawer.vue'
 import AppButton from '@/components/global/AppButton.vue'
 import AppSkeleton from '@/components/global/AppSkeleton.vue'
 import AppConfirmDialog from '@/components/global/AppConfirmDialog.vue'
 import FormInput from '@/components/global/FormInput.vue'
+import RowTool from '@/components/global/RowTool.vue'
+import PatientPanel from '@/components/pages/pacientes/PatientPanel.vue'
 import ChatTagChip from './ChatTagChip.vue'
-import ChatEmpty from './ChatEmpty.vue'
 import { useChatStore } from '@/stores/chat'
 import { TAG_COLORS, TAG_COLOR_NAMES, chatErrorMessage, chatFieldErrors, tagStyle } from '../chatFormat'
 
@@ -71,47 +72,33 @@ async function confirmDelete() {
 </script>
 
 <template>
-  <StepDrawer size="md" title="Tags do chat" subtitle="Organize os contatos por etiquetas coloridas." cancel-label="Fechar" hide-finish @close="emit('close')">
-    <div class="tags">
-      <div v-if="form" class="tags__form">
-        <FormInput v-model="form.name" label="Nome da tag" placeholder="Ex.: Lead, Pós-procedimento" required :error="errors.name" @update:model-value="errors = {}" />
-        <fieldset class="tags__colors">
-          <legend>Cor</legend>
-          <button
-            v-for="key in TAG_COLORS"
-            :key="key"
-            type="button"
-            class="tags__swatch"
-            :class="{ 'is-on': form.colorKey === key }"
-            :style="{ background: tagStyle(key).background, color: tagStyle(key).color }"
-            :aria-label="TAG_COLOR_NAMES[key]"
-            :aria-pressed="form.colorKey === key"
-            @click="form.colorKey = key"
-          ><Check v-if="form.colorKey === key" :size="14" aria-hidden="true" /></button>
-          <p v-if="errors.colorKey" class="tags__error">{{ errors.colorKey }}</p>
-        </fieldset>
-        <div class="tags__preview">Prévia: <ChatTagChip :tag="{ name: form.name || 'Nome da tag', colorKey: form.colorKey }" /></div>
-        <div class="tags__actions">
-          <AppButton variant="ghost" @click="form = null">Cancelar</AppButton>
-          <AppButton variant="primary" :loading="saving" @click="save">{{ form.id ? 'Salvar tag' : 'Criar tag' }}</AppButton>
+  <StepDrawer size="md" title="Tags do chat" subtitle="Separe os contatos por cor e nome." cancel-label="Fechar" hide-finish @close="emit('close')">
+    <PatientPanel v-if="form" :title="form.id ? 'Editar tag' : 'Nova tag'">
+      <template #actions><ChatTagChip :tag="{ name: form.name || 'Nome da tag', colorKey: form.colorKey }" /></template>
+      <div class="form">
+        <FormInput v-model="form.name" label="Nome" placeholder="Ex.: Pós-procedimento" required :error="errors.name" @update:model-value="errors = {}" />
+        <div role="group" aria-label="Cor">
+          <span class="label">Cor</span>
+          <div class="colors">
+            <button v-for="key in TAG_COLORS" :key="key" type="button" class="swatch" :style="{ background: tagStyle(key).background, color: tagStyle(key).color }" :title="TAG_COLOR_NAMES[key]" :aria-label="TAG_COLOR_NAMES[key]" :aria-pressed="form.colorKey === key" @click="form.colorKey = key"><AnimatedIcon v-if="form.colorKey === key" name="tick" :size="16" /></button>
+          </div>
+          <p v-if="errors.colorKey" class="error" role="alert">{{ errors.colorKey }}</p>
         </div>
+        <div class="buttons"><AppButton size="sm" variant="outline" @click="form = null">Cancelar</AppButton><AppButton size="sm" variant="primary" :loading="saving" @click="save">{{ form.id ? 'Salvar tag' : 'Criar tag' }}</AppButton></div>
       </div>
-      <AppButton v-else-if="canManage" variant="outline" @click="edit(null)"><Plus :size="16" aria-hidden="true" /> Nova tag</AppButton>
+    </PatientPanel>
 
-      <div v-if="loading" class="tags__list"><AppSkeleton v-for="n in 4" :key="n" height="48px" /></div>
-      <div v-else-if="loadError" class="tags__state" role="alert"><p>{{ loadError }}</p><AppButton variant="outline" @click="load">Tentar de novo</AppButton></div>
-      <ChatEmpty v-else-if="!chat.tags.length" small :icon="Tag" title="Nenhuma tag ainda" text="Crie tags como “Lead” ou “Retorno” para achar os contatos mais rápido." />
-      <ul v-else class="tags__list">
-        <li v-for="tag in chat.tags" :key="tag.id" class="tags__item">
-          <ChatTagChip :tag="tag" />
-          <span class="tags__count">{{ tag.contactsCount || 0 }} {{ tag.contactsCount === 1 ? 'contato' : 'contatos' }}</span>
-          <template v-if="canManage">
-            <button type="button" class="tags__icon" :aria-label="`Editar a tag ${tag.name}`" @click="edit(tag)"><Pencil :size="15" aria-hidden="true" /></button>
-            <button type="button" class="tags__icon is-danger" :aria-label="`Apagar a tag ${tag.name}`" @click="toDelete = tag"><Trash2 :size="15" aria-hidden="true" /></button>
-          </template>
-        </li>
-      </ul>
-    </div>
+    <PatientPanel title="Tags" flush>
+      <template v-if="canManage && !form" #actions><AppButton size="sm" variant="outline" @click="edit(null)"><AnimatedIcon name="add" :size="16" />Nova tag</AppButton></template>
+      <template v-if="loading"><div v-for="n in 4" :key="n" class="row" aria-hidden="true"><AppSkeleton :width="`${110 - (n % 3) * 24}px`" height="24px" border-radius="99px" /></div></template>
+      <div v-else-if="loadError" class="state" role="alert"><p>{{ loadError }}</p><AppButton size="sm" variant="outline" @click="load"><AnimatedIcon name="refresh" :size="16" />Tentar de novo</AppButton></div>
+      <div v-else-if="!chat.tags.length" class="state"><p>Nenhuma tag ainda. Crie “Lead” ou “Retorno” para achar os contatos mais rápido.</p></div>
+      <div v-for="tag in chat.tags" v-else :key="tag.id" class="row">
+        <ChatTagChip :tag="tag" />
+        <small>{{ tag.contactsCount || 0 }} {{ tag.contactsCount === 1 ? 'contato' : 'contatos' }}</small>
+        <span v-if="canManage" class="tools"><RowTool icon="edit" :label="`Editar a tag ${tag.name}`" @click="edit(tag)" /><RowTool icon="trash" :label="`Apagar a tag ${tag.name}`" @click="toDelete = tag" /></span>
+      </div>
+    </PatientPanel>
     <AppConfirmDialog
       :model-value="!!toDelete"
       :title="`Apagar a tag ${toDelete?.name || ''}?`"
@@ -125,22 +112,18 @@ async function confirmDelete() {
 </template>
 
 <style scoped>
-.tags { display: flex; flex-direction: column; gap: var(--ds-space-4); }
-.tags__form { display: flex; flex-direction: column; gap: var(--ds-space-3); padding: var(--ds-space-4); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-md); background: var(--ds-surface-subtle); }
-.tags__colors { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); margin: 0; padding: 0; border: 0; }
-.tags__colors legend { margin-bottom: var(--ds-space-2); font-size: var(--ds-font-base); font-weight: 600; color: var(--ds-text-secondary); }
-.tags__swatch { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border: 2px solid transparent; border-radius: var(--ds-radius-full); cursor: pointer; }
-.tags__swatch.is-on { border-color: currentColor; }
-.tags__swatch:focus-visible { outline: none; box-shadow: var(--ds-ring); }
-.tags__preview { display: flex; align-items: center; gap: var(--ds-space-2); font-size: var(--ds-font-sm); color: var(--ds-text-muted); }
-.tags__actions { display: flex; justify-content: flex-end; gap: var(--ds-space-2); }
-.tags__error { width: 100%; margin: 0; font-size: var(--ds-font-sm); color: var(--ds-text-danger); }
-.tags__list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--ds-space-2); }
-.tags__item { display: flex; align-items: center; gap: var(--ds-space-3); min-height: 48px; padding: 0 var(--ds-space-2) 0 var(--ds-space-3); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-md); }
-.tags__count { flex: 1; font-size: var(--ds-font-xs); color: var(--ds-text-muted); }
-.tags__icon { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border: 0; border-radius: var(--ds-radius-full); background: transparent; color: var(--ds-text-muted); cursor: pointer; }
-.tags__icon:hover { background: var(--ds-surface-subtle); color: var(--ds-text); }
-.tags__icon.is-danger:hover { color: var(--ds-text-danger); }
-.tags__state { display: flex; flex-direction: column; align-items: center; gap: var(--ds-space-3); color: var(--ds-text-muted); font-size: var(--ds-font-sm); }
-.tags__state p { margin: 0; }
+.form { display: grid; gap: var(--ds-space-4); }
+.label { display: block; margin-bottom: 0.5rem; font-size: 0.875rem; font-weight: 500; }
+.colors { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); }
+.swatch { display: grid; place-items: center; width: 40px; height: 40px; border: 2px solid transparent; border-radius: 50%; cursor: pointer; }
+.swatch[aria-pressed='true'] { border-color: currentColor; }
+.swatch:focus-visible { outline: 2px solid var(--ds-border-focus); outline-offset: 2px; }
+.buttons { display: flex; justify-content: flex-end; gap: var(--ds-space-2); }
+.error { margin: 6px 0 0; font-size: var(--ds-font-xs); font-weight: 500; color: var(--ds-text-danger); }
+.row { display: flex; align-items: center; gap: var(--ds-space-3); min-height: 52px; padding: var(--ds-space-2) var(--ds-space-2) var(--ds-space-2) var(--ds-space-4); }
+.row + .row { border-top: 1px solid var(--ds-border); }
+small { font-size: var(--ds-font-sm); font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--ds-text-muted); }
+.tools { display: flex; margin-left: auto; }
+.state { display: grid; justify-items: center; gap: var(--ds-space-3); padding: var(--ds-space-6) var(--ds-space-4); text-align: center; line-height: 1.5; color: var(--ds-text-muted); }
+.state p { margin: 0; }
 </style>

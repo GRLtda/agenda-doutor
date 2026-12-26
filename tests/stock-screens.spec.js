@@ -139,7 +139,7 @@ it('depois da entrada o mesmo produto continua aberto, e o filtro só sai se o e
     await buttonOf(wrapper, 'Entrada').trigger('click')
     const [number, date, amount] = wrapper.findAll('.drawer input')
     await number.setValue('N1')
-    await date.setValue('2099-01-01')
+    await date.setValue('01/01/2099')
     await amount.setValue('2')
     await finish(after)
   }

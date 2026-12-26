@@ -119,6 +119,11 @@ Testes: `tests/consent-anamneses-list.spec.js`, em `npm run test:consent`. Para 
 
 Testes: `tests/consent-terms-list.spec.js`, em `npm run test:consent`. Para ver sem login: `npm run dev:system-preview`, em `/#/termos`.
 
+### Criar e editar modelos
+
+`CreateAnamnesisModal` (perguntas; as respostas possíveis ficam em `AnamnesisOptions`) e `CreateConsentTermModal`. Sem nome ou sem
+texto, o erro aparece no campo.
+
 ## Erros e comportamento verificados nos testes visuais (11/11/2026)
 
 - **Aplicar termo/anamnese sem modelo:** o erro aparece no próprio seletor

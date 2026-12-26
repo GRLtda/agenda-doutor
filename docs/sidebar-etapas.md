@@ -168,7 +168,7 @@ altere o `step` para a primeira etapa inválida e mostre o erro no campo.
 | Acessos de um membro | `src/components/pages/configuracoes/permissions/MemberAccessDrawer.vue` | `size="xl"`; leitura (`hide-finish`) quando o ator não pode alterar. Conteúdo sem padding próprio. |
 | Duplicar / Apagar cargo | `src/components/pages/configuracoes/permissions/RolesManager.vue` | `size="sm"`. |
 | Registrar recebimento/pagamento | `src/components/financeiro/FinanceiroBaixaDrawer.vue` | Etapa única, `size="md"`. |
-| Importar planejamento facial | `src/components/pages/appointments/ImportFacialPlanningDrawer.vue` | Etapa única. Erros de carga na lista e de importação na faixa. |
+| Importar planejamento facial | `src/components/pages/appointments/ImportFacialPlanningDrawer.vue` | Etapa única. Erro de carga na lista, com **Tentar de novo**; o de importação, na faixa. |
 | Novo planejamento facial | `src/components/pages/pacientes/FacialPlanningNameDrawer.vue` | `size="sm"`, `teleport-to` para a tela cheia do atendimento. `loading` e `error` na ficha: a falha aparece na faixa. |
 | Novo/Editar bloqueio de agenda | `src/components/pages/calendario/ScheduleBlockModal.vue` | “Excluir” no meio (só na edição). Falhas na faixa. |
 | Resolver conflitos do bloqueio | `src/components/pages/calendario/ScheduleBlockConflictResolutionDrawer.vue` | Leitura (`hide-finish`), `size="lg"`. |
@@ -236,6 +236,15 @@ parcelas em mês curto. O comportamento das janelas está em `tests/step-drawer-
 
 Prévia com dados inventados: `npm run dev:system-preview` e `/janelas.html?janela=agendar` (nomes em
 `tests/system-preview/janelas.js`; `&estado=vazio`, `erro`, `erroEnviar` ou `carregando`).
+
+## Conteúdo das janelas de dinheiro, funil, chat, equipe e automações
+
+As mesmas peças, mais [ChipChoice](componentes-compartilhados.md#chipchoice), [MoneyField](componentes-compartilhados.md#moneyfield) e
+[RowTool](componentes-compartilhados.md#rowtool). Campo que falta mostra o erro no próprio campo, na etapa dele.
+
+`tests/step-drawer-payloads-sistema.spec.js` guarda o que cada uma envia, gravado **antes** do redesenho: não atualize a gravação.
+Comportamento: `tests/step-drawer-janelas-sistema.spec.js`. Prévia: os nomes ficam em `tests/system-preview/janelas-sistema.js`;
+no console, `medir()` aponta o que vaza da largura e `textos([...])` abre várias em seguida.
 
 ## Como testar
 

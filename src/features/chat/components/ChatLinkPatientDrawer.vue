@@ -2,8 +2,9 @@
 // Vincular o contato do WhatsApp a um paciente já cadastrado.
 import { ref } from 'vue'
 import { useToast } from '@/lib/toast'
-import { Link2 } from 'lucide-vue-next'
 import StepDrawer from '@/components/global/StepDrawer.vue'
+import PatientPanel from '@/components/pages/pacientes/PatientPanel.vue'
+import { stepIcon } from '@/components/global/stepIcon'
 import ChatPatientPicker from './ChatPatientPicker.vue'
 import { useChatStore } from '@/stores/chat'
 import { chatErrorMessage, contactName } from '../chatFormat'
@@ -38,7 +39,7 @@ async function finish() {
     title="Vincular a um paciente"
     :subtitle="`Ligue ${contactName(contact)} ao cadastro do paciente para ver atendimentos no chat.`"
     finish-label="Vincular"
-    :finish-icon="Link2"
+    :finish-icon="stepIcon('link')"
     :loading="saving"
     :finish-disabled="!patient"
     :error="error"
@@ -46,6 +47,6 @@ async function finish() {
     @finish="finish"
     @close="emit('close')"
   >
-    <ChatPatientPicker v-model="patient" :initial-search="contact.name || ''" @update:model-value="error = ''" />
+    <PatientPanel title="Paciente" flush><ChatPatientPicker v-model="patient" :initial-search="contact.name || ''" @update:model-value="error = ''" /></PatientPanel>
   </StepDrawer>
 </template>

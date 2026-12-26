@@ -1,0 +1,828 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Automações e planejamento > dá nome, importa planejamento e confirma atendimento de outro dia 1`] = `
+[
+  [
+    "Planejamento Facial",
+  ],
+  [
+    "Testa",
+  ],
+]
+`;
+
+exports[`Automações e planejamento > dá nome, importa planejamento e confirma atendimento de outro dia 2`] = `
+[
+  [
+    "post",
+    "/v2/facial-plannings/fp1/import-to-appointment",
+    {
+      "appointmentId": "a1",
+    },
+  ],
+]
+`;
+
+exports[`Automações e planejamento > usa um modelo pronto 1`] = `
+[
+  [
+    "post",
+    "/v2/workflows/catalog/retorno/instantiate",
+    {
+      "templateId": "m1",
+    },
+  ],
+]
+`;
+
+exports[`Chat > abre conversa por celular e por paciente 1`] = `
+[
+  {
+    "patientId": "p1",
+  },
+  {
+    "name": "Bia",
+    "phone": "5581900000001",
+  },
+  [
+    "cv1",
+    "Olá",
+  ],
+]
+`;
+
+exports[`Chat > cria, edita e apaga resposta rápida 1`] = `
+[
+  [
+    "post",
+    "/v2/chat/quick-replies",
+    {
+      "shortcut": "horrio-de-hoje",
+      "text": "Das 8 às 18",
+      "title": "Horário",
+    },
+  ],
+  [
+    "patch",
+    "/v2/chat/quick-replies/r1",
+    {
+      "shortcut": "endereco",
+      "text": "Rua B",
+      "title": "Endereço",
+    },
+  ],
+  [
+    "delete",
+    "/v2/chat/quick-replies/r1",
+  ],
+]
+`;
+
+exports[`Chat > cria, edita e apaga tag 1`] = `
+[
+  [
+    "post",
+    "/v2/chat/tags",
+    {
+      "colorKey": "green",
+      "name": "Retorno",
+    },
+  ],
+  [
+    "patch",
+    "/v2/chat/tags/t1",
+    {
+      "colorKey": "blue",
+      "name": "Interessado",
+    },
+  ],
+  [
+    "delete",
+    "/v2/chat/tags/t1",
+  ],
+]
+`;
+
+exports[`Chat > monta botões, lista e consulta 1`] = `
+[
+  [
+    "cv1",
+    {
+      "body": "Como podemos ajudar? Toque em uma opção.",
+      "kind": "buttons",
+      "options": [
+        {
+          "action": {
+            "text": "Rua A",
+            "type": "info",
+          },
+          "kind": "reply",
+          "label": "Endereço",
+        },
+        {
+          "action": {
+            "text": "Das 8 às 18",
+            "type": "info",
+          },
+          "kind": "reply",
+          "label": "Horários",
+        },
+        {
+          "action": {
+            "type": "handoff",
+          },
+          "kind": "reply",
+          "label": "Falar com a recepção",
+        },
+      ],
+      "title": "Nossa clínica",
+    },
+    null,
+  ],
+  [
+    "cv1",
+    {
+      "body": "Você confirma sua presença na consulta agendada?",
+      "kind": "buttons",
+      "options": [
+        {
+          "action": {
+            "appointmentId": "a1",
+            "type": "confirm_appointment",
+          },
+          "kind": "reply",
+          "label": "Confirmar",
+        },
+        {
+          "action": {
+            "appointmentId": "a1",
+            "type": "reschedule_request",
+          },
+          "kind": "reply",
+          "label": "Remarcar",
+        },
+        {
+          "action": {
+            "appointmentId": "a1",
+            "type": "cancel_appointment",
+          },
+          "kind": "reply",
+          "label": "Cancelar",
+        },
+      ],
+      "title": "Sua consulta",
+    },
+    null,
+  ],
+  [
+    "cv1",
+    {
+      "body": "Como foi o seu atendimento? Sua opinião nos ajuda a melhorar.",
+      "buttonText": "Avaliar",
+      "kind": "list",
+      "options": [
+        {
+          "action": {
+            "text": "Muito obrigado pela avaliação! Ficamos felizes em atender você.",
+            "type": "info",
+          },
+          "kind": "reply",
+          "label": "5 estrelas",
+        },
+        {
+          "action": {
+            "text": "Muito obrigado pela avaliação! Ficamos felizes em atender você.",
+            "type": "info",
+          },
+          "kind": "reply",
+          "label": "4 estrelas",
+        },
+        {
+          "action": {
+            "text": "Obrigado pelo retorno. Vamos usar sua opinião para melhorar o atendimento.",
+            "type": "info",
+          },
+          "kind": "reply",
+          "label": "3 estrelas",
+        },
+        {
+          "action": {
+            "text": "Obrigado pelo retorno. Vamos usar sua opinião para melhorar o atendimento.",
+            "type": "info",
+          },
+          "kind": "reply",
+          "label": "2 estrelas",
+        },
+        {
+          "action": {
+            "type": "none",
+          },
+          "description": "Conte mais",
+          "kind": "reply",
+          "label": "Outro",
+        },
+      ],
+      "title": "Avaliação",
+    },
+    null,
+  ],
+]
+`;
+
+exports[`Chat > vincula paciente e transfere 1`] = `
+[
+  [
+    "post",
+    "/v2/chat/contacts/ct1/patient",
+    {
+      "patientId": "p1",
+    },
+  ],
+  [
+    "post",
+    "/v2/chat/conversations/cv1/transfer",
+    {
+      "userId": "u2",
+    },
+  ],
+]
+`;
+
+exports[`Configurações > convida com cargos da clínica 1`] = `
+[
+  [
+    "post",
+    "/v2/employees/invitations",
+    {
+      "email": "bia@exemplo.test",
+      "roleId": "g1",
+    },
+  ],
+]
+`;
+
+exports[`Configurações > convida sem a lista de cargos 1`] = `
+[
+  [
+    "post",
+    "/v2/employees/invitations",
+    {
+      "email": "bia@exemplo.test",
+      "role": "recepcionista",
+    },
+  ],
+]
+`;
+
+exports[`Configurações > cria e edita cargo 1`] = `
+[
+  [
+    "post",
+    "/v2/permissions/roles",
+    {
+      "baseRole": "recepcionista",
+      "description": "Ajuda",
+      "name": "Apoio",
+      "permissions": [
+        {
+          "key": "agenda.view",
+          "scope": "unit",
+        },
+        {
+          "key": "estoque.view",
+          "scope": "all",
+        },
+        {
+          "key": "estoque.edit",
+          "scope": "all",
+        },
+        {
+          "key": "estoque.baixa",
+          "scope": "all",
+        },
+      ],
+    },
+  ],
+  [
+    "put",
+    "/v2/permissions/roles/c1",
+    {
+      "baseRole": "medico",
+      "description": "Balcão",
+      "name": "Recepção",
+      "permissions": [
+        {
+          "key": "agenda.view",
+          "scope": "all",
+        },
+        {
+          "key": "pacientes.view",
+          "scope": "all",
+        },
+      ],
+      "revision": 4,
+    },
+  ],
+]
+`;
+
+exports[`Configurações > cria e edita modelo de termo com variáveis 1`] = `
+[
+  [
+    "post",
+    "/v2/consent-term-templates",
+    {
+      "content": "<h1>Termo de Consentimento</h1><p>Eu, <strong>{paciente}</strong>, portador(a) do CPF <strong>{cpf}</strong>, declaro que:</p><ol><li><p>Fui devidamente informado(a) sobre os procedimentos a serem realizados.</p></li><li><p>Tive a oportunidade de esclarecer todas as minhas dúvidas.</p></li><li><p>Autorizo a realização do(s) procedimento(s) proposto(s).</p></li></ol><p><strong>Local:</strong> {clinica}</p><p><strong>Data:</strong> {data_atual}</p>",
+      "name": "Novo",
+      "procedures": [
+        "pr2",
+      ],
+    },
+  ],
+  [
+    "put",
+    "/v2/consent-term-templates/m1",
+    {
+      "content": "<p>Eu, {paciente}, <strong>autorizo</strong>.</p>",
+      "name": "Toxina",
+      "procedures": [
+        "pr1",
+      ],
+    },
+  ],
+]
+`;
+
+exports[`Configurações > cria modelo de anamnese com opções e condição 1`] = `
+[
+  [
+    "post",
+    "/v2/anamnesis-templates",
+    {
+      "name": "Facial",
+      "questions": [
+        {
+          "conditionalQuestions": [
+            {
+              "questions": [
+                {
+                  "conditionalQuestions": [],
+                  "options": [
+                    "Látex",
+                  ],
+                  "qId": "q_4fzzzxj",
+                  "questionType": "multiple_choice",
+                  "title": "A quê?",
+                },
+              ],
+              "showWhenAnswerIs": "true",
+            },
+          ],
+          "options": [],
+          "qId": "q_4fzzzxj",
+          "questionType": "yes_no",
+          "title": "Tem alergia?",
+        },
+        {
+          "conditionalQuestions": [],
+          "options": [
+            "Seca",
+          ],
+          "qId": "q_4fzzzxj",
+          "questionType": "single_choice",
+          "title": "Pele",
+        },
+      ],
+    },
+  ],
+]
+`;
+
+exports[`Configurações > edita e duplica modelo de anamnese 1`] = `
+[
+  [
+    "put",
+    "/v2/anamnesis-templates/t1",
+    {
+      "name": "Facial",
+      "questions": [
+        {
+          "_id": "x1",
+          "conditionalQuestions": [
+            {
+              "questions": [
+                {
+                  "_id": "x2",
+                  "conditionalQuestions": [],
+                  "options": [],
+                  "qId": "q2",
+                  "questionType": "text",
+                  "title": "Quanto?",
+                },
+              ],
+              "showWhenAnswerIs": "true",
+            },
+          ],
+          "options": [],
+          "qId": "q1",
+          "questionType": "yes_no",
+          "title": "Fuma?",
+        },
+      ],
+    },
+  ],
+  [
+    "post",
+    "/v2/anamnesis-templates",
+    {
+      "name": "Facial (Cópia)",
+      "questions": [
+        {
+          "_id": "x1",
+          "conditionalQuestions": [
+            {
+              "questions": [
+                {
+                  "_id": "x2",
+                  "conditionalQuestions": [],
+                  "options": [],
+                  "qId": "q_4fzzzxj",
+                  "questionType": "text",
+                  "title": "Quanto?",
+                },
+              ],
+              "showWhenAnswerIs": "true",
+            },
+          ],
+          "options": [],
+          "qId": "q_4fzzzxj",
+          "questionType": "yes_no",
+          "title": "Fuma?",
+        },
+      ],
+    },
+  ],
+]
+`;
+
+exports[`Configurações > salva o acesso do membro 1`] = `
+[
+  [
+    "put",
+    "/v2/permissions/members/u2",
+    {
+      "deny": [
+        "funil.view",
+      ],
+      "grant": [
+        {
+          "key": "estoque.view",
+          "scope": "all",
+        },
+        {
+          "key": "pacientes.view",
+          "scope": "all",
+        },
+      ],
+      "roleId": "c1",
+      "unitIds": [
+        "un2",
+      ],
+    },
+  ],
+]
+`;
+
+exports[`Dinheiro > cria conta a receber 1`] = `
+[
+  [
+    {
+      "amountCents": 125075,
+      "competenceDate": "2026-12-28",
+      "dueDate": "2027-01-10",
+      "notes": undefined,
+      "party": {
+        "name": "Paulo Alves",
+        "patientId": "p1",
+        "type": "PATIENT",
+      },
+      "source": {
+        "type": "MANUAL",
+      },
+      "title": "Consulta",
+      "type": "RECEIVABLE",
+    },
+  ],
+]
+`;
+
+exports[`Dinheiro > cria despesa que repete, com e sem data final 1`] = `
+[
+  [
+    {
+      "amountCents": 320050,
+      "categoryId": "k1",
+      "competenceDate": "2027-01-01",
+      "dueDate": "2027-01-10",
+      "expectedPaymentMethod": "BOLETO",
+      "notes": "dia 10",
+      "party": {
+        "name": "Imobiliária",
+        "type": "SUPPLIER",
+      },
+      "recurrence": {
+        "enabled": true,
+        "frequency": "MONTHLY",
+        "monthsAhead": 24,
+      },
+      "source": {
+        "type": "EXPENSE",
+      },
+      "title": "Aluguel",
+      "type": "PAYABLE",
+    },
+  ],
+  [
+    {
+      "amountCents": 320050,
+      "categoryId": "k1",
+      "competenceDate": "2027-01-01",
+      "dueDate": "2027-01-10",
+      "expectedPaymentMethod": "BOLETO",
+      "notes": "dia 10",
+      "party": {
+        "name": "Imobiliária",
+        "type": "SUPPLIER",
+      },
+      "recurrence": {
+        "enabled": true,
+        "endDate": "2027-12-31",
+        "frequency": "MONTHLY",
+        "monthsAhead": 24,
+      },
+      "source": {
+        "type": "EXPENSE",
+      },
+      "title": "Aluguel",
+      "type": "PAYABLE",
+    },
+  ],
+]
+`;
+
+exports[`Dinheiro > cria, renomeia e exclui categoria 1`] = `
+[
+  [
+    "post",
+    "/v2/financeiro/categorias",
+    {
+      "name": "Luz",
+      "type": "EXPENSE",
+    },
+  ],
+  [
+    "patch",
+    "/v2/financeiro/categorias/k1",
+    {
+      "name": "Limpeza",
+    },
+  ],
+  [
+    "delete",
+    "/v2/financeiro/categorias/k2",
+  ],
+]
+`;
+
+exports[`Dinheiro > edita a conta sem mudar nada, limpando campos e nas próximas 1`] = `
+[
+  [
+    {
+      "amountCents": 123456,
+      "categoryId": "k1",
+      "competenceDate": "2030-01-01",
+      "dueDate": "2030-01-10",
+      "expectedPaymentMethod": "PIX",
+      "notes": "Obs",
+      "party": {
+        "name": "Dra. Ana",
+        "phone": "81900000000",
+        "type": "PROFESSIONAL",
+        "userId": "u1",
+      },
+      "scope": "ONE",
+      "title": "Aluguel",
+    },
+  ],
+  [
+    {
+      "amountCents": 123456,
+      "categoryId": null,
+      "competenceDate": "2030-01-01",
+      "dueDate": "2030-01-10",
+      "expectedPaymentMethod": null,
+      "notes": null,
+      "party": {
+        "name": "Dra. Ana",
+        "phone": "81900000000",
+        "type": "PROFESSIONAL",
+        "userId": "u1",
+      },
+      "scope": "FUTURE",
+      "title": "Aluguel",
+    },
+  ],
+]
+`;
+
+exports[`Dinheiro > registra a baixa: valor cheio, parcial com vírgula e acima do limite 1`] = `
+[
+  [
+    {
+      "amountCents": 100000,
+      "method": "PIX",
+      "notes": undefined,
+      "settledAt": "2026-12-28",
+    },
+    null,
+  ],
+  [
+    {
+      "amountCents": 25050,
+      "method": "DINHEIRO",
+      "notes": "troco",
+      "settledAt": "2026-12-20",
+    },
+    null,
+  ],
+  [
+    {
+      "amountCents": 100000,
+      "method": "DINHEIRO",
+      "notes": "troco",
+      "settledAt": "2026-12-20",
+    },
+    null,
+  ],
+]
+`;
+
+exports[`Funil > coloca no funil com valores 1`] = `
+[
+  [
+    "post",
+    "/v2/funil/cards",
+    {
+      "interest": "botox",
+      "name": "Bia Lima",
+      "phone": "5581900000001",
+      "valueCents": 9990,
+    },
+  ],
+  [
+    "post",
+    "/v2/funil/cards",
+    {
+      "interest": null,
+      "patientId": "p1",
+      "valueCents": null,
+    },
+  ],
+]
+`;
+
+exports[`Funil > coloca no funil sem valores 1`] = `
+[
+  [
+    "post",
+    "/v2/funil/cards",
+    {
+      "interest": "botox",
+      "name": "Bia Lima",
+      "phone": "5581900000001",
+    },
+  ],
+  [
+    "post",
+    "/v2/funil/cards",
+    {
+      "interest": null,
+      "patientId": "p1",
+    },
+  ],
+]
+`;
+
+exports[`Funil > lista quem não fechou, uma página por vez 1`] = `
+[
+  [
+    "/v2/funil/lost",
+    {
+      "params": {
+        "limit": 20,
+        "page": 1,
+      },
+    },
+  ],
+  [
+    "/v2/funil/lost",
+    {
+      "params": {
+        "limit": 20,
+        "page": 2,
+      },
+    },
+  ],
+]
+`;
+
+exports[`Funil > muda etapa, salva, marca perdido e tira do funil 1`] = `
+[
+  [
+    "post",
+    "/v2/funil/cards/f1/move",
+    {
+      "stage": "scheduled",
+    },
+  ],
+  [
+    "patch",
+    "/v2/funil/cards/f1",
+    {
+      "interest": null,
+      "note": "ligar",
+      "valueCents": 78055,
+    },
+  ],
+  [
+    "post",
+    "/v2/funil/cards/f1/lose",
+    {
+      "note": "caro",
+      "reason": "price",
+    },
+  ],
+  [
+    "post",
+    "/v2/funil/cards/f1/dismiss",
+  ],
+]
+`;
+
+exports[`Procedimento > cria com custo e comissão em reais 1`] = `
+[
+  [
+    "post",
+    "/v2/procedures",
+    {
+      "baseValue": 280.9,
+      "category": "Pele",
+      "costPerUnitCents": 0,
+      "costType": "FIXED",
+      "defaultCostCents": 4535,
+      "description": "",
+      "name": "Limpeza",
+      "pricingType": "FIXED",
+      "professionalCommissionType": "FIXED",
+      "professionalCommissionValue": 3010,
+    },
+  ],
+]
+`;
+
+exports[`Procedimento > edita com valores 1`] = `
+[
+  [
+    "patch",
+    "/v2/procedures/pr1",
+    {
+      "_id": "pr1",
+      "baseValue": 28,
+      "category": "Injetáveis",
+      "costPerUnitCents": 950,
+      "costType": "UNIT",
+      "defaultCostCents": 0,
+      "description": "",
+      "name": "Toxina",
+      "pricingType": "UNIT",
+      "professionalCommissionType": "PERCENT",
+      "professionalCommissionValue": 12.5,
+    },
+  ],
+]
+`;
+
+exports[`Procedimento > edita sem permissão de valores 1`] = `
+[
+  [
+    "patch",
+    "/v2/procedures/pr1",
+    {
+      "_id": "pr1",
+      "category": "Injetáveis",
+      "description": "",
+      "name": "Toxina",
+    },
+  ],
+]
+`;

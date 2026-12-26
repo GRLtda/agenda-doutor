@@ -1,8 +1,10 @@
 <script setup>
+// Nome do planejamento facial, antes de criar o rascunho. Documentação: docs/sidebar-etapas.md
 import { nextTick, onMounted, ref } from 'vue'
-import { FilePenLine } from 'lucide-vue-next'
 import FormInput from '@/components/global/FormInput.vue'
 import StepDrawer from '@/components/global/StepDrawer.vue'
+import PatientPanel from '@/components/pages/pacientes/PatientPanel.vue'
+import { stepIcon } from '@/components/global/stepIcon'
 
 defineProps({
   teleportTo: {
@@ -36,9 +38,9 @@ onMounted(() => {
   <StepDrawer
     size="sm"
     title="Novo planejamento facial"
-    subtitle="Defina um nome para identificar este planejamento."
+    subtitle="Um nome para achar depois."
     finish-label="Criar planejamento"
-    :finish-icon="FilePenLine"
+    :finish-icon="stepIcon('tick')"
     :finish-disabled="!title.trim()"
     :teleport-to="teleportTo"
     :loading="loading"
@@ -47,36 +49,10 @@ onMounted(() => {
     @finish="confirm"
     @close="emit('close')"
   >
-
-    <form class="planning-name-form" @submit.prevent="confirm">
-      <FormInput
-        ref="titleInput"
-        v-model="title"
-        label="Nome do planejamento"
-        autocomplete="off"
-        placeholder="Ex.: Planejamento facial inicial"
-        :input-attrs="{ maxlength: 120 }"
-      />
-      <p>Pressione Enter para criar e salvar o rascunho.</p>
-    </form>
-
+    <PatientPanel title="Planejamento">
+      <form @submit.prevent="confirm">
+        <FormInput ref="titleInput" v-model="title" label="Nome" autocomplete="off" placeholder="Ex.: Primeira avaliação" :input-attrs="{ maxlength: 120 }" />
+      </form>
+    </PatientPanel>
   </StepDrawer>
 </template>
-
-<style scoped>
-
-.planning-name-form p {
-  color: var(--ds-slate-500);
-  font-size: 0.8rem;
-}
-
-.planning-name-form {
-  display: grid;
-  gap: 8px;
-}
-
-.planning-name-form p {
-  margin: 0;
-}
-
-</style>

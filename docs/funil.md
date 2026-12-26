@@ -20,7 +20,8 @@ Quadro de quem chamou a clínica. Regras e rotas: `api-agendadoutor/docs/FUNIL.m
 - Arrastar só no computador, e o cartão voa até a coluna; se a API recusar, ele volta; em qualquer aparelho dá para trocar a etapa no cartão.
 - Horários em Brasília, com as funções de `chatFormat.js`.
 
-O painel do cartão segue `AppointmentDetailsModal.vue`. Não criar outro desenho para o funil.
+As janelas (cartão, adicionar, não fecharam) usam as peças de [Sidebar com etapas](sidebar-etapas.md) e a busca de paciente do chat
+(`ChatPatientPicker`). Não criar outro desenho para o funil.
 
 Prévia: `npm run dev:chat-preview` e `http://127.0.0.1:5190/#/marketing/funil` (antes do `#`: `?funil=off` mostra desligado, `erro` e `vazio` mostram esses estados). No sistema inteiro: `npm run dev:system-preview`.
 Testes: `npm run test:chat`.

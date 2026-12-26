@@ -31,7 +31,7 @@ const open = async (props: Record<string, unknown>) => {
   return w
 }
 type W = Awaited<ReturnType<typeof open>>
-const switchOf = (w: W, label: string) => w.findAll('label').find((l) => l.text() === label)?.find('input[type="checkbox"]')
+const switchOf = (w: W, label: string) => w.findAll('input[type="checkbox"]').find((i) => i.attributes('aria-label') === label)
 const button = (w: W, text: string) => w.findAll('button').find((b) => b.text() === text)!
 const area = (w: W, name: string) => w.findAll('.rail-item').find((b) => b.text().startsWith(name))!.trigger('click')
 const checked = (el: ReturnType<typeof switchOf>) => (el?.element as HTMLInputElement).checked
@@ -53,14 +53,14 @@ describe('cargo de médico no editor', () => {
     expect(switchOf(w, 'Iniciar atendimento')!.attributes('disabled')).toBeDefined()
     expect(w.text()).toContain('Só para médico.')
 
-    await area(w, '1 · Dados do cargo')
+    await area(w, 'Dados do cargo')
     await switchOf(w, LABEL)!.setValue(true)
     expect(w.text()).not.toContain('Tipo do cargo')
     await w.find('input[type="text"], input:not([type])').exists()
     await area(w, 'Atendimentos')
     await switchOf(w, 'Iniciar atendimento')!.setValue(true)
     // Desligar a opção tira junto o que só vale para médico.
-    await area(w, '1 · Dados do cargo')
+    await area(w, 'Dados do cargo')
     await switchOf(w, LABEL)!.setValue(false)
     await area(w, 'Atendimentos')
     expect(checked(switchOf(w, 'Iniciar atendimento'))).toBe(false)

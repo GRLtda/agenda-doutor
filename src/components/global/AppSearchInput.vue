@@ -91,6 +91,12 @@ function clear() {
   .app-search__input {
     font-size: 1rem; /* 16px evita o zoom do iOS */
   }
+  /* Mesmo desenho, com 40px para o dedo. */
+  .app-search__clear::after {
+    content: '';
+    position: absolute;
+    inset: -7px;
+  }
 }
 .app-search__input::placeholder {
   color: var(--ds-control-placeholder);
@@ -101,6 +107,7 @@ function clear() {
   appearance: none;
 }
 .app-search__clear {
+  position: relative;
   flex-shrink: 0;
   display: grid;
   place-items: center;

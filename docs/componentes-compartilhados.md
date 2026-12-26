@@ -271,11 +271,11 @@ Campo de **um dia só**. A pessoa digita `dd/mm/aaaa` (com ou sem barra) ou esco
 
 - `v-model` é texto `aaaa-mm-dd`, igual ao `<input type="date">` que ele substitui. Vazio, incompleto ou data que não existe sai `''`:
   quem usa decide se o campo é obrigatório. Uma data com hora (`2027-01-05T00:00:00Z`) também é lida, pelo dia escrito nela.
-- Outras propriedades: `required` (só o asterisco), `disabled` e `aria-label` quando não há rótulo à vista.
+- Outras propriedades: `required` (só o asterisco), `disabled`, `min` (primeiro dia aceito; os de antes ficam apagados, e digitar um deles avisa, mas quem usa ainda confere) e `aria-label` quando não há rótulo à vista.
 - Data que não existe avisa ao sair do campo, sem apagar o que foi digitado. Passar pelo campo sem escrever não emite nada.
 - Para um intervalo, use `AppDateRangePicker compact`. Para dia **e** horário livre, [AppointmentWhen](calendario.md#escolher-dia-e-horario).
 
-Hoje: Finalizar (vencimento), orçamento ("Vale até" e vencimento de cada forma) e Resolver conflitos.
+Hoje: Finalizar (vencimento), orçamento ("Vale até" e vencimento de cada forma), Resolver conflitos, conta e baixa do Financeiro e validade do lote.
 Testes: `tests/step-drawer-agenda-fixes.spec.js`.
 
 ### ChoiceList
@@ -298,6 +298,21 @@ destaca o fim. Quem usa já manda o valor escrito, respeitando "Ver valores".
 ### SwitchRow
 
 Nome, explicação curta e chave; a linha toda responde ao toque.
+
+### ChipChoice
+
+Escolha única entre poucas opções curtas (forma de pagamento, tipo de cobrança, motivo). Recebe `options` (`value`, `label`,
+`disabled`, `title`), `label`, `modelValue` e `disabled`. Tocar de novo na escolhida também avisa, para reaplicar um modelo.
+Lista longa ou de pessoas: `ChoiceList`.
+
+### MoneyField
+
+Valor em reais com nome, dica (`hint`) e erro (`error`) ligados ao campo. `v-model` é número em reais.
+
+### RowTool
+
+Botão só com ícone para a linha de uma lista (editar, apagar), com 40px de toque. Recebe `icon` e `label`; `label` é o nome lido em
+voz alta.
 
 ## Checklist de verificação manual
 

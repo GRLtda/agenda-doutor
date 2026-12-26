@@ -9,10 +9,11 @@ import {
   CalendarHeading, CalendarNext, CalendarPrev, CalendarRoot,
 } from 'reka-ui'
 
-const props = defineProps({ modelValue: { type: Date, required: true }, week: Boolean, focus: Boolean, free: Boolean, blank: Boolean }) // free: as setas só mudam o mês à vista; o dia escolhido fica. blank: nenhum dia escolhido ainda
+const props = defineProps({ modelValue: { type: Date, required: true }, week: Boolean, focus: Boolean, free: Boolean, blank: Boolean, min: { type: Date, default: undefined } }) // min: dias antes dele ficam apagados. free: as setas só mudam o mês à vista; o dia escolhido fica. blank: nenhum dia escolhido ainda
 // `browse`: trocou de mês pelas setas; o Calendário vai junto.
 const emit = defineEmits(['update:modelValue', 'browse'])
 const value = computed(() => new CalendarDate(props.modelValue.getFullYear(), props.modelValue.getMonth() + 1, props.modelValue.getDate()))
+const firstDay = computed(() => props.min && new CalendarDate(props.min.getFullYear(), props.min.getMonth() + 1, props.min.getDate()))
 const months = date => date.year * 12 + date.month
 const direction = ref(0)
 watch(value, (date, before) => { direction.value = Math.sign(months(date) - months(before)) }, { flush: 'sync' })
@@ -27,7 +28,7 @@ const choose = date => date && emit('update:modelValue', date.toDate(getLocalTim
 </script>
 
 <template>
-  <CalendarRoot v-slot="{ grid, weekDays }" :model-value="blank ? undefined : value" :default-placeholder="value" :placeholder="free ? undefined : value" :style="{ '--dir': direction }" :initial-focus="focus" locale="pt-BR" :week-starts-on="1" weekday-format="short" :fixed-weeks="focus" prevent-deselect @update:placeholder="browse" @update:model-value="choose">
+  <CalendarRoot v-slot="{ grid, weekDays }" :model-value="blank ? undefined : value" :min-value="firstDay" :default-placeholder="value" :placeholder="free ? undefined : value" :style="{ '--dir': direction }" :initial-focus="focus" locale="pt-BR" :week-starts-on="1" weekday-format="short" :fixed-weeks="focus" prevent-deselect @update:placeholder="browse" @update:model-value="choose">
     <CalendarHeader class="top">
       <CalendarPrev class="nav" aria-label="Mês anterior"><ChevronLeft :size="18" /></CalendarPrev>
       <CalendarHeading class="heading" />
@@ -60,6 +61,7 @@ const choose = date => date && emit('update:modelValue', date.toDate(getLocalTim
 .day:hover { background: var(--ds-surface-muted); }
 .day:focus-visible { outline: 2px solid var(--ds-border-focus); outline-offset: -2px; }
 .day[data-outside-view] { color: var(--ds-text-subtle); }
+.day[data-disabled] { color: var(--ds-text-subtle); text-decoration: line-through; cursor: not-allowed; }
 .day[data-today] { font-weight: 600; color: var(--azul-principal); }
 /* A semana aberta ganha uma faixa; o dia escolhido, o azul da marca. */
 .in-week { border-radius: 0; background: color-mix(in srgb, var(--azul-principal) 8%, transparent); }

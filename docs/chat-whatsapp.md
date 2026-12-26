@@ -226,6 +226,7 @@ Escritas no contato exigem `chat.assign`.
 | [Vincular paciente](../src/features/chat/components/ChatLinkPatientDrawer.vue) | 1 | Busca de pacientes (`GET /patients?search`) |
 
 Tags e respostas rápidas ficam no menu ⋯ ao lado do título "Conversas".
+A busca de paciente é o `ChatPatientPicker`, também do funil: a pessoa escolhida fica sozinha, com **Trocar**; o erro dela aparece logo abaixo.
 
 ## Componentes
 

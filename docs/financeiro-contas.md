@@ -56,7 +56,10 @@ No celular a conta ocupa a tela, com o voltar em cima.
 - **Contas que se repetem:** ao editar ou excluir, a pessoa escolhe só esta ou também as próximas. Excluir as
   próximas encerra a repetição; as já pagas são mantidas.
 - **Comprovante:** `ReceiptPicker` anexa PDF ou imagem de até 10 MB ao registrar a baixa ou depois, na conta aberta.
-- **Categoria:** pode ser renomeada no próprio formulário da conta.
+- **Nova conta e Editar** (`FinanceiroContaDrawer.vue`): identificação, valores e conferência. A categoria é criada, renomeada e
+  apagada ali mesmo; apagar pergunta antes.
+- **Registrar recebimento ou pagamento** (`FinanceiroBaixaDrawer.vue`): mostra o que falta e se o valor digitado quita a conta ou quanto ainda sobra; a barra só enche quando quita. O valor
+  não passa do que falta.
 
 Contrato: [Contas financeiras (API)](../../api-clinic/docs/FINANCEIRO_CONTAS.md).
 

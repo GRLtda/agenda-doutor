@@ -1,9 +1,13 @@
 <script setup>
+// Trazer para o atendimento um planejamento facial em rascunho do paciente. Documentação: docs/atendimento.md
 import { computed, onMounted, ref } from 'vue'
-import { CalendarDays, FileDown, MapPin, Sparkles } from 'lucide-vue-next'
 import { useToast } from '@/lib/toast'
+import AppSkeleton from '@/components/global/AppSkeleton.vue'
+import ChoiceList from '@/components/global/ChoiceList.vue'
 import StepDrawer from '@/components/global/StepDrawer.vue'
 import TeamAvatar from '@/components/global/TeamAvatar.vue'
+import PatientPanel from '@/components/pages/pacientes/PatientPanel.vue'
+import { stepIcon } from '@/components/global/stepIcon'
 import {
   importFacialPlanningToAppointment,
   listImportableFacialPlannings,
@@ -30,6 +34,16 @@ const selectedPlanning = computed(
   () => plannings.value.find((planning) => planning._id === selectedId.value) || null,
 )
 
+const options = computed(() => plannings.value.map((planning) => {
+  const points = planning.points?.length || 0
+  return {
+    value: planning._id,
+    label: planning.title || 'Planejamento Facial',
+    detail: [planning.author?.name, formatDate(planning.updatedAt), `${points} ${points === 1 ? 'ponto' : 'pontos'}`].filter(Boolean).join(', '),
+    author: planning.author,
+  }
+}))
+
 async function loadPlannings() {
   isLoading.value = true
   loadError.value = ''
@@ -39,7 +53,7 @@ async function loadPlannings() {
   } catch (error) {
     loadError.value = apiMessage(
       error,
-      'Não foi possível carregar os planejamentos em rascunho. Feche o painel e abra de novo em instantes.',
+      'Não foi possível carregar os planejamentos em rascunho. Tente de novo.',
     )
   } finally {
     isLoading.value = false
@@ -77,7 +91,7 @@ onMounted(loadPlannings)
     title="Importar planejamento"
     subtitle="Selecione um rascunho para vincular a este atendimento."
     finish-label="Importar"
-    :finish-icon="FileDown"
+    :finish-icon="stepIcon('download')"
     error-title="Não foi possível importar."
     retry-label="Tentar importar de novo"
     :loading="isImporting"
@@ -86,129 +100,15 @@ onMounted(loadPlannings)
     @finish="importPlanning"
     @close="emit('close')"
   >
-
-    <div v-if="isLoading" class="drawer-state">Carregando planejamentos...</div>
-    <div v-else-if="loadError" class="drawer-state" role="alert">{{ loadError }}</div>
-    <div v-else-if="!plannings.length" class="drawer-state empty">
-      <Sparkles :size="28" />
-      <strong>Nenhum rascunho disponível</strong>
-      <span>Os planejamentos em rascunho deste paciente aparecerão aqui.</span>
-    </div>
-    <div v-else class="planning-list">
-      <button
-        v-for="planning in plannings"
-        :key="planning._id"
-        type="button"
-        class="planning-option"
-        :class="{ selected: selectedId === planning._id }"
-        @click="selectedId = planning._id"
-      >
-        <span class="option-radio" :class="{ active: selectedId === planning._id }"></span>
-        <span class="option-content">
-          <strong>{{ planning.title || 'Planejamento Facial' }}</strong>
-          <small
-            ><CalendarDays :size="13" /> Atualizado em {{ formatDate(planning.updatedAt) }}</small
-          >
-          <small><MapPin :size="13" /> {{ planning.points?.length || 0 }} ponto(s) no mapa</small>
-          <em><TeamAvatar v-if="planning.author" :person="planning.author" :size="20" />{{ planning.author?.name || 'Profissional não informado' }}</em>
-        </span>
-      </button>
-    </div>
-
+    <PatientPanel title="Rascunhos do paciente" hint="data da última mudança" flush>
+      <ChoiceList v-model="selectedId" class="plannings" :options="options" label="Planejamento" placeholder="Buscar planejamento" :loading="isLoading" :failure="loadError" empty="Nenhum rascunho deste paciente ainda." @retry="loadPlannings">
+        <template #before="{ option }"><TeamAvatar :person="option.author || {}" :size="32" /></template>
+        <template #waiting><AppSkeleton width="32px" height="32px" border-radius="50%" /></template>
+      </ChoiceList>
+    </PatientPanel>
   </StepDrawer>
 </template>
 
 <style scoped>
-
-.drawer-state {
-  display: grid;
-  min-height: 180px;
-  place-content: center;
-  gap: 8px;
-  color: var(--ds-slate-500);
-  font-size: 0.86rem;
-  text-align: center;
-}
-
-.drawer-state.empty svg {
-  justify-self: center;
-  color: var(--ds-slate-400);
-}
-
-.drawer-state.empty strong {
-  color: var(--ds-slate-700);
-}
-
-.planning-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.planning-option {
-  display: flex;
-  gap: 12px;
-  width: 100%;
-  padding: 13px;
-  border: 1px solid var(--ds-slate-200);
-  border-radius: 8px;
-  background: var(--branco);
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition:
-    border-color 0.16s ease,
-    background 0.16s ease;
-}
-
-.planning-option:hover,
-.planning-option.selected {
-  border-color: var(--ds-indigo-200);
-  background: var(--ds-slate-50);
-}
-
-.option-radio {
-  flex: 0 0 auto;
-  width: 16px;
-  height: 16px;
-  margin-top: 2px;
-  border: 1px solid var(--ds-slate-300);
-  border-radius: 50%;
-}
-
-.option-radio.active {
-  border: 5px solid var(--azul-principal);
-}
-
-.option-content {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-
-.option-content strong {
-  color: var(--ds-slate-800);
-  font-size: 0.86rem;
-}
-
-.option-content small {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--ds-slate-500);
-  font-size: 0.76rem;
-}
-
-.option-content em {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  margin-top: 2px;
-  color: var(--ds-slate-400);
-  font-size: 0.73rem;
-  font-style: normal;
-}
-
+.plannings { --choice-height: none; }
 </style>
