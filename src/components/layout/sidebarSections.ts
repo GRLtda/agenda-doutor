@@ -29,30 +29,30 @@ const RAW_SECTIONS = (hasWhatsappAlert: boolean): SidebarSection[] => [
   {
     title: null,
     links: [
-      { icon: 'dashboard', text: 'Resumo', to: '/', permission: 'resumo.view' },
-      { icon: 'calendar-search', text: 'Calendário', to: '/calendario', permission: 'agenda.view' },
-      { icon: 'calendar', text: 'Atendimentos', to: '/atendimentos', permission: 'atendimentos.view' },
+      { icon: 'home', text: 'Resumo', to: '/', permission: 'resumo.view' },
+      { icon: 'calendar', text: 'Calendário', to: '/calendario', permission: 'agenda.view' },
+      { icon: 'visits', text: 'Atendimentos', to: '/atendimentos', permission: 'atendimentos.view' },
     ],
   },
   {
     title: 'Gestão',
     links: [
-      { icon: 'users', text: 'Pacientes', to: '/pacientes', permission: 'pacientes.view' },
+      { icon: 'people', text: 'Pacientes', to: '/pacientes', permission: 'pacientes.view' },
       {
-        icon: 'clipboard-list', text: 'Prontuário', key: 'prontuario',
+        icon: 'folder', text: 'Prontuário', key: 'prontuario',
         children: [
-          { text: 'Anamneses', to: '/anamneses', icon: 'clipboard-list', permission: 'anamneses.view' },
-          { text: 'Termos', to: '/termos', icon: 'template', permission: 'termos.view' },
-          { text: 'Galeria', to: '/galeria', icon: 'image', permission: 'galeria.view' },
+          { text: 'Anamneses', to: '/anamneses', icon: 'anamnesis', permission: 'anamneses.view' },
+          { text: 'Termos', to: '/termos', icon: 'signature', permission: 'termos.view' },
+          { text: 'Galeria', to: '/galeria', icon: 'gallery', permission: 'galeria.view' },
         ],
       },
-      { icon: 'stethoscope', text: 'Procedimentos', to: '/procedimentos', permission: 'procedimentos.view' },
+      { icon: 'injection', text: 'Procedimentos', to: '/procedimentos', permission: 'procedimentos.view' },
       {
-        icon: 'dollar', text: 'Financeiro', key: 'financeiro',
+        icon: 'wallet', text: 'Financeiro', key: 'financeiro',
         children: [
-          { text: 'Resumo', to: '/financeiro', icon: 'dashboard', permission: 'financeiro.view' },
-          { text: 'Receber', to: '/financeiro/receber', icon: 'dollar', permission: 'financeiro.view' },
-          { text: 'Pagar', to: '/financeiro/pagar', icon: 'clipboard-list', permission: 'financeiro.view' },
+          { text: 'Resumo', to: '/financeiro', icon: 'home', permission: 'financeiro.view' },
+          { text: 'Receber', to: '/financeiro/receber', icon: 'moneyIn', permission: 'financeiro.view' },
+          { text: 'Pagar', to: '/financeiro/pagar', icon: 'moneyOut', permission: 'financeiro.view' },
           { text: 'Caixa', to: '/financeiro/caixa', icon: 'history', permission: 'financeiro.view' },
         ],
       },
@@ -66,7 +66,7 @@ const RAW_SECTIONS = (hasWhatsappAlert: boolean): SidebarSection[] => [
         children: [
           { text: 'Chat', to: '/marketing/chat', icon: 'chat', permission: 'chat.read' },
           { text: 'Funil', to: '/marketing/funil', icon: 'funnel', permission: 'funil.view' },
-          { text: 'Mensagens', to: '/marketing/mensagens', icon: 'message', permission: 'marketing.view' },
+          { text: 'Mensagens', to: '/marketing/mensagens', icon: 'mail', permission: 'marketing.view' },
           { text: 'Modelos', to: '/marketing/modelos', icon: 'template', permission: 'marketing.view' },
           { text: 'Conexão', to: '/marketing/conexao', icon: 'link', permission: 'marketing.conexao' },
           { text: 'Histórico', to: '/marketing/logs', icon: 'history', permission: 'marketing.view' },
@@ -79,12 +79,12 @@ const RAW_SECTIONS = (hasWhatsappAlert: boolean): SidebarSection[] => [
     title: 'Operações',
     links: [
       {
-        icon: 'inventory', text: 'Estoque', key: 'estoque',
+        icon: 'package', text: 'Estoque', key: 'estoque',
         children: [
-          { text: 'Resumo', to: '/estoque', icon: 'dashboard', permission: 'estoque.view' },
-          { text: 'Produtos', to: '/estoque/produtos', icon: 'box', permission: 'estoque.view' },
+          { text: 'Resumo', to: '/estoque', icon: 'home', permission: 'estoque.view' },
+          { text: 'Produtos', to: '/estoque/produtos', icon: 'bottle', permission: 'estoque.view' },
           { text: 'Lotes', to: '/estoque/lotes', icon: 'layers', permission: 'estoque.view' },
-          { text: 'Movimentações', to: '/estoque/movimentacoes', icon: 'history', permission: 'estoque.view' },
+          { text: 'Movimentações', to: '/estoque/movimentacoes', icon: 'transfer', permission: 'estoque.view' },
           { text: 'Kits', to: '/estoque/kits', icon: 'kit', permission: 'estoque.view' },
         ],
       },

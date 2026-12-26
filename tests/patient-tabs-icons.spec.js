@@ -2,6 +2,7 @@ import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import AnimatedIcon from '@/components/global/AnimatedIcon.vue'
 import { ICONS, MOVES } from '@/components/global/animatedIcons.js'
+import { buildSidebarSections } from '@/components/layout/sidebarSections'
 
 const setup = reduced => {
   vi.stubGlobal('matchMedia', () => ({ matches: reduced }))
@@ -17,6 +18,10 @@ describe('ícone animado', () => {
   it('só usa movimentos que existem', () => {
     const moves = Object.values(ICONS).flat().map(stroke => stroke.move).filter(Boolean)
     expect(moves.filter(move => !MOVES[move])).toEqual([])
+  })
+  it('tem o desenho de todos os itens do menu', () => {
+    const links = buildSidebarSections({ can: () => true, canAny: () => true }).flatMap(section => section.links).flatMap(link => [link, ...(link.children ?? [])])
+    expect(links.filter(link => !ICONS[link.icon]).map(link => link.text)).toEqual([])
   })
   it('mexe só os traços com movimento e não recomeça no meio', () => {
     const { wrapper, animate } = setup(false)

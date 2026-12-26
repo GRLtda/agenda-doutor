@@ -10,12 +10,12 @@ function play() {
   if (running.some(item => item.playState === 'running') || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
   running = (strokes.value ?? []).flatMap((stroke, index) => {
     const move = MOVES[ICONS[props.name][index].move]
-    return move && stroke.animate ? [stroke.animate(move.frames, { duration: move.duration, delay: move.delay })] : []
+    return move && stroke.animate ? [stroke.animate(move.frames, { duration: move.duration, delay: ICONS[props.name][index].delay ?? move.delay })] : []
   })
 }
 const EVENTS = props.clickOnly ? ['click'] : ['mouseenter', 'click']
 let host = null
-onMounted(() => { host = root.value.closest('button, a'); EVENTS.forEach(name => host?.addEventListener(name, play)) })
+onMounted(() => { host = root.value.closest('button, a, [role=button]'); EVENTS.forEach(name => host?.addEventListener(name, play)) })
 onBeforeUnmount(() => EVENTS.forEach(name => host?.removeEventListener(name, play)))
 defineExpose({ play })
 </script>

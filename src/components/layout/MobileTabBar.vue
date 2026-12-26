@@ -3,7 +3,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { Ban, CalendarPlus, Menu, Plus, UserPlus } from 'lucide-vue-next'
-import AppIcon from '@/components/global/AppIcon.vue'
+import AnimatedIcon from '@/components/global/AnimatedIcon.vue'
 import LiquidGlass from '@/components/global/LiquidGlass.vue'
 import { useCrmStore } from '@/stores/crm'
 import { useAuthStore } from '@/stores/auth'
@@ -157,7 +157,7 @@ onBeforeUnmount(() => {
       >
         <span ref="lens" class="lens" :class="{ 'is-up': isPressed, 'is-dragged': dragAt !== null }" aria-hidden="true" :style="lensStyle"></span>
         <RouterLink v-for="(tab, index) in tabs" :key="tab.to" :to="tab.to" class="tab" :class="{ 'is-on': lit === index }" :aria-current="active === index ? 'page' : undefined" active-class="" exact-active-class="" draggable="false">
-          <span class="icon"><AppIcon :name="tab.icon" :size="23" /><i v-if="tab.to === '/' && auth.unreadCount" role="img" aria-label="Aviso novo"></i></span><span>{{ tab.text }}</span>
+          <span class="icon"><AnimatedIcon :name="tab.icon" :size="23" /><i v-if="tab.to === '/' && auth.unreadCount" role="img" aria-label="Aviso novo"></i></span><span>{{ tab.text }}</span>
         </RouterLink>
         <button type="button" class="tab" :class="{ 'is-on': lit === tabs.length }" data-notice-anchor="mobile-menu" aria-haspopup="menu" :aria-expanded="menuOpen" @click="emit('menu')">
           <span class="icon"><Menu :size="23" :stroke-width="1.8" /><i v-if="hasAlert" role="img" aria-label="Erro no WhatsApp"></i></span><span>Menu</span>

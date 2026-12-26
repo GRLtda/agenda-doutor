@@ -9,7 +9,7 @@ import UserDropdown from '@/components/global/UserDropdown.vue'
 import SecurityAlertDot from '@/components/auth/SecurityAlertDot.vue'
 import TeamAvatar from '@/components/global/TeamAvatar.vue'
 import ClinicDropdown from '@/components/global/ClinicDropdown.vue'
-import AppIcon from '@/components/global/AppIcon.vue'
+import AnimatedIcon from '@/components/global/AnimatedIcon.vue'
 import BrandVersionLink from '@/components/global/BrandVersionLink.vue'
 import {
   MoreHorizontal,
@@ -276,7 +276,7 @@ const sidebarSections = computed(() => buildSidebarSections({
                 @mouseenter="openFlyout(link, $event)"
                 @mouseleave="scheduleFlyoutClose"
               >
-                <AppIcon :name="link.icon" :size="20" />
+                <AnimatedIcon :name="link.icon" :size="20" />
                 <span v-show="!isCollapsed" class="nav-text">{{ link.text }}</span>
                 <span v-if="link.hasAlert" class="nav-alert-dot" aria-label="Erro no WhatsApp"></span>
                 <ChevronDown
@@ -300,7 +300,7 @@ const sidebarSections = computed(() => buildSidebarSections({
                       active-class="active-child"
                       @click="closeSidebarOnMobile"
                     >
-                      <AppIcon :name="child.icon" :size="18" class="submenu-icon" />
+                      <AnimatedIcon :name="child.icon" :size="18" class="submenu-icon" />
                       <span class="submenu-text">{{ child.text }}</span>
                     </RouterLink>
                   </li>
@@ -316,7 +316,7 @@ const sidebarSections = computed(() => buildSidebarSections({
               :title="isCollapsed ? link.text : ''"
               @click="openSettingsModal()"
             >
-              <AppIcon :name="link.icon" :size="20" />
+              <AnimatedIcon :name="link.icon" :size="20" />
               <span v-if="link.hasAlert" class="nav-alert-dot" aria-label="Erro no WhatsApp"></span>
               <span v-show="!isCollapsed" class="nav-text">{{ link.text }}</span>
             </button>
@@ -332,7 +332,7 @@ const sidebarSections = computed(() => buildSidebarSections({
               :exact-active-class="link.to === '/' ? 'active-link' : ''"
               @click="closeSidebarOnMobile"
             >
-              <AppIcon :name="link.icon" :size="20" />
+              <AnimatedIcon :name="link.icon" :size="20" />
               <span v-if="link.hasAlert" class="nav-alert-dot" aria-label="Erro no WhatsApp"></span>
               <span v-show="!isCollapsed" class="nav-text">{{ link.text }}</span>
             </RouterLink>
@@ -346,7 +346,7 @@ const sidebarSections = computed(() => buildSidebarSections({
     <div v-if="showTrialAlert && !isCollapsed" class="trial-alert success">
       <div class="trial-content">
         <div class="trial-icon-wrapper">
-          <AppIcon name="check" :size="16" class="trial-icon" />
+          <AnimatedIcon name="tick" :size="16" class="trial-icon" />
         </div>
         <div class="trial-info">
           <span class="trial-title">Período de Avaliação</span>
@@ -405,7 +405,7 @@ const sidebarSections = computed(() => buildSidebarSections({
               role="menuitem"
               @click="closeFlyout"
             >
-              <AppIcon :name="child.icon" :size="18" class="flyout-icon" />
+              <AnimatedIcon :name="child.icon" :size="18" class="flyout-icon" />
               <span>{{ child.text }}</span>
             </RouterLink>
           </div>

@@ -45,8 +45,8 @@ tag semântica não deixe a tela pesada. Evite 800/900 em indicadores e rótulos
 Títulos usam `text-wrap: balance`. Valores que mudam ou se alinham em coluna
 usam `font-variant-numeric: tabular-nums`. Preserve a quebra de nomes longos.
 
-Referências: [FinanceSummaryCard](../../src/components/financeiro/FinanceSummaryCard.vue),
-[Resumo financeiro](../../src/views/pages/financeiro/FinanceiroResumoView.vue) e
+Referências: [MoneyValue](../../src/components/financeiro/MoneyValue.vue),
+[Visão geral do Financeiro](../../src/views/pages/financeiro/FinanceiroResumoView.vue) e
 [Resumo do estoque](../../src/views/pages/estoque/EstoqueDashboardView.vue).
 
 ## Ícones
@@ -60,7 +60,7 @@ quando o mouse entra no botão ou ele é tocado ([Animações](animacoes.md#íco
 <AppButton size="sm" variant="outline"><AnimatedIcon name="edit" :size="16" />Editar</AppButton>
 ```
 
-**Telas ainda não refeitas e ícones que não estão na lista:** Lucide (`lucide-vue-next` e [AppIcon](../../src/components/global/AppIcon.vue)).
+**Telas ainda não refeitas e ícones que não estão na lista:** Lucide (`lucide-vue-next`).
 
 | Token | Tamanho | Uso |
 | --- | --- | --- |
