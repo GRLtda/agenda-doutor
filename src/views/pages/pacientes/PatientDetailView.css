@@ -4,76 +4,8 @@
   margin: 0 auto;
 }
 
-/*
-  Cores Laranja (Aviso):
-  - var(--ds-amber-500) (Amber-500) para o ícone.
-  - var(--ds-yellow-50) (Amber-50) para o background.
-*/
-
-/* ESTILO DO TOOLTIP/AVISO */
-.name-and-status {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-.missing-info-badge {
-  position: relative;
-  cursor: help;
-  color: var(--ds-amber-500); /* Laranja Icone */
-  background-color: var(--ds-yellow-50); /* Laranja Background Claro */
-  padding: 0.25rem;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-.missing-info-tooltip {
-  visibility: hidden;
-  opacity: 0;
-  width: 250px;
-  /* ALTERAÇÕES PARA FUNDO CLARO (ESTILO DROPDOWN) */
-  background-color: var(--branco);
-  color: var(--ds-slate-700); /* Texto escuro */
-  border: 1px solid var(--ds-slate-200); /* Borda leve */
-
-  text-align: left;
-  border-radius: 0.5rem;
-  padding: 1rem;
-  position: absolute;
-  z-index: 10;
-
-  /* POSICIONAMENTO PARA ABRIR PARA BAIXO */
-  top: 100%;
-  left: 0;
-  right: auto;
-  transform: translateY(10px);
-
-  transition: opacity 0.3s, visibility 0.3s, transform 0.3s;
-  font-size: 0.875rem;
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1); /* Sombra mais suave */
-
-  max-width: calc(100vw - 40px);
-}
-
 .title-icon {
   color: var(--azul-principal);
-}
-
-.missing-info-tooltip::after {
-  /* Triângulo para o topo, apontando para cima (corrigido para fundo claro) */
-  content: "";
-  position: absolute;
-  top: -5px;
-  left: 5px;
-  right: auto;
-  border-width: 5px;
-  border-style: solid;
-  border-color: transparent transparent var(--branco) transparent; /* Cor do triângulo branca */
-}
-.missing-info-badge:hover .missing-info-tooltip {
-  visibility: visible;
-  opacity: 1;
 }
 
 .invalid-whatsapp-badge {
@@ -88,14 +20,6 @@
     font-size: 0.75rem;
     font-weight: 500;
 }
-.tooltip-title {
-    font-weight: 700;
-    display: block;
-    margin-bottom: 0.5rem;
-    color: var(--ds-slate-800); /* Cor do título mais escura */
-}
-
-/* Delete Button Style */
 .delete-btn {
   color: var(--ds-red-500); /* Vermelho */
   opacity: 0.7;
@@ -106,18 +30,6 @@
   opacity: 1;
 }
 
-.tooltip-list {
-    /* Corrigido de ul para .tooltip-list */
-    list-style: disc;
-    padding-left: 1.25rem;
-    margin: 0;
-}
-.tooltip-list li {
-    margin-bottom: 0.25rem;
-    line-height: 1.2;
-}
-
-/* ESTILO DO LOADING STATE */
 .loading-state {
     display: flex;
     justify-content: center;
@@ -127,15 +39,6 @@
     color: var(--cinza-texto);
 }
 
-.patient-loading-info {
-  flex: 1;
-  min-width: 0;
-}
-
-.patient-loading-avatar {
-  flex-shrink: 0;
-}
-
 .patient-loading-lines {
   display: flex;
   flex-direction: column;
@@ -143,99 +46,6 @@
   min-width: 0;
 }
 
-.patient-loading .patient-tab-button {
-  pointer-events: none;
-}
-
-@media (max-width: 768px) {
-  .patient-loading-info {
-    flex-basis: 100%;
-  }
-  .patient-loading .header-actions .skeleton {
-    width: 100% !important;
-  }
-}
-
-/* Estilos existentes */
-.patient-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 0.5rem;
-  padding: 0.9rem 1rem;
-  border: 1px solid var(--ds-slate-200);
-  border-radius: 1rem;
-  background: var(--branco);
-  box-shadow: 0 1px 2px rgba(25, 45, 84, 0.04);
-  flex-wrap: wrap;
-  gap: 1rem;
-  min-width: 0;
-  box-sizing: border-box;
-}
-.patient-info {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  min-width: 200px;
-}
-.patient-info-card {
-  min-width: 0;
-}
-.patient-avatar {
-  width: 64px;
-  height: 64px;
-  flex-shrink: 0;
-  border-radius: 50%;
-  background-color: var(--ds-indigo-50);
-  color: var(--azul-principal);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 2rem;
-  font-weight: 600;
-}
-.patient-name {
-  font-size: 2rem;
-  font-weight: 700;
-  margin: 0;
-  line-height: 1.2;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.patient-title-wrapper {
-  min-width: 0;
-  flex: 1;
-}
-.patient-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1rem;
-  color: var(--cinza-texto);
-  margin-top: 0.25rem;
-  font-size: 0.875rem;
-}
-.header-actions {
-  display: flex;
-  gap: 0.75rem;
-}
-
-@media (max-width: 768px) {
-  .header-actions {
-    width: 100%;
-    min-width: 0;
-    display: grid;
-    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
-    gap: 0.5rem;
-  }
-  .header-actions .app-button {
-    min-width: 0;
-    width: 100%;
-    padding: 0 0.5rem;
-    font-size: 0.85rem;
-    justify-content: center;
-  }
-}
 .tabs-nav {
   display: flex;
   border-bottom: 1px solid var(--ds-slate-200);
@@ -258,15 +68,6 @@
 .tab-header-block :deep(.tab-header) {
   margin-bottom: 0;
 }
-.facial-tab {
-  display: flex;
-  flex-direction: column;
-}
-.facial-tab-body {
-  flex: 1 1 0;
-  min-height: 0;
-}
-
 .procedures-list {
   list-style: none;
   padding: 0;
@@ -370,66 +171,25 @@
 }
 
 
-.patient-tab-layout {
-  display: grid;
-  grid-template-columns: 240px minmax(0, 1fr);
-  gap: 0.5rem;
-  align-items: start;
+:global(.app-layout .main-content:has(.patient-detail-view)) { background-color: var(--ds-surface); }
+.patient-layout { display: grid; grid-template-columns: 264px minmax(0, 1fr); align-items: stretch; gap: var(--ds-space-4); }
+/* Cartão e menu acompanham a rolagem; em tela baixa, rolam por dentro. */
+.details-tab { flex: 1; min-width: 0; }
+.details-tab > .anamneses { height: 100%; }
+.side { position: sticky; top: 0; align-self: start; display: grid; gap: var(--ds-space-3); max-height: calc(100dvh - 110px); overflow-y: auto; scrollbar-width: none; }
+.unified-card { position: relative; min-width: 0; border: 1px solid var(--ds-border); border-radius: 16px; background-color: var(--ds-surface); }
+.is-bare { display: flex; }
+.is-bare > .unified-card-content { flex: 1; display: flex; min-width: 0; height: auto; }
+.unified-card.is-bare { min-height: 0; border: 0; border-radius: 0; }
+@media (max-width: 768px) {
+  .patient-layout { display: flex; flex-direction: column; align-items: stretch; gap: var(--ds-space-2); }
+  .side { display: contents; }
 }
-
-.patient-tab-sidebar {
-  position: sticky;
-  top: 1rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  padding: 0.5rem;
-  background-color: var(--branco);
-  border: 1px solid var(--ds-slate-200);
-  border-radius: 1rem;
+/* Item aberto no celular (visita, anotação, anamnese): ele toma a tela e só ele tem o voltar. Vale onde o PatientSplit abre um por vez. */
+@media (max-width: 650px) {
+  .patient-layout:has(.patient-split.is-open) .side > * { display: none; }
 }
-
-.patient-tab-button {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  width: 100%;
-  min-height: 42px;
-  padding: 0.625rem 0.75rem;
-  border: 1px solid transparent;
-  border-radius: 0.625rem;
-  background: transparent;
-  color: var(--ds-slate-600);
-  font-size: 0.875rem;
-  font-weight: 600;
-  text-align: left;
-  cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
-}
-
-.patient-tab-button svg {
-  flex-shrink: 0;
-}
-
-.patient-tab-button:hover {
-  background-color: var(--ds-slate-50);
-  color: var(--ds-slate-900);
-}
-
-.patient-tab-button.active {
-  background-color: var(--ds-slate-100);
-  border-color: var(--ds-brand-100);
-  color: var(--azul-principal);
-}
-
-.unified-card {
-  background-color: var(--branco);
-  border: 1px solid var(--ds-slate-200);
-  border-radius: 1rem;
-  height: calc(100vh - 220px);
-  min-height: 620px;
-  overflow-y: auto;
-  position: relative;
+@media (max-width: 768px) {
 }
 .unified-card-content {
   height: 100%;
@@ -1049,26 +809,6 @@
     padding: 0rem;
     max-width: 100%;
   }
-  .patient-tab-layout {
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-  }
-  .patient-tab-sidebar {
-    position: static;
-    flex-direction: row;
-    width: 100%;
-    overflow-x: auto;
-    border-radius: 0.75rem;
-    padding: 0.375rem;
-  }
-  .patient-tab-button {
-    flex: 0 0 auto;
-    width: auto;
-    min-height: 38px;
-    white-space: nowrap;
-    padding: 0.5rem 0.75rem;
-  }
   .card-section {
     padding: 0rem;
   }
@@ -1144,21 +884,6 @@
   .history-grid {
     grid-template-columns: minmax(0, 1fr);
   }
-  .patient-header {
-    align-items: center;
-  }
-  .patient-info {
-    width: 100%;
-  }
-  .patient-info-card {
-    width: 100%;
-  }
-  .patient-name {
-    font-size: 1.75rem;
-  }
-  .header-actions {
-    width: 100%;
-  }
   .btn-secondary,
   .btn-primary {
     padding: 0.75rem 1rem;
@@ -1179,14 +904,6 @@
     justify-content: center;
   }
 
-  .missing-info-tooltip {
-    right: 0;
-    left: auto;
-  }
-  .missing-info-tooltip::after {
-    left: auto;
-    right: 15px;
-  }
 }
 
 /* Estilos para o VueDatePicker customizado */
@@ -1237,7 +954,6 @@
 }
 
 @media (max-width: 768px) {
-  .patient-tab-button,
   .btn-footer-action,
   .btn-icon-action {
     min-height: 44px;

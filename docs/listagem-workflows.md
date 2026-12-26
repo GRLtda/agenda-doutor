@@ -1,6 +1,6 @@
 # Listagem de workflows
 
-`/workflows` usa `AppTableList` no mesmo padrão da listagem de pacientes.
+`/workflows` usa `AppTableList`.
 O painel ocupa a altura restante abaixo do cabeçalho, independentemente de
 ter zero, um ou vários registros. A página não cresce com as linhas: conteúdo
 excedente rola internamente e a paginação fica fora da região rolável.

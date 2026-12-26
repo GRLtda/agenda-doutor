@@ -1,39 +1,32 @@
 <script setup>
-import { ref, onMounted, onUnmounted, computed, watch } from 'vue'
-import { useMediaQuery } from '@vueuse/core'
-import { useRouter } from 'vue-router'
-import { usePatientsStore } from '@/stores/patients'
-import { useToast } from '@/lib/toast'
-import { UserPlus, UserRound, Calendar, History, SlidersHorizontal } from 'lucide-vue-next'
-import AppTableList from '@/components/global/AppTableList.vue'
-import PatientListActions from '@/components/pages/pacientes/PatientListActions.vue'
-import PatientListCard from '@/components/pages/pacientes/PatientListCard.vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useElementVisibility, useMediaQuery } from '@vueuse/core'
+import { UserPlus } from 'lucide-vue-next'
+import AppButton from '@/components/global/AppButton.vue'
+import AppEmptyState from '@/components/global/AppEmptyState.vue'
+import AppSkeleton from '@/components/global/AppSkeleton.vue'
+import BottomSheet from '@/components/global/BottomSheet.vue'
 import AppointmentDetailsModal from '@/components/pages/dashboard/AppointmentDetailsModal.vue'
 import CreateAppointmentModal from '@/components/pages/dashboard/CreateAppointmentModal.vue'
+import PatientContacts from '@/components/pages/pacientes/PatientContacts.vue'
+import PatientFilter from '@/components/pages/pacientes/PatientFilter.vue'
+import PatientPeek from '@/components/pages/pacientes/PatientPeek.vue'
+import PatientSearch from '@/components/pages/pacientes/PatientSearch.vue'
+import PatientsOverview from '@/components/pages/pacientes/PatientsOverview.vue'
 import { getAppointmentById } from '@/api/appointments'
-import AppSkeleton from '@/components/global/AppSkeleton.vue'
-import AppEmptyState from '@/components/global/AppEmptyState.vue'
-import TeamAvatar from '@/components/global/TeamAvatar.vue'
-import StyledSelect from '@/components/global/StyledSelect.vue'
-import AppSearchInput from '@/components/global/AppSearchInput.vue'
-import AppButton from '@/components/global/AppButton.vue'
-import PatientPhoneDisplay from '@/components/global/PatientPhoneDisplay.vue'
-import CopyContact from '@/components/global/CopyContact.vue'
-import { Checkbox } from '@/components/ui/checkbox'
+import { getAllPatients } from '@/api/patients'
 import { usePermissions } from '@/composables/usePermissions'
+import { useToast } from '@/lib/toast'
+import { usePatientsStore } from '@/stores/patients'
+import { SITUATIONS } from '@/utils/patientSituation'
 import patientsEmpty from '@/assets/illustrations/patients-empty.svg?raw'
 
+const LIMIT = 30
 const patientsStore = usePatientsStore()
 const { can } = usePermissions()
-const router = useRouter()
 const toast = useToast()
-const patients = computed(() => patientsStore.allPatients)
-const pagination = computed(() => patientsStore.pagination)
 const showProfessional = computed(() => patientsStore.professionalCount > 1)
-const columnCount = computed(() => showProfessional.value ? 7 : 6)
-const selectedKeys = ref([])
-const isFiltersOpen = ref(false)
-const isMobile = useMediaQuery('(max-width: 768px)')
+const isPhone = useMediaQuery('(max-width: 768px)')
 const isDetailsOpen = ref(false)
 const appointmentError = ref('')
 const appointmentPatient = ref(null)
@@ -45,6 +38,7 @@ let appointmentRequest = 0
 async function openAppointment(patient) {
   const id = patient.nextAppointment?._id
   if (!id) { toast.error('Atualize a lista para carregar o agendamento.'); return }
+  if (isPhone.value) selectedId.value = '' // a gaveta dá lugar ao detalhe
   const request = ++appointmentRequest
   loadingAppointmentId.value = id
   appointmentPatient.value = patient
@@ -59,6 +53,7 @@ async function openAppointment(patient) {
   finally { if (request === appointmentRequest) loadingAppointmentId.value = null }
 }
 function openCreate(patient) {
+  if (isPhone.value) selectedId.value = ''
   ++appointmentRequest
   loadingAppointmentId.value = null
   selectedAppointment.value = null
@@ -80,216 +75,146 @@ function createReturn() {
   isDetailsOpen.value = false
   isCreateOpen.value = true
 }
-function closeDetails() { ++appointmentRequest; isDetailsOpen.value = false; loadingAppointmentId.value = null; selectedAppointment.value = null; handlePageChange(pagination.value.page) }
+function closeDetails() { ++appointmentRequest; isDetailsOpen.value = false; loadingAppointmentId.value = null; selectedAppointment.value = null; afterChange() }
 const search = ref('')
 const professional = ref('')
+const situation = ref('')
+const hasFilters = computed(() => Boolean(search.value.trim() || professional.value || situation.value))
+const listTitle = computed(() => SITUATIONS.find(({ key }) => key === situation.value)?.label || 'Todos os pacientes')
+const filters = () => ({ search: search.value.trim() || undefined, professional: professional.value || undefined, ...SITUATIONS.find(({ key }) => key === situation.value)?.filters })
 watch(showProfessional, visible => { if (!visible) professional.value = '' })
-const scheduling = ref('')
-const attendance = ref('')
-const hasFilters = computed(() => !!(search.value.trim() || professional.value || scheduling.value || attendance.value))
-const professionalOptions = computed(() => [{ value: '', label: 'Todos os profissionais' }, ...patientsStore.professionalOptions.map(({ value, label, image, isFormer }) => ({ value, label, person: { _id: value, name: label, photoUrl: image, isFormer } }))])
-const schedulingOptions = [{ value: '', label: 'Todos' }, { value: 'with', label: 'Com agendamento' }, { value: 'without', label: 'Sem agendamento' }]
-const attendanceOptions = [{ value: '', label: 'Todos' }, { value: 'never', label: 'Nunca atendidos' }, { value: 'recent', label: 'Últimos 30 dias' }, { value: 'overdue', label: 'Há mais de 90 dias' }]
-const failedPhotos = ref(new Set())
-let debounceTimeout = null
-function filters() {
-  return { search: search.value.trim() || undefined, professional: professional.value || undefined,
-    scheduling: scheduling.value || undefined, attendance: attendance.value || undefined }
+let debounce = null
+watch(search, () => { clearTimeout(debounce); debounce = setTimeout(() => load(), 300) })
+watch([professional, situation], () => load())
+
+// A lista cresce ao descer. `mode`: 'new' troca a lista, 'more' junta a próxima parte, 'quiet' atualiza no lugar.
+const patients = ref([])
+const loadingMode = ref('new')
+const failed = ref(false)
+const isLoading = computed(() => patientsStore.isLoading && loadingMode.value === 'new')
+const hasMore = computed(() => patients.value.length < patientsStore.pagination.total)
+const panel = ref(null)
+async function load(mode = 'new') {
+  clearTimeout(debounce)
+  loadingMode.value = mode
+  failed.value = false
+  if (mode === 'new') {
+    selectedId.value = ''
+    if (panel.value?.getBoundingClientRect().top < 0) panel.value.scrollIntoView({ block: 'start' })
+  }
+  const loaded = patients.value.length
+  const [page, limit] = mode === 'quiet' ? [1, Math.min(100, Math.max(LIMIT, loaded))] : [mode === 'more' ? Math.floor(loaded / LIMIT) + 1 : 1, LIMIT]
+  const { success, stale } = await patientsStore.fetchAllPatients(page, limit, filters())
+  if (stale) return
+  if (!success) { failed.value = true; if (mode === 'new') patients.value = []; return }
+  const known = new Set(mode === 'more' ? patients.value.map(({ _id }) => _id) : [])
+  patients.value = [...(mode === 'more' ? patients.value : []), ...patientsStore.allPatients.filter(({ _id }) => !known.has(_id))]
 }
-watch([search, professional, scheduling, attendance], () => {
-  clearTimeout(debounceTimeout)
-  selectedKeys.value = []
-  debounceTimeout = setTimeout(() => handlePageChange(1), 300)
-})
-function clearFilters() { search.value = ''; professional.value = ''; scheduling.value = ''; attendance.value = '' }
-watch(patients, () => { selectedKeys.value = [] })
-onMounted(() => patientsStore.fetchAllPatients(1, 10, {}))
-onUnmounted(() => { clearTimeout(debounceTimeout); ++appointmentRequest })
-function handlePageChange(page) { clearTimeout(debounceTimeout); patientsStore.fetchAllPatients(page, pagination.value.limit, filters()) }
-function goToPatient(id) { router.push(`/pacientes/${id}`) }
+const end = ref(null)
+const endVisible = useElementVisibility(end, { rootMargin: '0px 0px 400px 0px' })
+watch([endVisible, () => patientsStore.isLoading], ([visible, busy]) => { if (visible && !busy && hasMore.value && !failed.value) load('more') })
+
+const counts = ref(null)
+async function loadCounts() {
+  try {
+    const totals = await Promise.all(SITUATIONS.map(({ filters: only }) => getAllPatients({ ...only, page: 1, limit: 1 })))
+    counts.value = Object.fromEntries(SITUATIONS.map(({ key }, i) => [key, totals[i].data.total]))
+  } catch { counts.value ??= null }
+}
+
+// Contatos: no computador o primeiro já vem aberto ao lado; no celular a gaveta só abre no toque.
+const selectedId = ref('')
+const selected = computed(() => patients.value.find(({ _id }) => _id === selectedId.value) || (isPhone.value ? null : patients.value[0]) || null)
+onMounted(() => { load(); loadCounts() })
+onUnmounted(() => { clearTimeout(debounce); ++appointmentRequest })
+function afterChange() { load('quiet'); loadCounts() }
 async function handleDelete(id) {
   if (!confirm('Excluir este paciente? Os atendimentos futuros dele serão cancelados. Esta ação não pode ser desfeita.')) return
   const { success, cancelledAppointments } = await patientsStore.deletePatient(id)
   if (success) {
+    selectedId.value = ''
+    afterChange()
     toast.success('Paciente excluído com sucesso!')
     if (cancelledAppointments) toast.info(cancelledAppointments === 1 ? '1 atendimento futuro foi cancelado.' : `${cancelledAppointments} atendimentos futuros foram cancelados.`)
   } else toast.error(patientsStore.error || 'Não foi possível excluir o paciente.')
 }
-const dateFormatter = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'America/Sao_Paulo' })
-const timeFormatter = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' })
-function formatDate(value, time = false) {
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? '—' : (time ? timeFormatter : dateFormatter).format(date)
-}
-const initial = name => name?.trim().split(/\s+/).slice(0, 2).map(part => Array.from(part)[0]).join('').toUpperCase() || '?'
-const hasPhoto = url => url && !failedPhotos.value.has(url)
-function photoFailed(url) { failedPhotos.value = new Set([...failedPhotos.value, url]) }
 </script>
 
 <template>
-  <div class="patients-list-page">
+  <div class="patients-page">
     <header class="page-header">
-      <div><h1 class="title">Pacientes</h1><p class="subtitle">Gerencie todos os pacientes da sua clínica.</p></div>
-      <div class="header-actions">
-        <AppButton v-if="can('pacientes.create')" variant="primary" to="/pacientes/novo" class="add-patient-btn" aria-label="Adicionar paciente" title="Adicionar paciente"><UserPlus :size="18" /><span>Adicionar paciente</span></AppButton>
+      <div>
+        <h1 class="title">Pacientes</h1>
+        <p class="subtitle">Veja quem vale a pena chamar de volta.</p>
       </div>
+      <AppButton v-if="can('pacientes.create')" class="in-tab-bar" variant="primary" to="/pacientes/novo"><UserPlus :size="18" /> Adicionar paciente</AppButton>
     </header>
-    <AppTableList v-model:selected-keys="selectedKeys" :items="patients" selectable :pagination="pagination" @page-change="handlePageChange">
-      <template #filters>
-        <div class="patient-filters" :class="{ 'filters-open': isFiltersOpen }">
-          <AppSearchInput v-model="search" class="search-field" aria-label="Buscar paciente por nome, CPF, telefone ou e-mail" placeholder="Nome, CPF, telefone ou e-mail" />
-          <AppButton variant="outline" size="lg" class="filter-toggle" :aria-expanded="isFiltersOpen" @click="isFiltersOpen = !isFiltersOpen"><SlidersHorizontal :size="16" />Filtros</AppButton>
-          <div class="advanced-filters" :inert="isMobile && !isFiltersOpen"><div class="advanced-inner">
-          <StyledSelect v-if="showProfessional" v-model="professional" class="filter-detail" placeholder="Filtrar por profissional" :options="professionalOptions">
-            <template #prefix><span class="select-prefix"><UserRound :size="14" />Profissional:</span></template>
-          </StyledSelect>
-          <StyledSelect v-model="scheduling" class="filter-detail" placeholder="Filtrar por próximo agendamento" :options="schedulingOptions">
-            <template #prefix><span class="select-prefix"><Calendar :size="14" />Agendamento:</span></template>
-          </StyledSelect>
-          <StyledSelect v-model="attendance" class="filter-detail" placeholder="Filtrar por último atendimento" :options="attendanceOptions">
-            <template #prefix><span class="select-prefix"><History :size="14" />Atendimento:</span></template>
-          </StyledSelect>
-          <AppButton variant="outline" size="lg" class="filter-detail clear-filters" :disabled="!hasFilters" @click="clearFilters">Limpar</AppButton>
-          </div></div>
+
+    <PatientsOverview v-model="situation" :counts="counts" />
+
+    <div class="columns" >
+      <section ref="panel" class="panel" :aria-label="listTitle" :aria-busy="isLoading">
+        <div class="tools">
+          <h2>{{ listTitle }}</h2>
+          <AppButton v-if="situation" class="clear-group" size="sm" variant="outline" @click="situation = ''">Limpar</AppButton>
+          <PatientSearch v-model="search" />
+          <PatientFilter v-if="showProfessional" v-model="professional" :doctors="patientsStore.professionalOptions" />
         </div>
-      </template>
-      <template #default="{ isSelected, selectRow, selectAll, allSelected, someSelected }">
-        <div class="table-container" :aria-busy="patientsStore.isLoading">
-          <table>
-            <caption class="sr-only">Pacientes da clínica</caption>
-            <thead><tr>
-              <th class="selection-cell"><Checkbox :model-value="someSelected ? 'indeterminate' : allSelected"
-                :disabled="patientsStore.isLoading || !patients.length" aria-label="Selecionar todos os pacientes desta página"
-                @update:model-value="selectAll($event === true)" /></th>
-              <th scope="col">Paciente</th><th scope="col">Contato</th><th scope="col">Último atendimento</th>
-              <th scope="col">Próximo agendamento</th><th v-if="showProfessional" scope="col">Profissional</th>
-              <th scope="col" class="actions-cell">Ações</th>
-            </tr></thead>
-            <tbody>
-              <template v-if="patientsStore.isLoading && !patients.length">
-                <tr v-for="n in 10" :key="n">
-                  <td class="selection-cell"><AppSkeleton width="16px" height="16px" /></td>
-                  <td><div class="person-cell"><AppSkeleton width="40px" height="40px" border-radius="50%" /><div class="person-details"><AppSkeleton width="150px" /><AppSkeleton width="180px" height="12px" /></div></div></td>
-                  <td><AppSkeleton width="140px" /></td><td><AppSkeleton width="100px" /></td>
-                  <td><div class="person-details"><AppSkeleton width="110px" /><AppSkeleton width="50px" height="12px" /></div></td>
-                  <td v-if="showProfessional"><AppSkeleton width="130px" /></td><td class="actions-cell"><AppSkeleton width="28px" height="28px" /></td>
-                </tr>
-              </template>
-              <tr v-else-if="patientsStore.error && !patients.length"><td :colspan="columnCount" class="state-cell"><div class="error-state" role="alert"><p>{{ patientsStore.error }}</p><AppButton variant="outline" @click="handlePageChange(pagination.page)">Tentar novamente</AppButton></div></td></tr>
-              <tr v-else-if="!patients.length"><td :colspan="columnCount" class="state-cell">
-                <AppEmptyState title="Nenhum paciente encontrado" :text="hasFilters ? 'Nenhum paciente corresponde aos filtros. Use Limpar para ver todos.' : 'Os pacientes cadastrados na clínica aparecerão aqui.'">
-                  <template #illustration><div class="empty-illustration" aria-hidden="true" v-html="patientsEmpty"></div></template>
-                </AppEmptyState>
-              </td></tr>
-              <tr v-for="patient in patients" v-else :key="patient._id" class="patient-row" :class="{ 'is-selected': isSelected(patient) }" @click="goToPatient(patient._id)">
-                <td class="selection-cell" @click.stop><Checkbox :model-value="isSelected(patient)" :aria-label="`Selecionar ${patient.name}`" @update:model-value="selectRow(patient, $event === true)" /></td>
-                <td><div class="person-cell">
-                  <div class="avatar"><img v-if="hasPhoto(patient.photoUrl)" :src="patient.photoUrl" alt="" @error="photoFailed(patient.photoUrl)" /><span v-else>{{ initial(patient.name) }}</span></div>
-                  <div class="person-details"><router-link :to="`/pacientes/${patient._id}`" class="patient-name" @click.stop>{{ patient.name }}</router-link><CopyContact v-if="patient.email" class="secondary" :value="patient.email" label="Copiar e-mail" message="E-mail copiado"><span class="email-copy" :title="patient.email">{{ patient.email }}</span></CopyContact><span v-else class="secondary">Sem e-mail</span></div>
-                </div></td>
-                <td><CopyContact v-if="patient.phone" :value="`+${patient.countryCode || '55'}${patient.phone.replace(/\D/g, '')}`" label="Copiar telefone" message="Telefone copiado"><PatientPhoneDisplay :phone="patient.phone" :country-code="patient.countryCode" :show-flag="true" /></CopyContact><span v-else class="secondary">Sem contato</span></td>
-                <td><span v-if="patient.lastAppointment">{{ formatDate(patient.lastAppointment.startTime) }}</span><span v-else class="empty-value">Sem atendimento</span></td>
-                <td><button v-if="patient.nextAppointment" class="appointment-link" :disabled="loadingAppointmentId === patient.nextAppointment._id" @click.stop="openAppointment(patient)"><Calendar :size="17" /><span class="person-details"><span>{{ formatDate(patient.nextAppointment.startTime) }}</span><span class="secondary">{{ formatDate(patient.nextAppointment.startTime, true) }}</span></span></button><span v-else class="empty-value">Sem agendamento</span></td>
-                <td v-if="showProfessional"><div v-if="patient.professional" class="person-cell professional-cell"><TeamAvatar :person="patient.professional" /><span>{{ patient.professional.name }}</span></div><span v-else class="secondary">Sem profissional</span></td>
-                <td class="actions-cell" @click.stop><PatientListActions :patient="patient" :loading="loadingAppointmentId === patient.nextAppointment?._id" @view-appointment="openAppointment(patient)" @create-attendance="openCreate(patient)" @delete="handleDelete(patient._id)" /></td>
-              </tr>
-            </tbody>
-          </table>
+        <div class="box">
+        <div v-if="failed && !patients.length" class="state" role="alert"><p>{{ patientsStore.error }}</p><AppButton variant="outline" @click="load()">Tentar de novo</AppButton></div>
+        <div v-else-if="!isLoading && !patients.length" class="state">
+          <AppEmptyState title="Nenhum paciente aqui" :text="hasFilters ? 'Mude a busca ou tire o filtro para ver todos.' : 'Os pacientes cadastrados na clínica aparecem aqui.'">
+            <template #illustration><div class="illustration" aria-hidden="true" v-html="patientsEmpty" /></template>
+          </AppEmptyState>
         </div>
-        <label v-if="patients.length" class="select-page"><Checkbox :model-value="someSelected ? 'indeterminate' : allSelected" aria-label="Selecionar todos os pacientes desta página" @update:model-value="selectAll($event === true)" />Selecionar página</label>
-        <div class="mobile-cards" :aria-busy="patientsStore.isLoading">
-          <template v-if="patientsStore.isLoading && !patients.length"><div v-for="n in 3" :key="n" class="card-skeleton"><AppSkeleton width="65%" /><AppSkeleton width="85%" height="12px" /><AppSkeleton width="50%" /></div></template>
-          <div v-else-if="patientsStore.error && !patients.length" class="error-state" role="alert"><p>{{ patientsStore.error }}</p><AppButton variant="outline" @click="handlePageChange(pagination.page)">Tentar novamente</AppButton></div>
-          <AppEmptyState v-else-if="!patients.length" title="Nenhum paciente encontrado" :text="hasFilters ? 'Ajuste ou limpe os filtros para ver pacientes.' : 'Os pacientes cadastrados aparecerão aqui.'"><template #illustration><div class="empty-illustration" aria-hidden="true" v-html="patientsEmpty"></div></template></AppEmptyState>
-          <template v-else>
-            <PatientListCard v-for="patient in patients" :key="patient._id" :patient="patient" :selected="isSelected(patient)" :loading="loadingAppointmentId === patient.nextAppointment?._id" :show-professional="showProfessional" :initial="initial" :has-photo="hasPhoto" :format-date="formatDate" @select="selectRow(patient, $event)" @view-appointment="openAppointment(patient)" @create-attendance="openCreate(patient)" @delete="handleDelete(patient._id)" @photo-error="photoFailed" />
-          </template>
+        <PatientContacts v-else :patients="patients" :loading="isLoading" :selected-id="selected?._id" @select="selectedId = $event._id" @open="$router.push(`/pacientes/${$event._id}`)" />
         </div>
-      </template>
-    </AppTableList>
+        <div v-if="patients.length && !isLoading" ref="end" class="end">
+          <AppButton v-if="failed" size="sm" variant="outline" @click="load('more')">Não carregou. Tentar de novo</AppButton>
+          <AppSkeleton v-else-if="hasMore" width="140px" height="14px" />
+          <template v-else>{{ patients.length }} {{ patients.length === 1 ? 'paciente' : 'pacientes' }}</template>
+        </div>
+      </section>
+      <aside v-if="!isPhone" class="side">
+        <div v-if="isLoading" class="side-loading"><AppSkeleton width="56px" height="56px" border-radius="50%" /><AppSkeleton width="60%" height="20px" /><AppSkeleton width="45%" height="12px" /><AppSkeleton height="60px" border-radius="12px" /><AppSkeleton height="40px" border-radius="8px" /></div>
+        <PatientPeek v-else-if="selected" :key="selected._id" :patient="selected" :loading="!!loadingAppointmentId" @view="openAppointment" @schedule="openCreate" @delete="handleDelete" />
+        <p v-else class="side-empty">Escolha um paciente para ver aqui.</p>
+      </aside>
+    </div>
+
+    <BottomSheet v-if="isPhone && selected" @close="selectedId = ''">
+      <PatientPeek :patient="selected" :loading="!!loadingAppointmentId" @view="openAppointment" @schedule="openCreate" @delete="handleDelete" />
+    </BottomSheet>
     <AppointmentDetailsModal v-if="isDetailsOpen" :event="selectedAppointment" :loading="!!loadingAppointmentId" :error="appointmentError" :total-count="1" @retry="openAppointment(appointmentPatient)" @close="closeDetails" @edit="editAppointment" @reschedule="editAppointment()" @return="createReturn" />
-    <CreateAppointmentModal v-if="isCreateOpen" :initial-data="createData" @close="isCreateOpen = false" @saved="handlePageChange(pagination.page)" />
+    <CreateAppointmentModal v-if="isCreateOpen" :initial-data="createData" @close="isCreateOpen = false" @saved="afterChange" />
   </div>
 </template>
 
 <style scoped>
-.patients-list-page { height: 100%; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
-.patients-list-page > :deep(.app-table-list-container) { flex: 1; height: auto; min-height: 0; }
-.patients-list-page :deep(.list-content) { min-height: 0; overflow: hidden; }
-.patients-list-page :deep(.pagination-container) { flex-shrink: 0; }
-.page-header { flex-shrink: 0; }
-.page-header { display: flex; justify-content: space-between; align-items: center; gap: 1.5rem; margin-bottom: 1rem; flex-wrap: wrap; }
-.title { font-size: 2rem; font-weight: 700; margin-bottom: .25rem; }
-.subtitle, .secondary { color: var(--cinza-texto); }
-.header-actions { display: flex; align-items: center; gap: .75rem; }
-.select-page { display: none; }
-.advanced-filters, .advanced-inner { display: contents; }
-.patient-filters { width: 100%; display: grid; grid-template-columns: minmax(200px, 1.3fr) minmax(240px, 1.2fr) repeat(2, minmax(200px, 1fr)) auto; align-items: center; gap: .75rem; }
-.select-prefix { display: inline-flex; align-items: center; color: var(--ds-slate-500); font-size: .8125rem; font-weight: 600; white-space: nowrap; flex-shrink: 0; }
-.patient-filters > * { min-width: 0; margin-bottom: 0; }
-.clear-filters { width: 88px; min-width: 88px; max-width: 88px; justify-self: end; }
-.email-copy { max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.filter-toggle, .mobile-cards { display: none; }
-.appointment-link { display: inline-flex; align-items: center; gap: .625rem; color: var(--azul-principal); background: transparent; padding: .5rem .625rem; margin-left: -.625rem; border: 1px solid transparent; border-radius: 8px; cursor: pointer; text-align: left; transition: background-color 150ms, border-color 150ms; }
-.appointment-link:disabled { opacity: .5; }
-.appointment-link:hover, .appointment-link:focus-visible { background: var(--ds-brand-75); border-color: var(--ds-indigo-100); text-decoration: none; }
-.select-prefix { gap: .35rem; }
-.patient-filters :deep(label) { font-size: .8125rem; }
-.patients-list-page :deep(.filters-header) { background: var(--branco); padding: 1rem 1.25rem; }
-.patients-list-page :deep(.filters-content) { min-width: 0; }
-.table-container { flex: 1; min-height: 0; overflow: auto; }
-table { width: 100%; border-collapse: collapse; }
-th, td { padding: 1rem 1.25rem; text-align: left; border-bottom: 1px solid var(--ds-slate-200); vertical-align: middle; white-space: nowrap; font-size: .875rem; }
-th { background: var(--ds-slate-100); color: var(--ds-slate-500); font-size: .75rem; font-weight: 500; letter-spacing: .01em; }
-thead th { position: sticky; top: 0; z-index: 1; height: 44px; padding-top: 0; padding-bottom: 0; box-shadow: inset 0 -1px var(--ds-slate-200); border-bottom: 0; }
-thead .selection-cell { line-height: 0; }
-tbody tr:last-child td { border-bottom: none; }
-.selection-cell { width: 48px; padding-right: .5rem; }
-.patient-row { cursor: pointer; }
-.patient-row:hover, .patient-row.is-selected { background: var(--ds-slate-100); }
-.person-cell { display: flex; align-items: center; gap: .75rem; }
-.person-details { display: flex; flex-direction: column; gap: .3rem; min-width: 0; }
-.patient-name { color: var(--preto); font-weight: 600; text-decoration: none; }
-.patient-name, .person-details .secondary { max-width: 280px; overflow: hidden; text-overflow: ellipsis; }
-.secondary { font-size: .8125rem; }
-.avatar { width: 40px; height: 40px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border-radius: 50%; overflow: hidden; color: var(--azul-principal); background: var(--ds-indigo-50); font-weight: 600; }
-.avatar img { width: 100%; height: 100%; object-fit: cover; }
-.empty-value { color: var(--cinza-texto); background: var(--ds-slate-100); border-radius: 6px; padding: .3rem .5rem; font-size: .8125rem; }
-.actions-cell { text-align: right; width: 70px; }
-.state-cell { white-space: normal; }
-.error-state { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; padding: 2rem 0; }
-.empty-illustration { width: 200px; max-width: 100%; }
-.empty-illustration :deep(svg) { width: 100%; height: auto; }
-.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
-@media (max-width: 768px) {
-  .patient-filters { grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; }
-  .filter-toggle { display: inline-flex; }
-  .advanced-filters { display: grid; grid-column: 1 / -1; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 200ms ease, opacity 200ms ease; }
-  .advanced-inner { display: grid; min-height: 0; overflow: hidden; gap: .5rem; }
-  .filters-open .advanced-filters { grid-template-rows: 1fr; opacity: 1; }
-  .patients-list-page > :deep(.app-table-list-container) { background: transparent; }
-  .patients-list-page :deep(.filters-header) { padding: 0 0 .75rem; background: transparent; border: 0; }
-  .patients-list-page :deep(.pagination-container) { background: transparent; padding: .5rem 0 0; min-height: 44px; border: 0; }
-  .patients-list-page :deep(.pagination-container .summary-text),
-  .patients-list-page :deep(.pagination-container [aria-label='Primeira página']),
-  .patients-list-page :deep(.pagination-container [aria-label='Última página']) { display: none; }
-  .table-container { display: none; }
-  .mobile-cards { display: flex; flex: 1; min-height: 0; flex-direction: column; gap: .75rem; overflow-y: auto; scrollbar-gutter: stable; padding: 2px 8px 2px 2px; background: transparent; }
-  .select-page { display: flex; flex-shrink: 0; align-items: center; gap: .625rem; padding: 5px 4px 10px; font-size: .75rem; color: var(--ds-slate-500); }
-  .add-patient-btn { width: 40px; padding: 0; }
-  .add-patient-btn span { display: none; }
-  .card-skeleton { padding: 1rem; border: 1px solid var(--ds-slate-200); border-radius: 12px; display: flex; flex-direction: column; gap: 1rem; }
-  .patient-filters :deep(label) { font-size: .75rem; }
-  .page-header { align-items: center; flex-wrap: nowrap; gap: .75rem; }
-  .header-actions { flex-shrink: 0; }
-  .title { font-size: 1.5rem; }
-  .subtitle { font-size: .8125rem; }
-  th, td { padding: .875rem 1rem; }
-  .selection-cell { padding-right: .5rem; }
-}
-@media (prefers-reduced-motion: reduce) { .advanced-filters, .appointment-link { transition: none; } }
-@media (min-width: 769px) and (max-width: 1200px) {
-  .patient-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .search-field { grid-column: span 2; }
+:global(.app-layout .main-content:has(.patients-page)) { background-color: var(--ds-surface); }
+.patients-page { display: flex; flex-direction: column; gap: var(--ds-space-4); font-family: var(--fonte-principal); color: var(--ds-text); }
+.page-header { display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-4); margin-bottom: var(--ds-space-2); }
+.title { margin-bottom: 2px; font-size: 1.5rem; font-weight: 600; letter-spacing: -0.02em; line-height: 1.25; }
+.subtitle { font-size: var(--ds-font-base); color: var(--ds-text-muted); }
+.columns { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: var(--ds-space-4); }
+.panel { min-width: 0; scroll-margin-top: 0; padding: var(--ds-space-2); border-radius: 16px; background: var(--ds-surface-subtle); }
+.tools { display: flex; min-height: 48px; align-items: center; gap: var(--ds-space-2); padding: 0 0 var(--ds-space-2) var(--ds-space-2); }
+.tools h2 { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--ds-font-base); font-weight: 600; }
+.tools > * { margin-bottom: 0; }
+/* A busca é a primeira linha do próprio cartão da lista. */
+.box { overflow: clip; border: 1px solid var(--ds-border); border-radius: var(--ds-radius-md); background: var(--ds-surface); }
+.state { display: flex; flex-direction: column; align-items: center; gap: var(--ds-space-3); padding: var(--ds-space-8, 2rem) var(--ds-space-4); }
+.illustration { width: 180px; max-width: 100%; }
+.illustration :deep(svg) { width: 100%; height: auto; }
+.end { display: grid; place-items: center; min-height: 44px; font-size: var(--ds-font-sm); color: var(--ds-text-muted); }
+.side-loading { display: grid; gap: var(--ds-space-3); }
+.side-empty { margin: 0; padding: var(--ds-space-6) 0; font-size: var(--ds-font-sm); text-align: center; color: var(--ds-text-muted); }
+.side { position: sticky; top: 0; padding: var(--ds-space-4); border: 1px solid var(--ds-border); border-radius: 16px; background: var(--ds-surface); }
+@media (min-width: 1025px) { .columns { grid-template-columns: minmax(0, 1fr) 340px; } }
+/* No celular, a busca aberta fica com a linha: o título sai e o filtro vira só o ícone. */
+@media (max-width: 640px) {
+  .tools:has(.search) { padding-left: 0; }
+  .tools:has(.search) > :is(h2, .clear-group), .tools:has(.search) :deep(.filter :is(.label, .clear)) { display: none; }
+  .tools:has(.search) :deep(.filter .trigger) { width: var(--ds-control-height-md); padding: 0; }
 }
 </style>

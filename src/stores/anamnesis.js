@@ -10,6 +10,7 @@ import {
   getPublicAnamnesis as apiGetPublic,
   submitPublicAnamnesis as apiSubmitPublic,
   assignAnamnesis as apiAssignAnamnesis,
+  resendAnamnesis as apiResendAnamnesis,
   getAnamnesisForPatient as apiGetForPatient,
   updateAnamnesisResponse as apiUpdateResponse,
   getPendingAnamneses as apiGetPendingAnamneses,
@@ -19,6 +20,7 @@ import {
 import { useToast } from '@/lib/toast'
 import { apiMessage, parseApiError } from '@/utils/apiError'
 import { readBlobError } from '@/utils/blobError'
+import { saveResponse } from '@/utils/saveFile'
 
 export const useAnamnesisStore = defineStore('anamnesis', () => {
   const toast = useToast()
@@ -230,6 +232,16 @@ export const useAnamnesisStore = defineStore('anamnesis', () => {
     }
   }
 
+  async function resendAnamnesis(patientId, responseId, payload) {
+    try {
+      const response = await apiResendAnamnesis(patientId, responseId, payload)
+      return { success: true, data: response.data }
+    } catch (error) {
+      console.error('Erro ao enviar a anamnese de novo:', error)
+      return { success: false, error }
+    }
+  }
+
   // keepList: recarga manual — mantém a lista na tela enquanto busca e se a busca falhar.
   async function fetchAnamnesisForPatient(patientId, { keepList = false } = {}) {
     if (!usePermissionsStore().mayRequest('anamneses.view')) {
@@ -336,17 +348,7 @@ export const useAnamnesisStore = defineStore('anamnesis', () => {
     isLoading.value = true
     try {
       const response = await apiDownloadPdf(patientId, anamnesisId)
-
-      // Cria blob URL e dispara download
-      const blob = new Blob([response.data], { type: 'application/pdf' })
-      const url = window.URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = `${templateName.replace(/[^a-zA-Z0-9]/g, '_')}.pdf`
-      document.body.appendChild(link)
-      link.click()
-      document.body.removeChild(link)
-      window.URL.revokeObjectURL(url)
+      saveResponse(response, `${templateName}.pdf`)
 
       toast.success('PDF baixado com sucesso!')
       return { success: true }
@@ -398,6 +400,7 @@ export const useAnamnesisStore = defineStore('anamnesis', () => {
     fetchTemplates,
     createTemplate,
     assignAnamnesis,
+    resendAnamnesis,
     deleteTemplate,
     fetchTemplateById,
     updateTemplate,

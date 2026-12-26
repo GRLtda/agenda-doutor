@@ -117,7 +117,7 @@ As fundações de bordas, cores, fontes e skeleton ficam no
   (texto da contagem), `selection-actions-label`, `show-selection-count` e
   `show-selection-clear`. A ação em lote é sempre decidida pela tela; o componente
   não chama API. Desabilitado por padrão, preserva os consumidores
-  existentes. Primeiro uso: [Tabela de pacientes](listagem-pacientes.md).
+  existentes. Exemplo: [Modelos em tabela](termos-e-anamneses.md#modelos-em-tabela).
 
 - `SideDrawer`: aceita `teleportTo` (seletor ou elemento DOM), com padrão `body`.
   Em tela cheia nativa, o consumidor pode passar o elemento em fullscreen para
@@ -136,18 +136,31 @@ As fundações de bordas, cores, fontes e skeleton ficam no
   [Sidebar com etapas](sidebar-etapas.md). Modelo visual:
   [modelo-sidebar-etapas.html](Design%20System/modelo-sidebar-etapas.html).
 
-- `PatientTabHeader`: cabeçalho de cada aba dos detalhes do paciente (ícone ao lado do
-  título, subtítulo curto embaixo, botões da aba no slot `actions`). Props `icon`,
-  `title`, `subtitle`, `icon-size`, `title-tag`. Usado em todas as abas, inclusive na
-  Galeria. Tabela de títulos e subtítulos: [Detalhes do paciente](detalhes-paciente.md#cabeçalho-das-abas).
+- `PatientPanel`: bloco com título e cartão branco (`title`, `hint`, `flush`; botões no slot `actions`).
+  `PatientSplit`: lista (slot `list`) de um lado e item aberto (slot padrão) do outro; em espaço estreito abre um por vez.
+  Props `is-open` e `back` (texto do voltar), evento `back`, método `toTop()`. `PatientSplitRow`: linha dessa lista
+  (`title`, `detail`, `dot`, `is-current`; selo no slot). Exemplo completo: `PatientBudgetsTab`.
+  Uso: [Detalhes do paciente](detalhes-paciente.md#estrutura).
+
+- `PatientSearch`: lupa que abre a busca no lugar e recolhe vazia (`v-model`, `title`, `label`, `placeholder`). A tecla `/`
+  abre e Esc limpa. Por dentro é o `AppSearchInput`. Usado em Pacientes e na galeria do paciente.
+
+- `AnimatedIcon`: ícone Hugeicons que se mexe quando o mouse entra no botão em volta ou no toque (`name`, `size`, `click-only`;
+  método `play()`). Ver [Tipografia e ícones](<Design System/tipografia-e-icones.md#ícones>).
+
+- `AppChoice`: poucas opções à vista, num toque, no lugar de um select (`v-model`, `label`, `options` `{ value, label }`, `required`,
+  `error`; com `clearable`, tocar de novo desmarca).
+
+- `AppPeriodMonth`: um mês para escolher do primeiro ao último dia (`v-model` com `[Date, Date]`; só emite com os dois dias). Uso interno
+  do `AppPeriodCalendar` e de filtros com menu próprio, como o da galeria. Período solto na tela continua no `AppDateRangePicker`.
+
+- `CopyLinkButton`: copia um link e mostra **Copiado!** por 2 segundos (`link`, `size`). Se falhar, avisa em toast.
 
 - `StepSuccess` e `StepLinkCard`: tela de sucesso dos StepDrawers (check Lottie, “Tudo pronto”,
   título e texto; cartão com o link somente leitura e Copiar). Usados com `StepDrawer success`.
   Contrato: [Celebração de conclusão](sidebar-etapas.md#celebração-de-conclusão).
 
-- `PatientRecordsTable` e `PatientStatusBadge`: tabela (sobre `AppTableList`, sem seleção
-  em lote) e selo de situação das abas Anamneses e Termos do paciente. Props, slots e
-  colunas: [Tabelas de Anamneses e Termos](detalhes-paciente.md#tabelas-de-anamneses-e-termos).
+- `PatientStatusBadge`: selo de situação de anamneses e termos do paciente (`tone` `success`, `warning` ou `neutral`; texto no slot).
 
 - `AppDateRangePicker`: padrão de Financeiro → A receber reutilizado em todas
   as seleções de intervalo. `modelValue` é `[Date, Date]` ou `null`; emite
@@ -161,8 +174,7 @@ As fundações de bordas, cores, fontes e skeleton ficam no
   O componente não acessa API nem converte as datas em parâmetros de consulta.
 
 - <a id="patientnotecard"></a>`PatientNoteCard` (`components/pages/pacientes`): cartão de anotação do
-  paciente, o mesmo no histórico de notas (`PatientNotesTab`) e na visão geral do atendimento
-  (`AttendanceOverview`). Props: `note` (`_id`, `content` em markdown, `isPinned`, `createdAt`,
+  paciente no atendimento: nas anotações (`PatientNotesTab`) e na visão geral (`AttendanceOverview`). A ficha usa `PatientNotes`. Props: `note` (`_id`, `content` em markdown, `isPinned`, `createdAt`,
   `author` com `name`/`nickname`), `readonly` (esconde fixar, editar e excluir) e `maxLines` (limita as
   linhas do texto; 0 mostra tudo). Eventos: `toggle-pin` (recebe a nota), `edit` (recebe a nota) e `delete` (recebe o id).
 
@@ -219,7 +231,7 @@ As fundações de bordas, cores, fontes e skeleton ficam no
   `MessageTemplateSelect` usa 400 px e rodapé com ação centralizada/contornada
   “Criar novo modelo”, seguindo o cadastro de paciente no novo agendamento.
 - `StyledMultiSelect`: opções `{ value, label }` e `v-model` com array de valores.
-  Os filtros de tags dos anexos e da galeria do paciente usam esse componente,
+  O filtro de tags dos anexos do atendimento usa esse componente,
   com busca, seleção múltipla, remoção individual e limpeza pelo ícone X.
   Os itens também alternam por Enter ou espaço; Escape fecha o painel.
   A filtragem existente nas telas permanece local aos arquivos carregados:
@@ -233,8 +245,7 @@ As fundações de bordas, cores, fontes e skeleton ficam no
   Rodapé branco com borda superior, resumo de resultados, botões contornados de
   primeira/anterior/próxima/última página e página ativa azul. No desktop, mostra
   números com reticências e campo de salto; no celular, mantém o campo de salto
-  entre as setas. A lista de pacientes oculta resumo e atalhos extremos no mobile.
-  Outros consumidores mantêm o resumo acima. Botões têm
+  entre as setas. O resumo fica acima. Botões têm
   rótulos acessíveis, foco visível e limites desabilitados; a página atual usa
   `aria-current`. Clicar na página atual não emite nova consulta. Não há seletor
   de quantidade por página: `limit` continua controlado pelo consumidor.
@@ -261,16 +272,16 @@ listagens; usar dados descartáveis para ações de edição, exclusão e confir
 
 | Tela / acesso | Conferir |
 | --- | --- |
-| Pacientes (`/pacientes`) | Menu Editar/Excluir nas representações desktop e celular; clique na linha continua abrindo o paciente. |
+| Pacientes (`/pacientes`) | Grupos, busca e filtro; a lista cresce ao descer; um clique mostra o cartão (gaveta no celular) e dois abrem a ficha; agendar, ver horário e excluir com confirmação. |
 | Procedimentos (`/procedimentos`) | Menu Editar/Excluir, fechamento após ação e confirmação de exclusão. A sidebar de criação/edição usa o `StepDrawer` ([Sidebar com etapas](sidebar-etapas.md)): Cancelar/Voltar à esquerda e Continuar/ação final à direita. Conferir as etapas em desktop e celular. |
 | Estoque → Produtos (`/estoque/produtos`) | Menu Ver detalhes/Editar/Excluir nas duas representações. |
 | Workflows (`/workflows`) | [Tabela e cards](listagem-workflows.md): filtros, seleção, altura fixa, paginação e menu editar/excluir sem abrir a linha; clique na linha abre o editor. |
 | Editor de workflow (`/workflows/:id`) | [Editor flutuante](editor-workflows.md): clique/arraste de etapas, conexões, edição isolada, proteções de saída e publicação. Conferir prazo/unidade, presets e seletores; salvar/reabrir para validar. |
 | Configurações → Membros da Equipe | [Tabela da equipe e convites pendentes](equipe.md): foto/inicial, botão que alterna Equipe ativa e Convites pendentes, Copiar link, Cancelar convite, Alterar cargo e Demitir com confirmação; menu ausente para proprietário e para quem não gerencia a equipe. |
 | Atendimentos (`/atendimentos`) | Na lista: Confirmar/Atender/Detalhes conforme status; bloqueio enquanto atualização está pendente. |
-| Paciente → Orçamentos (`/pacientes/:id/orcamentos`) | Menu no celular; PDF, editar, enviar WhatsApp e excluir; ações bloqueadas para importados ou WhatsApp desconectado; mensagem de indisponibilidade. |
+| Paciente → Orçamentos (`/pacientes/:id/orcamentos`) | Lista e orçamento aberto; aprovou/não fechou, PDF, editar, enviar e excluir; importado sem editar nem excluir; aviso com o WhatsApp desconectado. |
 | Calendário (`/calendario`) | Todos os profissionais, profissional com foto e sem foto; atualização dos atendimentos filtrados. |
-| Paciente → Galeria (`/pacientes/:id/galeria`) | Abrir pasta, buscar/selecionar/limpar tags, navegar páginas e trocar de pasta (reinicia filtros). |
+| Paciente → Galeria (`/pacientes/:id/galeria`) | Abrir pasta, buscar, Filtrar (tags, quando e tipo), selecionar, comparar duas fotos e navegar páginas. |
 | Atendimento em andamento → Anexos | Buscar/selecionar/limpar tags; seleção de arquivos e ações existentes continuam disponíveis. |
 | Anamneses (`/anamneses`) | Paginação com busca e status; primeira/última página e intervalo de resultados. |
 | Termos (`/termos`) | Paginação com busca e status; primeira/última página e intervalo de resultados. |
@@ -350,6 +361,8 @@ WorkflowActionDialog reutiliza BottomSheet para confirmar ações de workflow, e
 - **Aviso (toast):** importe `useToast` de `@/lib/toast`. O pacote `vue-toastification` foi removido.
 - **Datas e valores:** `src/utils/format.js` (`formatDate`, `formatTime`, `formatDateTime`, `formatCurrency`). Só crie função
   local para formato especial, como mês por extenso.
+- **Baixar arquivo:** `src/utils/saveFile.js`. `saveResponse(response, fallback)` baixa um pedido feito com `responseType: 'blob'`, com o nome
+  que a API deu (`serverFileName`) ou o `fallback`. Não monte o link de download à mão.
 - **Marca:** `BRAND_MARK` de `src/utils/brand.js` aponta para `public/logo_brand.svg`, a única cópia no CRM.
 
 ## Um nome para cada coisa

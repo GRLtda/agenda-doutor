@@ -21,6 +21,7 @@ import {
 import { useToast } from '@/lib/toast'
 import { apiMessage } from '@/utils/apiError'
 import { readBlobError } from '@/utils/blobError'
+import { saveResponse } from '@/utils/saveFile'
   import { consentSignatureError } from '@/utils/consent-signature-error'
 
 export const useConsentTermsStore = defineStore('consentTerms', () => {
@@ -171,12 +172,14 @@ export const useConsentTermsStore = defineStore('consentTerms', () => {
         try {
             const response = await apiGetForPatient(patientId)
             patientTerms.value = response.data
+            return { success: true }
         } catch (error) {
             console.error('Erro ao buscar termos do paciente:', error)
             toast.error(
                 apiMessage(error, 'Não foi possível carregar os termos do paciente agora. Confira sua conexão e tente novamente.'),
             )
             if (!keepList) patientTerms.value = []
+            return { success: false }
         } finally {
             isLoading.value = false
         }
@@ -241,15 +244,7 @@ export const useConsentTermsStore = defineStore('consentTerms', () => {
         isLoading.value = true
         try {
             const response = await apiDownloadPdf(patientId, termId)
-            const blob = new Blob([response.data], { type: 'application/pdf' })
-            const url = window.URL.createObjectURL(blob)
-            const link = document.createElement('a')
-            link.href = url
-            link.download = `${templateName.replace(/[^a-zA-Z0-9]/g, '_')}.pdf`
-            document.body.appendChild(link)
-            link.click()
-            document.body.removeChild(link)
-            window.URL.revokeObjectURL(url)
+            saveResponse(response, `${templateName}.pdf`)
             toast.success('PDF baixado com sucesso!')
             return { success: true }
         } catch (error) {

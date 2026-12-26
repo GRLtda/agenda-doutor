@@ -4,6 +4,7 @@ import { ref } from 'vue'
 import * as budgetsApi from '@/api/budgets'
 import { apiMessage, parseApiError } from '@/utils/apiError'
 import { readBlobError } from '@/utils/blobError'
+import { saveResponse } from '@/utils/saveFile'
 
 export const useBudgetsStore = defineStore('budgets', () => {
     const budgets = ref([])
@@ -137,17 +138,7 @@ export const useBudgetsStore = defineStore('budgets', () => {
         error.value = null
         try {
             const response = await budgetsApi.downloadBudgetPdf(id)
-
-            // Create blob URL and trigger download
-            const blob = new Blob([response.data], { type: 'application/pdf' })
-            const url = window.URL.createObjectURL(blob)
-            const link = document.createElement('a')
-            link.href = url
-            link.download = `${budgetName}.pdf`
-            document.body.appendChild(link)
-            link.click()
-            document.body.removeChild(link)
-            window.URL.revokeObjectURL(url)
+            saveResponse(response, `${budgetName}.pdf`)
 
             return { success: true }
         } catch (err) {

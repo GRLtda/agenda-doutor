@@ -93,7 +93,7 @@ O seletor sempre mostra o que a tela está exibindo: as duas datas ou, sem filtr
 
 Com `compact`, o botão tem 40px e texto curto ("Hoje, 25 de dez", "10 a 18 de dez", de
 `src/utils/periodLabel.js`), e abre um calendário de um mês
-([AppPeriodCalendar](../../src/components/global/AppPeriodCalendar.vue), feito com `reka-ui`; não use direto na tela):
+([AppPeriodCalendar](../../src/components/global/AppPeriodCalendar.vue), feito com `reka-ui`; não use direto na tela; o mês em si é o [AppPeriodMonth](../../src/components/global/AppPeriodMonth.vue), que filtros com menu próprio podem mostrar direto):
 pontas no azul da marca, miolo em `--ds-brand-75` e um ponto no dia de hoje. O primeiro clique marca o início e o
 segundo, o fim; repetir o mesmo dia escolhe só ele. O período só muda na segunda escolha. Por enquanto só
 Atendimentos usa; as outras telas migram uma por vez, a pedido do produto.
@@ -135,6 +135,12 @@ desabilitado), e o CSS do componente cuida só do **layout do dígito**: caixa q
 altura ou fundo dele em telas: a guarda do Design System
 (`npm run test:design-system`) falha. Colagem, autofill (`one-time-code`) e navegação por teclado
 são do próprio componente.
+
+## Botões no topo de um bloco
+
+No topo de um bloco (`PatientPanel`, lista de Pacientes) todo botão é `AppButton size="sm"`: mesma altura, mesmo raio e mesma borda,
+inclusive a lupa e o Filtrar. Só a cor muda: `outline` para apoio e `primary` para a ação principal, que é uma só por bloco.
+Não misturar com pílula, círculo ou link solto. Botão só com ícone é quadrado. No celular todos passam a 40px.
 
 ## Botões na mesma linha de campos
 

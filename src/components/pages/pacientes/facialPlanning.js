@@ -1,4 +1,25 @@
-// Regras do planejamento facial que não dependem da tela. Usadas por FacialPlanningHofTab.vue.
+// Regras do planejamento facial que não dependem da tela. Usadas na ficha (PatientPlanningTab, FacialMap) e no atendimento (FacialPlanningHofTab).
+
+/** Produtos que se marcam no rosto. "start" é a quantidade do primeiro ponto e "tiny", o nome para espaço apertado. */
+export const PRODUCTS = [
+  { type: 'BOTULINUM_TOXIN', label: 'Toxina Botulínica', short: 'Toxina', tiny: 'Toxina', unit: 'UI', color: '#2563eb', start: 2 },
+  { type: 'FILLER', label: 'Preenchimento', short: 'Preenchimento', tiny: 'Preench.', unit: 'ml', color: '#e11d48', start: 0.1 },
+  { type: 'BIOSTIMULATOR', label: 'Bioestimulador', short: 'Bioestimulador', tiny: 'Bioest.', unit: 'ml', color: '#7c3aed', start: 0.5 },
+  { type: 'BIOREMODELER', label: 'Biorremodelador', short: 'Biorremodelador', tiny: 'Biorrem.', unit: 'ml', color: '#0891b2', start: 0.2 },
+  { type: 'SKINBOOSTER', label: 'Skinbooster', short: 'Skinbooster', tiny: 'Skinb.', unit: 'ml', color: '#16a34a', start: 0.1 },
+]
+const OTHER = { type: 'OTHER', label: 'Outro', short: 'Outro', unit: 'ml', color: '#64748b', start: 0.1 }
+export const QUANTITIES = { UI: [1, 2, 2.5, 3, 5], ml: [0.1, 0.2, 0.3, 0.5, 1] }
+export const productOf = (type) => PRODUCTS.find((item) => item.type === type) || OTHER
+
+/** Soma por produto, só do que foi marcado. */
+export function productTotals(points) {
+  return [...PRODUCTS, OTHER].map((product) => {
+    const own = points.filter((point) => productOf(point.procedureType) === product)
+    const quantity = own.reduce((sum, point) => sum + Number(point.quantity || 0), 0)
+    return { ...product, points: own.length, quantity: Number(quantity.toFixed(3)) }
+  }).filter((item) => item.points)
+}
 
 /** Rosto usado no mapa: só o cadastro masculino usa o masculino. */
 export function faceVariantFromGender(gender) {

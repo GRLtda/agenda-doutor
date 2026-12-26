@@ -170,7 +170,7 @@ altere o `step` para a primeira etapa inválida e mostre o erro no campo.
 | Registrar recebimento/pagamento | `src/components/financeiro/FinanceiroBaixaDrawer.vue` | Etapa única, `size="md"`. |
 | Resumo da conta | `src/components/financeiro/FinanceiroResumoDrawer.vue` | Leitura (`hide-finish` quando não há saldo); ação final “Registrar recebimento/pagamento”. |
 | Importar planejamento facial | `src/components/pages/appointments/ImportFacialPlanningDrawer.vue` | Etapa única. Erros de carga na lista e de importação na faixa. |
-| Novo planejamento facial | `src/components/pages/pacientes/FacialPlanningNameDrawer.vue` | `size="sm"`, `teleport-to` para a tela cheia. |
+| Novo planejamento facial | `src/components/pages/pacientes/FacialPlanningNameDrawer.vue` | `size="sm"`, `teleport-to` para a tela cheia do atendimento. `loading` e `error` na ficha: a falha aparece na faixa. |
 | Novo/Editar bloqueio de agenda | `src/components/pages/calendario/ScheduleBlockModal.vue` | “Excluir” no meio (só na edição). Falhas na faixa. |
 | Resolver conflitos do bloqueio | `src/components/pages/calendario/ScheduleBlockConflictResolutionDrawer.vue` | Leitura (`hide-finish`), `size="xl"`. |
 | Modelo de anamnese / Modelo de termo | `CreateAnamnesisModal.vue`, `CreateConsentTermModal.vue` (`configuracoes/modals`) | `size="xl"`. Falha ao salvar na faixa. |

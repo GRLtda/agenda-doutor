@@ -97,7 +97,7 @@ defineExpose({ focus: () => el.value?.focus(), el, resize })
   padding: 0.75rem 1rem;
   overflow-y: hidden;
 }
-.is-bare .app-textarea__field {
+.app-textarea.is-bare .app-textarea__field {
   border: 0;
   background: transparent;
   box-shadow: none;
@@ -105,6 +105,6 @@ defineExpose({ focus: () => el.value?.focus(), el, resize })
   color: var(--ds-text);
   outline: none;
 }
-.is-bare .app-textarea__field::placeholder { color: var(--ds-control-placeholder); }
+.app-textarea.is-bare .app-textarea__field::placeholder { color: var(--ds-control-placeholder); }
 .app-textarea__error { margin: 0; font-size: 0.8125rem; color: var(--ds-red-600); }
 </style>

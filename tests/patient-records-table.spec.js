@@ -1,10 +1,11 @@
-// Tabelas das abas Anamneses e Termos dos detalhes do paciente (sem seleção em lote).
-// Documentação: docs/detalhes-paciente.md#tabelas-de-anamneses-e-termos
+// Tabela da aba Termos e aba Anamneses dos detalhes do paciente (sem seleção em lote).
+// Documentação: docs/detalhes-paciente.md#anamneses-e-termos
 import { describe, expect, it, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { readFileSync } from 'node:fs'
 import PatientRecordsTable from '@/components/pages/pacientes/PatientRecordsTable.vue'
-import PatientAnamnesesTable from '@/components/pages/pacientes/PatientAnamnesesTable.vue'
+import PatientAnamnesesTab from '@/components/pages/pacientes/PatientAnamnesesTab.vue'
+import { answerRows } from '@/utils/anamnesisAnswers'
 import { grantAllPermissions } from './helpers/grantAllPermissions'
 
 vi.mock('@/services/firebase', () => ({ default: {}, auth: {} }))
@@ -12,16 +13,21 @@ vi.mock('@/services/firebase', () => ({ default: {}, auth: {} }))
 const read = (path) => readFileSync(path, 'utf8').replace(/\r\n/g, '\n')
 const stubs = { AppDropdownActions: { template: '<div class="menu"><slot :close="() => {}" /></div>' } }
 
-const answered = [{ _id: 'a1', updatedAt: '2026-11-10T12:00:00Z', template: { name: 'Anamnese geral' } }]
-const pending = [{ _id: 'a2', patientAccessToken: 'tok', patientAccessTokenExpires: '2026-12-20T12:00:00Z', template: { name: 'Retorno' } }]
-const expired = [{ _id: 'a3', patientAccessTokenExpires: '2026-08-01T12:00:00Z', template: { name: 'Antiga' } }]
+const questions = [
+  { qId: 'q1', title: 'Tem alergia?', questionType: 'yes_no', conditionalQuestions: [{ showWhenAnswerIs: true, questions: [{ qId: 'q1a', title: 'A quê?', questionType: 'text' }] }] },
+  { qId: 'q2', title: 'Fuma?', questionType: 'yes_no', conditionalQuestions: [{ showWhenAnswerIs: 'Sim', questions: [{ qId: 'q2a', title: 'Quantos por dia?', questionType: 'text' }] }] },
+]
+const answers = [{ qId: 'q1', questionTitle: 'Tem alergia?', answer: true }, { qId: 'q1a', questionTitle: 'A quê?', answer: 'Dipirona' }, { qId: 'q2', questionTitle: 'Fuma?', answer: false }]
+const items = [
+  { _id: 'a2', name: 'Retorno', kind: 'pending', item: { _id: 'a2', patientAccessToken: 'tok', patientAccessTokenExpires: '2026-12-20T12:00:00Z' } },
+  { _id: 'a1', name: 'Anamnese geral', kind: 'answered', item: { _id: 'a1', updatedAt: '2026-11-10T12:00:00Z', template: { _id: 't1', questions }, answers } },
+  { _id: 'a3', name: 'Antiga', kind: 'expired', item: { _id: 'a3', patientAccessTokenExpires: '2026-08-01T12:00:00Z', template: { _id: 't3' } } },
+]
 const mountAnamneses = (props = {}) => {
   grantAllPermissions()
-  return mount(PatientAnamnesesTable, {
-    props: { answered, pending, expired, getName: (item) => item.template.name, ...props },
-    global: { stubs },
-  })
+  return mount(PatientAnamnesesTab, { props: { items, canAssign: true, ...props } })
 }
+const button = (wrapper, text) => wrapper.findAll('button').find(item => item.text().includes(text))
 
 describe('PatientRecordsTable', () => {
   const columns = [{ key: 'name', label: 'Nome' }, { key: 'status', label: 'Situação', hideOnMobile: true }]
@@ -72,78 +78,80 @@ describe('PatientRecordsTable', () => {
   })
 })
 
-describe('PatientAnamnesesTable', () => {
-  it('lista respondidas e pendentes com a situação e a data; expiradas ficam escondidas', () => {
-    const wrapper = mountAnamneses()
-    const text = wrapper.text()
-    expect(text).toContain('Anamnese geral')
-    expect(text).toContain('Respondida')
-    expect(text).toContain('10/11/2026')
-    expect(text).toContain('Pendente')
-    expect(text).toContain('Vence em 20/12/2026')
+describe('PatientAnamnesesTab', () => {
+  it('lista com situação e data, e já abre as respostas da respondida', () => {
+    const text = mountAnamneses().text()
+    for (const part of ['Anamnese geral', 'Respondida em 10/11/2026', 'Pendente', 'Vence em 20/12/2026', 'Tem alergia?', 'Dipirona']) expect(text).toContain(part)
     expect(text).not.toContain('Antiga')
-    expect(wrapper.find('input[type="checkbox"], [role="checkbox"]').exists()).toBe(false)
   })
 
-  it('mostra as expiradas sem menu de ações quando pedido', () => {
-    const wrapper = mountAnamneses({ showExpired: true })
-    const row = wrapper.findAll('tbody tr').find((tr) => tr.text().includes('Antiga'))
-    expect(row.text()).toContain('Expirada')
-    expect(row.text()).toContain('Expirou em 01/08/2026')
-    expect(row.find('.menu').exists()).toBe(false)
-  })
-
-  it('ações: respondida vê respostas e baixa PDF; pendente copia o link', async () => {
+  it('expirada fica recolhida e pode ser enviada de novo', async () => {
     const wrapper = mountAnamneses()
-    const rows = wrapper.findAll('tbody tr')
-    const answeredItems = rows[0].findAll('.dropdown-item')
-    expect(answeredItems.map((b) => b.text())).toEqual(['Ver respostas', 'Baixar PDF'])
-    await answeredItems[0].trigger('click')
-    await answeredItems[1].trigger('click')
-    expect(wrapper.emitted('view')[0][0]._id).toBe('a1')
+    await button(wrapper, 'Ver 1 expirada').trigger('click')
+    await button(wrapper, 'Antiga').trigger('click')
+    expect(wrapper.emitted('update:selected')[0]).toEqual(['a3'])
+    await wrapper.setProps({ selected: 'a3' })
+    await button(wrapper, 'Enviar de novo').trigger('click')
+    expect(wrapper.emitted('resend')[0][0]._id).toBe('a3')
+  })
+
+  it('pendente copia o link com a confirmação no próprio botão; sem permissão, não', async () => {
+    const writeText = vi.fn().mockResolvedValue()
+    vi.stubGlobal('navigator', { clipboard: { writeText } })
+    const wrapper = mountAnamneses({ selected: 'a2' })
+    await button(wrapper, 'Copiar link').trigger('click')
+    await flushPromises()
+    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/anamnese/tok`)
+    expect(wrapper.get('.copy-link').classes()).toContain('is-done')
+    vi.unstubAllGlobals()
+    const reader = mountAnamneses({ selected: 'a2', canAssign: false })
+    expect(button(reader, 'Copiar link')).toBeUndefined()
+    expect(button(reader, 'Aplicar')).toBeUndefined()
+  })
+
+  it('respondida não tem link nem reenvio; pendente tem os dois e trava enquanto envia', async () => {
+    const answered = mountAnamneses()
+    expect(button(answered, 'Copiar link')).toBeUndefined()
+    expect(button(answered, 'Enviar de novo')).toBeUndefined()
+    const pending = mountAnamneses({ selected: 'a2' })
+    expect(button(pending, 'Copiar link')).toBeDefined()
+    await button(pending, 'Enviar de novo').trigger('click')
+    expect(pending.emitted('resend')[0][0]._id).toBe('a2')
+    expect(button(mountAnamneses({ selected: 'a2', resendingId: 'a2' }), 'Enviar de novo').attributes('disabled')).toBeDefined()
+    expect(button(mountAnamneses({ selected: 'a2', canAssign: false }), 'Enviar de novo')).toBeUndefined()
+  })
+
+  it('baixa o PDF e bloqueia enquanto outro está sendo gerado', async () => {
+    const wrapper = mountAnamneses()
+    await button(wrapper, 'PDF').trigger('click')
     expect(wrapper.emitted('download-pdf')[0][0]._id).toBe('a1')
-
-    const pendingItems = rows[1].findAll('.dropdown-item')
-    expect(pendingItems.map((b) => b.text())).toEqual(['Copiar link de resposta'])
-    await pendingItems[0].trigger('click')
-    expect(wrapper.emitted('copy-link')[0][0]).toBe('tok')
+    expect(button(mountAnamneses({ generatingPdfId: 'a1' }), 'Gerando').attributes('disabled')).toBeDefined()
   })
 
-  it('clicar na linha respondida abre as respostas; na pendente não faz nada', async () => {
-    const wrapper = mountAnamneses()
-    const rows = wrapper.findAll('tbody tr')
-    await rows[1].trigger('click')
-    expect(wrapper.emitted('view')).toBeUndefined()
-    await rows[0].trigger('click')
-    expect(wrapper.emitted('view')[0][0]._id).toBe('a1')
-  })
-
-  it('bloqueia o PDF enquanto outro está sendo gerado e avisa na linha', () => {
-    const wrapper = mountAnamneses({ generatingPdfId: 'a1' })
-    const pdf = wrapper.findAll('tbody tr')[0].findAll('.dropdown-item')[1]
-    expect(pdf.text()).toContain('Gerando PDF')
-    expect(pdf.attributes('disabled')).toBeDefined()
-  })
-
-  it('sem nenhuma anamnese mostra o estado vazio com o botão de aplicar', async () => {
-    const wrapper = mountAnamneses({ answered: [], pending: [], expired: [] })
+  it('sem nenhuma anamnese mostra o convite para aplicar', async () => {
+    const wrapper = mountAnamneses({ items: [] })
     expect(wrapper.text()).toContain('Nenhuma anamnese aplicada')
-    await wrapper.get('tbody button').trigger('click')
+    await button(wrapper, 'Aplicar anamnese').trigger('click')
     expect(wrapper.emitted('assign')).toHaveLength(1)
   })
 })
 
+describe('answerRows', () => {
+  it('numera, encaixa a pergunta condicional e esconde a que não se aplica', () => {
+    expect(answerRows(questions, answers).map(({ label, text }) => [label, text])).toEqual([['1', 'Sim'], ['1A', 'Dipirona'], ['2', 'Não']])
+  })
+
+  it('mostra pergunta sem resposta e guarda a resposta de pergunta que saiu do modelo', () => {
+    const rows = answerRows([questions[1]], [{ qId: 'velha', questionTitle: 'Pergunta antiga', answer: ['A', 'B'] }])
+    expect(rows.map(({ title, text }) => [title, text])).toEqual([['Fuma?', ''], ['Pergunta antiga', 'A, B']])
+  })
+})
+
 describe('Uso nas abas', () => {
-  it('Termos e Anamneses usam a tabela componentizada, sem selectable e sem os cards antigos', () => {
-    const terms = read('src/components/pages/pacientes/PatientConsentTermsTab.vue')
+  it('Anamneses abre as respostas na própria aba', () => {
     const view = read('src/views/pages/pacientes/PatientDetailView.vue')
-    expect(terms).toContain('<PatientRecordsTable')
-    expect(view).toContain('<PatientAnamnesesTable')
-    for (const source of [terms, view, read('src/components/pages/pacientes/PatientRecordsTable.vue')]) {
-      expect(source).not.toMatch(/<AppTableList[^>]*\bselectable\b/)
-    }
-    expect(terms).not.toContain('term-card')
-    expect(view).not.toContain('anamnesis-item')
-    expect(view).toMatch(/<AppButton[^>]*@click="isAssignModalOpen = true"[^>]*>\s*<Plus[^>]*\/>\s*Aplicar Anamnese/)
+    expect(view).toContain('<PatientAnamnesesTab')
+    expect(view).not.toContain('AnamnesisAnswersModal')
+    expect(read('src/components/pages/pacientes/PatientRecordsTable.vue')).not.toMatch(/<AppTableList[^>]*\bselectable\b/)
   })
 })

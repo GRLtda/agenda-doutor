@@ -1,12 +1,16 @@
 # Galeria dos pacientes
 
-A aba Galeria do paciente permite enviar fotos sem atendimento, criar pastas personalizadas, renomear/excluir pastas e mover arquivos individualmente ou em lote. A navegação contém apenas Todas as fotos e Minhas pastas: Todas as fotos inclui também as imagens já organizadas em pastas. O nome da pasta aparece como título somente ao abrir uma pasta. O filtro de tipo mantém o acesso aos documentos existentes.
+A aba Galeria do paciente permite enviar fotos sem atendimento, criar pastas, renomear, excluir e mover arquivos em lote. Tudo fica num bloco só, o `PatientPanel` das outras partes da ficha, com **Selecionar** (`outline`) e **Adicionar fotos** (`primary`) no topo. Todos os botões de texto são `AppButton`; os ícones vêm de `AnimatedIcon`.
 
-O cabeçalho da aba é o `PatientTabHeader` das demais abas ([Detalhes do paciente](detalhes-paciente.md#cabeçalho-das-abas)): ícone de pasta, título **Galeria** e subtítulo "Fotos, evolução e documentos em um só lugar.", com **Nova pasta** (`outline`) e **Adicionar fotos** (`primary`) à direita, ambos `AppButton` `sm` e sempre disponíveis. Todos os botões de texto da galeria (selecionar, mover, excluir, tentar novamente, rodapé do seletor e diálogos) são `AppButton`; não crie botão com classe própria. Dentro do seletor de fotos do atendimento (`picker`) o cabeçalho não aparece.
+- **Pastas.** Fileira de capas: "Todas" (inclui o que já está em pastas), cada pasta com a foto mais nova, nome e total, e "Nova pasta". Tocar abre. Renomear e Excluir pasta ficam nos três pontos da capa. Com mais de seis capas aparece "Ver as N pastas".
+- **Fotos por dia.** Hoje, Ontem ou a data, com o total do dia nesta página (`daysOf` em `src/utils/galleryPhoto.js`). A etiqueta mostra o momento e o ângulo ("Antes · Frontal"); a descrição aparece ao passar o mouse. O nome do arquivo não aparece nas fotos (fica no texto alternativo e nos Detalhes); documentos mostram o nome.
+- **Buscar e filtrar.** Igual à lista de Pacientes: uma lupa que abre a busca no lugar (`PatientSearch`) e o botão **Filtrar** (`GalleryFilter.vue`), no topo do bloco. O Filtrar junta tags, quando e tipo em botões de um toque; "Escolher datas" mostra o mês (`AppPeriodMonth`) ali mesmo. O número no botão diz quantos filtros estão em uso. No celular abre como gaveta.
+- **Selecionar.** Os botões do topo dão lugar a Mover, Excluir e Cancelar, sem mexer nas fotos. Com exatamente duas fotos aparece **Comparar**, que abre o visualizador já na comparação, com a mais antiga como antes (`compareTo` em `MediaViewerModal`).
+- **Tipo.** Começa em "Tudo", para o total da pasta bater com o que ela mostra.
+- **Celular.** Três fotos por linha, botões do topo só com ícone e, ao escolher fotos, presos abaixo das abas. No computador a rolagem fica dentro do bloco, que termina na linha do menu.
+- **Seletor do atendimento** (`picker`): mesma grade, sem o bloco, sem os títulos de dia e só com fotos.
 
-As duas abas internas (Todas as fotos e Minhas pastas) mantêm o mesmo peso (500) e tamanho de fonte ativas ou não; só a cor e o fundo mudam. Antes, a aba ativa ficava em negrito e a largura dela e da vizinha mudava a cada troca.
-
-A busca por nome, descrição e tags é feita na API antes da paginação, junto com os filtros de período, tipo e pasta. O tipo usa `StyledSelect`, as tags usam `StyledMultiSelect` e o período usa `AppDateRangePicker`. O período considera o início/fim do dia no fuso do navegador e envia instantes ISO; o limite final é exclusivo. Trocar de paciente cancela a consulta anterior e limpa a seleção. A paginação só aparece com mais de uma página e usa uma única navegação, sem repetir o campo de salto de página.
+A busca por nome, descrição e tags é feita na API antes da paginação, junto com os filtros de período, tipo e pasta. O período considera o início/fim do dia no fuso do navegador e envia instantes ISO; o limite final é exclusivo. Trocar de paciente cancela a consulta anterior e limpa a seleção. A paginação só aparece com mais de uma página e usa uma única navegação, sem repetir o campo de salto de página.
 
 O envio aceita PNG, JPG, WebP, HEIC e HEIF, com a tela de enviar descrita em [Enviar fotos](#enviar-fotos). É possível selecionar ou arrastar até 100 fotos por lote. Esse limite é por envio; não limita a quantidade total do paciente. PNG, JPG e WebP acima de 10 MB passam por compressão compartilhada com o atendimento. HEIC e HEIF aceitam até 10 MB e 54 megapixels. A prévia é processada no navegador em segundo plano, uma por vez. Se a prévia falhar, a API ainda pode validar o arquivo no envio. O upload envia o arquivo original. O servidor aplica a orientação, salva o original privado e gera WebP e miniatura no mesmo item da galeria. Visualização e download usam a versão compatível. Na montagem, a imagem local entra na composição e somente o JPG resultante é enviado. O progresso aguarda persistência no servidor; falhas parciais podem ser reenviadas sem repetir os sucessos. A API respeita a cota da clínica e gera miniaturas também para fotos enviadas sem atendimento.
 
@@ -19,7 +23,7 @@ O visualizador (ver [Ver foto](#ver-foto)) inclui zoom, movimento da imagem ampl
 
 `PhotoViewerUpload.vue` é a mesma tela na galeria e no atendimento: palco claro com a foto, miniaturas abaixo e painel à direita. No celular (até 768 px) ocupa a tela inteira, o painel vem abaixo das miniaturas e o rodapé tem Cancelar e Enviar.
 
-- **Pasta opcional.** Começa em "Sem pasta" (as fotos ficam só em Todas as fotos). O seletor (`GalleryFolderPicker.vue`) busca, lista as pastas com quantidade e data da última foto, e cria uma pasta ali mesmo. No celular abre como folha "Salvar em". A pasta vale para o lote inteiro. Dentro de uma pasta da galeria, o envio já começa nela.
+- **Pasta opcional.** Começa em "Sem pasta" (as fotos ficam só em Todas). O seletor (`GalleryFolderPicker.vue`) busca, lista as pastas com quantidade e data da última foto, e cria uma pasta ali mesmo. No celular abre como folha "Salvar em". A pasta vale para o lote inteiro. Dentro de uma pasta da galeria, o envio já começa nela.
 - **Pasta lembrada.** Com uma pasta escolhida aparece "Manter nesta pasta" (ligado por padrão). Ligado, o próximo envio do mesmo paciente começa nessa pasta, com o aviso "Lembrada do último envio" e o atalho "Enviar sem pasta". Desligado, o próximo envio começa sem pasta. A lembrança fica neste navegador, por paciente (`localStorage`, chave `agenda:gallery-folder:<pacienteId>`). Se a pasta lembrada foi excluída, a tela volta para sem pasta e esquece a lembrança.
 - **Por foto.** Descrição, Ângulo (Frontal, 3/4 esq., 3/4 dir., Perfil esq., Perfil dir.), Momento (Antes, Depois, Retorno) e "Outra tag" (até 20 caracteres). "Usar estas tags nas N fotos" copia as tags da foto atual para o lote. As tags são gravadas em minúsculas (`frontal`, `tres-quartos-esquerdo`, `antes`…); a tela mostra o rótulo.
 - **Miniaturas.** Arrastar reordena (a ordem é a do envio), o X tira a foto do lote e "Mais fotos" adiciona respeitando as vagas restantes.
@@ -64,7 +68,7 @@ Testes: `tests/uploads-montage.spec.js` e o seletor em `tests/uploads-gallery.sp
 ## Preservação e exclusão
 
 - Mover uma foto altera apenas sua pasta; mantém o arquivo e os vínculos clínicos.
-- Excluir uma pasta preserva os arquivos em Todas as fotos, sem vínculo com a pasta excluída.
+- Excluir uma pasta preserva os arquivos em Todas, sem vínculo com a pasta excluída.
 - Desvincular uma foto de um atendimento preserva o arquivo na galeria, mesmo após retirar o último vínculo.
 - Excluir definitivamente é uma ação separada, bloqueada enquanto houver referências em prontuários. A API devolve os vínculos impeditivos.
 - Excluir um atendimento preserva suas fotos e salva uma descrição da origem para consulta após a remoção do agendamento.
@@ -72,9 +76,7 @@ Testes: `tests/uploads-montage.spec.js` e o seletor em `tests/uploads-gallery.sp
 
 O destino dos uploads usa `GalleryFolderSelect` com `StyledSelect`. No editor de fotos, o campo e o menu usam a aparência escura. A lista atualiza ao abrir sem desabilitar ou fechar o seletor durante a consulta. Menus compartilhados abrem dentro do diálogo quando usados em modais, para não ficarem atrás dele.
 
-Os cartões de pastas usam o ícone original `folder-icon-macos.webp`. Renomear e Excluir pasta aparecem no menu de contexto ao clicar com o botão direito, também acessível por Shift+F10 ou pela tecla de menu. Escape ou clique fora fecha o menu. Busca e Selecionar seguem a altura de 40 px e o raio de 0,75 rem dos dropdowns da galeria.
-
-Pastas têm um nível. Não há migração dos objetos S3: arquivos antigos sem pasta continuam acessíveis em Todas as fotos. Documentos e marcadores de montagem são preservados.
+Pastas têm um nível. Não há migração dos objetos S3: arquivos antigos sem pasta continuam acessíveis em Todas. Documentos e marcadores de montagem são preservados.
 
 ## Ativação e verificação
 
@@ -89,5 +91,3 @@ Verificações automatizadas:
 Prévia isolada: iniciar o Vite e abrir `/tests/fixtures/gallery-preview.html`. A página usa dados fictícios e um adaptador em memória, oferecendo modos Galeria, Atendimento e Celular. Esse arquivo é uma fixture de desenvolvimento e não é incluído no build normal.
 
 Conferir manualmente: galeria vazia, seleção e arraste, fotos grandes, falha parcial, pastas vazias, exclusão de pasta com conteúdo, busca fora da primeira página, escolha de fotos existentes, montagens, atendimento encerrado, documentos, URLs expiradas, nomes longos e largura de celular.
-
-Nesta entrega, a conferência visual por automação foi interrompida pela ferramenta de computador porque ela não conseguiu confirmar a URL da janela. A prévia ficou disponível para revisão manual; os testes automatizados são registrados separadamente.

@@ -33,12 +33,19 @@ const beforeServer = {
   },
 }
 
+// O Tailwind só procura classes na pasta da prévia; sem isto, telas que usam classes dele saem quebradas.
+const tailwindSource = {
+  name: 'previa-tailwind',
+  enforce: 'pre',
+  transform: (code, id) => (/src\/assets\/css\/global\.css$/.test(id) ? code.replace('@import "tailwindcss";', '@import "tailwindcss";\n@source "../../";') : undefined),
+}
+
 function config(src, port, plugins = []) {
   return {
     root: at('./tests/system-preview/'),
     publicDir: at('./public'),
     cacheDir: at(`./node_modules/.vite-previa-${port}`),
-    plugins: [vue(), tailwindcss(), ...plugins],
+    plugins: [tailwindSource, vue(), tailwindcss(), ...plugins],
     resolve: {
       alias: [
         { find: '@/features/chat/chatRealtime', replacement: at('./tests/chat-preview/realtime.js') },

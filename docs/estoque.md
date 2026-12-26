@@ -3,7 +3,7 @@
 ## Listagens e tabelas
 
 Produtos (`/estoque/produtos`), Lotes (`/estoque/lotes`) e Movimentações
-(`/estoque/movimentacoes`) seguem o [modelo de Pacientes](listagem-pacientes.md).
+(`/estoque/movimentacoes`) usam o mesmo painel em tabela.
 `StockTableList` reutiliza `AppTableList` e `AppPagination`: filtros dentro do
 painel branco, cabeçalho cinza suave de 44px, texto sem caixa alta, peso 500,
 células com padding de 1rem por 1,25rem e ações alinhadas à direita.
@@ -16,7 +16,7 @@ O painel preenche a altura disponível mesmo com poucos registros. A rolagem
 vertical e horizontal fica no conteúdo, mantendo cabeçalho fixo e paginação
 fora da rolagem. Até 768px, as três listagens usam os cards existentes com
 fundo branco, borda completa, raio de 12px e intervalo de .75rem. Filtros,
-fundo e paginação se integram à página como em Pacientes; o rodapé móvel
+fundo e paginação se integram à página; o rodapé móvel
 mantém anterior, campo de página/total e próxima. Novo produto mostra apenas
 o ícone no celular, com nome acessível. Os filtros ficam em uma coluna.
 

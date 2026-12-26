@@ -66,7 +66,7 @@ it('fechar a Lia antes da resposta cancela a navegação', async () => {
 })
 it('pedido de arquivo baixa sozinho quando há um; com vários o usuário escolhe', async () => {
   await open(); await say(reply({ exports: [{ reportId: 'one', format: 'xlsx', title: 'Relatório da clínica' }] }))
-  expect(mocks.download).toHaveBeenCalledWith('c1', 'one', 'xlsx'); expect(clicked).toEqual(['relatorio-da-clinica.xlsx'])
+  expect(mocks.download).toHaveBeenCalledWith('c1', 'one', 'xlsx'); expect(clicked).toEqual(['Relatório da clínica.xlsx'])
   await say(reply({ exports: [{ reportId: 'a', format: 'pdf', title: 'A' }, { reportId: 'b', format: 'pdf', title: 'B' }] }))
   expect(mocks.download).toHaveBeenCalledTimes(1)
 })

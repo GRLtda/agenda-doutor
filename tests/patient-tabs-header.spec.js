@@ -1,5 +1,5 @@
-// Cabeçalho das abas dos detalhes do paciente (ícone, título e subtítulo curto).
-// Documentação: docs/detalhes-paciente.md#cabeçalho-das-abas
+// PatientTabHeader (só resta nas anotações do atendimento) e regras das abas da ficha.
+// Documentação: docs/detalhes-paciente.md#estrutura
 import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { readFileSync } from 'node:fs'
@@ -34,36 +34,9 @@ describe('PatientTabHeader', () => {
 })
 
 describe('Abas dos detalhes do paciente', () => {
-  const view = read('src/views/pages/pacientes/PatientDetailView.vue')
-
-  it('toda aba tem título com ícone e subtítulo pelo PatientTabHeader', () => {
-    const titles = [
-      'Detalhes do paciente', 'Anamneses', 'Histórico de Atendimentos', 'Procedimentos Realizados',
-      'Planejamento Facial',
-    ]
-    titles.forEach((title) => expect(view).toContain(`title="${title}"`))
-    expect((view.match(/<PatientTabHeader/g) || []).length).toBe(titles.length)
-    // Anotações, Orçamentos, Termos e Galeria desenham o cabeçalho dentro do próprio componente.
-    expect(read('src/components/pages/pacientes/PatientNotesTab.vue')).toContain('title="Anotações"')
-    expect(read('src/components/pages/pacientes/PatientBudgetsTab.vue')).toContain('title="Orçamentos"')
-    expect(read('src/components/pages/pacientes/PatientConsentTermsTab.vue')).toContain('title="Termos de Consentimento"')
-    expect(read('src/views/pages/pacientes/components/PatientGalleryWorkspace.vue')).toContain('title="Galeria"')
-  })
-
-  it('subtítulos são curtos (até 70 caracteres) e terminam em ponto', () => {
-    const files = [
-      'src/views/pages/pacientes/PatientDetailView.vue',
-      'src/components/pages/pacientes/PatientNotesTab.vue',
-      'src/components/pages/pacientes/PatientBudgetsTab.vue',
-      'src/components/pages/pacientes/PatientConsentTermsTab.vue',
-      'src/views/pages/pacientes/components/PatientGalleryWorkspace.vue',
-    ]
-    const subtitles = files.flatMap((file) => [...read(file).matchAll(/(?<![:\w-])subtitle="([^"]+)"/g)].map((m) => m[1]))
-    expect(subtitles).toHaveLength(9)
-    subtitles.forEach((text) => {
-      expect(text.length).toBeLessThanOrEqual(70)
-      expect(text.endsWith('.')).toBe(true)
-    })
+  it('na ficha nenhuma aba usa mais o cabeçalho antigo: o título vem do PatientPanel', () => {
+    expect(read('src/views/pages/pacientes/PatientDetailView.vue')).not.toContain('PatientTabHeader')
+    expect(read('src/components/pages/pacientes/PatientNotesTab.vue')).toContain('title="Anotações"') // atendimento
   })
 
   it('o cabeçalho de aba só aparece fora do modo compacto das anotações (atendimento)', () => {
@@ -77,11 +50,5 @@ describe('Galeria dos pacientes', () => {
   it('não usa botão de texto feito à mão: todos são AppButton', () => {
     expect(gallery).not.toMatch(/class="btn[ "]/)
     expect(gallery).not.toMatch(/\.btn[ ,.{:]/)
-  })
-
-  it('a aba interna ativa não muda peso nem tamanho da fonte', () => {
-    const active = gallery.match(/\.gallery-tabs button\.active \{([^}]*)\}/)[1]
-    expect(active).not.toMatch(/font-weight|font-size/)
-    expect(gallery.match(/\.gallery-tabs button \{([^}]*)\}/)[1]).toMatch(/font-weight: 500/)
   })
 })

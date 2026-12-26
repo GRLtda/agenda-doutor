@@ -297,6 +297,9 @@ watch(
   height: var(--lia-toolbar-offset, 5rem);
 }
 .main-content.has-tab-bar.has-lia:not(.no-padding)::after { height: calc(var(--lia-toolbar-offset, 5rem) + 3.5rem); }
+/* Formulário com botões presos embaixo (classe takes-bottom): sem folga, eles vão até o fim da tela. */
+.main-content.has-lia:not(.no-padding):has(.takes-bottom)::after,
+.main-content.has-tab-bar:not(.no-padding):has(.takes-bottom)::after { content: none; }
 
 .mobile-header {
   display: none;

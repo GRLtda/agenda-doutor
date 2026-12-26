@@ -161,7 +161,7 @@ onUnmounted(() => {
         @click.stop="toggle"
       >
         <template v-if="label">{{ label }}<ChevronDown :size="16" aria-hidden="true" /></template>
-        <MoreHorizontal v-else :size="20" />
+        <slot v-else name="icon"><MoreHorizontal :size="20" /></slot>
       </button>
     </slot>
     <Teleport to="body">
@@ -191,7 +191,7 @@ onUnmounted(() => {
   border: none;
   cursor: pointer;
   padding: 0.5rem;
-  border-radius: 50%;
+  border-radius: var(--ds-radius-control);
   display: flex;
   align-items: center;
   justify-content: center;

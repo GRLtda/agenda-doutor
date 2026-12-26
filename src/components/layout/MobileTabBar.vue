@@ -182,6 +182,8 @@ onBeforeUnmount(() => {
 /* Acima da página e abaixo de gavetas, menus, Lia e chat. */
 .tab-bar { position: fixed; z-index: 950; left: 12px; right: 12px; bottom: max(12px, calc(env(safe-area-inset-bottom, 0px) - 8px)); display: flex; align-items: center; gap: 10px; max-width: 460px; margin: 0 auto; font-family: var(--fonte-principal); transition: transform 280ms var(--ds-ease-out), opacity 200ms ease; }
 .tab-bar.is-away { transform: translateY(140%); opacity: 0; }
+/* Formulário com os próprios botões embaixo (classe takes-bottom): a barra sai e eles ocupam o lugar dela. */
+:global(body:has(.main-content .takes-bottom) .tab-bar) { visibility: hidden; transform: translateY(140%); opacity: 0; }
 
 .capsule { flex: 1; min-width: 0; height: 64px; transition: transform 320ms cubic-bezier(.34, 1.5, .5, 1); }
 .capsule.is-pressed { transform: scale(1.02); }

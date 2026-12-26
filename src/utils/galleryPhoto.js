@@ -67,6 +67,24 @@ export function rememberUploadFolder(patientId, folderId, storage = globalThis.l
   }
 }
 
+/** Arquivos já ordenados, separados pelo dia: [{ label: 'Hoje', files }]. */
+export function daysOf(files = [], now = new Date()) {
+  const yesterday = new Date(now)
+  yesterday.setDate(now.getDate() - 1)
+  const labelOf = (value) => {
+    const date = new Date(value)
+    if (date.toDateString() === now.toDateString()) return 'Hoje'
+    if (date.toDateString() === yesterday.toDateString()) return 'Ontem'
+    return date.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', ...(date.getFullYear() !== now.getFullYear() && { year: 'numeric' }) })
+  }
+  const groups = new Map()
+  for (const file of files) {
+    const label = labelOf(file.createdAt)
+    groups.set(label, [...(groups.get(label) || []), file])
+  }
+  return [...groups].map(([label, list]) => ({ label, files: list }))
+}
+
 /** Fotos de outro dia para comparar, do mesmo ângulo quando houver, da mais antiga para a mais nova. */
 export function compareSuggestions(current, files = [], limit = 3) {
   if (!current) return []

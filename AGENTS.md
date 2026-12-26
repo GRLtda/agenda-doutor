@@ -178,6 +178,8 @@ A Retrospectiva (stories do ano para o dono) está documentada em
 
 Antes de alterar interfaces, consulte [docs/regras-layout.md](docs/regras-layout.md).
 
+**Leitura obrigatória antes de refazer uma tela:** [Padrão das telas novas](docs/Design%20System/padrao-das-telas.md).
+
 Para superfícies, bordas, raios, sombras, grid, espaçamento, tipografia,
 ícones, gráficos, estados de formulário e animações, use o
 [Design System](docs/Design%20System/README.md), os tokens
@@ -294,13 +296,11 @@ nunca grave a sugestão antes do aceite e nunca coloque texto clínico em logs o
 Consulte [docs/orcamentos.md](docs/orcamentos.md) (formas de pagamento com valor, aprovação, vencimento, importação) e a
 [API](../api-clinic/docs/ORCAMENTOS_V2.md). Rode `npm run test:attendance` e, na API, `npm run test:budgets-v2`.
 
-## Detalhes do paciente
+## Pacientes: lista, cadastro e ficha
 
-Cabeçalho das abas (ícone, título e subtítulo), Galeria e demais regras da tela em
-[docs/detalhes-paciente.md](docs/detalhes-paciente.md) e [docs/galeria-pacientes.md](docs/galeria-pacientes.md).
-Toda aba usa `PatientTabHeader`. Anamneses e Termos são tabelas (`PatientRecordsTable`, sem
-seleção em lote enquanto não houver ação em massa), em
-[Tabelas de Anamneses e Termos](docs/detalhes-paciente.md#tabelas-de-anamneses-e-termos). Rode `npm run test:patients` e `npm run test:uploads`.
+Consulte [Lista e cadastro](docs/listagem-pacientes.md), [Detalhes do paciente](docs/detalhes-paciente.md) e
+[Galeria](docs/galeria-pacientes.md). A ficha é `PatientHeader` + `PatientTabs`; toda aba usa `PatientPanel` e, quando tem
+lista, `PatientSplit`. Não use `PatientTabHeader` nem tabela em aba nova. Rode `npm run test:patients` e `npm run test:uploads`.
 
 ## Painel do médico
 

@@ -7,10 +7,9 @@ Contrato da API: [Orçamentos na v2](../../api-clinic/docs/ORCAMENTOS_V2.md).
 
 | Arquivo | Função |
 | --- | --- |
-| `components/pages/pacientes/PatientBudgetsTab.vue` | Lista, situação e ações |
+| `components/pages/pacientes/PatientBudgetsTab.vue` | Lista de um lado e orçamento aberto do outro, com a resposta do paciente e as ações |
 | `components/modals/BudgetModal.vue` | Criar e editar, em etapas |
 | `components/pages/orcamentos/BudgetPayments.vue` | Formas de pagamento |
-| `components/pages/orcamentos/BudgetDetailDrawer.vue` | Ver, aprovar e rejeitar |
 | `components/modals/ImportBudgetModal.vue` | Importar no atendimento |
 | `utils/budgets.js` | Rótulos, soma, vencimento e erros por campo |
 
@@ -24,10 +23,11 @@ Cada forma tem valor, entrada, parcelas (só no crédito, até 12), vencimento e
 
 ## Situação
 
-- **Aprovar** e **Rejeitar** (com motivo opcional) ficam na lista e no detalhe, para quem tem `orcamentos.edit`.
-- Vencido ganha o selo **Vencido** e não é aprovado sem nova validade.
+- O orçamento aberto pergunta "O que o paciente respondeu?": **Aprovou** ou **Não fechou** (com motivo opcional), para quem tem `orcamentos.edit`. Depois dá para mudar a resposta nos três pontos.
+- Vencido ganha o selo **Vencido** e não é aprovado sem nova validade: aparece **Mudar validade**.
 - Mudar o total de um aprovado volta a proposta para rascunho.
-- Ver abre qualquer orçamento, inclusive o importado, com o link do atendimento em que foi usado.
+- O importado mostra o link do atendimento em que foi usado. Não pode ser editado nem excluído na ficha.
+- Se a lista não carregar, a aba mostra o motivo e **Tentar de novo**.
 
 ## No atendimento
 
@@ -40,6 +40,7 @@ O item pode vir do catálogo ou ser avulso (nome e valor livres), e pode ser edi
 
 ## WhatsApp
 
+Enviar pede `orcamentos.edit` e `marketing.enviar`, com o WhatsApp conectado, e pergunta antes. Quem não pode enviar vê **PDF** no lugar.
 Se o PDF não for aceito e só o texto for enviado, o aviso diz isso.
 
 ## Valores

@@ -51,7 +51,16 @@ Referências: [FinanceSummaryCard](../../src/components/financeiro/FinanceSummar
 
 ## Ícones
 
-Biblioteca: Lucide (`lucide-vue-next` e [AppIcon](../../src/components/global/AppIcon.vue)).
+**Telas novas:** [AnimatedIcon](../../src/components/global/AnimatedIcon.vue), com desenhos Hugeicons de traço 1.5. Fica parado e se mexe
+quando o mouse entra no botão ou ele é tocado ([Animações](animacoes.md#ícones-que-se-mexem)). Os nomes estão em
+[animatedIcons.js](../../src/components/global/animatedIcons.js); ícone novo entra lá, com a licença em
+[Licenças de terceiros](../licencas-de-terceiros.md).
+
+```vue
+<AppButton size="sm" variant="outline"><AnimatedIcon name="edit" :size="16" />Editar</AppButton>
+```
+
+**Telas ainda não refeitas e ícones que não estão na lista:** Lucide (`lucide-vue-next` e [AppIcon](../../src/components/global/AppIcon.vue)).
 
 | Token | Tamanho | Uso |
 | --- | --- | --- |
@@ -60,7 +69,7 @@ Biblioteca: Lucide (`lucide-vue-next` e [AppIcon](../../src/components/global/Ap
 | `--ds-icon-lg` | 20px | Links da sidebar, bloco de ícone |
 | `--ds-icon-xl` | 24px | Destaques e cabeçalhos de estado vazio |
 
-- Traço `--ds-icon-stroke` 1.8, cantos arredondados; a cor herda do texto ao lado.
+- Traço 1.5 no `AnimatedIcon` e `--ds-icon-stroke` 1.8 no Lucide, cantos arredondados; a cor herda do texto ao lado.
 - Ícone sozinho em botão precisa de `aria-label`; ícone decorativo usa `aria-hidden="true"`.
 - Bloco de ícone: 32–40px, raio `--ds-radius-sm`, fundo claro do mesmo tom do
   ícone. Azul para marca e informação; verde, âmbar, vermelho e cinza só para estados.

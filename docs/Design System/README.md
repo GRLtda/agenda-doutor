@@ -34,10 +34,11 @@ composições, gráficos, animações interativas e acessibilidade.
 
 | Documento | Conteúdo |
 | --- | --- |
+| [Padrão das telas novas](padrao-das-telas.md) | **Leia antes de refazer uma tela:** o que foi aprovado, onde copiar e o que conferir. |
 | [Fundações](fundacoes.md) | Superfícies, bordas, raios, sombras, foco e texto. |
 | [Cores](cores.md) | Paleta da marca, paleta primitiva (tokens, sem hex em telas), neutros e estados semânticos. |
 | [Layout](layout.md) | Grid de 12 colunas, contêineres por tipo de tela, breakpoints e espaçamento. |
-| [Tipografia e ícones](tipografia-e-icones.md) | Fontes, escala, pesos, ícones Lucide e ilustrações. |
+| [Tipografia e ícones](tipografia-e-icones.md) | Fontes, escala, pesos, ícones (`AnimatedIcon` e Lucide) e ilustrações. |
 | [Controles](controles.md) | Aparência única de campos, selects, buscas e botões na mesma linha (`.ds-control`, tokens `--ds-control-*`, `AppSearchInput`). |
 | [Formulários](formularios.md) | Componentes obrigatórios, `FormInput`, textarea automática, select, checkbox e switch. |
 | [Componentes](componentes.md) | Sidebar, botões, cards, tabelas, status do atendimento, camadas flutuantes e sidebar com etapas (`StepDrawer`). |

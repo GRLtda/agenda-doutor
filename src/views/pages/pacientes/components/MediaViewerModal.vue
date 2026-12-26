@@ -246,6 +246,8 @@ const props = defineProps({
   patientId: { type: String, default: '' },
   readonly: Boolean,
   deletable: Boolean,
+  // Abre já comparando: esta é a foto de antes.
+  compareTo: { type: Object, default: null },
   // Texto do botão de voltar (padrão: Galeria com paciente, senão Fechar).
   backLabel: { type: String, default: '' },
 });
@@ -598,6 +600,7 @@ watch(() => [props.show, props.file?._id], ([visible], [wasVisible] = []) => {
   imageError.value = props.file && !first ? UNAVAILABLE : '';
   isLoading.value = Boolean(props.show && props.file && first);
   if (visible) loadDetail();
+  if (visible && !wasVisible && props.compareTo) compareWith(props.compareTo);
   // A miniatura da foto atual fica centralizada na tira (ao abrir ou deslizar
   // para a vizinha, a tira rola junto em vez de deixar a atual fora da vista;
   // nas pontas, vale o limite da rolagem). Rolagem manual calculada sobre a

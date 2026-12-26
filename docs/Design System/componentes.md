@@ -105,9 +105,9 @@ Indicador: rótulo 12.5px peso 600 em `--ds-text-muted`, ícone de 32px em
 
 ## Tabelas e listas
 
-**Visual atual**, no padrão da listagem de
-[Pacientes](../../src/views/pages/pacientes/PatientsListView.vue). Use
-sempre [AppTableList](../../src/components/global/AppTableList.vue) como
+Lista de pessoas ou de itens que se abrem não é tabela: siga o
+[Padrão das telas novas](padrao-das-telas.md) (`PatientContacts`, `PatientSplit`). Para dados em
+colunas, use sempre [AppTableList](../../src/components/global/AppTableList.vue) como
 estrutura (veja [Regras de layout](../regras-layout.md)).
 
 | Parte | Visual |
@@ -121,7 +121,7 @@ estrutura (veja [Regras de layout](../regras-layout.md)).
 | Seleção | [Checkbox](../../src/components/ui/checkbox/Checkbox.vue) na primeira coluna, 48px. |
 
 Em telas estreitas, a tabela rola dentro do contêiner; no celular, a
-listagem vira cards (como `PatientListCard`).
+listagem vira cards (como em Produtos, no Estoque).
 
 ## Status do atendimento
 
@@ -204,7 +204,7 @@ No celular só muda o arranjo: resumo centrado na primeira linha e a
 navegação completa centrada na segunda. **Não** esconder os números nem
 trocar o salto por um “1 / 4” em tela pequena (era assim e destoava do
 desktop); o salto “Página x de y” é o único item ocultado ≤768px, por falta
-de espaço. Telas com rolagem própria (Pacientes, Workflows, Estoque) podem
+de espaço. Telas com rolagem própria (Workflows, Estoque) podem
 manter as molduras compactas já documentadas nas suas listagens, mas o
 miolo (resumo, números, setas, salto) é sempre este componente.
 

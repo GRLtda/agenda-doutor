@@ -111,10 +111,16 @@ atualização em tempo real.
 
 O switch anima o polegar em 200ms (`--ds-duration-base`).
 
+## Ícones que se mexem
+
+[AnimatedIcon](../../src/components/global/AnimatedIcon.vue) fica parado e se mexe uma vez quando o mouse entra no botão ou link em volta (o
+botão todo, não só o desenho) ou no toque. Dura de 0,5 a 1 segundo, sem biblioteca de animação. Nunca em repetição, menos as setas de
+recarregar, que correm até a lista chegar (`play()` com `click-only`). O `CopyLinkButton` troca a prancheta pelo check ao copiar.
+
 ## Movimento reduzido
 
 Com `prefers-reduced-motion: reduce`, `motion.css` desliga celebração,
-cascata, pop e shake, e troca as transições por fade de 120ms sem
+cascata, pop, shake e os ícones, e troca as transições por fade de 120ms sem
 deslocamento. A cor final da celebração continua visível.
 
 ## Estado da adoção

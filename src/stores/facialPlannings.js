@@ -12,6 +12,7 @@ import {
 } from '@/api/facial-plannings'
 import { apiMessage } from '@/utils/apiError'
 import { readBlobError } from '@/utils/blobError'
+import { saveResponse } from '@/utils/saveFile'
 
 const OFFLINE = 'Confira sua conexão e tente de novo.'
 
@@ -123,13 +124,7 @@ export const useFacialPlanningsStore = defineStore('facialPlannings', () => {
   async function downloadPdf(id) {
     try {
       const response = await apiDownloadPdf(id)
-      const blob = new Blob([response.data], { type: 'application/pdf' })
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = `planejamento-facial-${id}.pdf`
-      link.click()
-      URL.revokeObjectURL(url)
+      saveResponse(response, 'Planejamento facial.pdf')
       return { success: true }
     } catch (err) {
       error.value = apiMessage(await readBlobError(err), `O PDF não foi baixado. ${OFFLINE}`)

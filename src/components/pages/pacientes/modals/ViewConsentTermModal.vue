@@ -3,6 +3,7 @@ import { ref, onMounted, computed } from 'vue'
 import { useConsentTermsStore } from '@/stores/consent-terms'
 import { apiMessage } from '@/utils/apiError'
 import { readBlobError } from '@/utils/blobError'
+import { saveResponse } from '@/utils/saveFile'
 import { downloadConsentTermPdf, sendConsentTermPdf } from '@/api/consent-terms'
 import { useToast } from '@/lib/toast'
 import StepDrawer from '@/components/global/StepDrawer.vue'
@@ -86,15 +87,7 @@ async function handleDownloadPdf() {
   isDownloading.value = true
   try {
     const response = await downloadConsentTermPdf(props.patientId, props.termId)
-    const blob = new Blob([response.data], { type: 'application/pdf' })
-    const url = window.URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `termo_${props.termId}.pdf`
-    document.body.appendChild(link)
-    link.click()
-    document.body.removeChild(link)
-    window.URL.revokeObjectURL(url)
+    saveResponse(response, 'Termo.pdf')
     toast.success('PDF baixado com sucesso!')
   } catch (err) {
     console.error('Erro ao baixar PDF:', err)

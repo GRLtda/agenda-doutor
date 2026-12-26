@@ -113,40 +113,58 @@ describe('valor por forma de pagamento', () => {
 })
 
 describe('lista do paciente', () => {
-  it('aprova, rejeita com motivo e mostra vencido', async () => {
+  const row = (wrapper, name) => wrapper.findAll('.split-row').find((item) => item.text().includes(name))
+
+  it('registra a resposta do paciente e mostra o vencido', async () => {
     listOf(budget(), budget({ _id: 'b2', name: 'Antigo', validUntil: '2020-01-01' }))
     const wrapper = await open(PatientBudgetsTab, { patientId: 'x' })
-    expect(wrapper.text()).toContain('Vencido')
-    http.put.mockResolvedValue(saved(budget({ status: 'APPROVED' })))
-    await button(wrapper, 'Aprovar').trigger('click')
-    await flushPromises()
-    expect(http.put).toHaveBeenCalledWith('/v2/budgets/b1', { status: 'APPROVED' })
-
-    await button(wrapper, 'Rejeitar').trigger('click')
+    expect(row(wrapper, 'Antigo').text()).toContain('Vencido')
+    await button(wrapper, 'Não fechou').trigger('click')
     await wrapper.find('textarea').setValue('Achou caro')
-    http.put.mockResolvedValue(saved(budget({ status: 'REJECTED' })))
-    await button(wrapper, 'Rejeitar orçamento').trigger('click')
+    http.put.mockRejectedValueOnce(new Error('sem rede')).mockResolvedValue(saved(budget({ status: 'REJECTED', rejectionReason: 'Achou caro' })))
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.find('textarea').element.value).toBe('Achou caro')
+    await wrapper.find('form').trigger('submit')
     await flushPromises()
     expect(http.put).toHaveBeenLastCalledWith('/v2/budgets/b1', { status: 'REJECTED', rejectionReason: 'Achou caro' })
+    expect(wrapper.text()).toContain('Motivo: Achou caro')
+
+    await row(wrapper, 'Antigo').trigger('click')
+    expect(button(wrapper, 'Aprovou')).toBeUndefined()
+    expect(button(wrapper, 'Mudar validade')).toBeDefined()
+  })
+
+  it('aprova', async () => {
+    listOf(budget())
+    const wrapper = await open(PatientBudgetsTab, { patientId: 'x' })
+    http.put.mockResolvedValue(saved(budget({ status: 'APPROVED', decidedAt: '2026-12-02T12:00:00Z' })))
+    await button(wrapper, 'Aprovou').trigger('click')
+    await flushPromises()
+    expect(http.put).toHaveBeenCalledWith('/v2/budgets/b1', { status: 'APPROVED' })
+    expect(wrapper.text()).toContain('O paciente aprovou em 02/12/2026')
   })
 
   it('só com ver: abre o importado, sem ações, sem valores e sem PDF', async () => {
     allow(['orcamentos.view', 'atendimentos.view'])
     listOf(budget({ status: 'IMPORTED', importedToAppointment: { _id: 'a1' }, totalFinal: undefined }))
     const wrapper = await open(PatientBudgetsTab, { patientId: 'x' })
-    for (const label of ['Aprovar', 'Rejeitar', 'Editar', 'Excluir']) expect(button(wrapper, label)).toBeUndefined()
-    expect(wrapper.find('[title="Baixar PDF"]').exists()).toBe(false)
-    await button(wrapper, 'Ver detalhes').trigger('click')
+    for (const label of ['Novo', 'Enviar', 'PDF', 'Aprovou', 'Não fechou']) expect(button(wrapper, label)).toBeUndefined()
+    expect(wrapper.findComponent({ name: 'AppDropdownActions' }).exists()).toBe(false)
     expect(wrapper.find('a[href="/atendimentos/a1/patient/x"]').exists()).toBe(true)
     expect(wrapper.text()).not.toMatch(/R\$/)
   })
 
-  it('avisa quando o WhatsApp recebeu só o texto', async () => {
+  it('pergunta antes de enviar e avisa quando foi só o texto', async () => {
     listOf(budget())
-    const wrapper = await open(PatientBudgetsTab, { patientId: 'x' })
+    const wrapper = await open(PatientBudgetsTab, { patientId: 'x', patientName: 'Ana Souza' })
     http.post.mockResolvedValue({ data: { data: { message: 'Foi só em texto.', format: 'text' } } })
-    await button(wrapper, 'Enviar via WhatsApp').trigger('click')
+    await button(wrapper, 'Enviar').trigger('click')
     await flushPromises()
+    expect(http.post).not.toHaveBeenCalled()
+    const [question] = wrapper.emitted('ask')[0]
+    expect(question.description).toContain('Ana')
+    await question.run()
     expect(toast.info).toHaveBeenCalledWith('Foi só em texto.')
     expect(toast.success).not.toHaveBeenCalled()
   })

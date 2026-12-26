@@ -105,5 +105,6 @@ export const getConsentTermStatus = (patientId, termId) =>
     unwrap(apiClient.get(`${patientPath(patientId)}/${termId}/status`), (data) => data.status)
 
 // Gera um link novo (30 dias) para um termo ainda não assinado; o link antigo deixa de valer.
-export const renewConsentTermLink = (patientId, termId) =>
-    unwrap(apiClient.post(`${patientPath(patientId)}/${termId}/renew-link`, {}), (data) => data.link)
+// Com { channel: 'whatsapp' }, o paciente também recebe o link novo.
+export const renewConsentTermLink = (patientId, termId, body = {}) =>
+    unwrap(apiClient.post(`${patientPath(patientId)}/${termId}/renew-link`, body), (data) => data.link)

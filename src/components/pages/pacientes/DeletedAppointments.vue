@@ -1,7 +1,7 @@
 <script setup>
 import { onMounted, ref, watch } from 'vue'
 import { useToast } from '@/lib/toast'
-import { RotateCcw } from 'lucide-vue-next'
+import AnimatedIcon from '@/components/global/AnimatedIcon.vue'
 import AppButton from '@/components/global/AppButton.vue'
 import TeamAvatar from '@/components/global/TeamAvatar.vue'
 import { getDeletedAppointments, restoreAppointment } from '@/api/appointments'
@@ -47,15 +47,15 @@ watch(() => [props.patientId, props.version], load)
 <template>
   <p v-if="loadError" class="deleted-error" role="alert">{{ loadError }}</p>
   <details v-else-if="items.length" class="deleted-appointments">
-    <summary>Atendimentos excluídos ({{ items.length }})</summary>
+    <summary>Ver {{ items.length }} {{ items.length === 1 ? 'excluído' : 'excluídos' }}</summary>
     <ul>
       <li v-for="item in items" :key="item._id">
         <div>
           <strong>{{ format.format(new Date(item.startTime)) }}</strong>
           <span>{{ item.status }} · excluído em {{ format.format(new Date(item.deletedAt)) }}<template v-if="item.deletedBy"> por <TeamAvatar class="deleted-by" :person="{ _id: item.deletedById, name: item.deletedBy }" :size="18" /> {{ item.deletedBy }}</template></span>
         </div>
-        <AppButton variant="secondary" :disabled="restoringId !== null" @click="restore(item)">
-          <RotateCcw :size="14" />
+        <AppButton size="sm" variant="outline" :disabled="restoringId !== null" @click="restore(item)">
+          <AnimatedIcon name="undo" :size="16" />
           {{ restoringId === item._id ? 'Restaurando...' : 'Restaurar' }}
         </AppButton>
       </li>
@@ -65,10 +65,14 @@ watch(() => [props.patientId, props.version], load)
 
 <style scoped>
 .deleted-by { vertical-align: middle; }
-.deleted-error { margin-top: 1rem; font-size: 0.8125rem; color: var(--ds-slate-600); }
-.deleted-appointments { margin-top: 1rem; font-size: 0.8125rem; color: var(--ds-slate-600); }
-.deleted-appointments summary { cursor: pointer; font-weight: 500; }
-.deleted-appointments ul { list-style: none; margin: 0.75rem 0 0; padding: 0; display: grid; gap: 0.5rem; }
-.deleted-appointments li { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; padding: 0.625rem 0.75rem; border: 1px solid var(--ds-slate-200); border-radius: 0.5rem; }
-.deleted-appointments li div { display: grid; gap: 0.125rem; }
+.deleted-error { margin: 0; padding: var(--ds-space-3) var(--ds-space-4); font-size: var(--ds-font-sm); color: var(--ds-text-muted); }
+.deleted-appointments { border-top: 1px solid var(--ds-border); font-size: var(--ds-font-sm); color: var(--ds-text-muted); }
+summary { display: flex; align-items: center; min-height: 44px; padding: 0 var(--ds-space-4); font-weight: 500; cursor: pointer; list-style: none; }
+summary::-webkit-details-marker { display: none; }
+summary:hover { color: var(--azul-principal); }
+summary:focus-visible { outline: 2px solid var(--ds-border-focus); outline-offset: -2px; }
+ul { margin: 0; padding: 0; list-style: none; }
+li { display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-3); padding: 10px var(--ds-space-3) 10px var(--ds-space-4); border-top: 1px solid var(--ds-border); }
+li div { display: grid; gap: 2px; min-width: 0; }
+li strong { font-weight: 500; color: var(--ds-text); }
 </style>

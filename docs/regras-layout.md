@@ -18,14 +18,9 @@ instruções de pareamento e skeleton; não apresenta histórico ou metadados si
 - Em Configurações, a ação principal fica à direita do header, via Teleport para #tab-actions, com AppButton variant="primary" e o azul principal do tema. Não repetir o título do header no conteúdo.
 - Carregamento de listas deve usar AppSkeleton com distribuição semelhante às linhas finais, sem substituir a lista apenas por texto de carregamento.
 - Listagens tabulares usam AppTableList como estrutura, cabeçalho discreto, linhas alinhadas e ações à direita. Não aplicar display:flex diretamente a td; usar um contêiner interno. Em telas estreitas, preservar acesso às colunas por rolagem horizontal.
-- Na listagem de pacientes, manter a tabela na altura útil restante da janela,
-  independentemente da quantidade de registros. Evitar rolagem vertical da página;
-  dados excedentes rolam dentro da tabela, preservando acesso à paginação.
-  No celular, pacientes usam cards com rolagem interna e paginação fora da área
-  rolável, mantendo altura limitada ao espaço útil da janela.
-- [Listagem de workflows](listagem-workflows.md) segue o mesmo painel de altura
-  fixa, filtros e seleção de pacientes, com cards no celular e paginação fora
-  da rolagem interna, inclusive quando há apenas um registro.
+- [Pacientes](listagem-pacientes.md) não é tabela: a página rola e a lista cresce ao descer.
+- [Listagem de workflows](listagem-workflows.md) usa painel de altura fixa, na altura útil da janela, com
+  rolagem interna, cards no celular e paginação fora da rolagem, inclusive quando há apenas um registro.
 - Editar e definir padrão usam AppButton com ícone e variante visível (outline); ações não podem aparecer como texto solto sem estilo.
 - Opções booleanas, como Usar como unidade padrão, usam Switch, com rótulo, estado selecionado e estado desabilitado perceptíveis. Não usar checkbox nativo sem estilo.
 - Formulários de endereço consultam CEP usando a integração existente em api/external.js. Exibir consulta em andamento, permitir nova tentativa e preenchimento manual em caso de falha. Não sobrescrever edições feitas enquanto a consulta estava em andamento nem aplicar respostas de um CEP anterior.
@@ -46,7 +41,7 @@ caso de falha, a mensagem e a ação de nova tentativa ficam visíveis.
 
 O `.main-content` do `DefaultLayout` tem a mesma margem em cima e embaixo (`1.5rem`). Quando o botão flutuante da Lia está na tela (clínica com a Lia ligada e pessoa com `lia.use`), o layout recebe a classe `has-lia` e ganha `4rem` a mais **no fim da rolagem**, por um `::after`. Ao descer até o fim, o último botão da página (como o "Avançar" do cadastro de paciente ou a paginação de uma tabela) fica acima do botão da Lia.
 
-Não troque essa folga por `padding-bottom`: o padding encolhe as telas de altura cheia (Pacientes, Kits, Movimentações) e deixa uma faixa vazia fixa embaixo da tabela. Sem a Lia não há folga. Páginas com `layout.noPadding` controlam o próprio espaçamento.
+Não troque essa folga por `padding-bottom`: o padding encolhe as telas de altura cheia (Kits, Movimentações) e deixa uma faixa vazia fixa embaixo da tabela. Sem a Lia não há folga. Páginas com `layout.noPadding` controlam o próprio espaçamento.
 
 ## Barra flutuante e botão da Lia (mobile)
 

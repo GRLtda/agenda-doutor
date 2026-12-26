@@ -65,8 +65,7 @@ o modelo a procedimentos em Configurações › Termos.
 ## Modelos em tabela
 
 Em Configurações › Termos e Configurações › Anamneses, os modelos aparecem em tabela
-([TemplatesTable](../src/components/pages/configuracoes/TemplatesTable.vue)), no mesmo
-padrão de [Pacientes](listagem-pacientes.md): caixa de seleção por linha e no cabeçalho,
+([TemplatesTable](../src/components/pages/configuracoes/TemplatesTable.vue)): caixa de seleção por linha e no cabeçalho,
 linha clicável (abre a edição) e menu de três pontos com Editar, Duplicar e Excluir.
 
 - **Colunas:** Nome e Ações em ambas. Termos: Status, Criado em e Atualizado em (as datas
@@ -153,10 +152,10 @@ O teste `tests/consent-anamnesis-renderer.spec.js` (roda em `npm run test:consen
 
 O paciente responde a anamnese e assina o termo em outra tela, e a ficha aberta não é avisada sozinha. Por isso há um botão só com ícone (seta circular) para recarregar:
 
-- **Anamneses:** no cabeçalho, ao lado de "Mostrar expiradas". Chama `fetchAnamnesisForPatient(id, { keepList: true })`.
-- **Termos:** à esquerda de "Enviar Termo". Chama `fetchTermsForPatient(id, { keepList: true })`.
+- **Anamneses:** no cabeçalho, ao lado de **Aplicar**. Chama `fetchAnamnesisForPatient(id, { keepList: true })`.
+- **Termos:** ao lado de **Novo**. Chama `fetchTermsForPatient(id, { keepList: true })`.
 
-Durante a carga e a recarga, as tabelas de Anamneses e Termos (`PatientRecordsTable`) mostram linhas de `AppSkeleton` (sem spinner nem texto "Carregando"). Com `keepList`, se a busca falhar a lista anterior é mantida, com toast explicando o motivo. O ícone gira e o botão fica desabilitado enquanto carrega, evitando cliques repetidos. Ao abrir um termo ("Ver"), o drawer mostra skeleton do título, status, texto e assinatura até o termo chegar. Teste: `tests/consent-terms-reload.spec.js` (`npm run test:consent`).
+Na primeira carga, a lista e o item aberto mostram `AppSkeleton`; na recarga, a lista fica na tela e as setas correm até ela chegar. Com `keepList`, se a busca falhar a lista anterior é mantida, com toast explicando o motivo. O botão fica desabilitado enquanto carrega. O termo abre ao lado da lista, com texto e assinatura. Teste: `tests/consent-terms-reload.spec.js` (`npm run test:consent`).
 
 ## Anamnese na v2
 

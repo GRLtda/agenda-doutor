@@ -33,6 +33,10 @@ export const updateAnamnesisTemplate = (templateId, templateData) =>
 export const assignAnamnesis = (patientId, body) =>
   pick(apiClient.post(`${BASE}/patient/${patientId}`, body), 'anamnesis')
 
+// Enviar de novo: o mesmo link volta a valer por 7 dias.
+export const resendAnamnesis = (patientId, responseId, body) =>
+  pick(apiClient.post(`${BASE}/patient/${patientId}/${responseId}/resend`, body), 'anamnesis')
+
 // Busca o formulário público usando o token do paciente
 export const getPublicAnamnesis = (token) => pick(apiClient.get(`${BASE}/public/${token}`, PUBLIC), 'form')
 

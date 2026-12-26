@@ -9,6 +9,8 @@ defineProps({
     type: [String, Object],
     default: 'body',
   },
+  loading: { type: Boolean, default: false },
+  error: { type: String, default: '' },
 })
 
 const emit = defineEmits(['close', 'confirm'])
@@ -39,6 +41,9 @@ onMounted(() => {
     :finish-icon="FilePenLine"
     :finish-disabled="!title.trim()"
     :teleport-to="teleportTo"
+    :loading="loading"
+    :error="error"
+    error-title="O planejamento não foi criado."
     @finish="confirm"
     @close="emit('close')"
   >

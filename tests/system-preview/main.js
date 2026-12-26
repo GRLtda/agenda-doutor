@@ -1,4 +1,5 @@
-import { createApp, h, ref } from 'vue'
+import axios from 'axios'
+import { createApp, h } from 'vue'
 import { createPinia } from 'pinia'
 import { createRouter, createWebHashHistory, RouterView } from 'vue-router'
 import { autoAnimatePlugin } from '@formkit/auto-animate/vue'
@@ -24,10 +25,11 @@ window.espera = +sessionStorage.getItem('espera') || 900
 sessionStorage.removeItem('espera')
 apiClient.defaults.adapter = async config => (await new Promise(done => setTimeout(done, window.espera)), { data: { success: true, data: structuredClone(respond(config)) }, status: 200, statusText: 'OK', headers: {}, config })
 
+// CEP também é inventado: 50000-000 acha, qualquer outro não.
+axios.defaults.adapter = async config => { await new Promise(done => setTimeout(done, window.espera)); if (config.url.endsWith('/50000000')) return { data: { street: 'Rua das Acácias', neighborhood: 'Boa Vista', city: 'Recife', state: 'PE' }, status: 200, statusText: 'OK', headers: {}, config }; throw new Error('CEP não encontrado (prévia)') }
+
 const app = createApp({ render: () => h(RouterView) })
 app.use(createPinia())
-const variacao = ref('atual')
-app.provide('calendarioVariacao', variacao)
 app.use(autoAnimatePlugin)
 for (const [name, directive] of Object.entries({ 'click-outside': clickOutside, 'phone-mask': phoneMask, 'cpf-mask': cpfMask, 'cnpj-mask': cnpjMask, 'cep-mask': cepMask, can: vCan })) app.directive(name, directive)
 
@@ -56,7 +58,6 @@ if (window.parent !== window) {
     if (event.origin !== shell) return
     if (event.data.type === 'rota' && event.data.value !== `#${router.currentRoute.value.fullPath}`) router.replace(event.data.value.slice(1))
     if (event.data.type === 'carregamento') { sessionStorage.setItem('espera', 5000); location.reload() }
-    if (event.data.type === 'variacao') variacao.value = event.data.value
     if (event.data.type === 'rolagem') scroller()?.scrollTo({ top: event.data.value })
   })
 }

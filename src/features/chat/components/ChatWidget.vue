@@ -187,6 +187,11 @@ onBeforeUnmount(() => {
 /* Fica acima do botão da Lia, que mora no mesmo canto. */
 /* Com a conversa aberta a Lia some e a janela usa o canto inteiro. */
 .chat-widget.has-lia:not(.is-open) { bottom: 6rem; }
+/* Formulário com botões presos embaixo: sobe para não cobrir o Salvar. */
+@media (min-width: 769px) {
+  :global(body:has(.main-content .takes-bottom) .chat-widget:not(.is-open)) { bottom: 5.5rem; }
+  :global(body:has(.main-content .takes-bottom) .chat-widget.has-lia:not(.is-open)) { bottom: 10rem; }
+}
 :global(body.chat-widget-open .lia-launcher-area) { display: none; }
 .chat-widget > * { pointer-events: auto; }
 .chat-widget__button {

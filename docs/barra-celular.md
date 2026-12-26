@@ -11,6 +11,7 @@ Vale até 768px. No computador e no tablet nada muda (barra lateral e barra do t
 - **"+":** Novo agendamento, Novo paciente e Bloquear horário, cada um só com a permissão. Sem nenhuma, o "+" não existe.
 - **Bolinha vermelha:** em Resumo, aviso não lido; em Menu, WhatsApp com erro.
 - **Some** na tela cheia (atendimento, editor de workflow), dentro de uma conversa do chat e enquanto o teclado está aberto.
+- **Formulário com botões presos embaixo** (novo paciente, editar a ficha): a página põe a classe `takes-bottom` no formulário; a barra sai, a folga do fim da página some e os botões vão até o fim da tela. No computador, a mesma classe sobe os botões da Lia e do chat, para não cobrirem o Salvar.
 
 ### Novo agendamento
 
