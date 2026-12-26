@@ -2,7 +2,7 @@
 
 > Conexão por código de pareamento: desde a Etapa 4 do plano de melhorias
 > (`geral/PLANO-MELHORIAS-WHATSAPP.md`), a aba **Marketing → Conexão WhatsApp**
-> oferece, além do QR Code, a opção **Conectar com o número do telefone** — o
+> oferece, além do QR Code, a opção **Usar o número do telefone** — o
 > código de 8 caracteres (`XXXX-XXXX`) é gerado na tela e digitado no celular em
 > WhatsApp → Aparelhos conectados → Conectar aparelho → **Vincular com o número
 > de telefone**. O número é informado com o seletor de país (DDI) e o campo
@@ -55,6 +55,15 @@ normal do produto para avaliar isolamento de serviços.
 A publicação na main mantém esse piloto restrito. Os testes e a prévia usam
 dados fictícios e não confirmam consultas de produção.
 
+## A tela
+
+`TemplatesTab.vue`: lista por situação (**Em uso**, **Envio desligado**, **Sem uso**), busca e, ao
+lado, a mensagem com dados de exemplo e onde ela é usada. A situação vem de `usages`, que a API
+devolve em cada modelo; não existe aprovação do WhatsApp nesta integração, então a tela não fala
+em aprovado ou recusado. `?novo=1` abre o editor vazio e `?editar=<id>` abre o modelo.
+Com `&mensagem=<tipo>`, sair do editor volta para aquela mensagem automática.
+Testes: `tests/crm-templates-tab.spec.js`.
+
 ## API
 
 Modelos, envios automáticos e histórico usam `/v2/crm` (`src/api/crm.js`, que devolve os
@@ -63,6 +72,6 @@ dados sem o envelope). Falhas mostram o motivo devolvido pela API.
 ## Excluir um modelo em uso
 
 A API responde `409 TEMPLATE_IN_USE` dizendo quais envios automáticos e fluxos usam o
-modelo. A tela mostra o aviso no próprio balão e o botão vira "Excluir mesmo assim"
+modelo. A pergunta já diz onde ele é usado (`deleteWarning`) e o botão vira "Excluir mesmo assim"
 (`?unlink=true`): os envios automáticos passam para o modelo padrão, desligados, e o
 passo de mensagem do fluxo para de sair até trocar o modelo.

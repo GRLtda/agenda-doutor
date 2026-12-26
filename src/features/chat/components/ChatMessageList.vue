@@ -2,9 +2,10 @@
 // Mensagens da conversa: grupos por dia, rolagem infinita para cima mantendo a posição,
 // botão "novas mensagens" com contador e anúncio aria-live das recebidas.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { ArrowDown, RefreshCw } from 'lucide-vue-next'
+import AnimatedIcon from '@/components/global/AnimatedIcon.vue'
 import AppButton from '@/components/global/AppButton.vue'
 import AppSkeleton from '@/components/global/AppSkeleton.vue'
+import StateNote from '@/features/marketing/components/StateNote.vue'
 import ChatMessage from './ChatMessage.vue'
 import { dayKey, dayLabel } from '../chatFormat'
 
@@ -149,19 +150,22 @@ function jumpTo(id) {
   setTimeout(() => el.classList.remove('is-flash'), 1400)
 }
 
-// Imagens carregando depois mudam a altura: mantém colado embaixo se estava embaixo.
+// Imagens que carregam depois, o teclado do celular e a caixa de escrever crescendo mudam a altura:
+// se a pessoa estava no fim, continua no fim.
 let resizeObserver = null
 onMounted(() => {
   if (typeof ResizeObserver === 'undefined') return
-  let lastHeight = 0
+  let last = ''
   resizeObserver = new ResizeObserver(() => {
     const el = scroller.value
     if (!el) return
-    if (atBottom.value && el.scrollHeight !== lastHeight) el.scrollTop = el.scrollHeight
-    lastHeight = el.scrollHeight
+    const size = `${el.scrollHeight}/${el.clientHeight}`
+    if (atBottom.value && size !== last) el.scrollTop = el.scrollHeight
+    last = size
   })
   const inner = scroller.value?.firstElementChild
   if (inner) resizeObserver.observe(inner)
+  if (scroller.value) resizeObserver.observe(scroller.value)
 })
 onBeforeUnmount(() => resizeObserver?.disconnect())
 
@@ -174,15 +178,13 @@ defineExpose({ scrollToBottom })
       <div class="chat-messages__inner">
         <div v-if="thread.loading && !thread.items.length" class="chat-messages__skeleton" aria-busy="true" aria-label="Carregando mensagens">
           <div v-for="n in 6" :key="n" class="chat-messages__sk" :class="{ 'is-out': n % 2 === 0 }">
-            <AppSkeleton :width="`${40 + ((n * 17) % 35)}%`" height="44px" border-radius="14px" />
+            <AppSkeleton :width="`${40 + ((n * 17) % 35)}%`" height="44px" border-radius="16px" />
           </div>
         </div>
 
-        <div v-else-if="thread.error && !thread.items.length" class="chat-messages__state" role="alert">
-          <RefreshCw :size="22" aria-hidden="true" />
-          <p>{{ thread.error }}</p>
-          <AppButton variant="outline" @click="emit('reload')">Tentar de novo</AppButton>
-        </div>
+        <StateNote v-else-if="thread.error && !thread.items.length" role="alert" title="Não carregou" :text="thread.error">
+          <AppButton size="sm" variant="outline" @click="emit('reload')">Tentar de novo</AppButton>
+        </StateNote>
 
         <template v-else>
           <div v-if="thread.loadingOlder" class="chat-messages__older">Carregando mensagens antigas…</div>
@@ -190,13 +192,13 @@ defineExpose({ scrollToBottom })
             <template v-if="thread.phone === 'asking'">Buscando mensagens antigas no celular da clínica…</template>
             <template v-else>
               <span v-if="thread.phone === 'empty'">Não chegou nada mais antigo. Se faltar algo, abra o WhatsApp no celular da clínica.</span>
-              <button type="button" class="chat-messages__more" @click="emit('ask-phone')">{{ thread.phone === 'empty' ? 'Buscar de novo' : 'Carregar mensagens antigas' }}</button>
+              <AppButton size="sm" variant="outline" @click="emit('ask-phone')">{{ thread.phone === 'empty' ? 'Buscar de novo' : 'Carregar mensagens antigas' }}</AppButton>
             </template>
           </div>
-          <p v-if="!thread.items.length && thread.loaded" class="chat-messages__start">Nenhuma mensagem ainda. Escreva a primeira abaixo.</p>
+          <StateNote v-if="!thread.items.length && thread.loaded" title="Nenhuma mensagem ainda" :text="canReply ? 'Escreva a primeira aqui embaixo.' : ''" />
 
           <section v-for="g in groups" :key="g.key" class="chat-messages__day" :aria-label="g.label">
-            <div class="chat-messages__day-label"><span>{{ g.label }}</span></div>
+            <div v-if="g.label" class="chat-messages__day-label"><span>{{ g.label }}</span></div>
             <ChatMessage
               v-for="{ m, first, key } in g.items"
               :key="key"
@@ -222,7 +224,7 @@ defineExpose({ scrollToBottom })
 
     <transition name="ds-fade">
       <button v-if="!atBottom && thread.items.length" type="button" class="chat-messages__new" :aria-label="unseen ? `${unseen} novas mensagens. Ir para o fim` : 'Ir para o fim da conversa'" @click="scrollToBottom(true)">
-        <ArrowDown :size="16" aria-hidden="true" />
+        <AnimatedIcon name="down" :size="18" />
         <span v-if="unseen">{{ unseen > 99 ? '99+' : unseen }} {{ unseen === 1 ? 'nova' : 'novas' }}</span>
       </button>
     </transition>
@@ -245,44 +247,23 @@ defineExpose({ scrollToBottom })
 }
 .chat-messages__scroll { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; overflow-anchor: none; }
 .chat-messages__scroll:focus-visible { outline: 2px solid var(--ds-border-focus); outline-offset: -2px; }
-.chat-messages__inner { display: flex; min-width: 0; flex-direction: column; padding: var(--ds-space-4) clamp(var(--ds-space-5), 6%, 72px) var(--ds-space-3); min-height: 100%; justify-content: flex-end; }
-.chat-messages__day-label { position: sticky; top: var(--ds-space-2); z-index: 2; display: flex; justify-content: center; margin: var(--ds-space-3) 0 var(--ds-space-1); pointer-events: none; }
-.chat-messages__day-label span { padding: 5px var(--ds-space-3); border-radius: var(--ds-radius-sm); background: var(--ds-surface); font-size: var(--ds-font-xs); font-weight: 600; color: var(--ds-text-secondary); box-shadow: var(--ds-shadow-xs); }
-.chat-messages__older, .chat-messages__start { margin: var(--ds-space-2) 0; text-align: center; font-size: var(--ds-font-xs); color: var(--ds-text-muted); }
-.chat-messages__more { display: block; min-height: 36px; margin: var(--ds-space-1) auto 0; padding: 0 var(--ds-space-3); border: 0; border-radius: var(--ds-radius-full); background: var(--ds-surface); color: var(--azul-principal); font: inherit; font-weight: 600; cursor: pointer; box-shadow: var(--ds-shadow-xs); }
-.chat-messages__more:focus-visible { outline: 2px solid var(--ds-border-focus); }
+.chat-messages__inner { display: flex; min-width: 0; flex-direction: column; padding: var(--ds-space-4) clamp(var(--ds-space-4), 5%, 64px); min-height: 100%; justify-content: flex-end; }
+.chat-messages__day-label { position: sticky; top: var(--ds-space-2); z-index: 2; display: flex; justify-content: center; margin: var(--ds-space-4) 0 var(--ds-space-1); pointer-events: none; }
+.chat-messages__day-label span { padding: 2px 10px; border: 1px solid var(--ds-border); border-radius: 12px; background: var(--ds-surface); font-size: var(--ds-font-xs); font-weight: 500; color: var(--ds-text-muted); }
+.chat-messages__older, .chat-messages__start { display: flex; flex-direction: column; align-items: center; gap: var(--ds-space-2); margin: var(--ds-space-2) 0; font-size: var(--ds-font-xs); text-align: center; color: var(--ds-text-muted); }
 .chat-messages__skeleton { display: flex; flex-direction: column; gap: var(--ds-space-3); }
 .chat-messages__sk { display: flex; }
 .chat-messages__sk.is-out { justify-content: flex-end; }
-.chat-messages__state { margin: auto; display: flex; flex-direction: column; align-items: center; gap: var(--ds-space-3); max-width: 320px; text-align: center; color: var(--ds-text-muted); font-size: var(--ds-font-sm); }
-.chat-messages__state p { margin: 0; }
 .chat-messages__typing { display: flex; align-items: center; gap: var(--ds-space-2); margin-top: var(--ds-space-2); font-size: var(--ds-font-xs); color: var(--ds-text-secondary); animation: chat-typing-in 0.22s var(--ds-ease-out) both; }
-.chat-messages__typing-text { padding: 2px var(--ds-space-2); border-radius: var(--ds-radius-full); background: var(--ds-surface); box-shadow: var(--ds-shadow-xs); }
-.chat-messages__dots { position: relative; display: inline-flex; gap: 4px; padding: 11px 13px; border-radius: var(--ds-radius-lg); border-top-left-radius: var(--ds-radius-xs); background: var(--ds-chat-in-bg); border: 1px solid var(--ds-chat-in-border); box-shadow: var(--ds-shadow-xs); }
+.chat-messages__typing-text { color: var(--ds-text-muted); }
+.chat-messages__dots { position: relative; display: inline-flex; gap: 4px; padding: 13px 14px; border: 1px solid var(--ds-chat-in-border); border-radius: 4px 16px 16px; background: var(--ds-chat-in-bg); }
 @keyframes chat-typing-in { from { opacity: 0; transform: translateY(6px) scale(0.96); } to { opacity: 1; transform: none; } }
 .chat-messages__dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--ds-text-subtle); animation: chat-dot 1.2s infinite ease-in-out; }
 .chat-messages__dots i:nth-child(2) { animation-delay: 0.15s; }
 .chat-messages__dots i:nth-child(3) { animation-delay: 0.3s; }
 @keyframes chat-dot { 0%, 80%, 100% { opacity: 0.3; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
-.chat-messages__new {
-  position: absolute;
-  right: var(--ds-space-5);
-  bottom: var(--ds-space-4);
-  display: inline-flex;
-  align-items: center;
-  gap: var(--ds-space-1);
-  min-height: 36px;
-  padding: 0 var(--ds-space-3);
-  border: 1px solid var(--ds-border);
-  border-radius: var(--ds-radius-full);
-  background: var(--ds-surface);
-  color: var(--azul-principal);
-  font: inherit;
-  font-size: var(--ds-font-sm);
-  font-weight: 700;
-  box-shadow: var(--ds-shadow-md);
-  cursor: pointer;
-}
+.chat-messages__new { position: absolute; right: var(--ds-space-4); bottom: var(--ds-space-4); display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 40px; height: 40px; padding: 0 11px; border: 1px solid var(--ds-border); border-radius: 20px; background: var(--ds-surface); box-shadow: var(--ds-shadow-md); font: inherit; font-size: var(--ds-font-sm); font-weight: 600; color: var(--azul-principal); cursor: pointer; }
+.chat-messages__new:focus-visible { outline: 2px solid var(--ds-border-focus); outline-offset: 2px; }
 :deep(.chat-msg.is-flash .chat-msg__bubble) { box-shadow: var(--ds-ring); }
 @media (max-width: 768px) { .chat-messages__inner { padding: var(--ds-space-3); } }
 @media (prefers-reduced-motion: reduce) { .chat-messages__dots i { animation: none; opacity: 0.6; } .chat-messages__typing { animation: none; } }

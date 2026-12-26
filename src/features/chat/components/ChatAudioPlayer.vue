@@ -6,7 +6,7 @@ let playing = null
 <script setup>
 // Player de áudio e voz: onda, progresso, velocidade 1x/1.5x/2x. A URL assinada só é pedida no play.
 import { computed, onBeforeUnmount, ref } from 'vue'
-import { Loader2, Pause, Play } from 'lucide-vue-next'
+import AnimatedIcon from '@/components/global/AnimatedIcon.vue'
 import { formatDuration } from '../chatFormat'
 import { mediaUrl } from '../chatMedia'
 
@@ -93,9 +93,8 @@ onBeforeUnmount(() => {
 <template>
   <div class="chat-audio" :class="{ 'is-out': outbound }">
     <button type="button" class="chat-audio__play" :aria-label="label" @click="toggle">
-      <Loader2 v-if="state === 'loading'" :size="18" class="chat-audio__spin" aria-hidden="true" />
-      <Pause v-else-if="state === 'playing'" :size="18" aria-hidden="true" />
-      <Play v-else :size="18" aria-hidden="true" />
+      <span v-if="state === 'loading'" class="chat-audio__spin" aria-hidden="true" />
+      <AnimatedIcon v-else :name="state === 'playing' ? 'pause' : 'play'" :size="18" />
     </button>
     <div
       class="chat-audio__wave"
@@ -138,7 +137,7 @@ onBeforeUnmount(() => {
   cursor: pointer;
 }
 .chat-audio__play:focus-visible, .chat-audio__wave:focus-visible, .chat-audio__speed:focus-visible { outline: 2px solid var(--ds-border-focus); outline-offset: 2px; }
-.chat-audio__spin { animation: chat-spin 0.9s linear infinite; }
+.chat-audio__spin { width: 16px; height: 16px; border: 2px solid color-mix(in srgb, var(--branco) 40%, transparent); border-top-color: var(--branco); border-radius: 50%; animation: chat-spin 0.9s linear infinite; }
 @keyframes chat-spin { to { transform: rotate(360deg); } }
 .chat-audio__wave { flex: 1; min-width: 0; overflow: hidden; display: flex; align-items: center; gap: 2px; height: 28px; cursor: pointer; border-radius: var(--ds-radius-xs); }
 .chat-audio__bar { flex: 1; min-width: 0; border-radius: 2px; background: var(--ds-border-control-hover); transition: background-color var(--ds-duration-fast) linear; }
@@ -153,7 +152,7 @@ onBeforeUnmount(() => {
   border-radius: var(--ds-radius-full);
   background: var(--ds-surface);
   color: var(--ds-text-secondary);
-  font-size: 11px;
+  font-size: var(--ds-font-xs);
   font-weight: 700;
   cursor: pointer;
 }

@@ -1,5 +1,7 @@
 <script setup>
-defineProps({
+import { nextTick } from 'vue';
+
+const props = defineProps({
   modelValue: {
     type: Boolean,
     required: true,
@@ -14,12 +16,16 @@ defineProps({
   },
   // Nome para leitor de tela quando não há texto ao lado.
   ariaLabel: { type: String, default: undefined },
+  // A chave só muda se quem usa aceitar: recusado, o desenho volta para modelValue.
+  controlled: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['update:modelValue']);
 
 function toggle(event) {
-  emit('update:modelValue', event.target.checked);
+  const input = event.target;
+  emit('update:modelValue', input.checked);
+  if (props.controlled) nextTick(() => { input.checked = props.modelValue; });
 }
 </script>
 

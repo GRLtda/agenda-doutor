@@ -1,14 +1,23 @@
 <script setup>
+// Editor de modelo: o texto de um lado e, do outro, a mensagem como chega no WhatsApp. Docs: docs/modelos-whatsapp.md
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { ArrowLeft, LoaderCircle, Trash2, UserRound } from 'lucide-vue-next'
 import { useToast } from '@/lib/toast'
+import AnimatedIcon from '@/components/global/AnimatedIcon.vue'
 import AppButton from '@/components/global/AppButton.vue'
+import AppChoice from '@/components/global/AppChoice.vue'
+import AppSkeleton from '@/components/global/AppSkeleton.vue'
+import AppTextarea from '@/components/global/AppTextarea.vue'
 import FormInput from '@/components/global/FormInput.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
+import Switch from '@/components/global/Switch.vue'
+import PatientPanel from '@/components/pages/pacientes/PatientPanel.vue'
+import MarketingPage from '@/features/marketing/components/MarketingPage.vue'
+import PhoneChat from '@/features/marketing/components/PhoneChat.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useClinicStore } from '@/stores/clinic'
 import { useCrmTemplatesStore } from '@/stores/crmTemplates'
 import { getAppointmentConfirmationAccess } from '@/api/crm'
+import { fieldName, sampleMessage } from '@/features/marketing/messagePreview'
 
 const props = defineProps({
   templateId: { type: String, default: null },
@@ -31,20 +40,16 @@ const interactiveButtonType = ref('reply')
 const interactiveButtons = ref([
   { displayText: '', id: '', url: '', phoneNumber: '', action: 'none' },
 ])
-const editorError = ref(null)
+const isMissing = ref(false) // tentou salvar sem nome ou sem mensagem
 const isLoading = ref(false)
-const isVariablesMenuOpen = ref(false)
+const showAllVariables = ref(false)
 const messageTextarea = ref(null)
-const clinicLogoError = ref(false)
 
 const isEditMode = computed(() => Boolean(props.templateId))
 const availableVariables = computed(() => templatesStore.availableVariables)
-const quickVariables = computed(() => availableVariables.value.slice(0, 6))
-const extraVariables = computed(() => availableVariables.value.slice(6))
+const visibleVariables = computed(() => (showAllVariables.value ? availableVariables.value : availableVariables.value.slice(0, 6)))
 const messageLength = computed(() => templateContent.value.length)
 const activeClinic = computed(() => clinicStore.currentClinic || authStore.user?.clinic || {})
-const clinicName = computed(() => activeClinic.value?.name || 'Sua clínica')
-const clinicLogo = computed(() => activeClinic.value?.logoUrl || '')
 const confirmationActionEnabled = ref(false)
 let confirmationAccessGeneration = 0
 watch(() => activeClinic.value?._id || activeClinic.value?.id || (typeof activeClinic.value === 'string' ? activeClinic.value : null), async (clinic) => {
@@ -78,63 +83,11 @@ const visibleInteractiveButtons = computed(() =>
     }),
 )
 
-const previewValues = computed(() => ({
-  '{paciente}': 'Marina Souza',
-  '{primeiro_nome}': 'Marina',
-  '{apelido}': 'Mari',
-  '{nome_medico}': 'Dra. Ana Martins',
-  '{clinica}': clinicName.value,
-  '{data_consulta}': '20/07/2026',
-  '{hora_consulta}': '14:30',
-  '{endereco_clinica}': 'Rua das Flores, 123 - Centro',
-  '{link_anamnese}': 'clinica.app/anamnese',
-  '{link_termos}': 'clinica.app/termos',
-  '{link_termo}': 'clinica.app/termos',
-  '{orcamento_nome}': 'Plano facial completo',
-  '{orcamento_codigo}': 'A1B2C3D4',
-  '{orcamento_total}': 'R$ 1.850,00',
-  '{orcamento_procedimentos}': '- Limpeza de pele - R$ 250,00\n- Botox facial - R$ 1.600,00',
-  '{orcamento_validade}': '31/08/2026',
-  '{orcamento_observacoes}': 'Valores sujeitos à avaliação presencial.',
-}))
-
-watch(clinicLogo, () => {
-  clinicLogoError.value = false
-})
-
-const variableRegex = /({[a-zA-Z_]+})/g
-
-function escapeHtml(value) {
-  return String(value || '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;')
-}
-
-function formatWhatsappPreview(value) {
-  let html = escapeHtml(value)
-  const previewVariables = []
-
-  html = html.replace(variableRegex, (variable) => {
-    const index = previewVariables.length
-    const sample = previewValues.value[variable] || variable
-    previewVariables.push(`<span class="variable-preview">${escapeHtml(sample)}</span>`)
-    return `%%VARIABLE${index}%%`
-  })
-
-  html = html.replace(/\*(.*?)\*/g, '<strong>$1</strong>')
-  html = html.replace(/_(.*?)_/g, '<em>$1</em>')
-  html = html.replace(/~(.*?)~/g, '<s>$1</s>')
-  html = html.replace(/%%VARIABLE(\d+)%%/g, (_, index) => previewVariables[Number(index)])
-
-  return html.replace(/\n/g, '<br>')
-}
-
-const formattedTitlePreview = computed(() => formatWhatsappPreview(templateTitle.value))
-const formattedBodyPreview = computed(() => formatWhatsappPreview(templateContent.value))
-const formattedFooterPreview = computed(() => formatWhatsappPreview(templateFooter.value))
+// A prévia segue o que a pessoa escreve, com dados de exemplo no lugar dos campos.
+const clinic = computed(() => ({ name: activeClinic.value?.name || 'Sua clínica', logoUrl: activeClinic.value?.logoUrl }))
+const bubble = computed(() => (templateContent.value
+  ? { key: 'preview', ...sampleMessage({ title: templateTitle.value, content: templateContent.value, footer: templateFooter.value, interactive: { enabled: interactiveEnabled.value, buttons: visibleInteractiveButtons.value } }, clinic.value.name) }
+  : { key: 'preview', content: '_Sua mensagem aparece aqui enquanto você escreve._' }))
 
 onMounted(async () => {
   if (isEditMode.value) {
@@ -172,25 +125,24 @@ onMounted(async () => {
 })
 
 async function replaceTextareaSelection(replacement, selectionOffset = replacement.length) {
-  const textarea = messageTextarea.value
+  const textarea = messageTextarea.value?.el
   const start = textarea?.selectionStart ?? templateContent.value.length
   const end = textarea?.selectionEnd ?? start
 
   templateContent.value = `${templateContent.value.slice(0, start)}${replacement}${templateContent.value.slice(end)}`
 
   await nextTick()
-  messageTextarea.value?.focus()
+  textarea?.focus()
   const cursorPosition = start + selectionOffset
-  messageTextarea.value?.setSelectionRange(cursorPosition, cursorPosition)
+  textarea?.setSelectionRange(cursorPosition, cursorPosition)
 }
 
 function insertVariable(variable) {
-  isVariablesMenuOpen.value = false
   replaceTextareaSelection(variable)
 }
 
 async function applyFormatting(marker) {
-  const textarea = messageTextarea.value
+  const textarea = messageTextarea.value?.el
   const start = textarea?.selectionStart ?? templateContent.value.length
   const end = textarea?.selectionEnd ?? start
   const selectedText = templateContent.value.slice(start, end) || 'texto'
@@ -199,8 +151,8 @@ async function applyFormatting(marker) {
   templateContent.value = `${templateContent.value.slice(0, start)}${replacement}${templateContent.value.slice(end)}`
 
   await nextTick()
-  messageTextarea.value?.focus()
-  messageTextarea.value?.setSelectionRange(start + marker.length, start + marker.length + selectedText.length)
+  textarea?.focus()
+  textarea?.setSelectionRange(start + marker.length, start + marker.length + selectedText.length)
 }
 
 function addInteractiveButton() {
@@ -216,6 +168,8 @@ function setButtonAction(button, action) {
   }
 }
 
+const buttonTypes = [{ value: 'reply', label: 'Resposta' }, { value: 'url', label: 'Link' }, { value: 'call', label: 'Telefone' }]
+const marks = [['*', 'Negrito', 'B'], ['_', 'Itálico', 'I'], ['~', 'Riscado', 'S']]
 const buttonActionOptions = [
   { value: 'none', label: 'Enviar resposta' },
   { value: 'confirm_appointment', label: 'Confirmar consulta' },
@@ -229,11 +183,9 @@ function removeInteractiveButton(index) {
 }
 
 async function handleSave() {
-  editorError.value = null
-
-  if (!templateName.value.trim() || !templateContent.value.trim()) {
-    editorError.value = 'O nome e o conteúdo do modelo são obrigatórios.'
-    toast.error(editorError.value)
+  isMissing.value = !templateName.value.trim() || !templateContent.value.trim()
+  if (isMissing.value) {
+    toast.error('Escreva o nome e a mensagem do modelo.')
     return
   }
 
@@ -273,1228 +225,111 @@ async function handleSave() {
 </script>
 
 <template>
-  <section class="template-editor-page">
-    <header class="page-header">
-      <div class="header-left">
-        <button
-          type="button"
-          class="back-button"
-          aria-label="Voltar para modelos"
-          title="Voltar"
-          @click="emit('close')"
-        >
-          <ArrowLeft :size="18" />
-        </button>
-        <div class="page-copy">
-          <h1 class="title">{{ isEditMode ? 'Editar modelo' : 'Novo modelo' }}</h1>
-          <p class="subtitle">Crie a mensagem e acompanhe o resultado em tempo real.</p>
-        </div>
-      </div>
+  <MarketingPage class="template-editor" :title="isEditMode ? 'Editar modelo' : 'Novo modelo'" subtitle="Escreva uma vez e use sempre.">
+    <template #actions>
+      <AppButton size="sm" variant="outline" @click="emit('close')">Cancelar</AppButton>
+      <AppButton size="sm" variant="primary" :loading="templatesStore.isLoading && !isLoading" :disabled="isLoading" @click="handleSave"><span>Salvar<span class="rest"> modelo</span></span></AppButton>
+    </template>
 
-      <div class="header-actions">
-        <AppButton variant="outline" @click="emit('close')">Cancelar</AppButton>
-        <AppButton
-          variant="primary"
-          :loading="templatesStore.isLoading && !isLoading"
-          @click="handleSave"
-        >
-          Salvar modelo
-        </AppButton>
-      </div>
-    </header>
+    <div class="columns">
+      <PatientPanel class="writing" title="Texto" :aria-busy="isLoading">
+        <div v-if="isLoading" class="form" aria-label="Carregando modelo"><AppSkeleton v-for="n in 4" :key="n" :height="n === 3 ? '180px' : '40px'" border-radius="8px" /></div>
+        <div v-else class="form">
+          <div class="fields">
+            <FormInput v-model="templateName" label="Nome do modelo" required placeholder="Ex: Confirmação de consulta" autocomplete="off" :error="isMissing && !templateName.trim() ? 'Escreva um nome.' : ''" />
+            <FormInput v-model="templateTags" label="Etiquetas" placeholder="Consulta, lembrete" autocomplete="off" />
+          </div>
 
-    <div v-if="isLoading" class="loading-state">
-      <LoaderCircle :size="28" class="animate-spin" />
-      <span>Carregando modelo...</span>
-    </div>
+          <div class="message">
+            <div class="message-head">
+              <span class="label">Mensagem <b aria-hidden="true">*</b></span>
+              <div class="marks" role="group" aria-label="Formatação da mensagem"><button v-for="[mark, name, letter] in marks" :key="mark" type="button" :title="name" :aria-label="name" :class="`is-${letter}`" @click="applyFormatting(mark)">{{ letter }}</button></div>
+            </div>
+            <AppTextarea ref="messageTextarea" v-model="templateContent" :rows="7" :max-rows="14" aria-label="Mensagem" placeholder="Olá {primeiro_nome}, sua consulta está confirmada para {data_consulta} às {hora_consulta}." :error="isMissing && !templateContent.trim() ? 'Escreva a mensagem.' : ''" />
+            <small class="quiet">{{ messageLength }} {{ messageLength === 1 ? 'caractere' : 'caracteres' }}</small>
+          </div>
 
-    <div v-else class="editor-workspace">
-      <article class="editor-panel">
-        <div class="panel-header">
           <div>
-            <h2>Conteúdo do modelo</h2>
-            <p>Organize a mensagem que será enviada ao paciente.</p>
-          </div>
-          <span class="required-note">* Obrigatório</span>
-        </div>
-
-        <div class="editor-form">
-          <div class="field-grid field-grid--identity">
-            <label class="field">
-              <span>Nome do modelo <b>*</b></span>
-              <input
-                v-model="templateName"
-                type="text"
-                placeholder="Ex: Confirmação de consulta"
-                autocomplete="off"
-              />
-            </label>
-
-            <label class="field">
-              <span>Tags</span>
-              <input
-                v-model="templateTags"
-                type="text"
-                placeholder="Consulta, lembrete"
-                autocomplete="off"
-              />
-            </label>
-          </div>
-
-          <div class="section-divider"></div>
-
-          <div class="field-grid">
-            <label class="field">
-              <span>Título</span>
-              <input
-                v-model="templateTitle"
-                type="text"
-                maxlength="60"
-                placeholder="Ex: Sua consulta está confirmada"
-              />
-            </label>
-
-            <label class="field">
-              <span>Rodapé</span>
-              <input
-                v-model="templateFooter"
-                type="text"
-                maxlength="60"
-                placeholder="Ex: Equipe {clinica}"
-              />
-            </label>
-          </div>
-
-          <div class="message-field">
-            <div class="message-label-row">
-              <label for="template-body">Mensagem <b>*</b></label>
-              <div class="format-actions" aria-label="Formatação da mensagem">
-                <button type="button" title="Negrito" @click="applyFormatting('*')">
-                  <strong>B</strong>
-                </button>
-                <button type="button" title="Itálico" @click="applyFormatting('_')">
-                  <em>I</em>
-                </button>
-                <button type="button" title="Riscado" @click="applyFormatting('~')">
-                  <s>S</s>
-                </button>
-              </div>
-            </div>
-            <textarea
-              id="template-body"
-              ref="messageTextarea"
-              v-model="templateContent"
-              rows="7"
-              placeholder="Olá {primeiro_nome}, sua consulta está confirmada para {data_consulta} às {hora_consulta}."
-            ></textarea>
-            <span class="character-count">{{ messageLength }} caracteres</span>
-          </div>
-
-          <div class="variables-row">
-            <span class="variables-label">Inserir variável</span>
-            <div class="variable-chips">
-              <button
-                v-for="variable in quickVariables"
-                :key="variable.variable"
-                type="button"
-                class="variable-chip"
-                :title="variable.description"
-                @click="insertVariable(variable.variable)"
-              >
-                {{ variable.variable }}
-              </button>
-
-              <div
-                v-if="extraVariables.length"
-                v-click-outside="() => (isVariablesMenuOpen = false)"
-                class="variables-more"
-              >
-                <button
-                  type="button"
-                  class="variable-chip variable-chip--more"
-                  :aria-expanded="isVariablesMenuOpen"
-                  @click="isVariablesMenuOpen = !isVariablesMenuOpen"
-                >
-                  +{{ extraVariables.length }} variáveis
-                </button>
-
-                <Transition name="popover">
-                  <div v-if="isVariablesMenuOpen" class="variables-popover">
-                    <button
-                      v-for="variable in extraVariables"
-                      :key="variable.variable"
-                      type="button"
-                      @click="insertVariable(variable.variable)"
-                    >
-                      <code>{{ variable.variable }}</code>
-                      <span>{{ variable.description }}</span>
-                    </button>
-                  </div>
-                </Transition>
-              </div>
+            <p class="label">Preenchidos sozinhos</p>
+            <div class="variables">
+              <button v-for="{ variable, description } in visibleVariables" :key="variable" type="button" class="variable" :title="description" @click="insertVariable(variable)">{{ fieldName(variable) }}</button>
+              <button v-if="availableVariables.length > 6" type="button" class="variable more" :aria-expanded="showAllVariables" @click="showAllVariables = !showAllVariables">{{ showAllVariables ? 'Ver menos' : `Mais ${availableVariables.length - 6}` }}</button>
             </div>
           </div>
 
-          <div v-if="editorError" class="error-message" role="alert">{{ editorError }}</div>
-
-          <div class="interactive-section" :class="{ 'is-open': interactiveEnabled }">
-            <div class="interactive-summary">
-              <div>
-                <h3>Botões na mensagem</h3>
-                <p>Adicione até três ações rápidas. Este recurso é opcional.</p>
-              </div>
-              <label class="compact-switch">
-                <input v-model="interactiveEnabled" type="checkbox" />
-                <span aria-hidden="true"></span>
-                <span class="sr-only">Ativar botões na mensagem</span>
-              </label>
-            </div>
-
-            <Transition name="expand">
-              <div v-if="interactiveEnabled" class="interactive-editor">
-                <div class="button-type-control" aria-label="Tipo dos botões">
-                  <button
-                    v-for="option in [
-                      { value: 'reply', label: 'Resposta' },
-                      { value: 'url', label: 'Link' },
-                      { value: 'call', label: 'Telefone' },
-                    ]"
-                    :key="option.value"
-                    type="button"
-                    :class="{ active: interactiveButtonType === option.value }"
-                    @click="interactiveButtonType = option.value"
-                  >
-                    {{ option.label }}
-                  </button>
-                </div>
-
-                <div class="buttons-editor">
-                  <div
-                    v-for="(button, index) in interactiveButtons"
-                    :key="index"
-                    class="button-row"
-                  >
-                    <FormInput
-                      v-model="button.displayText"
-                      label="Texto do botão"
-                      placeholder="Ex: Confirmar"
-                      :input-attrs="{ maxlength: 20, 'aria-label': `Texto do botão ${index + 1}` }"
-                    />
-
-                    <div v-if="interactiveButtonType === 'reply'" class="button-behavior">
-                      <StyledSelect
-                        v-if="confirmationActionEnabled"
-                        :model-value="button.action || 'none'"
-                        label="Ao clicar"
-                        :options="buttonActionOptions"
-                        @update:model-value="setButtonAction(button, $event)"
-                      />
-                      <FormInput
-                        v-if="button.action !== 'confirm_appointment'"
-                        v-model="button.id"
-                        label="ID interno"
-                        placeholder="Ex: confirmar"
-                        :input-attrs="{ maxlength: 256, 'aria-label': `ID interno do botão ${index + 1}` }"
-                      />
-                      <p v-else class="button-action-help">Confirma o atendimento vinculado à mensagem e atualiza a agenda.</p>
-                    </div>
-
-                    <FormInput
-                      v-else-if="interactiveButtonType === 'url'"
-                      v-model="button.url"
-                      label="URL"
-                      placeholder="Ex: {link_anamnese}"
-                      :input-attrs="{ maxlength: 256, 'aria-label': `URL do botão ${index + 1}` }"
-                    />
-
-                    <FormInput
-                      v-else
-                      v-model="button.phoneNumber"
-                      label="Telefone"
-                      placeholder="Ex: 5511999999999"
-                      :input-attrs="{ maxlength: 20, 'aria-label': `Telefone do botão ${index + 1}` }"
-                    />
-
-                    <button
-                      type="button"
-                      class="remove-button"
-                      :disabled="interactiveButtons.length === 1"
-                      title="Remover botão"
-                      aria-label="Remover botão"
-                      @click="removeInteractiveButton(index)"
-                    >
-                      <Trash2 :size="15" />
-                    </button>
-                  </div>
-
-                  <p v-if="interactiveButtonType === 'reply' && interactiveButtons.some(button => button.action === 'confirm_appointment')" class="button-action-help">
-                    Use este modelo em lembretes ou workflows vinculados a uma consulta. Envios de teste não alteram atendimentos.
-                  </p>
-
-                  <AppButton
-                    variant="outline"
-                    size="sm"
-                    :disabled="interactiveButtons.length >= 3"
-                    class="add-button"
-                    @click="addInteractiveButton"
-                  >
-                    Adicionar botão
-                  </AppButton>
-                </div>
-              </div>
-            </Transition>
-          </div>
-        </div>
-      </article>
-
-      <aside class="preview-panel">
-        <div class="panel-header preview-panel-header">
-          <div>
-            <h2>Pré-visualização</h2>
-            <p>Visão do paciente no WhatsApp.</p>
-          </div>
-          <span class="live-status"><i></i> Em tempo real</span>
-        </div>
-
-        <div class="whatsapp-preview">
-          <div class="conversation-header">
-            <div class="clinic-avatar">
-              <img
-                v-if="clinicLogo && !clinicLogoError"
-                :src="clinicLogo"
-                :alt="`Logo de ${clinicName}`"
-                @error="clinicLogoError = true"
-              />
-              <UserRound v-else :size="22" aria-hidden="true" />
-            </div>
-            <div>
-              <strong>{{ clinicName }}</strong>
-              <span>Conta comercial</span>
-            </div>
+          <div class="fields">
+            <FormInput v-model="templateTitle" label="Título" placeholder="Ex: Sua consulta está confirmada" :input-attrs="{ maxlength: 60 }" />
+            <FormInput v-model="templateFooter" label="Rodapé" placeholder="Ex: Equipe {clinica}" :input-attrs="{ maxlength: 60 }" />
           </div>
 
-          <div class="conversation-body">
-            <span class="day-pill">Hoje</span>
-
-            <div class="message-group">
-              <div class="message-bubble" :class="{ 'is-empty': !templateContent }">
-                <template v-if="templateContent">
-                  <div
-                    v-if="templateTitle"
-                    class="bubble-title"
-                    v-html="formattedTitlePreview"
-                  ></div>
-                  <div class="bubble-content" v-html="formattedBodyPreview"></div>
-                  <div
-                    v-if="templateFooter"
-                    class="bubble-footer"
-                    v-html="formattedFooterPreview"
-                  ></div>
+          <section class="extras">
+            <div class="extras-head"><div><p class="label">Botões na mensagem</p><small class="quiet">Até três respostas rápidas.</small></div><Switch v-model="interactiveEnabled" aria-label="Ativar botões na mensagem" /></div>
+            <template v-if="interactiveEnabled">
+              <AppChoice v-model="interactiveButtonType" class="button-type-control" label="O que o botão faz" :options="buttonTypes" />
+              <div v-for="(button, index) in interactiveButtons" :key="index" class="button-row">
+                <FormInput v-model="button.displayText" label="Texto do botão" placeholder="Ex: Confirmar" :input-attrs="{ maxlength: 20, 'aria-label': `Texto do botão ${index + 1}` }" />
+                <template v-if="interactiveButtonType === 'reply'">
+                  <StyledSelect v-if="confirmationActionEnabled" :model-value="button.action || 'none'" label="Ao clicar" :options="buttonActionOptions" @update:model-value="setButtonAction(button, $event)" />
+                  <FormInput v-if="button.action !== 'confirm_appointment'" v-model="button.id" label="Código (opcional)" placeholder="Ex: confirmar" :input-attrs="{ maxlength: 256, 'aria-label': `ID interno do botão ${index + 1}` }" />
+                  <p v-else class="quiet">Confirma o atendimento vinculado à mensagem e atualiza a agenda.</p>
                 </template>
-                <span v-else class="empty-preview-text">
-                  Sua mensagem aparecerá aqui enquanto você escreve.
-                </span>
-                <time>10:42</time>
+                <FormInput v-else-if="interactiveButtonType === 'url'" v-model="button.url" label="Endereço do link" placeholder="Ex: {link_anamnese}" :input-attrs="{ maxlength: 256, 'aria-label': `URL do botão ${index + 1}` }" />
+                <FormInput v-else v-model="button.phoneNumber" label="Telefone" placeholder="Ex: 5511999999999" :input-attrs="{ maxlength: 20, 'aria-label': `Telefone do botão ${index + 1}` }" />
+                <AppButton class="remove" variant="outline" :disabled="interactiveButtons.length === 1" title="Remover botão" aria-label="Remover botão" @click="removeInteractiveButton(index)"><AnimatedIcon name="trash" :size="16" /></AppButton>
               </div>
-
-              <div
-                v-if="interactiveEnabled && visibleInteractiveButtons.length"
-                class="preview-buttons"
-              >
-                <button
-                  v-for="button in visibleInteractiveButtons"
-                  :key="button.id"
-                  type="button"
-                >
-                  {{ button.displayText }}
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <div class="preview-caption">
-            <span>{{ templateName || 'Modelo sem nome' }}</span>
-            <span>Dados de exemplo são usados na prévia</span>
-          </div>
+              <p v-if="interactiveButtonType === 'reply' && interactiveButtons.some(button => button.action === 'confirm_appointment')" class="quiet">Use este modelo em lembretes ou workflows vinculados a uma consulta. Envios de teste não alteram atendimentos.</p>
+              <AppButton size="sm" variant="outline" class="add" :disabled="interactiveButtons.length >= 3" @click="addInteractiveButton"><AnimatedIcon name="add" :size="16" />Adicionar botão</AppButton>
+            </template>
+          </section>
         </div>
-      </aside>
+      </PatientPanel>
+
+      <PatientPanel class="preview" title="No WhatsApp" hint="Com dados de exemplo" flush><PhoneChat :clinic="clinic" :bubbles="isLoading ? [] : [bubble]" /></PatientPanel>
     </div>
-  </section>
+  </MarketingPage>
 </template>
 
 <style scoped>
-.template-editor-page {
-  display: flex;
-  flex-direction: column;
-  gap: 0.85rem;
-  height: calc(100vh - 7.5rem);
-  min-height: 0;
-  overflow: hidden;
-  color: var(--ds-slate-900);
-}
-
-.page-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
-.header-left,
-.header-actions {
-  display: flex;
-  align-items: center;
-}
-
-.header-left {
-  gap: 0.8rem;
-  min-width: 0;
-}
-
-.header-actions {
-  gap: 0.65rem;
-  margin-left: auto;
-}
-
-.back-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 38px;
-  height: 38px;
-  flex-shrink: 0;
-  border: 1px solid var(--ds-slate-200);
-  border-radius: 0.65rem;
-  background: var(--branco);
-  color: var(--ds-slate-500);
-  cursor: pointer;
-  transition: border-color 0.18s ease, color 0.18s ease, background 0.18s ease;
-}
-
-.back-button:hover {
-  border-color: var(--ds-slate-300);
-  background: var(--ds-slate-50);
-  color: var(--ds-slate-900);
-}
-
-.page-copy {
-  min-width: 0;
-}
-
-.title {
-  margin: 0;
-  color: var(--ds-slate-900);
-  font-family: var(--fonte-titulo);
-  font-size: clamp(1.45rem, 1.3vw + 1rem, 2rem);
-  font-weight: 650;
-  letter-spacing: 0;
-  line-height: 1.12;
-}
-
-.subtitle {
-  margin: 0.25rem 0 0;
-  color: var(--ds-slate-500);
-  font-size: 0.9rem;
-}
-
-.loading-state {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  justify-content: center;
-  gap: 0.65rem;
-  color: var(--ds-slate-500);
-}
-
-.animate-spin {
-  animation: spin 1s linear infinite;
-}
-
-@keyframes spin {
-  to { transform: rotate(360deg); }
-}
-
-.editor-workspace {
-  display: grid;
-  grid-template-columns: minmax(0, 1.16fr) minmax(350px, 0.84fr);
-  flex: 1;
-  min-height: 0;
-  gap: 0.85rem;
-}
-
-.editor-panel,
-.preview-panel {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
-  border: 1px solid var(--ds-slate-200);
-  border-radius: 0.85rem;
-  background: var(--branco);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.025), 0 12px 28px rgba(15, 23, 42, 0.028);
-}
-
-.panel-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  flex-shrink: 0;
-  min-height: 62px;
-  padding: 0.75rem 1rem;
-  border-bottom: 1px solid var(--ds-slate-100);
-  background: var(--ds-slate-50);
-}
-
-.panel-header h2,
-.interactive-summary h3 {
-  margin: 0;
-  color: var(--ds-slate-900);
-  font-size: 0.95rem;
-  font-weight: 650;
-  letter-spacing: 0;
-}
-
-.panel-header p,
-.interactive-summary p {
-  margin: 0.18rem 0 0;
-  color: var(--ds-slate-500);
-  font-size: 0.78rem;
-}
-
-.required-note {
-  flex-shrink: 0;
-  color: var(--ds-slate-400);
-  font-size: 0.72rem;
-  font-weight: 600;
-}
-
-.editor-form {
-  display: flex;
-  flex: 1;
-  min-height: 0;
-  flex-direction: column;
-  gap: 0.7rem;
-  overflow-y: auto;
-  padding: 0.9rem 1rem;
-}
-
-.field-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.75rem;
-}
-
-.field-grid--identity {
-  grid-template-columns: minmax(220px, 1.1fr) minmax(180px, 0.9fr);
-}
-
-.field {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 0.38rem;
-}
-
-.field > span,
-.message-label-row > label {
-  color: var(--ds-slate-700);
-  font-size: 0.78rem;
-  font-weight: 650;
-}
-
-.field b,
-.message-label-row b {
-  color: var(--ds-red-500);
-  font-weight: 650;
-}
-
-.field input,
-.message-field textarea {
-  width: 100%;
-  border: 1px solid var(--ds-slate-200);
-  border-radius: 0.65rem;
-  outline: none;
-  background: var(--branco);
-  color: var(--ds-slate-900);
-  font-family: var(--fonte-principal);
-  font-size: 0.88rem;
-  transition: border-color 0.18s ease, box-shadow 0.18s ease;
-}
-
-.field input {
-  height: 38px;
-  padding: 0 0.75rem;
-}
-
-.field input::placeholder,
-.message-field textarea::placeholder {
-  color: var(--ds-slate-400);
-}
-
-.field input:focus,
-.message-field textarea:focus {
-  border-color: var(--ds-blue-300);
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.08);
-}
-
-.section-divider {
-  height: 1px;
-  flex-shrink: 0;
-  background: var(--ds-slate-100);
-}
-
-.message-field {
-  display: flex;
-  flex: 1 1 170px;
-  min-height: 170px;
-  flex-direction: column;
-  position: relative;
-}
-
-.message-label-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 27px;
-  margin-bottom: 0.38rem;
-}
-
-.format-actions {
-  display: inline-flex;
-  overflow: hidden;
-  border: 1px solid var(--ds-slate-200);
-  border-radius: 0.5rem;
-  background: var(--branco);
-}
-
-.format-actions button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 29px;
-  height: 27px;
-  border: 0;
-  border-right: 1px solid var(--ds-slate-200);
-  background: transparent;
-  color: var(--ds-slate-500);
-  cursor: pointer;
-  font-size: 0.75rem;
-}
-
-.format-actions button:last-child {
-  border-right: 0;
-}
-
-.format-actions button:hover {
-  background: var(--ds-slate-50);
-  color: var(--ds-slate-900);
-}
-
-.message-field textarea {
-  flex: 1;
-  min-height: 136px;
-  resize: none;
-  padding: 0.75rem 0.8rem 1.7rem;
-  line-height: 1.5;
-}
-
-.character-count {
-  position: absolute;
-  right: 0.65rem;
-  bottom: 0.45rem;
-  color: var(--ds-slate-400);
-  font-size: 0.68rem;
-  pointer-events: none;
-}
-
-.variables-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.65rem;
-  flex-shrink: 0;
-}
-
-.variables-label {
-  padding-top: 0.35rem;
-  color: var(--ds-slate-500);
-  font-size: 0.72rem;
-  font-weight: 650;
-  white-space: nowrap;
-}
-
-.variable-chips {
-  display: flex;
-  min-width: 0;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-}
-
-.variable-chip {
-  min-height: 27px;
-  padding: 0 0.55rem;
-  border: 1px solid var(--ds-brand-100);
-  border-radius: 0.45rem;
-  background: var(--ds-brand-75);
-  color: var(--azul-principal);
-  cursor: pointer;
-  font-family: 'SFMono-Regular', Consolas, monospace;
-  font-size: 0.7rem;
-  font-weight: 650;
-  white-space: nowrap;
-  transition: border-color 0.18s ease, background 0.18s ease;
-}
-
-.variable-chip:hover {
-  border-color: var(--ds-blue-300);
-  background: var(--ds-brand-100);
-}
-
-.variable-chip--more {
-  border-color: var(--ds-slate-200);
-  background: var(--ds-slate-50);
-  color: var(--ds-slate-600);
-  font-family: var(--fonte-principal);
-}
-
-.variables-more {
-  position: relative;
-}
-
-.variables-popover {
-  position: absolute;
-  left: 0;
-  bottom: calc(100% + 0.45rem);
-  z-index: 20;
-  display: flex;
-  width: min(330px, 80vw);
-  max-height: 230px;
-  flex-direction: column;
-  overflow-y: auto;
-  padding: 0.4rem;
-  border: 1px solid var(--ds-slate-200);
-  border-radius: 0.7rem;
-  background: var(--branco);
-  box-shadow: 0 14px 32px rgba(15, 23, 42, 0.13);
-}
-
-.variables-popover button {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: 0.6rem;
-  width: 100%;
-  padding: 0.5rem 0.55rem;
-  border: 0;
-  border-radius: 0.45rem;
-  background: transparent;
-  text-align: left;
-  cursor: pointer;
-}
-
-.variables-popover button:hover {
-  background: var(--ds-slate-50);
-}
-
-.variables-popover code {
-  color: var(--azul-principal);
-  font-size: 0.72rem;
-  font-weight: 650;
-}
-
-.variables-popover span {
-  overflow: hidden;
-  color: var(--ds-slate-500);
-  font-size: 0.74rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.error-message {
-  flex-shrink: 0;
-  padding: 0.55rem 0.7rem;
-  border: 1px solid var(--ds-red-200);
-  border-radius: 0.55rem;
-  background: var(--ds-red-50);
-  color: var(--ds-red-700);
-  font-size: 0.78rem;
-}
-
-.interactive-section {
-  flex-shrink: 0;
-  padding-top: 0.7rem;
-  border-top: 1px solid var(--ds-slate-100);
-}
-
-.interactive-summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
-.compact-switch {
-  position: relative;
-  display: inline-flex;
-  flex-shrink: 0;
-  cursor: pointer;
-}
-
-.compact-switch input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-}
-
-.compact-switch > span:not(.sr-only) {
-  width: 38px;
-  height: 22px;
-  border-radius: 999px;
-  background: var(--ds-slate-300);
-  transition: background 0.2s ease;
-}
-
-.compact-switch > span:not(.sr-only)::after {
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: var(--branco);
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.2);
-  content: '';
-  transition: transform 0.2s ease;
-}
-
-.compact-switch input:checked + span {
-  background: var(--azul-principal);
-}
-
-.compact-switch input:checked + span::after {
-  transform: translateX(16px);
-}
-
-.compact-switch input:focus-visible + span {
-  outline: 2px solid var(--ds-blue-400);
-  outline-offset: 2px;
-}
-
-.interactive-editor {
-  display: grid;
-  grid-template-columns: 160px minmax(0, 1fr);
-  gap: 0.75rem;
-  margin-top: 0.75rem;
-}
-
-.button-type-control {
-  display: flex;
-  align-self: start;
-  flex-direction: column;
-  overflow: hidden;
-  padding: 0.2rem;
-  border: 1px solid var(--ds-slate-200);
-  border-radius: 0.6rem;
-  background: var(--ds-slate-50);
-}
-
-.button-type-control button {
-  min-height: 30px;
-  padding: 0 0.65rem;
-  border: 0;
-  border-radius: 0.4rem;
-  background: transparent;
-  color: var(--ds-slate-500);
-  text-align: left;
-  cursor: pointer;
-  font-size: 0.75rem;
-  font-weight: 600;
-}
-
-.button-type-control button.active {
-  background: var(--branco);
-  color: var(--azul-principal);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
-}
-
-.buttons-editor {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.button-row {
-  display: grid;
-  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr) 34px;
-  grid-template-areas: 'text behavior remove';
-  align-items: start;
-  gap: 0.5rem;
-}
-
-.button-row > .form-group,
-.button-behavior > .form-group { margin-bottom: 0; min-width: 0; }
-.button-row > .form-group:first-child { grid-area: text; min-width: 0; }
-.button-row > .form-group:nth-child(2), .button-behavior { grid-area: behavior; }
-.button-behavior { display: grid; gap: 0.5rem; min-width: 0; }
-.button-action-help {
-  margin: 0;
-  color: var(--muted-foreground);
-  font-size: 0.8125rem;
-  line-height: 1.5;
-}
-
-.remove-button {
-  grid-area: remove;
-  margin-top: 1.6rem;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  border: 1px solid var(--ds-slate-200);
-  border-radius: 0.55rem;
-  background: var(--branco);
-  color: var(--ds-slate-400);
-  cursor: pointer;
-}
-
-.remove-button:hover:not(:disabled) {
-  border-color: var(--ds-red-200);
-  background: var(--ds-red-50);
-  color: var(--ds-red-600);
-}
-
-.remove-button:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-.add-button {
-  align-self: flex-start;
-}
-
-.preview-panel-header {
-  min-height: 62px;
-}
-
-.live-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.38rem;
-  color: var(--ds-slate-500);
-  font-size: 0.72rem;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.live-status i {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--ds-green-500);
-  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.12);
-}
-
-.whatsapp-preview {
-  display: flex;
-  flex: 1;
-  min-height: 0;
-  flex-direction: column;
-  background: var(--ds-slate-50);
-}
-
-.conversation-header {
-  display: flex;
-  align-items: center;
-  gap: 0.65rem;
-  flex-shrink: 0;
-  min-height: 58px;
-  padding: 0.65rem 0.9rem;
-  border-bottom: 1px solid var(--ds-slate-200);
-  background: var(--branco);
-}
-
-.clinic-avatar {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  overflow: hidden;
-  background: var(--ds-slate-200);
-  color: var(--ds-slate-400);
-}
-
-.clinic-avatar img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.conversation-header > div:last-child {
-  display: flex;
-  flex-direction: column;
-  gap: 0.08rem;
-}
-
-.conversation-header strong {
-  color: var(--ds-slate-900);
-  font-size: 0.84rem;
-  font-weight: 650;
-}
-
-.conversation-header span {
-  color: var(--ds-slate-500);
-  font-size: 0.68rem;
-}
-
-.conversation-body {
-  display: flex;
-  flex: 1;
-  min-height: 0;
-  flex-direction: column;
-  align-items: flex-start;
-  overflow-y: auto;
-  padding: 1rem;
-  background-color: var(--ds-whatsapp-chat-bg);
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.18)),
-    radial-gradient(circle at 1px 1px, rgba(91, 80, 68, 0.08) 1px, transparent 0);
-  background-size: auto, 22px 22px;
-}
-
-.day-pill {
-  align-self: center;
-  margin-bottom: 1rem;
-  padding: 0.3rem 0.7rem;
-  border-radius: 0.35rem;
-  background: rgba(255, 255, 255, 0.88);
-  color: var(--ds-whatsapp-meta);
-  font-size: 0.65rem;
-  box-shadow: 0 1px 1px rgba(15, 23, 42, 0.06);
-}
-
-.message-group {
-  width: min(86%, 520px);
-}
-
-.message-bubble {
-  position: relative;
-  min-width: 160px;
-  padding: 0.72rem 0.8rem 1.2rem;
-  border-radius: 0.25rem 0.7rem 0.7rem 0.7rem;
-  background: var(--branco);
-  color: var(--ds-slate-800);
-  font-size: 0.86rem;
-  line-height: 1.48;
-  overflow-wrap: anywhere;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.1);
-}
-
-.message-bubble::before {
-  position: absolute;
-  top: 0;
-  left: -7px;
-  width: 0;
-  height: 0;
-  border-top: 8px solid var(--branco);
-  border-left: 8px solid transparent;
-  content: '';
-}
-
-.message-bubble.is-empty {
-  color: var(--ds-slate-400);
-}
-
-.bubble-title {
-  margin-bottom: 0.3rem;
-  color: var(--ds-slate-900);
-  font-weight: 700;
-}
-
-.bubble-footer {
-  margin-top: 0.45rem;
-  color: var(--ds-slate-500);
-  font-size: 0.73rem;
-}
-
-.message-bubble time {
-  position: absolute;
-  right: 0.55rem;
-  bottom: 0.3rem;
-  color: var(--ds-whatsapp-icon);
-  font-size: 0.61rem;
-}
-
-.message-bubble :deep(.variable-preview) {
-  color: var(--ds-green-800);
-  font-weight: 600;
-}
-
-.message-bubble :deep(strong) { font-weight: 700; }
-.message-bubble :deep(em) { font-style: italic; }
-.message-bubble :deep(s) { text-decoration: line-through; }
-
-.preview-buttons {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  margin-top: 0.28rem;
-}
-
-.preview-buttons button {
-  min-height: 36px;
-  border: 0;
-  border-radius: 0.45rem;
-  background: var(--branco);
-  color: var(--ds-sky-600);
-  cursor: default;
-  font-size: 0.8rem;
-  font-weight: 650;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
-}
-
-.preview-caption {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  min-height: 42px;
-  flex-shrink: 0;
-  padding: 0.55rem 0.9rem;
-  border-top: 1px solid var(--ds-slate-200);
-  background: var(--branco);
-  color: var(--ds-slate-400);
-  font-size: 0.68rem;
-}
-
-.preview-caption span:first-child {
-  overflow: hidden;
-  color: var(--ds-slate-600);
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.popover-enter-active,
-.popover-leave-active {
-  transition: opacity 0.16s ease, transform 0.16s ease;
-}
-
-.popover-enter-from,
-.popover-leave-to {
-  opacity: 0;
-  transform: translateY(4px);
-}
-
-.expand-enter-active,
-.expand-leave-active {
-  overflow: hidden;
-  transition: opacity 0.2s ease, max-height 0.25s ease, margin 0.25s ease;
-}
-
-.expand-enter-from,
-.expand-leave-to {
-  max-height: 0;
-  margin-top: 0;
-  opacity: 0;
-}
-
-.expand-enter-to,
-.expand-leave-from {
-  max-height: 440px;
-}
-
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-}
-
-@media (max-width: 1100px) {
-  .template-editor-page {
-    height: auto;
-    min-height: 0;
-    overflow: visible;
-  }
-
-  .editor-workspace {
-    grid-template-columns: 1fr;
-  }
-
-  .editor-panel {
-    max-height: none;
-  }
-
-  .editor-form {
-    overflow: visible;
-  }
-
-  .message-field {
-    min-height: 230px;
-  }
-
-  .preview-panel {
-    min-height: 520px;
-  }
-}
-
-@media (max-width: 700px) {
-  .page-header {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .header-actions {
-    width: 100%;
-    margin-left: 0;
-  }
-
-  .header-actions :deep(.app-button) {
-    flex: 1;
-  }
-
-  .field-grid,
-  .field-grid--identity {
-    grid-template-columns: 1fr;
-  }
-
-  .variables-row {
-    flex-direction: column;
-    gap: 0.4rem;
-  }
-
-  .interactive-editor {
-    grid-template-columns: 1fr;
-  }
-
-  .button-type-control {
-    flex-direction: row;
-  }
-
-  .button-type-control button {
-    flex: 1;
-    text-align: center;
-  }
-
-  .button-row {
-    grid-template-columns: minmax(0, 1fr) 34px;
-    grid-template-areas: 'text remove' 'behavior behavior';
-  }
-
-  .preview-panel {
-    min-height: 460px;
-  }
-
-  .preview-caption span:last-child {
-    display: none;
-  }
+.columns { display: grid; flex: 1 1 0; grid-template-columns: minmax(0, 1.35fr) minmax(320px, 1fr); gap: var(--ds-space-4); min-height: 460px; }
+.columns > * { min-height: 0; }
+/* O texto rola dentro do bloco: a prévia fica sempre à vista. */
+.writing :deep(> .card) { overflow-y: auto; overscroll-behavior: contain; }
+.form, .extras { display: grid; gap: var(--ds-space-5); }
+p { margin: 0; }
+.label { font-size: var(--ds-font-base); font-weight: 500; }
+.label b { font-weight: inherit; color: var(--ds-red-500); }
+.quiet { font-size: var(--ds-font-sm); line-height: 1.45; color: var(--ds-text-muted); }
+.message { display: grid; gap: var(--ds-space-2); }
+.message .quiet { justify-self: end; font-variant-numeric: tabular-nums; }
+.message-head, .extras-head { display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-3); }
+.marks { display: flex; gap: 2px; }
+.marks button { width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--ds-radius-sm); background: none; font: inherit; font-size: var(--ds-font-base); color: var(--ds-text-secondary); cursor: pointer; }
+.marks button:hover { background: var(--ds-surface-subtle); color: var(--ds-text); }
+.marks .is-B { font-weight: 700; }
+.marks .is-I { font-style: italic; }
+.marks .is-S { text-decoration: line-through; }
+.variables { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); margin-top: var(--ds-space-2); }
+.variable { height: 32px; padding: 0 var(--ds-space-3); border: 0; border-radius: 99px; background: var(--ds-surface-brand); font: inherit; font-size: var(--ds-font-sm); font-weight: 500; color: var(--azul-principal); cursor: pointer; }
+.variable:hover { background: color-mix(in srgb, var(--azul-principal) 14%, var(--ds-surface)); }
+.variable.more { background: none; color: var(--ds-text-muted); }
+.variable.more:hover { color: var(--ds-text); }
+:is(.marks button, .variable):focus-visible { outline: 2px solid var(--ds-border-focus); outline-offset: 1px; }
+.extras { padding-top: var(--ds-space-4); border-top: 1px solid var(--ds-border); }
+.button-row { display: flex; align-items: flex-end; gap: var(--ds-space-3); }
+.button-row > :not(.remove) { flex: 1 1 0; min-width: 0; }
+.button-row .quiet { align-self: center; }
+.remove { flex: none; width: var(--ds-control-height); padding: 0; }
+.add { justify-self: start; }
+@container (max-width: 760px) {
+  .columns { flex: none; grid-template-columns: minmax(0, 1fr); }
+  .writing :deep(> .card) { overflow: visible; }
+  .preview { min-height: 320px; }
+}
+@media (max-width: 768px) {
+  .rest { display: none; }
+  .marks button, .variable { min-width: 40px; height: 40px; }
+  .button-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .button-row > :not(.remove) { grid-column: 1; }
+  .remove { grid-row: 1; grid-column: 2; }
 }
 </style>

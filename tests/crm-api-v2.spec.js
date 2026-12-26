@@ -8,7 +8,6 @@ vi.mock('@/lib/toast', () => ({ useToast: () => toast }))
 
 const api = await import('@/api/crm')
 const { useCrmTemplatesStore } = await import('@/stores/crmTemplates')
-const { useCrmLogsStore } = await import('@/stores/crmLogs')
 
 const ok = (data) => ({ data: { success: true, data } })
 
@@ -33,11 +32,10 @@ describe('CRM na v2', () => {
   })
 
   it('adapta o histórico à paginação da v2', async () => {
-    const store = useCrmLogsStore()
     http.get.mockResolvedValueOnce(ok({ logs: [{ _id: 'l' }], pagination: { total: 30, page: 2, limit: 25 } }))
-    await store.fetchLogs(2, { status: '' })
+    const { data } = await api.listMessageLogs({ page: 2, limit: 25, status: '' })
     expect(http.get).toHaveBeenLastCalledWith('/v2/crm/logs', { params: { page: 2, limit: 25 } })
-    expect(store.pagination).toEqual({ total: 30, page: 2, limit: 25, pages: 2 })
+    expect(data).toMatchObject({ logs: [{ _id: 'l' }], total: 30 })
   })
 
   it('lê o envio de confirmação sem o envelope', async () => {

@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { useCrmStore } from '@/stores/crm'
-import { checkWhatsAppStatus, getWhatsAppQrCode, sendMessage } from '@/api/crm'
+import { checkWhatsAppStatus, getWhatsAppQrCode, logoutWhatsAppConnection, sendMessage } from '@/api/crm'
 const toast = vi.hoisted(() => ({ success: vi.fn(), info: vi.fn(), error: vi.fn(), warning: vi.fn() }))
 vi.mock('@/api/crm', () => ({
   checkWhatsAppStatus: vi.fn(),
@@ -136,4 +136,27 @@ it('mensagem que ficou na fila não aparece como enviada', async () => {
   sendMessage.mockResolvedValueOnce({ data: { success: true } })
   await store.sendWhatsappMessage({})
   expect(toast.success).toHaveBeenCalledOnce()
+})
+
+it('API recusa desconectar: avisa e continua conectado', async () => {
+  const connected = { data: { status: 'CONNECTED', profile: { phoneNumber: '5511999991234', name: 'Clínica' } } }
+  checkWhatsAppStatus.mockResolvedValue(connected)
+  logoutWhatsAppConnection.mockRejectedValueOnce({ response: { status: 502, data: { message: 'Gateway indisponível.' } } })
+  const store = useCrmStore()
+  await store.getInitialStatus({ showToast: false })
+  toast.success.mockClear()
+  await store.logoutConnection()
+  expect(store.status).toBe('connected')
+  expect(store.connections).toHaveLength(1)
+  expect(toast.error).toHaveBeenCalledWith('Gateway indisponível.')
+  expect(toast.success).not.toHaveBeenCalled()
+  expect(store.isLoading).toBe(false)
+})
+it('API recusa desconectar e a consulta também falha: não afirma que desconectou', async () => {
+  logoutWhatsAppConnection.mockRejectedValueOnce(new Error('Network Error'))
+  checkWhatsAppStatus.mockRejectedValueOnce(new Error('Network Error'))
+  const store = useCrmStore()
+  store.status = 'connected'
+  await store.logoutConnection()
+  expect(store.status).toBe('api_error')
 })

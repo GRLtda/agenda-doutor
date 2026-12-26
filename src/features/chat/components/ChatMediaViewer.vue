@@ -2,7 +2,7 @@
 // Galeria da conversa: fotos e vídeos em tela cheia. Arrasta para o lado, setas do teclado ou miniaturas.
 // Só a mídia da vez e as vizinhas baixam o original; as outras mostram a miniatura.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { ChevronLeft, ChevronRight, Download, Play, X } from 'lucide-vue-next'
+import AnimatedIcon from '@/components/global/AnimatedIcon.vue'
 import { dayLabel, plainText, timeHM } from '../chatFormat'
 import { downloadMedia, mediaUrl, requestRemote } from '../chatMedia'
 
@@ -114,8 +114,8 @@ onBeforeUnmount(() => {
           <strong>{{ current ? label(current) : '' }}</strong>
           <small v-if="current">{{ dayLabel(current.sentAt) }}, {{ timeHM(current.sentAt) }} · {{ index + 1 }} de {{ items.length }}</small>
         </div>
-        <button v-if="current && !current._local" type="button" class="chat-viewer__btn" aria-label="Baixar arquivo" :disabled="downloading || current.media?.status !== 'stored'" @click="download"><Download :size="20" aria-hidden="true" /></button>
-        <button type="button" class="chat-viewer__btn" aria-label="Fechar" @click="emit('close')"><X :size="22" aria-hidden="true" /></button>
+        <button v-if="current && !current._local" type="button" class="chat-viewer__btn" aria-label="Baixar arquivo" :disabled="downloading || current.media?.status !== 'stored'" @click="download"><AnimatedIcon name="download" :size="20" /></button>
+        <button type="button" class="chat-viewer__btn" aria-label="Fechar" @click="emit('close')"><AnimatedIcon name="cancel" :size="22" /></button>
       </header>
 
       <div class="chat-viewer__stage">
@@ -129,15 +129,15 @@ onBeforeUnmount(() => {
             </template>
           </div>
         </div>
-        <button v-if="index > 0" type="button" class="chat-viewer__nav is-prev" aria-label="Anterior" @click="go(index - 1)"><ChevronLeft :size="26" aria-hidden="true" /></button>
-        <button v-if="index < items.length - 1" type="button" class="chat-viewer__nav is-next" aria-label="Próxima" @click="go(index + 1)"><ChevronRight :size="26" aria-hidden="true" /></button>
+        <button v-if="index > 0" type="button" class="chat-viewer__nav is-prev" aria-label="Anterior" @click="go(index - 1)"><AnimatedIcon name="next" class="chat-viewer__flip" :size="26" /></button>
+        <button v-if="index < items.length - 1" type="button" class="chat-viewer__nav is-next" aria-label="Próxima" @click="go(index + 1)"><AnimatedIcon name="next" :size="26" /></button>
       </div>
 
       <p v-if="current?.text" class="chat-viewer__caption">{{ plainText(current.text) }}</p>
       <div v-if="items.length > 1" ref="strip" class="chat-viewer__strip">
         <button v-for="(m, i) in items" :key="m.id" type="button" class="chat-viewer__thumb" :aria-label="`${label(m)}, ${i + 1} de ${items.length}`" :aria-current="i === index" @click="go(i)">
           <img v-if="poster(m)" :src="poster(m)" alt="" loading="lazy" decoding="async" />
-          <Play v-if="m.type === 'video'" :size="16" aria-hidden="true" />
+          <AnimatedIcon v-if="m.type === 'video'" name="play" :size="16" />
         </button>
       </div>
     </dialog>
@@ -168,6 +168,7 @@ onBeforeUnmount(() => {
 @keyframes chat-viewer-spin { to { transform: rotate(360deg); } }
 .chat-viewer__note { position: absolute; max-width: min(320px, 80%); margin: 0; padding: var(--ds-space-3); border-radius: var(--ds-radius-md); background: var(--ds-chat-scrim); font-size: var(--ds-font-sm); text-align: center; }
 .chat-viewer__nav { position: absolute; top: calc(50% - 22px); background: var(--ds-chat-scrim); }
+.chat-viewer__flip { transform: scaleX(-1); }
 .chat-viewer__nav.is-prev { left: var(--ds-space-3); }
 .chat-viewer__nav.is-next { right: var(--ds-space-3); }
 .chat-viewer__caption { max-height: 22dvh; margin: 0; padding: var(--ds-space-3) var(--ds-space-4); overflow-y: auto; font-size: var(--ds-font-base); text-align: center; white-space: pre-wrap; overflow-wrap: anywhere; }

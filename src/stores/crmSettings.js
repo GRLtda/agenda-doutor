@@ -9,18 +9,19 @@ import { useToast } from '@/lib/toast'
 import { apiMessage } from '@/utils/apiError'
 import { useCrmTemplatesStore } from './crmTemplates' // Importa a store de templates
 
-// Mapeamento para nomes amigáveis (pode ser expandido)
-const triggerTypeDescriptions = {
-  APPOINTMENT_3_MINS_BEFORE: 'Lembrete 1 Minuto Antes', // Apenas para teste, geralmente não usado
-  APPOINTMENT_1_DAY_BEFORE: 'Lembrete 1 Dia Antes',
-  APPOINTMENT_2_HOURS_BEFORE: 'Lembrete 2 Horas Antes',
-  APPOINTMENT_RESCHEDULE_CONFLICT: 'Mensagem de Reagendamento',
-  PATIENT_BIRTHDAY: 'Mensagem de Aniversário',
-  ANAMNESIS_ASSIGNMENT: 'Envio de Anamnese',
-  CONSENT_TERM_ASSIGNMENT: 'Envio de Termo de Consentimento',
-  BUDGET_WHATSAPP: 'Envio de Orçamento',
-  APPOINTMENT_CONFIRMATION: 'Confirmação de Agendamento'
+// Nome de cada mensagem nas telas de Marketing.
+const MESSAGE_NAMES = {
+  APPOINTMENT_CONFIRMATION: 'Consulta marcada',
+  APPOINTMENT_RESCHEDULE_CONFLICT: 'Mudança de horário',
+  APPOINTMENT_1_DAY_BEFORE: 'Lembrete de um dia antes',
+  APPOINTMENT_2_HOURS_BEFORE: 'Lembrete de duas horas antes',
+  APPOINTMENT_3_MINS_BEFORE: 'Lembrete de teste',
+  ANAMNESIS_ASSIGNMENT: 'Anamnese para responder',
+  CONSENT_TERM_ASSIGNMENT: 'Termo para assinar',
+  BUDGET_WHATSAPP: 'Orçamento',
+  PATIENT_BIRTHDAY: 'Aniversário',
 }
+export const messageName = (type) => MESSAGE_NAMES[type] || 'Outra mensagem'
 
 export const useCrmSettingsStore = defineStore('crmSettings', () => {
   const toast = useToast()
@@ -31,8 +32,6 @@ export const useCrmSettingsStore = defineStore('crmSettings', () => {
   const currentSettings = ref([]) // Lista de objetos de configuração salvos
   const isLoading = ref(false)
   const error = ref(null)
-
-  const messageName = (type) => triggerTypeDescriptions[type] || type
 
   // --- ACTIONS ---
 
@@ -74,11 +73,13 @@ export const useCrmSettingsStore = defineStore('crmSettings', () => {
   async function saveSetting(type, templateId, isActive) {
     try {
       const { data: setting } = await upsertMessageSetting({ type, templateId, isActive })
+      const before = currentSettings.value.find((s) => s.type === type)
       currentSettings.value = [...currentSettings.value.filter((s) => s.type !== type), setting]
-      toast.success(`${messageName(type)}: envio ${setting.isActive ? 'ligado' : 'desligado'}.`)
+      const change = before?.isActive === setting.isActive ? 'texto trocado' : `envio ${setting.isActive ? 'ligado' : 'desligado'}`
+      toast.success(`${messageName(type)}: ${change}.`)
       return { success: true }
     } catch (err) {
-      // Quem chamou mostra: aviso na lista, faixa no painel.
+      // Quem chamou mostra.
       return { success: false, error: apiMessage(err, 'Não foi possível salvar o envio automático. Tente de novo em instantes.') }
     }
   }

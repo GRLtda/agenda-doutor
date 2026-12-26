@@ -73,8 +73,6 @@ export const deleteMessageSetting = (messageType) => apiClient.delete(`${BASE}/s
 
 // --- Histórico ---
 
-export const getLogFiltersOptions = () => unwrap(apiClient.get(`${BASE}/logs/status`))
-
 /** params: limit, page, status, patientId. */
 export const listMessageLogs = async (params = {}) => {
   // Garante que apenas parâmetros definidos sejam enviados

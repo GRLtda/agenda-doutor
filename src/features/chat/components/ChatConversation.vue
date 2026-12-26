@@ -3,7 +3,7 @@
 // Usada na coluna do meio da tela cheia e dentro do balão flutuante (compact).
 import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { useToast } from '@/lib/toast'
-import { WifiOff, Loader2, CheckCircle2 } from 'lucide-vue-next'
+import AnimatedIcon from '@/components/global/AnimatedIcon.vue'
 import ChatConversationHeader from './ChatConversationHeader.vue'
 import ChatMessageList from './ChatMessageList.vue'
 import ChatComposer from './ChatComposer.vue'
@@ -139,7 +139,7 @@ defineExpose({ openMedia, schedule })
 </script>
 
 <template>
-  <section v-if="conversation" class="chat-conv" :aria-label="`Conversa com ${contactName(conversation.contact)}`">
+  <section v-if="conversation" class="chat-conv" :class="{ 'is-compact': compact }" :aria-label="`Conversa com ${contactName(conversation.contact)}`">
     <ChatConversationHeader
       :conversation="conversation"
       :me-id="chat.meId"
@@ -163,51 +163,54 @@ defineExpose({ openMedia, schedule })
       @close="emit('close')"
     />
 
-    <div v-if="!chat.whatsappConnected" class="chat-conv__banner is-warning" role="status">
-      <WifiOff :size="16" aria-hidden="true" />
-      <span>O WhatsApp da clínica está desconectado. As mensagens não serão enviadas até conectar de novo.</span>
-      <RouterLink to="/marketing/conexao">Conectar</RouterLink>
-    </div>
-    <div v-else-if="chat.realtimeState === 'reconnecting' || chat.realtimeState === 'offline'" class="chat-conv__banner" role="status">
-      <Loader2 :size="14" class="chat-conv__spin" aria-hidden="true" />
-      <span>Reconectando… as mensagens novas aparecem assim que a conexão voltar.</span>
-    </div>
-    <div v-if="closed" class="chat-conv__banner is-info" role="status">
-      <CheckCircle2 :size="16" aria-hidden="true" />
-      <span>{{ conversation.status === 'archived' ? 'Conversa arquivada.' : 'Conversa finalizada.' }} Se o contato escrever, ela é reaberta sozinha.</span>
-    </div>
+    <div class="chat-conv__card">
+      <!-- Quem pode enviar já vê o aviso no lugar da caixa de escrever. -->
+      <div v-if="!chat.whatsappConnected && lock?.kind !== 'disconnected'" class="chat-conv__banner is-warning" role="status">
+        <AnimatedIcon name="offline" :size="16" />
+        <span>O WhatsApp da clínica está desconectado.</span>
+        <RouterLink to="/marketing/conexao">Conectar</RouterLink>
+      </div>
+      <div v-else-if="chat.realtimeState === 'reconnecting' || chat.realtimeState === 'offline'" class="chat-conv__banner" role="status">
+        <span class="chat-conv__spin" aria-hidden="true" />
+        <span>Reconectando… as mensagens novas aparecem assim que a conexão voltar.</span>
+      </div>
+      <div v-if="closed" class="chat-conv__banner is-info" role="status">
+        <AnimatedIcon :name="conversation.status === 'archived' ? 'archive' : 'tickCircle'" :size="16" />
+        <span>{{ conversation.status === 'archived' ? 'Conversa arquivada.' : 'Conversa finalizada.' }} Se o contato escrever, ela é reaberta sozinha.</span>
+      </div>
 
-    <ChatMessageList
-      :conversation-id="conversationId"
-      :thread="thread"
-      :typing-name="typingName"
-      :can-reply="!lock"
-      :me-id="chat.meId"
-      @load-older="loadOlder"
-      @ask-phone="chat.askPhone(conversationId)"
-      @reload="chat.loadThread(conversationId)"
-      @reply="m => (replyTo = m)"
-      @retry="retry"
-      @open-media="openMedia"
-      @at-bottom="onAtBottom"
-    />
+      <ChatMessageList
+        :conversation-id="conversationId"
+        :thread="thread"
+        :typing-name="typingName"
+        :can-reply="!lock"
+        :me-id="chat.meId"
+        @load-older="loadOlder"
+        @ask-phone="chat.askPhone(conversationId)"
+        @reload="chat.loadThread(conversationId)"
+        @reply="m => (replyTo = m)"
+        @retry="retry"
+        @open-media="openMedia"
+        @at-bottom="onAtBottom"
+      />
 
-    <ChatComposer
-      :conversation-id="conversationId"
-      :lock="lock"
-      :can-take-over="chat.can('chat.transfer')"
-      :taking-over="busy === 'take'"
-      :reply-to="replyTo"
-      :quick-replies="chat.quickReplies"
-      :compact="compact"
-      @send-text="sendText"
-      @send-media="sendMedia"
-      @open-interactive="interactiveOpen = true"
-      @typing="chat.notifyTyping(conversationId)"
-      @cancel-reply="replyTo = null"
-      @take-over="takeOver"
-      @need-quick-replies="chat.loadQuickReplies().catch(() => {})"
-    />
+      <ChatComposer
+        :conversation-id="conversationId"
+        :lock="lock"
+        :can-take-over="chat.can('chat.transfer')"
+        :taking-over="busy === 'take'"
+        :reply-to="replyTo"
+        :quick-replies="chat.quickReplies"
+        :compact="compact"
+        @send-text="sendText"
+        @send-media="sendMedia"
+        @open-interactive="interactiveOpen = true"
+        @typing="chat.notifyTyping(conversationId)"
+        @cancel-reply="replyTo = null"
+        @take-over="takeOver"
+        @need-quick-replies="chat.loadQuickReplies().catch(() => {})"
+      />
+    </div>
 
     <ChatMediaViewer
       v-if="viewerId && gallery.some(m => m.id === viewerId)"
@@ -233,12 +236,18 @@ defineExpose({ openMedia, schedule })
 </template>
 
 <style scoped>
-.chat-conv { display: flex; flex-direction: column; min-height: 0; height: 100%; min-width: 0; background: var(--ds-surface); }
-.chat-conv__banner { display: flex; align-items: center; gap: var(--ds-space-2); padding: var(--ds-space-2) var(--ds-space-4); font-size: var(--ds-font-sm); background: var(--ds-surface-subtle); color: var(--ds-text-secondary); border-bottom: 1px solid var(--ds-border-subtle); }
-.chat-conv__banner.is-warning { background: var(--ds-warning-bg); color: var(--ds-warning-text); border-color: var(--ds-warning-border); }
-.chat-conv__banner.is-info { background: var(--ds-success-bg); color: var(--ds-success-text); border-color: var(--ds-success-border); }
-.chat-conv__banner a { margin-left: auto; color: inherit; font-weight: 700; white-space: nowrap; }
-.chat-conv__spin { animation: chat-conv-spin 1s linear infinite; }
+.chat-conv { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; padding: var(--ds-space-2); border-radius: 16px; background: var(--ds-surface-subtle); }
+.chat-conv__card { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow: hidden; border: 1px solid var(--ds-border); border-radius: var(--ds-radius-md); background: var(--ds-surface); }
+.chat-conv.is-compact { padding: 0; border-radius: 0; background: var(--ds-surface); }
+.is-compact .chat-conv__card { border-width: 1px 0 0; border-radius: 0; }
+.chat-conv__banner { display: flex; flex: none; align-items: center; gap: var(--ds-space-2); padding: var(--ds-space-2) var(--ds-space-4); border-bottom: 1px solid var(--ds-border); font-size: var(--ds-font-sm); color: var(--ds-text-secondary); }
+.chat-conv__banner.is-warning { border-color: var(--ds-warning-border); background: var(--ds-warning-bg); color: var(--ds-warning-text); }
+.chat-conv__banner a { margin-left: auto; font-weight: 600; white-space: nowrap; color: inherit; }
+.chat-conv__spin { flex: none; width: 14px; height: 14px; border: 2px solid var(--ds-border); border-top-color: var(--azul-principal); border-radius: 50%; animation: chat-conv-spin 1s linear infinite; }
 @keyframes chat-conv-spin { to { transform: rotate(360deg); } }
+@media (max-width: 768px) {
+  .chat-conv { padding: 0; border-radius: 0; background: var(--ds-surface); }
+  .chat-conv__card, .is-compact .chat-conv__card { border: 0; border-radius: 0; }
+}
 @media (prefers-reduced-motion: reduce) { .chat-conv__spin { animation: none; } }
 </style>

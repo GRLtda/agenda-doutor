@@ -2,7 +2,8 @@
 // Balão de uma mensagem, por tipo. Enviadas em tom claro da marca, recebidas em superfície neutra.
 // Mídia: miniatura assinada do DTO (15 min) ou URL pedida sob demanda; nada é guardado fora da memória.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { Clock3, CornerUpLeft, Download, Eye, Reply, Smartphone, ExternalLink, FileText, ImageOff, List, MapPin, Phone, Play, RotateCw, Video } from 'lucide-vue-next'
+import AnimatedIcon from '@/components/global/AnimatedIcon.vue'
+import AppButton from '@/components/global/AppButton.vue'
 import ChatAudioPlayer from './ChatAudioPlayer.vue'
 import { fileSize, formatDuration, formatText, plainText, sourceLabel, statusInfo, timeHM } from '../chatFormat'
 import { chatIcon } from '../chatIcons'
@@ -56,7 +57,7 @@ const viewOnce = computed(() => m.value.viewOnce === true)
 const viewOnceLabel = computed(() => `${{ image: 'Foto', video: 'Vídeo', audio: 'Áudio', voice: 'Áudio' }[type.value] || 'Mensagem'} de visualização única`)
 const emptyMessage = computed(() => !viewOnce.value && !interactive.value && !m.value.text && !media.value && !['location', 'sticker'].includes(type.value))
 const isSystem = computed(() => type.value === 'system')
-const optionIcon = option => (option.kind === 'url' ? ExternalLink : option.kind === 'call' ? Phone : Reply)
+const optionIcon = option => (option.kind === 'url' ? 'openLink' : option.kind === 'call' ? 'call' : 'undo')
 
 // Figurinha sem miniatura: pede a URL quando aparece.
 const stickerUrl = ref('')
@@ -120,11 +121,11 @@ const srStatus = computed(() => {
 
         <!-- Visualização única: o conteúdo só existe no celular -->
         <div v-if="viewOnce" class="chat-msg__phone">
-          <span class="chat-msg__phone-icon"><Eye :size="18" aria-hidden="true" /></span>
+          <span class="chat-msg__phone-icon"><AnimatedIcon name="view" :size="18" /></span>
           <span><strong>{{ viewOnceLabel }}</strong><small>Só abre no celular da clínica</small></span>
         </div>
         <button v-else-if="media && mediaState === 'remote' && !(isVisual && thumb) && !(loadingRemote && (isVisual || isSticker))" type="button" class="chat-msg__phone is-button" :disabled="loadingRemote" @click="loadRemote">
-          <span class="chat-msg__phone-icon"><Download :size="18" aria-hidden="true" /></span>
+          <span class="chat-msg__phone-icon"><AnimatedIcon name="download" :size="18" /></span>
           <span><strong>{{ loadingRemote ? 'Buscando no WhatsApp…' : REMOTE_LABEL[type] || 'Carregar arquivo' }}</strong><small v-if="media.sizeBytes">{{ fileSize(media.sizeBytes) }}</small></span>
         </button>
 
@@ -133,15 +134,15 @@ const srStatus = computed(() => {
           <span class="chat-msg__shimmer" />
         </div>
         <div v-else-if="media && unavailable" class="chat-msg__unavailable">
-          <ImageOff :size="18" aria-hidden="true" />
+          <AnimatedIcon name="noPhoto" :size="18" />
           <span>{{ unavailableText }}</span>
         </div>
 
         <!-- Foto / vídeo -->
         <button v-else-if="isVisual" type="button" class="chat-msg__visual" :style="{ aspectRatio: ratio }" :aria-label="`Abrir ${alt}`" @click="emit('open-media', m)">
           <img v-if="thumb" :src="thumb" :alt="alt" :class="{ 'is-blur': blurred }" loading="lazy" decoding="async" />
-          <span v-else class="chat-msg__visual-ph"><component :is="type === 'video' ? Video : ImageOff" :size="28" aria-hidden="true" /></span>
-          <span v-if="type === 'video' && !(blurred && waitingFile)" class="chat-msg__play"><Play :size="22" aria-hidden="true" /></span>
+          <span v-else class="chat-msg__visual-ph"><AnimatedIcon :name="type === 'video' ? 'video' : 'noPhoto'" :size="28" /></span>
+          <span v-if="type === 'video' && !(blurred && waitingFile)" class="chat-msg__play"><AnimatedIcon name="play" :size="22" /></span>
           <span v-if="type === 'video' && media?.durationSec" class="chat-msg__duration">{{ formatDuration(media.durationSec) }}</span>
           <span v-if="m._local && m.status === 'queued'" class="chat-msg__uploading">Enviando…</span>
           <span v-else-if="blurred && waitingFile" class="chat-msg__spin" role="status"><span class="sr-only">Carregando</span></span>
@@ -162,19 +163,19 @@ const srStatus = computed(() => {
 
         <!-- Documento -->
         <div v-else-if="type === 'document'" class="chat-msg__doc">
-          <span class="chat-msg__doc-icon"><FileText :size="20" aria-hidden="true" /><small v-if="docExt">{{ docExt }}</small></span>
+          <span class="chat-msg__doc-icon"><AnimatedIcon name="file" :size="20" /><small v-if="docExt">{{ docExt }}</small></span>
           <span class="chat-msg__doc-info">
             <span class="chat-msg__doc-name">{{ media?.fileName || 'Documento' }}</span>
             <span class="chat-msg__doc-size">{{ fileSize(media?.sizeBytes) }}</span>
           </span>
           <button v-if="!m._local" type="button" class="chat-msg__icon-btn" :aria-label="`Baixar ${media?.fileName || 'documento'}`" :disabled="downloading" @click="download">
-            <Download :size="18" aria-hidden="true" />
+            <AnimatedIcon name="download" :size="18" />
           </button>
         </div>
 
         <!-- Localização -->
         <a v-else-if="type === 'location'" class="chat-msg__location" :href="location || undefined" target="_blank" rel="noopener noreferrer">
-          <span class="chat-msg__loc-icon"><MapPin :size="20" aria-hidden="true" /></span>
+          <span class="chat-msg__loc-icon"><AnimatedIcon name="place" :size="20" /></span>
           <span><strong>Localização</strong><small>Abrir no mapa</small></span>
         </a>
 
@@ -191,22 +192,22 @@ const srStatus = computed(() => {
         </p>
         <p v-if="interactive?.footer" class="chat-msg__footer">{{ interactive.footer }}</p>
         <div v-if="emptyMessage" class="chat-msg__phone">
-          <span class="chat-msg__phone-icon"><component :is="m.waiting ? Clock3 : Smartphone" :size="18" aria-hidden="true" /></span>
+          <span class="chat-msg__phone-icon"><AnimatedIcon :name="m.waiting ? 'clock' : 'smartphone'" :size="18" /></span>
           <span v-if="m.waiting"><strong>Aguardando mensagem</strong><small>Abra o WhatsApp no celular da clínica para ela chegar</small></span>
           <span v-else><strong>Mensagem para ver no celular</strong><small>O conteúdo dela não chegou aqui</small></span>
         </div>
 
         <span class="chat-msg__meta" :class="{ 'is-overlay': isVisual && !m.text && !unavailable && !viewOnce && (mediaState !== 'remote' || thumb) }">
           <span aria-hidden="true">{{ timeHM(m.sentAt) }}</span>
-          <component :is="statusIcon" v-if="statusIcon" :size="14" class="chat-msg__status" :class="`is-${m.status}`" aria-hidden="true" />
+          <AnimatedIcon v-if="statusIcon" :name="statusIcon" :size="16" class="chat-msg__status" :class="`is-${m.status}`" />
           <span class="sr-only">{{ srStatus }}</span>
         </span>
 
         <!-- Botões colados no pé do balão, como no WhatsApp -->
         <ul v-if="interactive" class="chat-msg__options" :aria-label="interactive.kind === 'list' ? 'Opções da lista' : 'Botões'">
-          <li v-if="interactive.kind === 'list'" class="chat-msg__option is-list"><List :size="15" aria-hidden="true" /> {{ interactive.buttonText || 'Ver opções' }}</li>
+          <li v-if="interactive.kind === 'list'" class="chat-msg__option is-list"><AnimatedIcon name="bullets" :size="16" /> {{ interactive.buttonText || 'Ver opções' }}</li>
           <li v-for="(o, i) in interactive.options" :key="i" class="chat-msg__option" :class="{ 'is-row': interactive.kind === 'list' }">
-            <component :is="optionIcon(o)" v-if="interactive.kind !== 'list'" :size="15" aria-hidden="true" />
+            <AnimatedIcon v-if="interactive.kind !== 'list'" :name="optionIcon(o)" :size="16" />
             <span class="chat-msg__option-label">{{ o.label }}</span>
             <small v-if="o.description">{{ o.description }}</small>
           </li>
@@ -220,26 +221,26 @@ const srStatus = computed(() => {
       <p v-if="mediaError" class="chat-msg__error" role="alert">{{ mediaError }}</p>
       <div v-if="failed" class="chat-msg__failed" role="alert">
         <span>{{ m.errorMessage || 'A mensagem não foi enviada.' }}</span>
-        <button type="button" class="chat-msg__retry" @click="emit('retry', m)"><RotateCw :size="14" aria-hidden="true" /> Reenviar</button>
+        <AppButton class="chat-msg__retry" size="sm" variant="outline" @click="emit('retry', m)"><AnimatedIcon name="refresh" :size="16" />Reenviar</AppButton>
       </div>
     </div>
     <button v-if="canReply && !m._local" type="button" class="chat-msg__reply" aria-label="Responder esta mensagem" title="Responder" @click="emit('reply', m)">
-      <CornerUpLeft :size="16" aria-hidden="true" />
+      <AnimatedIcon name="undo" :size="18" />
     </button>
   </div>
 </template>
 
 <style scoped>
 .chat-msg { min-width: 0; display: flex; align-items: center; gap: var(--ds-space-1); padding: 1px 0; }
-.chat-msg.is-first { padding-top: var(--ds-space-2); }
+.chat-msg.is-first { padding-top: 10px; }
 .chat-msg.is-out { flex-direction: row-reverse; }
 .chat-msg__wrap { display: flex; flex-direction: column; max-width: min(68%, 560px); min-width: 0; }
 .is-out .chat-msg__wrap { align-items: flex-end; }
 .chat-msg-system { display: flex; justify-content: center; padding: var(--ds-space-2) 0; }
-.chat-msg-system span { max-width: 80%; padding: 4px var(--ds-space-3); border-radius: var(--ds-radius-pill, 999px); background: var(--ds-surface-subtle); color: var(--ds-text-muted); font-size: var(--ds-font-xs); text-align: center; overflow-wrap: anywhere; }
+.chat-msg-system span { max-width: 80%; padding: 4px var(--ds-space-3); border-radius: 12px; background: var(--ds-surface); color: var(--ds-text-muted); font-size: var(--ds-font-xs); text-align: center; overflow-wrap: anywhere; }
 .chat-msg__title { margin: 0 0 2px; font-weight: 700; font-size: var(--ds-font-base); overflow-wrap: anywhere; }
 .chat-msg__footer { margin: 2px 0 0; font-size: var(--ds-font-xs); color: var(--ds-chat-meta); overflow-wrap: anywhere; }
-.chat-msg__options { clear: both; list-style: none; margin: 6px -9px -6px; padding: 0; min-width: 0; }
+.chat-msg__options { clear: both; list-style: none; margin: 8px -12px -8px; padding: 0; min-width: 0; }
 .chat-msg__option { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; min-width: 0; min-height: 40px; padding: 6px var(--ds-space-3); border-top: 1px solid rgb(15 23 42 / 0.09); color: var(--ds-chat-accent-text); font-size: var(--ds-font-base); font-weight: 600; text-align: center; }
 .chat-msg__option-label { overflow-wrap: anywhere; }
 .chat-msg__option small { flex-basis: 100%; font-weight: 400; color: var(--ds-chat-meta); overflow-wrap: anywhere; }
@@ -250,37 +251,26 @@ const srStatus = computed(() => {
   position: relative;
   min-width: 72px;
   max-width: 100%;
-  padding: 6px 9px 6px;
+  padding: 8px 12px;
   border: 1px solid var(--ds-chat-in-border);
-  border-radius: var(--ds-radius-sm);
+  border-radius: 16px;
   background: var(--ds-chat-in-bg);
   color: var(--ds-text);
-  box-shadow: 0 1px 1px rgb(11 20 26 / 0.13);
 }
-.is-in.is-first .chat-msg__bubble { border-top-left-radius: 0; }
-/* Rabinho do balão na primeira mensagem de cada sequência, como no WhatsApp. */
-.chat-msg.is-first:not(.is-sticker) .chat-msg__bubble:not(.is-bare)::before {
-  content: '';
-  position: absolute;
-  top: -1px;
-  width: 9px;
-  height: 13px;
-  background: inherit;
-}
-.is-in.is-first .chat-msg__bubble::before { left: -8px; clip-path: polygon(100% 0, 0 0, 100% 100%); }
-.is-out.is-first .chat-msg__bubble::before { right: -8px; clip-path: polygon(0 0, 100% 0, 0 100%); }
+/* O canto menor na primeira de cada sequência mostra de que lado ela veio. */
+.is-in.is-first .chat-msg__bubble { border-top-left-radius: 4px; }
+.is-out.is-first .chat-msg__bubble { border-top-right-radius: 4px; }
 .chat-msg.is-fresh.is-out .chat-msg__bubble { animation: chat-bubble-out 0.32s var(--ds-ease-out) both; transform-origin: bottom right; }
 .chat-msg.is-fresh.is-in .chat-msg__bubble { animation: chat-bubble-in 0.32s var(--ds-ease-out) both; transform-origin: bottom left; }
 @keyframes chat-bubble-out { 0% { opacity: 0; transform: translate(14px, 18px) scale(0.6); } 60% { opacity: 1; transform: translate(0, -2px) scale(1.03); } 100% { opacity: 1; transform: none; } }
 @keyframes chat-bubble-in { 0% { opacity: 0; transform: translate(-14px, 10px) scale(0.7); } 60% { opacity: 1; transform: translate(0, -2px) scale(1.03); } 100% { opacity: 1; transform: none; } }
 .is-out .chat-msg__bubble { border-color: var(--ds-chat-out-border); background: var(--ds-chat-out-bg); }
-.is-out.is-first .chat-msg__bubble { border-top-right-radius: 0; }
 .is-failed .chat-msg__bubble { border-color: var(--ds-danger-border); }
 .chat-msg__bubble.is-visual { padding: 4px; }
-.is-visual .chat-msg__text { padding: 0 5px; }
-.is-visual .chat-msg__text + .chat-msg__meta { margin-right: 5px; }
+.is-visual .chat-msg__text { padding: 0 8px 4px; }
+.is-visual .chat-msg__text + .chat-msg__meta { float: right; margin: -18px 0 0 var(--ds-space-3); position: relative; top: 2px; }
 .chat-msg__bubble.has-options { min-width: min(260px, 100%); }
-.chat-msg__bubble.is-bare { padding: 0; border: 0; background: transparent; box-shadow: none; }
+.chat-msg__bubble.is-bare { padding: 0; border: 0; background: transparent; }
 .chat-msg__text { margin: 0; font-size: var(--ds-font-base); line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
 .chat-msg__text .is-bold { font-weight: 700; }
 .chat-msg__text .is-italic { font-style: italic; }
@@ -295,12 +285,13 @@ const srStatus = computed(() => {
 .chat-msg__phone strong { display: block; font-size: var(--ds-font-sm); font-weight: 600; }
 .chat-msg__phone small { display: block; font-size: var(--ds-font-xs); color: var(--ds-chat-meta); }
 .chat-msg__text a { color: var(--azul-principal); text-decoration: underline; }
-.chat-msg__visual + .chat-msg__text, .chat-msg__doc + .chat-msg__text, .chat-msg__audio + .chat-msg__text { margin-top: var(--ds-space-2); }
+.chat-msg__visual + .chat-msg__text, .chat-msg__doc + .chat-msg__text { margin-top: var(--ds-space-2); }
 /* Hora e ✓ na mesma linha do fim do texto quando cabem, como no WhatsApp. */
 .chat-msg__text + .chat-msg__meta { float: right; margin: -15px 0 0 var(--ds-space-3); position: relative; top: 2px; }
-.chat-msg__text:has(+ .chat-msg__meta)::after { content: ''; display: inline-block; width: 62px; height: 1px; }
-.is-in .chat-msg__text:has(+ .chat-msg__meta)::after { width: 44px; }
-.chat-msg__meta { display: flex; align-items: center; justify-content: flex-end; gap: 3px; margin-top: 2px; font-size: 11px; color: var(--ds-chat-meta); font-variant-numeric: tabular-nums; }
+.is-visual .chat-msg__text + .chat-msg__meta { margin: -23px 8px 0 var(--ds-space-3); }
+.chat-msg__text:has(+ .chat-msg__meta)::after { content: ''; display: inline-block; width: 68px; height: 1px; }
+.is-in .chat-msg__text:has(+ .chat-msg__meta)::after { width: 48px; }
+.chat-msg__meta { display: flex; align-items: center; justify-content: flex-end; gap: 3px; margin-top: 2px; font-size: var(--ds-font-xs); line-height: 16px; color: var(--ds-chat-meta); font-variant-numeric: tabular-nums; }
 .chat-msg__meta.is-overlay {
   position: absolute;
   right: 10px;
@@ -321,14 +312,14 @@ const srStatus = computed(() => {
   padding: 6px var(--ds-space-2);
   border: 0;
   border-left: 3px solid var(--ds-border-control-hover);
-  border-radius: var(--ds-radius-xs);
+  border-radius: var(--ds-radius-sm);
   background: rgb(11 20 26 / 0.06);
   text-align: left;
   font: inherit;
   cursor: pointer;
 }
 .chat-msg__quote.is-out { border-left-color: var(--ds-chat-accent); }
-.chat-msg__quote-who { font-size: 11px; font-weight: 700; color: var(--ds-text-secondary); }
+.chat-msg__quote-who { font-size: var(--ds-font-xs); font-weight: 700; color: var(--ds-text-secondary); }
 .chat-msg__quote-text { font-size: var(--ds-font-sm); color: var(--ds-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-msg__visual {
   position: relative;
@@ -339,7 +330,7 @@ const srStatus = computed(() => {
   padding: 0;
   overflow: hidden;
   border: 0;
-  border-radius: var(--ds-radius-md);
+  border-radius: 11px; /* 16 do balão menos o vão */
   background: var(--ds-surface-muted);
   cursor: zoom-in;
 }
@@ -369,7 +360,7 @@ const srStatus = computed(() => {
   border-radius: var(--ds-radius-full);
   background: var(--ds-chat-scrim);
   color: var(--branco);
-  font-size: 11px;
+  font-size: var(--ds-font-xs);
 }
 .chat-msg__loading { position: relative; width: 240px; max-width: 100%; min-height: 56px; overflow: hidden; border-radius: var(--ds-radius-md); background: var(--ds-surface-muted); }
 .chat-msg__loading.is-sticker { width: 120px; height: 120px; }
@@ -382,16 +373,15 @@ const srStatus = computed(() => {
 .chat-msg__doc-icon small { font-size: 8px; font-weight: 800; }
 .chat-msg__doc-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .chat-msg__doc-name { font-size: var(--ds-font-sm); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.chat-msg__doc-size { font-size: 11px; color: var(--ds-chat-meta); }
+.chat-msg__doc-size { font-size: var(--ds-font-xs); color: var(--ds-chat-meta); }
 .chat-msg__icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border: 0; border-radius: var(--ds-radius-full); background: transparent; color: var(--ds-text-secondary); cursor: pointer; }
 .chat-msg__icon-btn:hover { background: var(--ds-surface); }
 .chat-msg__location { display: flex; align-items: center; gap: var(--ds-space-3); width: 240px; max-width: 100%; padding: var(--ds-space-2); border-radius: var(--ds-radius-sm); background: var(--ds-surface-muted); color: var(--ds-text); text-decoration: none; }
 .chat-msg__location strong { display: block; font-size: var(--ds-font-sm); }
-.chat-msg__location small { font-size: 11px; color: var(--azul-principal); }
+.chat-msg__location small { font-size: var(--ds-font-xs); color: var(--azul-principal); }
 .chat-msg__loc-icon { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: var(--ds-radius-full); background: var(--ds-danger-bg); color: var(--ds-danger-text); }
 .chat-msg__reactions { display: flex; gap: 2px; margin: -6px var(--ds-space-2) 0; padding: 1px 6px; border: 1px solid var(--ds-border); border-radius: var(--ds-radius-full); background: var(--ds-surface); font-size: 13px; position: relative; z-index: 1; width: fit-content; }
-.chat-msg__failed { max-width: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--ds-space-2); margin-top: 4px; font-size: var(--ds-font-xs); color: var(--ds-text-danger); text-align: right; }
-.chat-msg__retry { display: inline-flex; align-items: center; gap: 4px; padding: 2px var(--ds-space-2); border: 1px solid var(--ds-danger-border); border-radius: var(--ds-radius-full); background: var(--ds-surface); color: var(--ds-danger-text); font: inherit; font-weight: 600; cursor: pointer; }
+.chat-msg__failed { max-width: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--ds-space-2); margin-top: 6px; font-size: var(--ds-font-sm); color: var(--ds-text-danger); text-align: right; }
 .chat-msg__error { margin: 4px var(--ds-space-2) 0; font-size: var(--ds-font-xs); color: var(--ds-text-danger); }
 .chat-msg__reply {
   flex-shrink: 0;

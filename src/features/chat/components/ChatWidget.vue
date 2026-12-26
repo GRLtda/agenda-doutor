@@ -5,6 +5,7 @@
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { MessageCircle, Maximize2, Volume2, VolumeX, WifiOff, X } from 'lucide-vue-next'
+import AnimatedIcon from '@/components/global/AnimatedIcon.vue'
 import ChatAvatar from './ChatAvatar.vue'
 import { chatIcon } from '../chatIcons'
 import { useChatStore } from '@/stores/chat'
@@ -155,7 +156,7 @@ onBeforeUnmount(() => {
           <span class="chat-notice__body">
             <strong class="chat-notice__name">{{ n.name }}</strong>
             <span class="chat-notice__text">
-              <component :is="chatIcon(n.icon)" v-if="chatIcon(n.icon)" :size="14" aria-hidden="true" />
+              <AnimatedIcon v-if="chatIcon(n.icon)" :name="chatIcon(n.icon)" :size="14" />
               <span>{{ n.text }}</span>
             </span>
           </span>

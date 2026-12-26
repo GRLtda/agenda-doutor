@@ -1,5 +1,5 @@
 <script setup>
-// Foto do contato ou inicial em círculo azul claro (mesmo padrão do avatar das tabelas).
+// Foto do contato ou as iniciais. Com "color", as iniciais ficam no tom da situação, como em Pacientes; sem ela, azul claro.
 import { computed, ref, watch } from 'vue'
 import { initials } from '../chatFormat'
 
@@ -7,14 +7,15 @@ const props = defineProps({
   name: { type: String, default: '' },
   photoUrl: { type: String, default: '' },
   size: { type: Number, default: 40 },
+  color: { type: String, default: '' },
 })
 const failed = ref(false)
 watch(() => props.photoUrl, () => { failed.value = false })
-const style = computed(() => ({ width: `${props.size}px`, height: `${props.size}px`, fontSize: `${Math.round(props.size * 0.4)}px` }))
+const style = computed(() => ({ width: `${props.size}px`, height: `${props.size}px`, fontSize: `${Math.round(props.size * (props.color ? 0.35 : 0.4))}px`, '--tone': props.color || undefined }))
 </script>
 
 <template>
-  <span class="chat-avatar" :style="style" aria-hidden="true">
+  <span class="chat-avatar" :class="{ 'is-toned': color }" :style="style" aria-hidden="true">
     <img v-if="photoUrl && !failed" :src="photoUrl" alt="" referrerpolicy="no-referrer" decoding="async" @error="failed = true" />
     <span v-else>{{ initials(name) }}</span>
   </span>
@@ -33,5 +34,6 @@ const style = computed(() => ({ width: `${props.size}px`, height: `${props.size}
   font-weight: 700;
   line-height: 1;
 }
+.is-toned { background: color-mix(in srgb, var(--tone) 12%, var(--ds-surface)); font-weight: 600; letter-spacing: -0.01em; color: color-mix(in srgb, var(--tone) 82%, var(--ds-black)); }
 .chat-avatar img { width: 100%; height: 100%; object-fit: cover; }
 </style>

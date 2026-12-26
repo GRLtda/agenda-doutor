@@ -29,7 +29,9 @@ describe('ChatConversationItem', () => {
     const patient = { id: 'p1', name: 'Maria Souza' }
     const w = mount(ChatConversationItem, { props: { conversation: { ...conversation, contact: { ...conversation.contact, patient } } } })
     expect(w.text()).not.toContain('Sem responsável')
-    expect(w.find('.chat-item__patient').exists()).toBe(true)
+    expect(w.find('.chat-avatar.is-toned').attributes('title')).toBe('Paciente')
+    expect(w.find('button').attributes('aria-label')).toContain('Paciente')
+    expect(w.find('button').attributes('aria-label')).toContain('Fixada')
     expect(w.findAll('.chat-item__dots i')).toHaveLength(3)
     expect(w.attributes('aria-label')).toContain('Paciente')
     expect(w.attributes('aria-label')).not.toContain('responsável')
@@ -270,6 +272,18 @@ describe('ChatConversationList sem WhatsApp', () => {
     const w = build({ allowed: false })
     expect(link(w)).toBeUndefined()
     expect(w.text()).toContain('Peça ao gerente')
+  })
+
+  it('um Filtrar só, fixadas em grupo e o título dizendo o que está na lista', async () => {
+    const w = build({ connected: true, conversations: [{ id: 'c1', pinned: true, contact: {} }, { id: 'c2', contact: {} }] })
+    expect(w.find('.chat-list__head h2').text()).toBe('Conversas')
+    expect(w.findAll('.chat-list__items h3').map(h => h.text())).toEqual(['Fixadas', 'Recentes'])
+    expect(w.find('.chat-list__head').text()).toContain('Filtrar')
+    const chat = useChatStore()
+    chat.tags = [{ id: 't1', name: 'VIP', colorKey: 'pink' }]
+    Object.assign(chat.filters, { unread: true, tagId: 't1' })
+    await flushPromises()
+    expect(w.find('.chat-list__head h2').text()).toBe('Não lidas · VIP')
   })
 
   it('conectado e sem conversa: não fala em conectar', () => {

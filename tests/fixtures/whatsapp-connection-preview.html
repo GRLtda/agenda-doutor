@@ -70,7 +70,7 @@
         const app = createApp(Connection),
           pinia = createPinia()
         app.use(pinia)
-        usePermissionsStore(pinia).can = () => true
+        usePermissionsStore(pinia).can = (key) => key !== 'marketing.view' // sem o último envio: a prévia não consulta a API
         const store = useCrmStore(pinia)
         function apply(state) {
           store.status = state

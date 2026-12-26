@@ -1,18 +1,17 @@
 <script setup>
-// Coluna de conversas: busca, abas, filtros, lista com teclado (↑/↓/Enter) e rolagem infinita.
-// Usada na tela Marketing → Chat e, compacta, no balão flutuante.
+// Bloco das conversas: lupa que abre no lugar, um Filtrar só, lista com teclado (↑/↓/Enter) e rolagem infinita.
+// Usado na tela Marketing → Chat e, compacto, no balão flutuante.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { RefreshCw, SearchX, Filter } from 'lucide-vue-next'
-import AppSearchInput from '@/components/global/AppSearchInput.vue'
-import AppTabs from '@/components/global/AppTabs.vue'
 import AppButton from '@/components/global/AppButton.vue'
 import AppSkeleton from '@/components/global/AppSkeleton.vue'
-import StyledSelect from '@/components/global/StyledSelect.vue'
+import PatientSearch from '@/components/pages/pacientes/PatientSearch.vue'
+import GalleryFilter from '@/components/pages/patients/GalleryFilter.vue'
+import StateNote from '@/features/marketing/components/StateNote.vue'
 import ChatConversationItem from './ChatConversationItem.vue'
 import ChatEmpty from './ChatEmpty.vue'
+import { tagStyle } from '../chatFormat'
 import { useChatStore } from '@/stores/chat'
 import { usePermissions } from '@/composables/usePermissions'
-import { tagStyle } from '../chatFormat'
 
 const props = defineProps({
   compact: { type: Boolean, default: false },
@@ -30,51 +29,53 @@ watch(search, value => {
   searchTimer = setTimeout(() => chat.setFilters({ search: value }), 300)
 })
 
-const count = n => (n ? ` (${n > 99 ? '99+' : n})` : '')
-const tabs = computed(() => [
-  { value: 'me', label: `Minhas${count(chat.summary?.mine)}` },
-  { value: 'unassigned', label: `Sem responsável${count(chat.summary?.unassigned)}` },
+const counted = (label, n) => (n ? `${label} (${n > 99 ? '99+' : n})` : label)
+// Quem atende: só no modo equipe.
+const owners = computed(() => (chat.teamMode ? [
   { value: 'all', label: 'Todas' },
-])
-const assigned = computed({
-  get: () => chat.filters.assigned,
-  set: value => chat.setFilters({ assigned: value }),
-})
-const statusOptions = [
-  { value: 'active', label: 'Em aberto' },
-  { value: 'open', label: 'Abertas' },
-  { value: 'pending', label: 'Pendentes' },
-  { value: 'resolved', label: 'Finalizadas' },
+  { value: 'me', label: counted('Minhas', chat.summary?.mine) },
+  { value: 'unassigned', label: counted('Sem responsável', chat.summary?.unassigned) },
+] : []))
+const owner = computed({ get: () => chat.filters.assigned, set: value => chat.setFilters({ assigned: value }) })
+// Situação: "Não lidas" é um filtro à parte na API, mas para quem usa é uma escolha como as outras.
+const statuses = computed(() => [
+  { value: 'active', label: chat.teamMode ? 'Em aberto' : 'Todas' },
+  { value: 'unread', label: counted('Não lidas', chat.summary?.unreadConversations) },
+  ...(chat.teamMode ? [{ value: 'open', label: 'Abertas' }, { value: 'pending', label: 'Pendentes' }, { value: 'resolved', label: 'Finalizadas' }] : []),
   { value: 'archived', label: 'Arquivadas' },
-  { value: 'all', label: 'Todas' },
-]
-const status = computed({
-  get: () => chat.filters.status,
-  set: value => chat.setFilters({ status: value }),
-})
-const tagOptions = computed(() => [{ value: '', label: 'Todas as tags' }, ...chat.tags.map(t => ({ value: t.id, label: t.name }))])
-const tagId = computed({
-  get: () => chat.filters.tagId,
-  set: value => chat.setFilters({ tagId: value || '' }),
-})
-const filtered = computed(() => !!(chat.filters.tagId || chat.filters.unread || chat.filters.status !== 'active'))
-
-// Filtros de um toque, como no WhatsApp: um por vez.
-const unreadCount = computed(() => chat.summary?.unreadConversations || 0)
-const chips = computed(() => [
-  { key: 'all', label: 'Todas', patch: {}, on: !filtered.value },
-  { key: 'unread', label: `Não lidas${unreadCount.value ? ` ${unreadCount.value > 99 ? '99+' : unreadCount.value}` : ''}`, patch: { unread: true }, on: chat.filters.unread },
-  { key: 'archived', label: 'Arquivadas', patch: { status: 'archived' }, on: chat.filters.status === 'archived' },
-  ...(props.compact ? [] : chat.tags.map(t => ({ key: t.id, label: t.name, dot: tagStyle(t.colorKey).color, patch: { tagId: t.id }, on: chat.filters.tagId === t.id }))),
+  ...(chat.teamMode ? [{ value: 'all', label: 'Qualquer uma' }] : []),
 ])
-const pickChip = chip => chat.setFilters({ assigned: 'all', status: 'active', tagId: '', unread: false, ...chip.patch })
+const status = computed({
+  get: () => (chat.filters.unread ? 'unread' : chat.filters.status),
+  set: value => chat.setFilters(value === 'unread' ? { status: 'active', unread: true } : { status: value, unread: false }),
+})
+const tagOptions = computed(() => chat.tags.map(t => ({ value: t.id, label: t.name, color: tagStyle(t.colorKey).color })))
+// A API filtra por uma tag de cada vez: escolher outra troca.
+const tagIds = computed({
+  get: () => (chat.filters.tagId ? [chat.filters.tagId] : []),
+  set: ids => chat.setFilters({ tagId: ids.find(id => id !== chat.filters.tagId) || '' }),
+})
+const filtered = computed(() => !!(chat.filters.tagId || status.value !== 'active'))
+const filterCount = computed(() => [chat.filters.tagId, status.value !== 'active', chat.filters.assigned !== 'all'].filter(Boolean).length)
+// O título diz o que está na lista.
+const title = computed(() => {
+  const plain = label => label?.replace(/ \(.+\)$/, '')
+  const names = [
+    status.value !== 'active' && plain(statuses.value.find(({ value }) => value === status.value)?.label),
+    chat.filters.assigned !== 'all' && plain(owners.value.find(({ value }) => value === chat.filters.assigned)?.label),
+    chat.filters.tagId && chat.tags.find(({ id }) => id === chat.filters.tagId)?.name,
+  ].filter(Boolean)
+  return names.join(' · ') || 'Conversas'
+})
 
 const items = computed(() => chat.conversations)
-const lastPinnedIndex = computed(() => {
-  let index = -1
-  items.value.forEach((c, i) => { if (c.pinned) index = i })
-  return index < items.value.length - 1 ? index : -1
-})
+// Fixadas em cima, com nome de grupo só quando existe alguma.
+const pinnedCount = computed(() => items.value.filter(c => c.pinned).length)
+const groupBefore = index => {
+  if (!pinnedCount.value) return ''
+  if (index === 0) return 'Fixadas'
+  return index === pinnedCount.value ? 'Recentes' : ''
+}
 
 // --- Estados vazios ---
 const empty = computed(() => {
@@ -101,10 +102,11 @@ const empty = computed(() => {
   return { kind: 'none', title: 'Nenhuma conversa ainda', text: 'Quando um paciente mandar mensagem para o WhatsApp da clínica, ela aparece aqui.' }
 })
 
+const NO_FILTER = { assigned: 'all', tagId: '', status: 'active', unread: false }
 function clearFilters() {
   search.value = ''
   clearTimeout(searchTimer)
-  chat.setFilters({ search: '', tagId: '', status: 'active', unread: false })
+  chat.setFilters({ search: '', ...NO_FILTER })
 }
 
 // --- Teclado: ↑/↓ movem, Enter abre, Home/End ---
@@ -138,7 +140,7 @@ const sentinel = ref(null)
 let observer = null
 onMounted(() => {
   if (!chat.list.loaded && !chat.list.loading) chat.loadConversations()
-  if (!props.compact) chat.loadTags().catch(() => {})
+  chat.loadTags().catch(() => {})
   observer = new IntersectionObserver(entries => {
     if (entries.some(e => e.isIntersecting)) chat.loadMoreConversations()
   }, { root: listRef.value, rootMargin: '200px' })
@@ -162,101 +164,95 @@ const showSkeleton = computed(() => chat.list.loading && !items.value.length)
 <template>
   <section class="chat-list" :class="{ 'is-compact': compact }" aria-label="Conversas">
     <div v-if="!nothingToFilter" class="chat-list__head">
-      <AppSearchInput v-model="search" class="chat-list__search" placeholder="Buscar por nome ou celular" aria-label="Buscar conversas por nome, celular ou 4 últimos dígitos" />
-      <div v-if="!chat.teamMode" class="chat-list__chips" role="group" aria-label="Filtrar conversas">
-        <button v-for="chip in chips" :key="chip.key" type="button" class="chat-list__chip" :class="{ 'is-on': chip.on }" :aria-pressed="chip.on" @click="pickChip(chip)">
-          <span v-if="chip.dot" class="chat-list__dot" :style="{ background: chip.dot }" aria-hidden="true" />{{ chip.label }}
-        </button>
+      <h2>{{ title }}</h2>
+      <PatientSearch v-model="search" title="Buscar conversa" label="Buscar conversas por nome, celular ou 4 últimos dígitos" placeholder="Nome ou celular" />
+      <GalleryFilter
+        v-model:tags="tagIds" v-model:category="owner" v-model:type="status"
+        label="Filtrar conversas" category-label="Quem atende" type-label="Mostrar" align="start" no-period
+        :tag-options="tagOptions" :category-options="owners" :type-options="statuses" :count="filterCount" @clear="chat.setFilters(NO_FILTER)"
+      />
+    </div>
+
+    <div class="chat-list__card">
+      <div v-if="!compact && !chat.whatsappConnected && items.length" class="chat-list__connect" role="status">
+        <span>Mensagens novas não estão chegando.</span>
+        <AppButton v-if="canConnect" variant="outline" size="sm" to="/marketing/conexao">Conectar o WhatsApp</AppButton>
       </div>
-      <AppTabs v-if="chat.teamMode" v-model="assigned" :items="tabs" class="chat-list__tabs" />
-      <div v-if="chat.teamMode && !compact" class="chat-list__filters">
-        <StyledSelect v-model="status" :options="statusOptions" prefix="Status:" />
-        <StyledSelect v-if="chat.tags.length" v-model="tagId" :options="tagOptions" prefix="Tag:" />
-      </div>
-    </div>
 
-    <div v-if="!compact && !chat.whatsappConnected && items.length" class="chat-list__connect" role="status">
-      <span>Mensagens novas não estão chegando.</span>
-      <AppButton v-if="canConnect" variant="primary" size="sm" to="/marketing/conexao">Conectar o WhatsApp</AppButton>
-    </div>
+      <StateNote v-if="chat.list.error && !items.length" role="alert" title="Não carregou" :text="chat.list.error">
+        <AppButton size="sm" variant="outline" @click="chat.loadConversations()">Tentar de novo</AppButton>
+      </StateNote>
 
-    <div v-if="chat.list.error && !items.length" class="chat-list__state" role="alert">
-      <ChatEmpty title="Não conseguimos carregar as conversas" :text="chat.list.error" :icon="RefreshCw" small>
-        <AppButton variant="outline" @click="chat.loadConversations()">Tentar de novo</AppButton>
-      </ChatEmpty>
-    </div>
-
-    <div v-else-if="showSkeleton" class="chat-list__skeleton" aria-busy="true" aria-label="Carregando conversas">
-      <div v-for="n in 7" :key="n" class="chat-list__sk-row">
-        <AppSkeleton width="44px" height="44px" border-radius="50%" />
-        <div class="chat-list__sk-lines">
-          <AppSkeleton width="60%" height="12px" />
-          <AppSkeleton width="85%" height="10px" />
+      <div v-else-if="showSkeleton" class="chat-list__waiting" aria-busy="true" aria-label="Carregando conversas">
+        <div v-for="n in 9" :key="n">
+          <AppSkeleton width="44px" height="44px" border-radius="50%" />
+          <span><AppSkeleton :width="n % 2 ? '45%' : '60%'" height="14px" /><AppSkeleton :width="n % 3 ? '80%' : '65%'" height="12px" /></span>
         </div>
       </div>
-    </div>
 
-    <div v-else-if="!items.length" class="chat-list__state">
-      <ChatEmpty
-        :title="empty.title"
-        :text="empty.text"
-        :illustration="['none', 'disconnected'].includes(empty.kind) ? 'conversations' : ''"
-        :icon="empty.kind === 'search' ? SearchX : Filter"
-        :small="compact || !['none', 'disconnected'].includes(empty.kind)"
-      >
-        <AppButton v-if="empty.kind === 'search' || filtered" variant="outline" @click="clearFilters">Limpar busca e filtros</AppButton>
-        <AppButton v-else-if="empty.kind === 'filter' && chat.filters.assigned === 'me'" variant="outline" @click="assigned = 'unassigned'">Ver sem responsável</AppButton>
-        <AppButton v-else-if="empty.kind === 'disconnected' && canConnect" variant="primary" to="/marketing/conexao">Conectar o WhatsApp</AppButton>
-      </ChatEmpty>
-    </div>
-
-    <div v-else ref="listRef" class="chat-list__items ds-scroll" role="list" @keydown="onKeydown">
-      <template v-for="(c, index) in items" :key="c.id">
-        <div role="listitem">
-          <ChatConversationItem
-            :conversation="c"
-            :active="c.id === activeId"
-            :typing-name="typingName(c.id)"
-            :compact="compact"
-            :me-id="chat.meId"
-            :team-mode="chat.teamMode"
-            @select="id => { focusIndex = index; emit('select', id) }"
-          />
-        </div>
-        <hr v-if="index === lastPinnedIndex" class="chat-list__divider" aria-hidden="true" />
+      <template v-else-if="!items.length">
+        <ChatEmpty v-if="['none', 'disconnected'].includes(empty.kind)" :title="empty.title" :text="empty.text" illustration="conversations" small>
+          <AppButton v-if="empty.kind === 'disconnected' && canConnect" size="sm" variant="primary" to="/marketing/conexao">Conectar o WhatsApp</AppButton>
+        </ChatEmpty>
+        <StateNote v-else :title="empty.title" :text="empty.text">
+          <AppButton v-if="empty.kind === 'search' || filtered" size="sm" variant="outline" @click="clearFilters">{{ empty.kind === 'search' && !filterCount ? 'Limpar busca' : 'Limpar filtros' }}</AppButton>
+          <AppButton v-else-if="chat.filters.assigned === 'me'" size="sm" variant="outline" @click="owner = 'unassigned'">Ver sem responsável</AppButton>
+        </StateNote>
       </template>
-      <div ref="sentinel" class="chat-list__sentinel" aria-hidden="true" />
-      <div v-if="chat.list.loadingMore" class="chat-list__more">Carregando mais conversas…</div>
-      <div v-else-if="chat.list.error" class="chat-list__more" role="alert">
-        {{ chat.list.error }}
-        <button type="button" class="chat-list__link" @click="chat.loadMoreConversations()">Tentar de novo</button>
+
+      <div v-else ref="listRef" class="chat-list__items ds-scroll" role="list" @keydown="onKeydown">
+        <template v-for="(c, index) in items" :key="c.id">
+          <h3 v-if="groupBefore(index)">{{ groupBefore(index) }}</h3>
+          <div class="chat-list__row" role="listitem">
+            <ChatConversationItem
+              :conversation="c"
+              :active="c.id === activeId"
+              :typing-name="typingName(c.id)"
+              :compact="compact"
+              :me-id="chat.meId"
+              :team-mode="chat.teamMode"
+              @select="id => { focusIndex = index; emit('select', id) }"
+            />
+          </div>
+        </template>
+        <div ref="sentinel" class="chat-list__sentinel" aria-hidden="true" />
+        <div v-if="chat.list.loadingMore" class="chat-list__more">Carregando mais conversas…</div>
+        <div v-else-if="chat.list.error" class="chat-list__more" role="alert">
+          {{ chat.list.error }}
+          <button type="button" @click="chat.loadMoreConversations()">Tentar de novo</button>
+        </div>
       </div>
     </div>
   </section>
 </template>
 
 <style scoped>
-.chat-list { display: flex; flex-direction: column; min-height: 0; height: 100%; background: var(--ds-surface); }
-.chat-list__head { display: flex; flex-direction: column; gap: var(--ds-space-3); padding: var(--ds-space-4) var(--ds-space-4) var(--ds-space-2); }
-.is-compact .chat-list__head { padding: var(--ds-space-3) var(--ds-space-3) var(--ds-space-1); gap: var(--ds-space-2); }
-.chat-list__chips { display: flex; gap: 6px; margin: 0 calc(var(--ds-space-1) * -1); padding: 2px var(--ds-space-1); overflow-x: auto; scrollbar-width: none; }
-.chat-list__chips::-webkit-scrollbar { display: none; }
-.chat-list__chip { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; max-width: 180px; min-height: 32px; padding: 0 var(--ds-space-3); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-full); background: transparent; color: var(--ds-text-secondary); font: inherit; font-size: var(--ds-font-sm); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; transition: background-color var(--ds-duration-fast) var(--ds-ease); }
-.chat-list__chip:hover { background: var(--ds-surface-subtle); }
-.chat-list__chip:focus-visible { outline: 2px solid var(--ds-border-focus); outline-offset: 1px; }
-.chat-list__chip.is-on { border-color: transparent; background: var(--ds-chat-accent-bg); color: var(--ds-chat-accent-text); font-weight: 600; }
-.chat-list__dot { flex-shrink: 0; width: 8px; height: 8px; border-radius: 50%; }
-.chat-list__tabs :deep(.tab-button) { white-space: nowrap; }
-.chat-list__filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--ds-space-2); }
-.chat-list__connect { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ds-space-2) var(--ds-space-3); margin: var(--ds-space-1) var(--ds-space-4) var(--ds-space-3); padding: var(--ds-space-3); border-radius: var(--ds-radius-lg); background: var(--ds-surface-subtle); font-size: var(--ds-font-sm); color: var(--ds-text-secondary); }
-.chat-list__items { flex: 1; min-height: 0; padding: 0 var(--ds-space-2) var(--ds-space-4); }
-.chat-list__divider { margin: var(--ds-space-1) var(--ds-space-3); border: 0; border-top: 1px solid var(--ds-border-subtle); }
+.chat-list { display: flex; flex-direction: column; min-height: 0; padding: var(--ds-space-2); border-radius: 16px; background: var(--ds-surface-subtle); font-family: var(--fonte-principal); color: var(--ds-text); }
+.chat-list.is-compact { background: none; }
+.chat-list__head { display: flex; flex: none; align-items: center; gap: var(--ds-space-2); height: 48px; padding: 0 0 var(--ds-space-2) var(--ds-space-2); }
+.chat-list__head h2 { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--ds-font-base); font-weight: 600; }
+/* A busca aberta fica com a linha: o título sai. */
+.chat-list__head > .search { flex: 1; width: auto; min-width: 0; }
+.chat-list__head:has(> .search) { padding-left: 0; }
+.chat-list__head:has(> .search) h2 { display: none; }
+.chat-list__card { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow: hidden; border: 1px solid var(--ds-border); border-radius: var(--ds-radius-md); background: var(--ds-surface); }
+.chat-list__connect { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ds-space-2) var(--ds-space-3); padding: var(--ds-space-3) var(--ds-space-4); border-bottom: 1px solid var(--ds-warning-border); background: var(--ds-warning-bg); font-size: var(--ds-font-sm); color: var(--ds-warning-text); }
+.chat-list__items { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+h3 { position: sticky; z-index: 1; top: 0; margin: 0; padding: 6px var(--ds-space-4); background: var(--ds-surface-subtle); font-size: var(--ds-font-xs); font-weight: 600; color: var(--ds-text-muted); }
+.chat-list__row { scroll-margin-top: 28px; }
+.chat-list__row + .chat-list__row { border-top: 1px solid var(--ds-border); }
 .chat-list__sentinel { height: 1px; }
-.chat-list__more { padding: var(--ds-space-3); text-align: center; font-size: var(--ds-font-sm); color: var(--ds-text-muted); }
-.chat-list__link { margin-left: var(--ds-space-1); border: 0; background: none; color: var(--azul-principal); font: inherit; font-weight: 600; cursor: pointer; }
-.chat-list__state { flex: 1; min-height: 0; overflow-y: auto; }
-@media (max-width: 768px) { .chat-list__filters { grid-template-columns: 1fr; } .chat-list__chip { min-height: 36px; } }
-.chat-list__skeleton { padding: var(--ds-space-2) var(--ds-space-4); display: flex; flex-direction: column; gap: var(--ds-space-4); }
-.chat-list__sk-row { display: flex; align-items: center; gap: var(--ds-space-3); }
-.chat-list__sk-lines { flex: 1; display: flex; flex-direction: column; gap: var(--ds-space-2); }
+.chat-list__more { padding: var(--ds-space-3); font-size: var(--ds-font-sm); text-align: center; color: var(--ds-text-muted); }
+.chat-list__more button { min-height: 32px; border: 0; background: none; font: inherit; font-weight: 500; color: var(--azul-principal); cursor: pointer; }
+.chat-list__waiting { overflow: hidden; }
+.chat-list__waiting > div { display: flex; align-items: center; gap: var(--ds-space-3); min-height: 68px; padding: 10px var(--ds-space-4); }
+.chat-list__waiting > div + div { border-top: 1px solid var(--ds-border); }
+.chat-list__waiting span { display: grid; flex: 1; gap: 8px; }
+/* Celular: sem moldura, de ponta a ponta. A folga do fim deixa a última conversa subir acima da barra de vidro. */
+@media (max-width: 768px) {
+  .chat-list:not(.is-compact) { padding: 0; border-radius: 0; background: none; }
+  .chat-list:not(.is-compact) .chat-list__head { height: 52px; padding: 0 var(--ds-space-4) var(--ds-space-2); }
+  .chat-list:not(.is-compact) .chat-list__card { border-width: 1px 0 0; border-radius: 0; }
+  .chat-list:not(.is-compact) .chat-list__items { padding-bottom: calc(var(--lia-toolbar-offset, 5rem) + var(--ds-space-2)); }
+}
 </style>

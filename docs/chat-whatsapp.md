@@ -21,8 +21,7 @@
 - `?c=<id>` em `marketing/chat` abre a conversa (é o que o "Abrir em tela cheia" usa).
 - No celular (até 768px): lista em tela cheia → conversa em tela cheia com voltar →
   dados do cliente em `BottomSheet`; o balão abre o painel em tela cheia.
-- Entre 769px e 1279px o painel do cliente abre por cima da conversa; a partir de
-  1280px ele vira a terceira coluna. Começa fechado e abre ao clicar no nome. A preferência aberto/fechado fica em
+- O painel do cliente é a terceira coluna quando a tela do chat tem 1060px ou mais de largura (janela de 1366px com o menu aberto); com menos, abre por cima da conversa só quando a pessoa pede, e Esc fecha. No celular a folha fica no endereço (`&dados=1`): o voltar do aparelho fecha só ela. Começa fechado e abre ao clicar no nome. A preferência aberto/fechado fica em
   `localStorage` (`chat:panel-open`).
 - Na tela cheia do chat, o botão da Lia sobe para não cobrir o botão de enviar
   (classe `chat-page-open` no `body`).
@@ -34,7 +33,7 @@ A API devolve `teamMode` em `GET /summary` (`CHAT_TEAM_MODE`, desligado por padr
 | | Simples (padrão) | Equipe |
 |---|---|---|
 | Ideia | WhatsApp Web dentro do Agenda: caixa única, qualquer pessoa com `chat.send` responde | Cada conversa tem um responsável |
-| Filtros da lista | Chips Todas, Não lidas, Arquivadas e tags | Abas Minhas / Sem responsável / Todas e selects de status e tag |
+| Filtros da lista (um botão **Filtrar** só) | Mostrar (Todas, Não lidas, Arquivadas) e tag | Também **Quem atende** (Todas, Minhas, Sem responsável) e as situações Abertas, Pendentes e Finalizadas |
 | Item da lista | Nome, selo de paciente, hora, prévia, tags em pontos, não lidas | O mesmo, com linha de tags e responsável |
 | Cabeçalho | Agendar ou Vincular paciente, menu e dados do cliente | Mais Assumir, Transferir, Finalizar/Reabrir |
 | Responder | Nunca trava nem assume | Assume; conversa de outra pessoa fica bloqueada |
@@ -42,6 +41,16 @@ A API devolve `teamMode` em `GET /summary` (`CHAT_TEAM_MODE`, desligado por padr
 
 Conversas finalizadas no modo equipe continuam em "Todas" no modo simples. O que está abaixo
 sobre responsável, assumir e transferir vale só para o modo equipe.
+
+
+### Visual
+
+- Três blocos cinza-claros de raio 16px, com cartões brancos dentro, que terminam na mesma linha. No celular a lista e a conversa ocupam a tela inteira, uma de cada vez, e o voltar do aparelho fecha a conversa.
+- As iniciais têm a cor da situação (`contactSituation` em `chatFormat.js`): verde para paciente, violeta para quem não é paciente, vermelho para bloqueado. O cabeçalho da conversa escreve a situação ao lado do ponto, como legenda.
+- Desenhos da família `AnimatedIcon`; `chatIcons.js` liga os nomes do `chatFormat` a eles.
+- Desconectado e sem conversa: um bloco só na largura toda, com **Conectar o WhatsApp** como único botão principal.
+- No painel do cliente, só o que está preenchido aparece. Mudar o nome, abrir no WhatsApp, desvincular e bloquear ficam nos três pontos.
+- Rolagem: se a pessoa está no fim, continua no fim quando a área muda de altura (imagem carregando, teclado, caixa de escrever crescendo).
 
 ## Arquivos
 
@@ -143,11 +152,11 @@ atendendo" na hora; o botão **Assumir** continua no cabeçalho.
 
 ## Cabeçalho da conversa
 
-Foto, nome e celular (ou "digitando…"). Com paciente vinculado: **Agendar**, que abre o
+Foto ou iniciais, nome, situação e celular (no modo equipe, o responsável; ou "digitando…"). Com paciente vinculado: **Agendar**, que abre o
 agendamento já com ele escolhido (exige `atendimentos.create`), e **Abrir ficha do paciente**
 no menu. Sem vínculo: **Vincular paciente**. No balão, tudo isso fica no menu.
 No modo equipe, também: **Assumir**, **Transferir**, **Finalizar**/**Reabrir** e menu (Liberar, Fixar,
-Silenciar, Arquivar). Abaixo de 1100px e no balão as ações vão para o menu.
+Silenciar, Arquivar). Abaixo de 1100px, no balão e com o painel do cliente aberto em janelas de até 1500px, as ações vão para o menu.
 Quando a posse muda durante uma ação (`CHAT_ASSIGNED_TO_OTHER`,
 `CHAT_ASSIGNMENT_CONFLICT`), aparece o toast com o motivo e a conversa é buscada de novo.
 Avisos abaixo do cabeçalho: WhatsApp desconectado, "Reconectando…" e conversa
@@ -165,7 +174,7 @@ finalizada/arquivada.
   (120px, sem balão), documento (ícone, nome, tamanho, baixar), localização (cartão
   com link do mapa), citação, reações, mídia baixando (skeleton) e indisponível
   (`failureReason`).
-- Balões com "rabinho" na primeira mensagem de cada sequência (recebidas à esquerda, enviadas à direita). Mensagem que chega com a conversa aberta (enviada ou recebida) entra com animação de balão; o histórico carregado não anima.
+- Balões com um canto menor na primeira mensagem de cada sequência (recebidas à esquerda, enviadas à direita). Mensagem que chega com a conversa aberta (enviada ou recebida) entra com animação de balão; o histórico carregado não anima.
 - "Digitando…" aparece como um balão de três pontos no fim da conversa.
 - Botão "↓ N novas" quando chega mensagem com a rolagem longe do fim. Mensagens
   recebidas são anunciadas por `aria-live`.
@@ -193,16 +202,16 @@ Papel de parede estilo WhatsApp, repetido sem fim: [`chat-doodle.svg`](../src/as
 ## Dados do cliente
 
 [`ChatContactPanel`](../src/features/chat/components/ChatContactPanel.vue): foto,
-nome editável (`displayName`, erro no campo), celular com copiar, "Ver no WhatsApp".
-Paciente vinculado: nome, idade, próximo (em destaque) e último atendimento, total, **Abrir
-ficha** e **Agendar** (abre o agendamento com o paciente escolhido), **Desvincular**. Sem vínculo: **Vincular a
+nome, celular com copiar. Nos três pontos: mudar o nome (`displayName`, erro no campo), abrir no WhatsApp,
+desvincular e bloquear.
+Paciente vinculado: idade, total de atendimentos, última visita e próximo horário ligados por uma linha, **Agendar**
+(abre o agendamento com o paciente escolhido) e **Abrir ficha**. Sem vínculo: **Vincular a
 um paciente** (lateral com busca) e **Cadastrar paciente**, que abre
 `/pacientes/novo` com nome e celular pré-preenchidos via `history.state`
 (`patientPrefill`), para o celular não ir para a URL. Tags com remover e
 "Adicionar tag" (busca, marca/desmarca, até 20). Notas internas (até 2000
 caracteres; apagar para autor, gerente ou dono). Mídias trocadas: até 9 miniaturas
 das mensagens já carregadas e o total `mediaCount` (a API não tem lista de mídias).
-No rodapé, "Abrir no WhatsApp" e "Bloquear contato" (com confirmação).
 
 Escritas no contato exigem `chat.assign`.
 
@@ -222,7 +231,7 @@ Tags e respostas rápidas ficam no menu ⋯ ao lado do título "Conversas".
 
 | Componente | Uso |
 |---|---|
-| `ChatConversationList` | Busca, chips de filtro (abas e selects no modo equipe), lista com ↑/↓/Home/End, fixadas separadas por linha, estados vazio/erro/skeleton. `compact` no balão |
+| `ChatConversationList` | Lupa que abre no lugar (`PatientSearch`), **Filtrar** (`GalleryFilter`), título que diz o que está na lista, ↑/↓/Home/End, grupos **Fixadas** e **Recentes**, estados vazio/erro/carregando. `compact` no balão |
 | `ChatConversationItem` | Foto, nome, hora relativa, prévia com ícone do tipo, status da última enviada, badge, tags (2 + "+N"; 1 no compacto), fixada, silenciada, responsável |
 | `ChatConversation` | Cabeçalho, avisos, mensagens, barra de digitação e visualizador de mídia |
 | `ChatMessageList`, `ChatMessage`, `ChatAudioPlayer` | Mensagens |

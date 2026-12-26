@@ -2,7 +2,6 @@
 // Funil dentro dos dados do cliente, no chat. Some quando o funil está desligado ou sem permissão.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useToast } from '@/lib/toast'
-import { Filter } from 'lucide-vue-next'
 import AppButton from '@/components/global/AppButton.vue'
 import StyledSelect from '@/components/global/StyledSelect.vue'
 import { usePermissions } from '@/composables/usePermissions'
@@ -45,7 +44,7 @@ onBeforeUnmount(() => { version++; clearTimeout(soon); window.removeEventListene
 <template>
   <section v-if="state?.enabled && (state.card || can('funil.edit'))" class="funnel-contact">
     <div class="funnel-contact__head">
-      <h3><Filter :size="16" aria-hidden="true" /> Funil</h3>
+      <h3>Funil</h3>
       <button v-if="state.card && can('funil.edit')" type="button" :disabled="busy" @click="dismiss">{{ state.card.patientId ? 'Tirar do funil' : 'Não é paciente' }}</button>
     </div>
     <template v-if="state.card">
@@ -63,10 +62,11 @@ onBeforeUnmount(() => { version++; clearTimeout(soon); window.removeEventListene
 <style scoped>
 .funnel-contact { display: flex; flex-direction: column; gap: var(--ds-space-3); padding: var(--ds-space-4); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-lg); background: var(--ds-surface); }
 .funnel-contact__head { display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-2); }
-.funnel-contact__head h3 { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: var(--ds-font-sm); font-weight: 700; color: var(--ds-text); }
-.funnel-contact__head h3 svg { color: var(--azul-principal); }
-.funnel-contact__head button { min-height: 32px; padding: 0; border: 0; background: none; font: inherit; font-size: var(--ds-font-xs); color: var(--ds-text-muted); cursor: pointer; }
+.funnel-contact__head h3 { margin: 0; font-size: var(--ds-font-sm); font-weight: 600; color: var(--ds-text); }
+.funnel-contact__head button { padding: 0; border: 0; border-radius: var(--ds-radius-xs); background: none; font: inherit; font-size: var(--ds-font-sm); font-weight: 500; color: var(--azul-principal); cursor: pointer; }
 .funnel-contact__head button:hover { text-decoration: underline; }
+.funnel-contact__head button:focus-visible { outline: 2px solid var(--ds-border-focus); outline-offset: 1px; }
+@media (max-width: 768px) { .funnel-contact__head button { min-height: 40px; } }
 .funnel-contact p { margin: 0; font-size: var(--ds-font-sm); color: var(--ds-text-muted); }
 .funnel-contact .funnel-contact__stage { font-weight: 600; color: var(--ds-text); }
 </style>

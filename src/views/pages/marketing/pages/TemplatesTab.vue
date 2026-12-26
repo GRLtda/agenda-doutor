@@ -1,766 +1,176 @@
-<script setup>
-import { usePermissions } from '@/composables/usePermissions'
-import { useRoute, useRouter } from 'vue-router'
+<script setup lang="ts">
+// Marketing → Modelos de mensagem: os textos prontos por situação e, ao lado, o balão como o paciente vê.
+// Docs: docs/modelos-whatsapp.md
 import { computed, onMounted, ref, watch } from 'vue'
-import {
-  FilePlus2,
-  LoaderCircle,
-  MessageSquareText,
-  Pencil,
-  Search,
-  Trash2,
-} from 'lucide-vue-next'
+import { useRoute, useRouter } from 'vue-router'
+import AnimatedIcon from '@/components/global/AnimatedIcon.vue'
 import AppButton from '@/components/global/AppButton.vue'
-import AppSearchInput from '@/components/global/AppSearchInput.vue'
+import AppConfirmDialog from '@/components/global/AppConfirmDialog.vue'
+import AppDropdownActions from '@/components/global/AppDropdownActions.vue'
+import AppSkeleton from '@/components/global/AppSkeleton.vue'
 import TemplateEditor from '@/components/pages/marketing/TemplateEditor.vue'
+import PatientPanel from '@/components/pages/pacientes/PatientPanel.vue'
+import PatientSearch from '@/components/pages/pacientes/PatientSearch.vue'
+import PatientSplit from '@/components/pages/pacientes/PatientSplit.vue'
+import PatientSplitRow from '@/components/pages/pacientes/PatientSplitRow.vue'
+import MarketingPage from '@/features/marketing/components/MarketingPage.vue'
+import PhoneChat from '@/features/marketing/components/PhoneChat.vue'
+import StateNote from '@/features/marketing/components/StateNote.vue'
+import { sampleMessage, type MessageTemplate } from '@/features/marketing/messagePreview'
+import { deleteWarning, groupTemplates, templateDetail, usagesOf } from '@/features/marketing/templateGroups'
+import { usePermissions } from '@/composables/usePermissions'
+import { useClinicStore } from '@/stores/clinic'
 import { useCrmTemplatesStore } from '@/stores/crmTemplates'
+import { shortDate } from '@/utils/clinicRecords'
 
 // Ações aparecem só com a permissão do cargo (docs/permissoes.md).
 const { can } = usePermissions()
+const canEdit = computed(() => can('marketing.edit'))
+const store = useCrmTemplatesStore()
+const clinic = computed(() => useClinicStore().currentClinic || { name: 'Sua clínica' })
+const templates = computed(() => store.templates as MessageTemplate[])
 
-const templatesStore = useCrmTemplatesStore()
-const route = useRoute(), router = useRouter()
-
-const showEditor = ref(false)
-const editingTemplateId = ref(null)
-const templateIdToDelete = ref(null)
-const searchQuery = ref('')
-
-const templates = computed(() => templatesStore.templates)
-const isLoading = computed(() => templatesStore.isLoading)
-
-const templateCards = computed(() => {
-  const normalizedSearch = normalizeText(searchQuery.value.trim())
-
-  return templates.value
-    .map((template) => {
-      const sourceText = [template.title, template.content, template.footer].filter(Boolean).join(' ')
-      const variables = [...new Set(sourceText.match(/{[a-zA-Z_]+}/g) || [])]
-      const tags = Array.isArray(template.tags) ? template.tags.filter(Boolean) : []
-      const configuredUsages = Array.isArray(template.usages) ? template.usages : []
-      const buttonCount = template.interactive?.enabled
-        ? (template.interactive?.buttons?.length || 0)
-        : 0
-
-      return {
-        ...template,
-        tags,
-        variables,
-        buttonCount,
-        hasConfiguredUsage: configuredUsages.length > 0,
-        usages: configuredUsages.filter((usage) => usage.isActive),
-      }
-    })
-    .filter((template) => {
-      if (!normalizedSearch) return true
-
-      const searchableText = normalizeText([
-        template.name,
-        template.title,
-        template.content,
-        template.footer,
-        ...template.tags,
-        ...template.variables,
-        ...template.usages.map((usage) => usage.name),
-      ].filter(Boolean).join(' '))
-
-      return searchableText.includes(normalizedSearch)
-    })
-})
-
-onMounted(() => {
-  templatesStore.fetchTemplates()
-  templatesStore.fetchVariables()
-})
-
-function normalizeText(value) {
-  return String(value || '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
+const loading = ref(!templates.value.length)
+async function load() {
+  loading.value = !templates.value.length
+  await store.fetchTemplates()
+  loading.value = false
 }
+onMounted(() => { load(); store.fetchVariables() })
 
-function formatUpdatedAt(value) {
-  if (!value) return 'Sem data de atualização'
+// ---- Lista ---- No espaço largo o primeiro já vem aberto; no estreito, só no toque.
+const search = ref('')
+const narrow = ref(false)
+const selectedId = ref('')
+const groups = computed(() => groupTemplates(templates.value, search.value))
+const visible = computed(() => groups.value.flatMap(({ items }) => items))
+const chosen = computed(() => visible.value.find(({ _id }) => _id === selectedId.value))
+const current = computed(() => chosen.value || (narrow.value ? undefined : visible.value[0]))
+const usages = computed(() => (current.value ? usagesOf(current.value) : []))
+const isBlank = computed(() => !loading.value && !templates.value.length)
 
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return 'Sem data de atualização'
-
-  return `Atualizado em ${new Intl.DateTimeFormat('pt-BR', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-  }).format(date).replace('.', '')}`
+// ---- Editor ---- Também abre pelo endereço: ?novo=1 e ?editar=<id>, usados em Mensagens e nos workflows.
+const editing = ref<{ id: string | null } | null>(null)
+let known = new Set<string>()
+function edit(id: string | null) {
+  if (!canEdit.value) return
+  known = new Set(templates.value.map(({ _id }) => _id))
+  editing.value = { id }
 }
-
-function openCreateEditor() {
-  editingTemplateId.value = null
-  showEditor.value = true
-}
-
-watch(() => route.query.novo, value => {
-  if (value !== '1') return
-  openCreateEditor()
-  const query = { ...route.query }
-  delete query.novo
+const route = useRoute()
+const router = useRouter()
+// Quem veio de uma mensagem automática volta para ela ao sair do editor.
+let origin = ''
+watch(() => route.query, ({ novo, editar, mensagem, ...query }) => {
+  if (novo !== '1' && !editar) return
+  origin = String(mensagem || '')
+  edit(editar ? String(editar) : null)
   router.replace({ query })
 }, { immediate: true })
-
-function openEditEditor(templateId) {
-  editingTemplateId.value = templateId
-  showEditor.value = true
+function leave() {
+  if (origin) router.push({ name: 'marketing-mensagens', query: { mensagem: origin } })
+  else editing.value = null
+}
+/** Volta para a lista com o modelo mexido aberto, inclusive o que acabou de nascer. */
+function onSaved() {
+  if (origin) return leave()
+  const id = editing.value?.id || (known.size && templates.value.find(({ _id }) => !known.has(_id))?._id)
+  editing.value = null
+  search.value = ''
+  if (id && !narrow.value) selectedId.value = id
 }
 
-function closeEditor() {
-  showEditor.value = false
-  editingTemplateId.value = null
-  templatesStore.fetchTemplates()
-}
-
-const inUseMessage = ref('')
-
-function requestDelete(templateId) {
-  inUseMessage.value = ''
-  templateIdToDelete.value = templateId
-}
-
-async function handleDelete(templateId) {
-  const result = await templatesStore.deleteTemplate(templateId, { unlink: !!inUseMessage.value })
-  if (result?.inUse) {
-    inUseMessage.value = result.inUse
-    return
-  }
-  templateIdToDelete.value = null
+// ---- Excluir ---- Em uso, a pergunta já diz onde. Se a lista estiver velha, a API avisa e a pessoa confirma de novo.
+const leaving = ref<MessageTemplate | null>(null)
+const isAsking = ref(false)
+const isDeleting = ref(false)
+const inUse = ref('')
+function askDelete(template: MessageTemplate) { leaving.value = template; inUse.value = deleteWarning(template); isAsking.value = true }
+async function remove() {
+  if (isDeleting.value || !leaving.value) return
+  isDeleting.value = true
+  const result = await store.deleteTemplate(leaving.value._id, { unlink: Boolean(inUse.value) })
+  isDeleting.value = false
+  if (result.inUse) { inUse.value = result.inUse; return }
+  isAsking.value = false
+  if (result.success) selectedId.value = ''
 }
 </script>
 
 <template>
-  <TemplateEditor
-    v-if="showEditor"
-    :template-id="editingTemplateId"
-    @close="closeEditor"
-    @save="closeEditor"
-  />
+  <TemplateEditor v-if="editing" :template-id="editing.id || undefined" @close="leave" @save="onSaved" />
 
-  <section v-else class="templates-page message-templates-page">
-    <header class="page-header">
-      <div class="header-text">
-        <h1 class="title">Modelos de Mensagem</h1>
-        <p class="subtitle">Crie e gerencie os modelos usados nas conversas com seus pacientes.</p>
-      </div>
+  <MarketingPage v-else v-model:narrow="narrow" class="templates-page" title="Modelos de mensagem" subtitle="Os textos prontos que a clínica manda no WhatsApp." :is-open="Boolean(chosen)">
+    <template v-if="canEdit" #actions>
+      <AppButton class="create" size="sm" variant="primary" aria-label="Novo modelo" @click="edit(null)"><AnimatedIcon name="add" :size="16" /><span>Novo<span class="rest"> modelo</span></span></AppButton>
+    </template>
 
-      <div class="header-actions">
-        <AppSearchInput
-          v-model="searchQuery"
-          class="template-search"
-          placeholder="Buscar modelo..."
-          aria-label="Buscar modelo"
-        />
-
-        <AppButton v-if="can('marketing.edit')" variant="primary" size="lg" class="create-template-button" @click="openCreateEditor">
-          <FilePlus2 :size="16" />
-          Criar Novo Modelo
-        </AppButton>
-      </div>
-    </header>
-
-    <div v-if="isLoading && templates.length === 0" class="templates-grid" aria-label="Carregando modelos">
-      <div v-for="index in 6" :key="index" class="template-card skeleton-card">
-        <div class="skeleton skeleton-title"></div>
-        <div class="skeleton skeleton-preview"></div>
-        <div class="skeleton skeleton-meta"></div>
-      </div>
+    <div v-if="isBlank" class="blank">
+      <StateNote v-if="store.error" role="alert" title="Não carregou" :text="store.error"><AppButton size="sm" variant="outline" @click="load">Tentar de novo</AppButton></StateNote>
+      <StateNote v-else title="Nenhum modelo ainda" :text="canEdit ? 'Escreva um texto uma vez e use sempre: nome, data e horário entram sozinhos.' : 'Quando a clínica escrever os textos prontos, eles aparecem aqui.'" />
     </div>
 
-    <div v-else-if="templateCards.length" class="templates-grid">
-      <article
-        v-for="template in templateCards"
-        :key="template._id"
-        class="template-card"
-        :tabindex="can('marketing.edit') ? 0 : undefined"
-        @click="can('marketing.edit') && openEditEditor(template._id)"
-        @keydown.enter="can('marketing.edit') && openEditEditor(template._id)"
-      >
-        <div class="card-header">
-          <div class="card-heading">
-            <h2>{{ template.name }}</h2>
-            <span v-if="template.buttonCount" class="interactive-badge">
-              {{ template.buttonCount }} {{ template.buttonCount === 1 ? 'botão' : 'botões' }}
-            </span>
-          </div>
+    <PatientSplit v-else class="split" :is-open="Boolean(chosen)" :is-single="!loading && !visible.length" back="Todos os modelos" @back="selectedId = ''">
+      <template #list>
+        <PatientPanel class="models" title="Todos os modelos" :hint="loading ? '' : String(templates.length)" flush :aria-busy="loading">
+          <template #actions><PatientSearch v-model="search" title="Buscar modelo" label="Buscar modelo por nome, texto ou etiqueta" placeholder="Nome ou texto" /></template>
+          <ul v-if="loading" aria-label="Carregando modelos"><li v-for="n in 8" :key="n" class="waiting"><AppSkeleton :width="n % 2 ? '52%' : '38%'" height="14px" /><AppSkeleton width="70%" height="12px" /></li></ul>
+          <StateNote v-else-if="!visible.length" title="Nada encontrado" :text="`Nenhum modelo com “${search.trim()}”.`" />
+          <template v-else>
+            <section v-for="group in groups" :key="group.key" :aria-label="group.label">
+              <h3><i :style="{ background: group.color }" />{{ group.label }}<small>{{ group.items.length }}</small></h3>
+              <ul><li v-for="template in group.items" :key="template._id"><PatientSplitRow is-one-line :title="template.name" :detail="templateDetail(template)" :is-current="template._id === current?._id" @click="selectedId = template._id" @dblclick="edit(template._id)" /></li></ul>
+            </section>
+          </template>
+        </PatientPanel>
+      </template>
 
-          <div
-            v-if="can('marketing.edit')"
-            v-click-outside="() => (templateIdToDelete = null)"
-            class="template-actions"
-            @click.stop
-          >
-            <button
-              type="button"
-              class="icon-button"
-              title="Editar modelo"
-              aria-label="Editar modelo"
-              @click="openEditEditor(template._id)"
-            >
-              <Pencil :size="15" />
-            </button>
-            <button
-              type="button"
-              class="icon-button delete-button"
-              title="Excluir modelo"
-              aria-label="Excluir modelo"
-              @click="requestDelete(template._id)"
-            >
-              <Trash2 :size="15" />
-            </button>
-
-            <Transition name="popover">
-              <div v-if="templateIdToDelete === template._id" class="delete-confirmation">
-                <strong>Excluir modelo?</strong>
-                <p v-if="inUseMessage" role="alert">{{ inUseMessage }}</p>
-                <p v-else>O modelo “{{ template.name }}” será removido permanentemente.</p>
-                <div class="confirmation-actions">
-                  <AppButton
-                    variant="outline"
-                    size="sm"
-                    @click="templateIdToDelete = null"
-                  >
-                    Cancelar
-                  </AppButton>
-                  <AppButton
-                    variant="dangerous"
-                    size="sm"
-                    :loading="isLoading"
-                    @click="handleDelete(template._id)"
-                  >
-                    {{ inUseMessage ? 'Excluir mesmo assim' : 'Excluir' }}
-                  </AppButton>
-                </div>
-              </div>
-            </Transition>
-          </div>
-        </div>
-
-        <div class="message-preview">
-          <span class="preview-label">Prévia da mensagem</span>
-          <h3 v-if="template.title">{{ template.title }}</h3>
-          <p>{{ template.content || 'Este modelo ainda não possui conteúdo.' }}</p>
-          <span v-if="template.footer" class="message-footer">{{ template.footer }}</span>
-        </div>
-
-        <div class="usage-section">
-          <span class="usage-label">Usado em</span>
-          <div v-if="template.usages.length" class="usage-list">
-            <span
-              v-for="usage in template.usages"
-              :key="`${usage.source}-${usage.id}`"
-              class="usage-pill"
-              title="Uso ativo"
-            >
-              {{ usage.name }}
-            </span>
-          </div>
-          <span v-else class="unused-label">
-            {{ template.hasConfiguredUsage ? 'Nenhum uso ativo no momento' : 'Este modelo ainda não está sendo usado' }}
+      <PatientPanel v-if="current && !loading" :title="current.name" flush>
+        <template v-if="canEdit" #actions>
+          <span class="tools">
+            <AppButton size="sm" variant="outline" @click="edit(current._id)"><AnimatedIcon name="edit" :size="16" />Editar</AppButton>
+            <AppDropdownActions boxed menu-width="180px">
+              <template #icon><AnimatedIcon name="more" :size="18" /></template>
+              <template #default="{ close }"><button type="button" class="dropdown-item delete" @click="close(); askDelete(current)"><AnimatedIcon name="trash" :size="16" />Excluir</button></template>
+            </AppDropdownActions>
           </span>
+        </template>
+        <PhoneChat :key="current._id" :clinic="clinic" :bubbles="[{ key: current._id, ...sampleMessage(current, clinic.name) }]" />
+        <div class="facts">
+          <p v-if="!usages.length">Nenhum envio automático usa este texto.</p>
+          <ul v-else aria-label="Onde é usado"><li v-for="usage in usages" :key="usage.id"><i :class="{ on: usage.isActive }" /><span>{{ usage.name }}</span><small>{{ usage.isActive ? 'Ligado' : 'Desligado' }}</small></li></ul>
+          <p class="quiet">O nome e os dados são de exemplo.<template v-if="current.updatedAt"> Texto mudado em {{ shortDate(current.updatedAt) }}.</template></p>
         </div>
+      </PatientPanel>
+      <PatientPanel v-else title="" flush aria-hidden="true"><div class="ghost"><AppSkeleton width="72%" height="190px" border-radius="12px" /></div></PatientPanel>
+    </PatientSplit>
 
-        <footer class="card-footer">
-          <div class="variables-summary">
-            <span v-if="template.variables.length">
-              {{ template.variables.length }}
-              {{ template.variables.length === 1 ? 'variável' : 'variáveis' }}
-            </span>
-            <span v-else>Sem variáveis</span>
-          </div>
-          <span>{{ formatUpdatedAt(template.updatedAt) }}</span>
-        </footer>
-      </article>
-    </div>
-
-    <div v-else-if="searchQuery.trim()" class="empty-state compact-empty-state">
-      <div class="empty-icon"><Search :size="22" /></div>
-      <h2>Nenhum modelo encontrado</h2>
-      <p>Tente buscar pelo nome, conteúdo, tag ou variável utilizada.</p>
-      <AppButton variant="outline" @click="searchQuery = ''">Limpar busca</AppButton>
-    </div>
-
-    <div v-else class="empty-state">
-      <div class="empty-icon"><MessageSquareText :size="24" /></div>
-      <h2>Nenhum modelo de mensagem</h2>
-      <p>{{ can('marketing.edit') ? 'Crie seu primeiro modelo para agilizar a comunicação com seus pacientes.' : 'Ainda não há modelos de mensagem cadastrados.' }}</p>
-      <AppButton v-if="can('marketing.edit')" variant="primary" @click="openCreateEditor">
-        <FilePlus2 :size="16" />
-        Criar Modelo
-      </AppButton>
-    </div>
-  </section>
+    <AppConfirmDialog v-model="isAsking" :title="`Excluir ${leaving?.name}?`" :description="inUse || 'O texto sai da lista e não dá para desfazer.'" :confirm-label="inUse ? 'Excluir mesmo assim' : 'Excluir'" :loading="isDeleting" @confirm="remove" />
+  </MarketingPage>
 </template>
 
 <style scoped>
-.templates-page {
-  width: 100%;
-  min-height: 0;
-  color: var(--ds-slate-900);
-}
-
-/* Keep this page isolated from legacy template-card styles still used in settings tabs. */
-.templates-page.message-templates-page .page-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.templates-page.message-templates-page .header-actions,
-.templates-page.message-templates-page .card-header,
-.templates-page.message-templates-page .card-footer {
-  display: flex;
-}
-
-.templates-page.message-templates-page .templates-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
-}
-
-.templates-page.message-templates-page .template-card {
-  display: flex;
-  min-height: 300px;
-  flex-direction: column;
-  align-items: stretch;
-  justify-content: flex-start;
-  padding: 1rem;
-}
-
-.templates-page.message-templates-page .message-preview {
-  display: flex;
-  flex-direction: column;
-}
-
-.page-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1.5rem;
-  margin-bottom: 2rem;
-  flex-wrap: wrap;
-}
-
-.header-text {
-  min-width: 240px;
-}
-
-.title {
-  margin: 0 0 0.25rem;
-  color: var(--ds-slate-900);
-  font-size: 2rem;
-  font-weight: 700;
-  letter-spacing: 0;
-  line-height: 1.15;
-}
-
-.subtitle {
-  margin: 0;
-  color: var(--cinza-texto);
-  font-size: 1rem;
-}
-
-.header-actions {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  margin-left: auto;
-}
-
-.template-search {
-  width: 280px;
-}
-
-.templates-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
-  gap: 0.85rem;
-}
-
-.template-card {
-  display: flex;
-  min-width: 0;
-  min-height: 300px;
-  flex-direction: column;
-  overflow: visible;
-  padding: 1rem;
-  border: 1px solid var(--ds-slate-200);
-  border-radius: 0.85rem;
-  outline: none;
-  background: var(--branco);
-  cursor: pointer;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.025), 0 12px 28px rgba(15, 23, 42, 0.028);
-  transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
-}
-
-.template-card:hover,
-.template-card:focus-visible {
-  border-color: var(--ds-brand-200);
-  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.07);
-  transform: translateY(-1px);
-}
-
-.template-card:focus-visible {
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.13);
-}
-
-.card-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.75rem;
-}
-
-.card-heading {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.card-heading h2 {
-  min-width: 0;
-  margin: 0;
-  overflow: hidden;
-  color: var(--ds-slate-900);
-  font-size: 0.98rem;
-  font-weight: 700;
-  line-height: 1.3;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.interactive-badge {
-  display: inline-flex;
-  align-items: center;
-  min-height: 23px;
-  padding: 0 0.5rem;
-  border-radius: 999px;
-  background: var(--ds-emerald-50);
-  color: var(--ds-emerald-700);
-  font-size: 0.67rem;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.template-actions {
-  position: relative;
-  display: flex;
-  flex-shrink: 0;
-  gap: 0.18rem;
-}
-
-.icon-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  border: 0;
-  border-radius: 0.5rem;
-  background: transparent;
-  color: var(--ds-slate-500);
-  cursor: pointer;
-  transition: color 0.18s ease, background 0.18s ease;
-}
-
-.icon-button:hover {
-  background: var(--ds-slate-100);
-  color: var(--ds-slate-900);
-}
-
-.delete-button:hover {
-  background: var(--ds-red-50);
-  color: var(--ds-red-600);
-}
-
-.message-preview {
-  display: flex;
-  flex-direction: column;
-  margin-top: 0.30rem;
-  padding: 0.75rem 0.8rem;
-  border: 1px solid var(--ds-slate-200);
-  border-radius: 0.6rem;
-  background: var(--ds-slate-50);
-}
-
-.preview-label {
-  margin-bottom: 0.35rem;
-  color: var(--ds-slate-400);
-  font-size: 0.64rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.message-preview h3 {
-  margin: 0 0 0.3rem;
-  color: var(--ds-slate-800);
-  font-size: 0.82rem;
-  font-weight: 700;
-}
-
-.message-preview p {
-  display: -webkit-box;
-  margin: 0;
-  overflow: hidden;
-  color: var(--ds-slate-600);
-  font-size: 0.79rem;
-  line-height: 1.45;
-  overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-}
-
-.message-footer {
-  margin-top: auto;
-  padding-top: 0.4rem;
-  color: var(--ds-slate-400);
-  font-size: 0.69rem;
-}
-
-.usage-section {
-  display: flex;
-  min-height: 48px;
-  flex-direction: column;
-  gap: 0.38rem;
-  margin-top: 0.7rem;
-}
-
-.usage-label {
-  color: var(--ds-slate-400);
-  font-size: 0.64rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.usage-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-}
-
-.usage-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.38rem;
-  min-height: 26px;
-  max-width: 100%;
-  padding: 0 0.55rem;
-  border: 1px solid var(--ds-brand-200);
-  border-radius: 0.45rem;
-  overflow: hidden;
-  background: var(--ds-brand-75);
-  color: var(--ds-brand-700);
-  font-size: 0.68rem;
-  font-weight: 650;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.usage-pill small {
-  color: var(--ds-green-600);
-  font-size: 0.58rem;
-  font-weight: 750;
-  text-transform: uppercase;
-}
-
-.unused-label {
-  color: var(--ds-slate-400);
-  font-size: 0.72rem;
-}
-
-.card-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  margin-top: auto;
-  padding-top: 0.75rem;
-  border-top: 1px solid var(--ds-slate-100);
-  color: var(--ds-slate-400);
-  font-size: 0.66rem;
-}
-
-.variables-summary {
-  color: var(--ds-slate-500);
-  font-weight: 650;
-}
-
-.delete-confirmation {
-  position: absolute;
-  top: calc(100% + 0.45rem);
-  right: 0;
-  z-index: 30;
-  width: 260px;
-  padding: 0.9rem;
-  border: 1px solid var(--ds-slate-200);
-  border-radius: 0.7rem;
-  background: var(--branco);
-  cursor: default;
-  box-shadow: 0 16px 36px rgba(15, 23, 42, 0.15);
-}
-
-.delete-confirmation strong {
-  color: var(--ds-slate-900);
-  font-size: 0.85rem;
-}
-
-.delete-confirmation p {
-  margin: 0.35rem 0 0.8rem;
-  color: var(--ds-slate-500);
-  font-size: 0.75rem;
-  line-height: 1.4;
-}
-
-.confirmation-actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.5rem;
-}
-
-.empty-state {
-  display: flex;
-  min-height: 360px;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 2rem;
-  border: 1px dashed var(--ds-slate-300);
-  border-radius: 0.85rem;
-  background: var(--branco);
-  text-align: center;
-}
-
-.compact-empty-state {
-  min-height: 300px;
-}
-
-.empty-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 48px;
-  height: 48px;
-  margin-bottom: 1rem;
-  border-radius: 50%;
-  background: var(--ds-brand-75);
-  color: var(--azul-principal);
-}
-
-.empty-state h2 {
-  margin: 0;
-  color: var(--ds-slate-900);
-  font-size: 1.05rem;
-  font-weight: 700;
-}
-
-.empty-state p {
-  max-width: 430px;
-  margin: 0.4rem 0 1.2rem;
-  color: var(--ds-slate-500);
-  font-size: 0.85rem;
-  line-height: 1.5;
-}
-
-.skeleton-card {
-  gap: 0.8rem;
-  cursor: default;
-  pointer-events: none;
-}
-
-.skeleton {
-  border-radius: 0.5rem;
-  background: var(--ds-slate-200);
-  animation: pulse 1.5s ease-in-out infinite;
-}
-
-.skeleton-title {
-  width: 48%;
-  height: 18px;
-}
-
-.skeleton-preview {
-  width: 100%;
-  height: 104px;
-}
-
-.skeleton-meta {
-  width: 70%;
-  height: 24px;
-  margin-top: auto;
-}
-
-@keyframes pulse {
-  50% { opacity: 0.55; }
-}
-
-.popover-enter-active,
-.popover-leave-active {
-  transition: opacity 0.16s ease, transform 0.16s ease;
-}
-
-.popover-enter-from,
-.popover-leave-to {
-  opacity: 0;
-  transform: translateY(-4px);
-}
-
-@media (max-width: 900px) {
-  .templates-page.message-templates-page .templates-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 700px) {
-  .templates-page.message-templates-page .page-header {
-    align-items: stretch;
-    flex-direction: column;
-    margin-bottom: 1.5rem;
-  }
-
-  .templates-page.message-templates-page .header-actions {
-    width: 100%;
-    flex-direction: column;
-    margin-left: 0;
-  }
-
-  .template-search,
-  .create-template-button {
-    width: 100%;
-  }
-
-  .create-template-button {
-    justify-content: center;
-  }
-
-  .templates-page.message-templates-page .templates-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .templates-page.message-templates-page .template-card {
-    min-height: 288px;
-  }
-
-  .delete-confirmation {
-    position: fixed;
-    top: 50%;
-    right: 1rem;
-    left: 1rem;
-    width: auto;
-    transform: translateY(-50%);
-  }
-}
-
-@media (max-width: 768px) {
-  .icon-button { width: 44px; height: 44px; margin: -0.75rem -0.25rem -0.75rem 0; }
-  .preview-label, .message-footer, .usage-label { font-size: 0.75rem; }
-}
+.split { --split-list: max(380px, 42cqi); }
+ul, p { margin: 0; padding: 0; list-style: none; }
+h3 { position: sticky; z-index: 1; top: 0; display: flex; align-items: center; gap: 8px; margin: 0; padding: 6px var(--ds-space-4); background: var(--ds-surface-subtle); font-size: var(--ds-font-xs); font-weight: 600; color: var(--ds-text-muted); }
+h3 i, .facts i { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+h3 small { font-weight: 400; }
+/* Desconta o nome do grupo, que fica preso no alto. */
+.models li { scroll-margin-top: 28px; }
+li + li { border-top: 1px solid var(--ds-border); }
+.waiting { display: grid; align-content: center; gap: 8px; min-height: 62px; padding: 10px var(--ds-space-4); }
+.tools { display: flex; flex: none; gap: var(--ds-space-2); }
+.facts { flex: none; padding: var(--ds-space-2) var(--ds-space-4) var(--ds-space-3); border-top: 1px solid var(--ds-border); font-size: var(--ds-font-base); }
+.facts li { display: flex; align-items: center; gap: var(--ds-space-2); min-height: 40px; }
+.facts li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.facts li small { font-size: var(--ds-font-sm); color: var(--ds-text-muted); }
+.facts i { background: var(--ds-amber-500); }
+.facts i.on { background: var(--ds-emerald-500); }
+.facts p { padding-top: var(--ds-space-2); }
+.facts .quiet { font-size: var(--ds-font-sm); color: var(--ds-text-muted); }
+.blank { padding: var(--ds-space-2); border-radius: 16px; background: var(--ds-surface-subtle); }
+.blank > * { border: 1px solid var(--ds-border); border-radius: var(--ds-radius-md); background: var(--ds-surface); }
+.ghost { flex: 1; padding: var(--ds-space-5); background: var(--ds-chat-bg); }
+@container (max-width: 940px) { .split { --split-list: clamp(300px, 42cqi, 380px); } }
+@media (max-width: 768px) { .rest { display: none; } }
 </style>

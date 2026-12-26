@@ -1,6 +1,6 @@
 <script setup>
 // Chip de tag do contato: cor por colorKey → tokens --ds-tag-*, nunca hex.
-import { X } from 'lucide-vue-next'
+import AnimatedIcon from '@/components/global/AnimatedIcon.vue'
 import { tagStyle } from '../chatFormat'
 
 defineProps({
@@ -15,7 +15,7 @@ defineEmits(['remove'])
   <span class="chat-tag" :class="{ 'is-small': small }" :style="tagStyle(tag.colorKey)">
     <span class="chat-tag__name">{{ tag.name }}</span>
     <button v-if="removable" type="button" class="chat-tag__remove" :aria-label="`Remover a tag ${tag.name}`" @click.stop="$emit('remove', tag)">
-      <X :size="12" aria-hidden="true" />
+      <AnimatedIcon name="cancel" :size="12" />
     </button>
   </span>
 </template>

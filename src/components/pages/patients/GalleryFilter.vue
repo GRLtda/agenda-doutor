@@ -1,6 +1,6 @@
 <script setup>
 // Botão "Filtrar" da galeria: tags, quando e tipo num lugar só. No computador abre um menu; no celular, uma gaveta.
-// Só a galeria da clínica usa categoria, "qualquer/todas" as tags e o limite de tags à vista.
+// Só a galeria da clínica usa "qualquer/todas" as tags e o limite de tags à vista. O estoque usa sem fotos: "label" e "noPeriod".
 import { computed, ref, Teleport, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import { PopoverAnchor, PopoverContent, PopoverPortal, PopoverRoot } from 'reka-ui'
@@ -11,11 +11,16 @@ import BottomSheet from '@/components/global/BottomSheet.vue'
 import { periodLabel, periodShortcut, periodShortcuts } from '@/utils/periodLabel'
 
 const props = defineProps({
-  tagOptions: { type: Array, default: () => [] }, // { value, label, count? }
+  tagOptions: { type: Array, default: () => [] }, // { value, label, count?, color? }
   tagLimit: { type: Number, default: 0 }, // acima disso, o resto das tags fica atrás de "Mais"; 0 mostra todas
   categoryOptions: { type: Array, default: () => [] }, // { value, label }; vazio esconde a parte
   typeOptions: { type: Array, default: () => [] }, // { value, label }; vazio esconde a parte
   count: { type: Number, default: 0 },
+  label: { type: String, default: 'Filtrar fotos' },
+  noPeriod: Boolean, // esconde "Quando"
+  categoryLabel: { type: String, default: 'Categoria' },
+  typeLabel: { type: String, default: 'Tipo' },
+  align: { type: String, default: 'end' }, // lado do botão em que o menu encosta
   disabled: Boolean,
 })
 const emit = defineEmits(['clear'])
@@ -56,7 +61,7 @@ function keepTrigger(event) { if (trigger.value?.$el.contains(event.target)) eve
       <component
         :is="isPhone ? 'div' : PopoverContent"
         v-if="open"
-        v-bind="isPhone ? {} : { align: 'end', sideOffset: 8, collisionPadding: 12, style: 'z-index: 12000; outline: none', 'aria-label': 'Filtrar fotos', onInteractOutside: keepTrigger }"
+        v-bind="isPhone ? {} : { align, sideOffset: 8, collisionPadding: 12, style: 'z-index: 12000; outline: none', 'aria-label': label, onInteractOutside: keepTrigger }"
       >
         <component :is="surface" v-bind="isPhone ? { title: 'Filtrar', onClose: () => (open = false) } : { class: 'menu' }">
           <div class="body">
@@ -67,22 +72,22 @@ function keepTrigger(event) { if (trigger.value?.$el.contains(event.target)) eve
             <template v-else>
               <div v-if="tagOptions.length" role="group" aria-label="Tags">
                 <p>Tags</p>
-                <div class="chips"><button v-for="tag in shownTags" :key="tag.value" type="button" :aria-pressed="tags.includes(tag.value)" @click="toggleTag(tag.value)">{{ tag.label }}<small v-if="tag.count">{{ tag.count }}</small></button><button v-if="hiddenTags" type="button" @click="allTags = true">Mais {{ hiddenTags }}</button></div>
+                <div class="chips"><button v-for="tag in shownTags" :key="tag.value" type="button" :aria-pressed="tags.includes(tag.value)" @click="toggleTag(tag.value)"><i v-if="tag.color" :style="{ background: tag.color }" />{{ tag.label }}<small v-if="tag.count">{{ tag.count }}</small></button><button v-if="hiddenTags" type="button" @click="allTags = true">Mais {{ hiddenTags }}</button></div>
                 <div v-if="tagMode && tags.length > 1" class="chips mode" role="group" aria-label="Fotos com"><span>Fotos com</span><button v-for="option in MODES" :key="option.value" type="button" :aria-pressed="tagMode === option.value" @click="tagMode = option.value">{{ option.label }}</button></div>
               </div>
-              <div role="group" aria-label="Quando">
+              <div v-if="!noPeriod" role="group" aria-label="Quando">
                 <p>Quando</p>
                 <div class="chips">
                   <button v-for="option in periods" :key="option.label" type="button" :aria-pressed="isPeriod(option)" @click="choosePeriod(option.value)">{{ option.label }}</button>
                   <button type="button" :aria-pressed="isCustom" @click="picking = true"><AnimatedIcon name="calendar" :size="16" />{{ isCustom ? periodLabel(period) : 'Escolher datas' }}</button>
                 </div>
               </div>
-              <div v-if="categoryOptions.length" role="group" aria-label="Categoria">
-                <p>Categoria</p>
+              <div v-if="categoryOptions.length" role="group" :aria-label="categoryLabel">
+                <p>{{ categoryLabel }}</p>
                 <div class="chips"><button v-for="option in categoryOptions" :key="option.value" type="button" :aria-pressed="category === option.value" @click="category = option.value">{{ option.label }}</button></div>
               </div>
-              <div v-if="typeOptions.length" role="group" aria-label="Tipo">
-                <p>Tipo</p>
+              <div v-if="typeOptions.length" role="group" :aria-label="typeLabel">
+                <p>{{ typeLabel }}</p>
                 <div class="chips"><button v-for="option in typeOptions" :key="option.value" type="button" :aria-pressed="type === option.value" @click="type = option.value">{{ option.label }}</button></div>
               </div>
               <button v-if="count" type="button" class="clear" @click="emit('clear')">Limpar filtros</button>
@@ -106,6 +111,7 @@ function keepTrigger(event) { if (trigger.value?.$el.contains(event.target)) eve
 p { margin: 0 0 var(--ds-space-2); font-weight: 600; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chips small { font-size: var(--ds-font-xs); color: var(--ds-text-muted); }
+.chips i { width: 8px; height: 8px; border-radius: 50%; }
 .mode { align-items: center; margin-top: var(--ds-space-3); }
 .mode span { margin-right: 2px; color: var(--ds-text-muted); }
 /* Mesma forma do AppChoice e dos botões: cantos do sistema e borda. */

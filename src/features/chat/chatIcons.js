@@ -1,10 +1,6 @@
-// Ícones lucide usados pelo chat, por nome (chatFormat devolve só nomes, para ser testável sem Vue).
-import {
-  AlertCircle, Check, CheckCheck, Clock, FileText, Image, MapPin, Mic, Sticker, User, Video,
-} from 'lucide-vue-next'
-
+// Desenhos do chat na família do sistema (AnimatedIcon), por nome: chatFormat devolve só nomes, para ser testável sem Vue.
 export const CHAT_ICONS = {
-  image: Image, video: Video, mic: Mic, sticker: Sticker, file: FileText, 'map-pin': MapPin, user: User,
-  clock: Clock, check: Check, 'check-check': CheckCheck, alert: AlertCircle,
+  image: 'photo', video: 'video', mic: 'mic', sticker: 'smile', file: 'file', 'map-pin': 'place', user: 'user',
+  clock: 'clock', check: 'tick', 'check-check': 'tickDouble', alert: 'alert',
 }
-export const chatIcon = name => CHAT_ICONS[name] || null
+export const chatIcon = name => CHAT_ICONS[name] || ''

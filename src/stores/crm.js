@@ -21,6 +21,9 @@ function normalizeProviderStatus(providerStatus) {
   return 'disconnected'
 }
 
+/** Só a situação, sem mexer na tela de conexão nem no QR Code. Para avisos em outras telas. */
+export const connectionStatusOf = (payload) => normalizeResponse(payload).status
+
 function normalizePhone(value) {
   const [local, domain] = String(value || '').split('@')
   if (domain && !['s.whatsapp.net', 'c.us'].includes(domain)) return null
@@ -476,11 +479,10 @@ export const useCrmStore = defineStore('crm', () => {
       applyDisconnectedState(state, status.value, false)
       toast.success(response.data?.message || 'Sessao WhatsApp encerrada.')
     } catch (error) {
-      toast.error(getApiErrorMessage(error, 'Falha ao desconectar do WhatsApp.'))
-      status.value = 'disconnected'
-      clearQrCode()
-      isLoadingQrImage.value = false
-      connections.value = []
+      // Recusou: o WhatsApp pode continuar conectado. Pergunta de novo em vez de supor.
+      toast.error(getApiErrorMessage(error, 'Não foi possível desconectar o WhatsApp. Tente de novo.'))
+      await checkStatus({ showToast: false })
+      if (watching) watchStatus()
     } finally {
       isLoading.value = false
     }

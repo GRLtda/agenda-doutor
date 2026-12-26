@@ -137,7 +137,13 @@ export function contactName(contact) {
   return contact.name || contact.pushName || contact.phoneFormatted || 'Contato do WhatsApp'
 }
 
-/** Ícone (nome lucide) e texto da prévia da última mensagem. */
+/** Situação do contato, com a cor das iniciais (mesma ideia da lista de Pacientes). */
+export function contactSituation(contact) {
+  if (contact?.blocked) return { label: 'Bloqueado', color: 'var(--ds-red-500)' }
+  return contact?.patient ? { label: 'Paciente', color: 'var(--ds-emerald-500)' } : { label: 'Não é paciente', color: 'var(--ds-violet-500)' }
+}
+
+/** Ícone (nome) e texto da prévia da última mensagem. */
 const PREVIEW = {
   image: ['image', 'Foto'],
   video: ['video', 'Vídeo'],

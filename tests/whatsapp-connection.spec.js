@@ -5,9 +5,13 @@ vi.mock('@/stores/permissions', async () => (await import('./helpers/permissions
 import { permissionsMock } from './helpers/permissions-mock.js'
 import Connection from '@/views/pages/marketing/pages/ConnectionTab.vue'
 const mocks = vi.hoisted(() => ({ store: null }))
+const { listMessageLogs } = vi.hoisted(() => ({ listMessageLogs: vi.fn() }))
+vi.mock('@/api/crm', () => ({ listMessageLogs }))
+vi.mock('vue-router', async original => ({ ...await original(), useRouter: () => ({ push: vi.fn() }) }))
 vi.mock('@/stores/crm', () => ({ useCrmStore: () => mocks.store }))
 let wrapper
 beforeEach(() => {
+  listMessageLogs.mockResolvedValue({ data: { logs: [], total: 0 } })
   mocks.store = reactive({
     status: 'disconnected',
     connections: [],
@@ -41,10 +45,12 @@ it('oferece pareamento sem logs, horários e dados de conta simulados', async ()
   wrapper = mount(Connection)
   await flushPromises()
   expect(mocks.store.getInitialStatus).toHaveBeenCalledWith({ showToast: false })
-  expect(wrapper.text()).toContain('Vincule o WhatsApp da clínica')
-  expect(wrapper.findAll('.guidance > section h2').map(heading => heading.text())).toEqual([
-    'Como conectar', 'Não conseguiu conectar?', 'Sobre suas mensagens',
+  expect(wrapper.text()).toContain('Não está conectado')
+  expect(wrapper.findAll('.steps li h3').map(heading => heading.text())).toEqual([
+    'Abra o WhatsApp no celular da clínica', 'Toque em Aparelhos conectados', 'Leia o QR Code desta tela',
   ])
+  expect(wrapper.text()).toContain('Não conseguiu conectar?')
+  expect(wrapper.text()).toContain('a integração recebe e armazena mensagens')
   expect(wrapper.text()).not.toMatch(
     /Logs de Conexão|Pessoal|API Version|Session ID|24\/7|há 1 min/,
   )
@@ -60,7 +66,7 @@ it('pareamento por telefone valida o número, gera o código e permite voltar ao
 
   await wrapper
     .findAll('button')
-    .find((button) => button.text().includes('Conectar com o número do telefone'))
+    .find((button) => button.text().includes('Usar o número do telefone'))
     .trigger('click')
   expect(wrapper.find('.phone-pairing-form').exists()).toBe(true)
 
@@ -70,7 +76,7 @@ it('pareamento por telefone valida o número, gera o código e permite voltar ao
   await phoneInput.setValue('1199999')
   await wrapper
     .findAll('button')
-    .find((button) => button.text().includes('Gerar código de pareamento'))
+    .find((button) => button.text().includes('Gerar código'))
     .trigger('click')
   expect(mocks.store.requestPairingCode).not.toHaveBeenCalled()
   expect(wrapper.find('.error-text').text()).toContain('código do país')
@@ -79,7 +85,7 @@ it('pareamento por telefone valida o número, gera o código e permite voltar ao
   expect(wrapper.find('.error-text').exists()).toBe(false)
   await wrapper
     .findAll('button')
-    .find((button) => button.text().includes('Gerar código de pareamento'))
+    .find((button) => button.text().includes('Gerar código'))
     .trigger('click')
   expect(mocks.store.requestPairingCode).toHaveBeenCalledWith('5511999991234')
 
@@ -129,10 +135,10 @@ it('queda temporária mostra que está voltando, sem QR Code nem "Conectado"', a
   mocks.store.status = 'reconnecting'
   wrapper = mount(Connection)
   await flushPromises()
-  expect(wrapper.find('.status-badge').text()).toBe('Reconectando')
+  expect(wrapper.get('[role="status"]').text()).toBe('Voltando sozinho')
   expect(wrapper.text()).toContain('Não é preciso ler o QR Code de novo')
   expect(wrapper.find('.qr-frame').exists()).toBe(false)
-  expect(wrapper.text()).not.toContain('Conexão estabelecida')
+  expect(wrapper.text()).not.toContain('Está funcionando')
 })
 it('acompanha o status só enquanto a tela está aberta', async () => {
   wrapper = mount(Connection)
@@ -151,10 +157,10 @@ it('usa skeleton até terminar a verificação inicial', async () => {
   )
   wrapper = mount(Connection)
   expect(wrapper.find('.skeleton-state').exists()).toBe(true)
-  expect(wrapper.find('.disconnected-state').exists()).toBe(false)
+  expect(wrapper.text()).not.toContain('Não está conectado')
   finish()
   await flushPromises()
-  expect(wrapper.find('.disconnected-state').exists()).toBe(true)
+  expect(wrapper.get('[role="status"]').text()).toBe('Não está conectado')
 })
 it('mostra QR real e substitui o código pela conta quando conecta', async () => {
   mocks.store.status = 'qrcode_pending'
@@ -174,13 +180,26 @@ it('mostra QR real e substitui o código pela conta quando conecta', async () =>
     .findAll('button')
     .find((button) => button.text() === 'Desconectar')
     .trigger('click')
+  // Desconectar para todos os envios: pergunta antes.
+  expect(mocks.store.logoutConnection).not.toHaveBeenCalled()
+  wrapper.getComponent({ name: 'AppConfirmDialog' }).vm.$emit('confirm')
+  await flushPromises()
   expect(mocks.store.logoutConnection).toHaveBeenCalledOnce()
+})
+it('ao conectar, descarta o código de pareamento usado', async () => {
+  mocks.store.status = 'qrcode_pending'
+  wrapper = mount(Connection)
+  await flushPromises()
+  expect(mocks.store.clearPairing).not.toHaveBeenCalled()
+  mocks.store.status = 'connected'
+  await flushPromises()
+  expect(mocks.store.clearPairing).toHaveBeenCalledOnce()
 })
 it('erro permite consultar novamente sem iniciar uma nova sessão', async () => {
   mocks.store.status = 'api_error'
   wrapper = mount(Connection)
   await flushPromises()
-  expect(wrapper.get('[role="status"]').text()).toContain('Verificação indisponível')
+  expect(wrapper.get('[role="status"]').text()).toContain('Não deu para verificar')
   await wrapper.get('[role="alert"] button').trigger('click')
   await flushPromises()
   expect(mocks.store.getInitialStatus).toHaveBeenCalledTimes(2)
@@ -213,7 +232,7 @@ it('explica dados ausentes e renderiza biografia como texto', async () => {
   wrapper = mount(Connection)
   await flushPromises()
   expect(wrapper.get('.phone').text()).toBe('Número não informado')
-  expect(wrapper.get('.account-bio').text()).toBe('Biografia não informada')
+  expect(wrapper.find('.account-bio').exists()).toBe(false)
   expect(wrapper.get('.account-type').text()).toBe('Não informado pelo WhatsApp')
   mocks.store.connections[0].bio = '<img src=x onerror=alert(1)>'
   await flushPromises()
@@ -231,7 +250,7 @@ it('preserva a idade do vínculo e substitui os blocos removidos por informaçõ
   await flushPromises()
   expect(wrapper.get('.linked-age').text()).toBe('Há 2 dias')
   expect(wrapper.text()).not.toMatch(/Criação da conta no WhatsApp|Risco de suspensão|Alertas de envio|mensagens\/min/)
-  expect(wrapper.findAll('.privacy-panel')).toHaveLength(2)
+  expect(wrapper.findAll('.privacy li')).toHaveLength(3)
   expect(wrapper.text()).toContain('Esta tela não exibe suas conversas.')
   expect(wrapper.text()).toContain('A integração recebe e armazena mensagens')
   expect(wrapper.text()).toContain('Sem espelhamento do celular')
@@ -245,5 +264,21 @@ it('mantém os cards de privacidade com data do vínculo ausente ou inválida', 
   await flushPromises()
   expect(wrapper.get('.linked-date').text()).toBe('Data não informada')
   expect(wrapper.find('.linked-age').exists()).toBe(false)
-  expect(wrapper.findAll('.privacy-panel')).toHaveLength(2)
+  expect(wrapper.findAll('.privacy li')).toHaveLength(3)
+})
+
+it('mostra o último envio de verdade e continua completa quando ele não carrega', async () => {
+  mocks.store.status = 'connected'
+  mocks.store.connections = [{ username: 'Clínica Exemplo', instance: {} }]
+  listMessageLogs.mockResolvedValue({ data: { logs: [{ _id: 'l1', status: 'READ', createdAt: '2026-12-20T12:00:00Z' }], total: 1 } })
+  wrapper = mount(Connection)
+  await flushPromises()
+  expect(listMessageLogs).toHaveBeenCalledWith({ limit: 1 })
+  expect(wrapper.get('.last').text()).toContain('Lida')
+  wrapper.unmount()
+  listMessageLogs.mockRejectedValue(new Error('x'))
+  wrapper = mount(Connection)
+  await flushPromises()
+  expect(wrapper.find('.last').exists()).toBe(false)
+  expect(wrapper.text()).toContain('Está funcionando')
 })

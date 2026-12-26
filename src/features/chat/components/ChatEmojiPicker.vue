@@ -1,12 +1,12 @@
 <script setup>
 // Seletor de emojis do chat: busca em português, usados recentemente e categorias com atalho.
 import { computed, nextTick, onMounted, ref } from 'vue'
-import { Clock3, Hand, HeartHandshake, PartyPopper, Smile, Stethoscope } from 'lucide-vue-next'
+import AnimatedIcon from '@/components/global/AnimatedIcon.vue'
 import AppSearchInput from '@/components/global/AppSearchInput.vue'
 import { EMOJI_CATEGORIES, recentEmojis, rememberEmoji, searchEmojis } from '../chatEmojis'
 
 const emit = defineEmits(['pick'])
-const ICONS = { recent: Clock3, faces: Smile, hands: Hand, hearts: HeartHandshake, clinic: Stethoscope, party: PartyPopper }
+const ICONS = { recent: 'clock', faces: 'smile', hands: 'hand', hearts: 'heart', clinic: 'stethoscope', party: 'party' }
 const search = ref('')
 const recent = ref(recentEmojis().map(char => ({ char, words: '' })))
 const active = ref('recent')
@@ -55,7 +55,7 @@ onMounted(() => root.value?.querySelector('input')?.focus({ preventScroll: true 
     </div>
     <div class="emoji__tabs" role="group" aria-label="Categorias">
       <button v-for="s in sections" :key="s.id" type="button" :class="{ 'is-on': !search.trim() && active === s.id }" :aria-pressed="!search.trim() && active === s.id" :aria-label="s.label" :title="s.label" @click="goTo(s.id)">
-        <component :is="ICONS[s.id]" :size="18" aria-hidden="true" />
+        <AnimatedIcon :name="ICONS[s.id]" :size="18" />
       </button>
     </div>
   </div>
