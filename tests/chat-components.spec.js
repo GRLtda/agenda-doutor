@@ -145,7 +145,7 @@ describe('ChatMessage: o que só existe no celular', () => {
 describe('estilos globais', () => {
   it('nenhum :global() deixa seletor do lado de fora (o Vue descarta e a regra vale para a página toda)', () => {
     const files = import.meta.glob('../src/**/*.vue', { query: '?raw', import: 'default', eager: true })
-    const bad = Object.entries(files).filter(([, code]) => /:global\([^{}]*\)\s+[.#a-z][^{}]*\{/i.test(code)).map(([file]) => file)
+    const bad = Object.entries(files).filter(([, code]) => /:global\((?:[^(){}]|\([^(){}]*\))*\)\s+[.#a-z][^{}]*\{/i.test(code)).map(([file]) => file)
     expect(Object.keys(files).length).toBeGreaterThan(50)
     expect(bad).toEqual([])
   })
